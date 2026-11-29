@@ -20,7 +20,6 @@ local PartyIcon = require("../ui/PartyIcon")
 local MapCamera = require("../hub/MapCamera")
 local World3D = require("../hub/World3D")
 local Nav = require("../ui/Nav")
-local EventMarker = require("../hub/EventMarker")
 local Guide = require("../hub/Guide")
 local LevelUpMarks = require("../hub/LevelUpMarks")
 local PickMode = require("../hub/PickMode")
@@ -223,7 +222,6 @@ local function mount3D()
 	end
 	local pg = (game:GetService("Players").LocalPlayer :: Player):WaitForChild("PlayerGui")
 	local boards = pg -- 板は PlayerGui の直下
-	EventMarker.mount(World3D.eventPlace, boards) -- マップイベントの印（D-270 ⑦）
 	-- ギルドの上の NEW の顔（全員が冒険中に雇った人：D-265 ②）
 	local guild = World3D.guild()
 	if guild then
@@ -822,7 +820,6 @@ local function refreshGuide(view: any)
 end
 
 local function refreshMoving(view: any)
-	EventMarker.refresh(view)
 	if view == nil then
 		return
 	end

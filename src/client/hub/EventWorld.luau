@@ -12,7 +12,7 @@
 --   - 残り30秒から警告の色。札か物を触ると開く（World3D の onMerchant・onRaid）。
 --   - 出てくるとき・去るときは、煙がふわっと立ち、物が膨らんで現れる／しぼんで消える。
 --     水晶の祠だけは別の動き（D-304）：地面に金の魔法陣が広がって祠がせり上がり、去るときは宝石が光の粒になって散って沈む。
---   マップの GUI の印（EventMarker）は商人・レイドボスには出さない。
+--   マップの GUI の印（旧 EventMarker）は出さない。予告の間も印は出さない（商人・レイドボス・水晶の祠：D-274・D-275・D-304）。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
