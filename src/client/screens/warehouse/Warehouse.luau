@@ -328,7 +328,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					image = Art.equip(item),
 					rarity = item.rarity,
 					grade = item.grade,
-					modifier = item.modifierId ~= nil,
+					item = item,
 					pinned = item.locked == true,
 					selected = selected[uid] == true,
 					order = i,
@@ -379,7 +379,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					Name = "Picture",
 					LayoutOrder = 2,
 					Size = UDim2.new(1, 0, 0, 110),
-					BackgroundColor3 = C.ch13,
+					BackgroundColor3 = ChestCommon.equipBg(item, C.ch13), -- エンチャントのランク（D-316）
 					[CHILDREN] = { Components.corner(8) },
 					Parent = rightContent,
 				})

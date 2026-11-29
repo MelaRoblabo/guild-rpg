@@ -161,7 +161,7 @@ export type TileProps = {
 	rarity: number?,
 	grade: number?,
 	count: number?,
-	modifier: boolean?, -- エンチャント装備（修飾語つき：D-303）。マスの背景の色を変える
+	item: any?, -- 装備の品。エンチャントのランクでマスの背景の色を変える（D-303・D-316）
 	pinned: boolean?,
 	selected: boolean?, -- 選んだ品。枠の色は変えず、白い外の縁で示す（D-303）
 	order: number,
@@ -177,7 +177,7 @@ function WarehouseCommon.tile(p: TileProps): TextButton
 		LayoutOrder = p.order,
 		Text = "",
 		AutoButtonColor = false,
-		BackgroundColor3 = if p.modifier then C.specialPurple else C.ch13,
+		BackgroundColor3 = ChestCommon.equipBg(p.item, C.ch13),
 		ZIndex = if p.selected then 9 else 8, -- 選んだマスの縁が隣のマスの下にならないように
 		[CHILDREN] = {
 			Components.corner(10),

@@ -256,16 +256,6 @@ return {
 		},
 		guild = "rbxassetid://125266182479466",
 	},
-	-- ギフトのメダル（Gifts の id）
-	gifts = {
-		gift_swift = "rbxassetid://124043113530836",
-		gift_lucky = "rbxassetid://93398797400982",
-		-- gift_exorcist（101035161472232）は D-314 で退魔の才を廃止したので外した。D-314 で足した10個のメダルはまだない（◆で代わりに出す）
-		gift_sturdy = "rbxassetid://92084663282989",
-		gift_guide = "rbxassetid://75439884831295",
-		gift_trapsense = "rbxassetid://128102668536952",
-		gift_glutton = "rbxassetid://103735036841925",
-	},
 	-- UIアイコン（白1色。ImageColor3 で塗る：Guild UI のアイコン一覧・D-149）。sheet は 8×8 にまとめた1枚（この順）
 	ui = {
 		stat_str = "rbxassetid://114730981455737",

@@ -39,10 +39,6 @@ function Art.eventBackground(kind: string): string?
 	return if images.eventBackgrounds then images.eventBackgrounds[kind] else nil
 end
 
-function Art.gift(giftId: string?): string?
-	return if giftId and images.gifts then images.gifts[giftId] else nil
-end
-
 function Art.npc(npcId: string): string?
 	return if images.npcs then images.npcs[npcId] else nil
 end

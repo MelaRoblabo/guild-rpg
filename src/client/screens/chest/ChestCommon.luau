@@ -119,6 +119,20 @@ function ChestCommon.itemName(item: any): string
 	return (if mod then mod.nameEn .. " " else "") .. EquipmentLook.nameEn(item, master) -- 段とレアリティの名前（D-254）
 end
 
+-- エンチャントのランク（1〜3：D-313）。エンチャントがなければ 0
+function ChestCommon.enchantTier(item: any): number
+	local mod = if item and item.modifierId then master.modifiers[item.modifierId] else nil
+	return if mod then mod.tier else 0
+end
+
+local ENCHANT_BG = { "enchantLow", "enchantMid", "enchantHigh" }
+
+-- 装備の絵の背景の色（D-316）：エンチャント装備はランクごとの紫の明るさ、なければ default
+function ChestCommon.equipBg(item: any, default: Color3): Color3
+	local key = ENCHANT_BG[ChestCommon.enchantTier(item)]
+	return if key then (Tokens.color :: any)[key] else default
+end
+
 -- エンチャントの効果の1行（「Enchant: STR +2%」：D-315）。エンチャントがなければ nil
 function ChestCommon.enchantText(item: any): string?
 	local mod = if item.modifierId then master.modifiers[item.modifierId] else nil

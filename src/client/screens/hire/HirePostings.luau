@@ -15,7 +15,6 @@ local TweenService = game:GetService("TweenService")
 
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
-local Art = require("../../ui/Art")
 local HubState = require("../../hub/HubState")
 local HireCommon = require("./HireCommon")
 local Motion = require("../../ui/Motion")
@@ -160,9 +159,9 @@ local function sheet(candidate: any, index: number): Sheet
 	})
 	for _, g in candidate.giftIds or {} do
 		local gift = master.gifts[g]
-		local medalImage = Art.gift(g)
+		-- 名前の文字だけ（メダルの絵は出さない：D-316）
 		local t = Components.text({
-			text = (if medalImage then "" else "◆ ") .. (if gift then gift.nameEn else g),
+			text = if gift then gift.nameEn else g,
 			size = 21,
 			color = C.inkDark,
 			font = Tokens.font.bodyStrong,
@@ -186,16 +185,6 @@ local function sheet(candidate: any, index: number): Sheet
 				Motion.reason(tap, gift.descEn)
 			end
 		end)
-		if medalImage then
-			-- メダルの絵を語の左に（文字を右へずらす）
-			local pad = Instance.new("UIPadding")
-			pad.PaddingLeft = UDim.new(0, 34)
-			pad.Parent = t
-			local medal = Art.icon(medalImage, 28, 0) :: ImageLabel
-			medal.Position = UDim2.fromOffset(-34, 1)
-			medal.ZIndex = 5
-			medal.Parent = t
-		end
 	end
 
 	-- Growth の札（職業を押したときだけ。職業の札のすぐ上、絵の下の方に重ねる）。上位2つの ▲（D-046・Guild UI）

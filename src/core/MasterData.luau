@@ -1106,7 +1106,9 @@ local function validateHiringData(c: Checker, d: any)
 		keyed("backgrounds", idsOf(d.Dungeons))
 		keyed("items", idsOf(d.Items))
 		keyed("equipment", idsOf(d.EquipmentLooks))
-		keyed("gifts", idsOf(d.Gifts))
+		if d.Images and d.Images.gifts ~= nil then
+			c:error("Images.gifts", "ギフトのメダルの絵は使わない（D-316：文字だけで出す）")
+		end
 		local uniqueLooks: { [string]: boolean } = {}
 		for _, u in d.Uniques or {} do
 			uniqueLooks[u.appearanceId] = true

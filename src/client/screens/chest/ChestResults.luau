@@ -125,7 +125,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local pic: Frame = new("Frame", {
 					Name = "Picture",
 					Size = UDim2.fromOffset(132, 132),
-					BackgroundColor3 = C.ch13,
+					BackgroundColor3 = ChestCommon.equipBg(item, C.ch13), -- エンチャントのランク（D-316）
 					[CHILDREN] = {
 						Components.corner(14),
 						Components.stroke(ChestCommon.rarityColor(item.rarity), 4),

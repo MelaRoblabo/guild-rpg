@@ -194,13 +194,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			rarity: number?,
 			grade: number?,
 			dashed: boolean,
-			image: string?
+			image: string?,
+			item: any?
 		)
 			local w: Frame = new("Frame", {
 				Name = "Icon",
 				Position = UDim2.fromOffset(8, 7),
 				Size = UDim2.fromOffset(66, 66),
-				BackgroundColor3 = C.ch10,
+				BackgroundColor3 = ChestCommon.equipBg(item, C.ch10), -- エンチャントのランク（D-316）
 				BackgroundTransparency = if dashed then 1 else 0,
 				[CHILDREN] = {
 					Components.corner(8),
@@ -259,7 +260,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		for i, c in list do
 			local item = view.equipment[c.uid]
 			local r = row(1 + i, c.uid, pick == c.uid)
-			well(r, I[tab], item.rarity, item.grade, false, Art.equip(item))
+			well(r, I[tab], item.rarity, item.grade, false, Art.equip(item), item)
 			local vals: Frame = new("Frame", {
 				Name = "Values",
 				Position = UDim2.fromOffset(86, 0),

@@ -390,7 +390,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Name = "Icon",
 				Position = UDim2.fromOffset(6, 6),
 				Size = UDim2.fromOffset(66, 66),
-				BackgroundColor3 = C.ch10,
+				BackgroundColor3 = ChestCommon.equipBg(item, C.ch10), -- エンチャントのランク（D-316）
 				[CHILDREN] = {
 					Components.corner(8),
 					Components.stroke(if item then ChestCommon.rarityColor(item.rarity) else C.ch28, 3),
@@ -492,11 +492,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					BackgroundTransparency = 1,
 					Parent = gifts,
 				})
-				local t = pill("", if gift then gift.nameEn else g, 21)
-				local medal = Art.icon(Art.gift(g), 28, 0)
-				if medal then
-					medal.Parent = t -- メダルの絵を語の左に（D-245）
-				end
+				local t = pill("", if gift then gift.nameEn else g, 21) -- 名前の文字だけ（メダルの絵は出さない：D-316）
 				t.Parent = cell
 				cell.Activated:Connect(function()
 					if gift and gift.descEn then

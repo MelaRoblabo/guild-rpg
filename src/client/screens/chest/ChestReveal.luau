@@ -64,7 +64,7 @@ local function itemCard(parent: Frame, item: any, x: number, band: number, onPin
 		Name = "Art",
 		LayoutOrder = 2,
 		Size = UDim2.new(1, 0, 0, 220),
-		BackgroundColor3 = C.ch52,
+		BackgroundColor3 = ChestCommon.equipBg(item, C.ch52), -- エンチャントのランク（D-316）
 		[CHILDREN] = { Components.corner(6) },
 		Parent = content,
 	})

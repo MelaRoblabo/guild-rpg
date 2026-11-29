@@ -39,6 +39,10 @@ Tokens.color = {
 	selOrangeLow = Color3.fromHex("#9f4e14"),
 	okGreen = Color3.fromHex("#7cb73b"),
 	specialPurple = Color3.fromHex("#473088"),
+	-- エンチャントのランク（低・中・高）の装備の背景。紫1つで、ランクが上がるほど明るく（D-316・D-222）
+	enchantLow = Color3.fromHex("#33245e"),
+	enchantMid = Color3.fromHex("#53389e"),
+	enchantHigh = Color3.fromHex("#8a62ec"),
 	dangerRed = Color3.fromHex("#b70000"),
 	warnDark = Color3.fromHex("#ff7a4a"),
 	rewardGlow = Color3.fromHex("#ffe27a"),
