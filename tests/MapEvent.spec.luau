@@ -617,19 +617,27 @@ return function(t)
 			end)
 			expect(ok).toBe(false)
 		end)
-		it("D-152 価格は売却額 × merchantPriceMult、グレード・修飾語で上がる", function()
-			local item = { baseId = "eq_wpn_sword", rarity = 2, grade = 2, itemLevel = 3 }
-			local sell = Inventory.equipmentSellPrice(item, master)
-			expect(Merchant.price(item, master)).toBe(
-				math.floor(sell * K.merchantPriceMult * (1 + K.merchantGradeCoef * 2))
-			)
-			local modded = table.clone(item)
-			modded.modifierId = "mod_exorcism"
-			expect(Merchant.price(modded, master)).toBe(
-				math.floor(sell * K.merchantPriceMult * (1 + K.merchantGradeCoef * 2) * (1 + K.merchantModifierCoef))
-			)
-			expect(Merchant.price(modded, master) > Merchant.price(item, master)).toBe(true)
-		end)
+		it(
+			"D-152 D-313 価格は売却額 × merchantPriceMult、グレード・エンチャントのランクで上がる",
+			function()
+				local item = { baseId = "eq_wpn_sword", rarity = 2, grade = 2, itemLevel = 3 }
+				local sell = Inventory.equipmentSellPrice(item, master)
+				expect(Merchant.price(item, master)).toBe(
+					math.floor(sell * K.merchantPriceMult * (1 + K.merchantGradeCoef * 2))
+				)
+				local modded = table.clone(item)
+				modded.modifierId = "mod_undead_2"
+				expect(Merchant.price(modded, master)).toBe(
+					math.floor(
+						sell * K.merchantPriceMult * (1 + K.merchantGradeCoef * 2) * (1 + K.merchantModifierCoef[2])
+					)
+				)
+				expect(Merchant.price(modded, master) > Merchant.price(item, master)).toBe(true)
+				local high = table.clone(item)
+				high.modifierId = "mod_undead_3"
+				expect(Merchant.price(high, master) > Merchant.price(modded, master)).toBe(true)
+			end
+		)
 		it(
 			"D-152 D-175 D-274 買った装備は fromMerchant で倉庫へ。購入済みは派遣の記録に持ち、2回は買えない",
 			function()

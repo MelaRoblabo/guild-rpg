@@ -267,15 +267,15 @@ return function(t)
 			expect(play("dt_exp") > play(nil)).toBeTruthy()
 		end)
 		it(
-			"D-173 D-174 D-152 乱数の消費順を変えたので engineVersion は 4（日替わり → 専用ギフト → レアダンジョンの順で宝箱を増やす）",
+			"D-173 D-174 D-152 D-313 D-314 乱数の消費順を変えたので engineVersion は 5（2回攻撃・宝探しの判定を足した）",
 			function()
-				expect(Expedition.ENGINE_VERSION).toBe(4)
+				expect(Expedition.ENGINE_VERSION).toBe(5)
 				local s = newState()
 				local log = Expedition.simulate(
 					{ seed = 1, departAt = T0, dungeonId = "dng_graveyard", members = snapsOf(s) },
 					master
 				)
-				expect(log.engineVersion).toBe(4)
+				expect(log.engineVersion).toBe(5)
 			end
 		)
 	end)

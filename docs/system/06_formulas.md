@@ -6,7 +6,9 @@
 
 ```
 実効ステータス s' = floor( (baseStats.s + 装備のステータス補正.s) × (1 + 個体補正率.s) )
-個体補正率 = ギフト補正 + 修飾語補正 の合計。1性能あたり personalBonusCap（+50%）まで      -- D-033, D-070
+個体補正率 = ギフト補正 + エンチャントの割合（statPct）の合計。1性能あたり personalBonusCap（+50%）まで      -- D-033, D-070, D-313
+物理防御・魔法防御 = floor( 装備の防御の合計 × (1 + 防御のエンチャント defPct の合計) )   -- 個体補正の上限とは別（D-313）
+エンチャントの値は段（ランク）ごとに1つ（Modifiers の effect.value）。アイテムレベルでは伸ばさない（D-313）
 最大HP = 実効 hp
 ```
 
@@ -22,13 +24,20 @@
 
 ```
 攻撃力 = (攻撃区分が physical なら 実効str、magic なら 実効mag) + 武器の攻撃力補正     -- D-037, D-047
-         ※ 退魔の才・退魔の修飾語は、相手がアンデッドのとき攻撃力に +率 を乗算（個体補正の上限内）
+         ※ 種族に強いエンチャント（atkVsTagPct：D-313）は、相手の種族が合うとき攻撃力に +率 を乗算（個体補正の上限内）
+         ※ 火事場（ギフト：D-314）は、今の HP ÷ 最大 HP が threshold 未満のとき +value を同じ率に足す（個体補正の上限内）
          ※ 日替わりの特性 atkPctPhysical / atkPctMagic は、攻撃区分が合う者の攻撃力に × (1 + value)。
            個体補正の上限（personalBonusCap）の外で掛ける（§16、D-156, D-173）
 与ダメージ = max( floor(攻撃力² ÷ (攻撃力 + 相手の対応防御)), 1 )                       -- D-068（D-007 を置き換え）
          対応防御：physical → 物理防御、magic → 魔法防御
 クリティカル率 = min( 実効dex / (実効dex + critCoef), critCap )                       -- D-010
-クリティカル時 与ダメージ = floor(与ダメージ × critMult)
+クリティカル時 与ダメージ = floor(与ダメージ × (critMult + 会心のエンチャント critMultAdd の合計))   -- D-313
+2回攻撃      ：攻撃の手番に doubleHit の確率でもう1回攻撃（もう1回では判定しない。07章 §3）              -- D-313
+吸収         ：与えたダメージ × lifesteal（端数切り捨て）だけ本人の HP が戻る（最大 HP まで）             -- D-313
+被弾対象の重み = hitWeights[隊列] × 狙われやすさ（挑発・隠密 aggroMult の積）                              -- D-005, D-313
+反撃         ：受けたダメージ × thorns を攻撃したモンスターに返す。倒せば勝ち。ただし全滅したときは全滅    -- D-313
+不屈         ：倒れる攻撃を受けたとき、探索1回に1度だけ HP 1 で残る                                        -- D-313
+応急手当     ：戦闘に勝つたびに、生き残った持ち主が floor(最大 HP × battleHealPct) 回復                     -- D-314
 被ダメージ = max( floor(モンスター攻撃力² ÷ (モンスター攻撃力 + 対象の対応防御)), 1 )    -- D-068
          対応防御：モンスターの攻撃種別が physical → 物理防御、magic → 魔法防御        -- D-008
 モンスター強さ倍率(n番目の戦闘) = 1 + monsterScalePerBattle × (n − 1)                 -- D-003
@@ -43,7 +52,7 @@
 ```
 回復するか = 生存者のうち (現在HP / 最大HP) < healThreshold の者がいる
 対象 = HP割合が最小の生存者（同値は隊列番号の小さい順）
-回復量 = floor( 実効mag × healCoef × (1 + 癒しの補正率) )。最大HPを超えない
+回復量 = floor( 実効mag × healCoef × (1 + 回復のエンチャント healPct の合計) )。最大HPを超えない   -- D-313
 ```
 
 ## 5. イベント（D-014〜D-018）
@@ -51,8 +60,10 @@
 ```
 罠の回避率 = 技巧合計 / (技巧合計 + 罠Lv × trapK)                                     -- D-017
   技巧合計 = 生存者の 実効dex の合計。罠師の勘の所持者は本人分を3倍で数える（D-070）
-罠ダメージ(各生存者) = floor( 最大HP × (ダンジョンの trapDamageRate または Constants.trapDamageRate) )   -- D-067
-泉の回復(各生存者) = floor( 最大HP × fountainHealRate )                               -- D-018
+罠ダメージ(各生存者) = floor( 最大HP × (ダンジョンの trapDamageRate または Constants.trapDamageRate) × 見切り )   -- D-067, D-314
+泉の回復(各生存者) = floor( 最大HP × fountainHealRate × 泉の加護 )                               -- D-018, D-314
+  見切り・泉の加護は生存者のうち一番効く1つ（パーティで重ならない）。なければ 1
+宝探し       ：宝箱を確保するたびに min(持つ生存者の chancePerHolder の和, cap) の確率で、ランクをもう1回引いて高い方   -- D-314
 宝箱ランク（＝中の装備のレアリティ）= ダンジョンの chestRarityWeights から重み付き抽選   -- D-015, D-085
 日替わりの特性 chestMult：探索で得た宝箱の数に × value（§16、D-156）
   端数は確率で切り上げる：宝箱1個あたり (value − 1) の確率で +1（例 1.5倍なら1個あたり50%で+1）   -- D-173
@@ -99,7 +110,7 @@
 
 ```
 1回の費用   = floor(trainGoldCoef × Lv ^ trainGoldExponent)          -- Lv は行う時点のレベル
-1回の経験値 = trainingFacility[トレーニング場のレベル].expPerSession -- 倍率（転生・ギフト・装備：D-173）は掛けない
+1回の経験値 = floor( trainingFacility[トレーニング場のレベル].expPerSession × (1 + 早熟) ) -- 倍率（転生・ギフト・装備：D-173）は掛けない。早熟（D-314）だけ例外
 上げられる上限 = min(本人の levelCap, trainingFacility[...].levelCap)
 上限に達したら余った経験値は捨てる。ゴールドが1回の費用に足りなくなったら止める
 ```
@@ -111,7 +122,7 @@
 
 ```
 引き継ぎ = floor(転生前 baseStats.s / 2)        -- 装備・ギフト補正を含まない素の値
-加算分   = floor( floor(転生前の値 × rebirthBonusMaxRate) × u^p )   u は [0,1) の一様乱数     -- D-072
+加算分   = floor( floor(転生前の値 × rebirthBonusMaxRate) × u^(p × 大器晩成) )   u は [0,1) の一様乱数     -- D-072, D-314（大器晩成がなければ 1）
            p = rebirthBonusSkewBase + rebirthBonusSkewPerRebirth × (転生後の回数 − 1)
 転生費用 = rebirthCost[転生前の回数 + 1]（RebirthStart で払う）                         -- D-080
 転生後   = 引き継ぎ + 加算分。Lv1、levelCap = min(levelCap + levelCapPerRebirth, levelCapMax)
@@ -131,6 +142,8 @@
 宝箱は倉庫とは別に「宝箱の山×ランクの数」で保管する。上限なし   -- D-084, D-166
 売却価格 = floor( 基本売却価格 × sellRarityMult[rarity] × (1 + sellGradeCoef × grade) × equipTierMult^(アイテムレベル − 1) )   -- D-069
 ```
+
+素材の売却 ：探索で拾った売却用アイテムは帰還のときに floor(売却価格 × 数 × (1 + 目利き)) で売る（目利きはパーティで一番大きい値：D-314）
 
 ## 11. 日・週の番号（D-168）
 
@@ -162,7 +175,8 @@ eventSlot(now) = floor(now / mapEventIntervalSeconds)              -- 5分ごと
 商人への片道 ：ceil( 場所の distance（MapEvents.places） × travelSecondsPerDistance )   -- D-274：俊敏・地形のギフトは効かない
 商人の滞在   ：着いた時刻 ≤ 今 < 帰り始める時刻（Leave・ログアウトの時刻。なければ 着いた時刻 + merchantStayMaxSeconds） の間だけ買える   -- D-274
               帰る時刻 = 帰り始める時刻 + 片道。商人は送られていなければ出てから3分間、送られたら帰り始めるまで地図に出る
-商人の価格   ：floor( 売却価格（§10） × merchantPriceMult × (1 + merchantGradeCoef × grade) × (修飾語つきなら 1 + merchantModifierCoef) )   -- 係数は未決（M7b-6）
+商人の価格   ：floor( 売却価格（§10） × merchantPriceMult × (1 + merchantGradeCoef × grade) × (エンチャントつきなら 1 + merchantModifierCoef[ランク]) × (1 − 値切り上手) )   -- 係数は未決（M7b-6）。D-313, D-314
+  値切り上手：その時間帯の商人へ行ったパーティのメンバーの merchantDiscount の一番大きい値
 買える間     ：イベントの出発と同じ3分間（mapEventWindowSeconds）                                 -- D-179
 レアダンジョン：強さは踏破済みの一番深いダンジョンと同じ（まだどこも踏破していなければ古い墓地：D-187）。宝箱の数 × rareDungeonChestMult（端数は確率で切り上げ：D-173）
               宝箱を増やす効果が重なったら、どれも元の宝箱に掛けて足し合わせる（日替わり→専用ギフト→レアダンジョンの順に引く：D-187、07章 §3）
@@ -268,7 +282,7 @@ rng = Rng.new(Rng.derive(calendarSeed, dayIndex))                       -- 全�
 - その枠が空いている冒険者が1人でもいれば「弱い」としない（売らない）。
 - 補助（盾・アクセサリー）は目的が分かれるので対象外（D-120 の自動装備と同じ考え）。
 - 保護中・装備中・商人で買ったもの（`fromMerchant`）は売らない。対象は開封結果に出た装備。
-- 修飾語つきも「弱い」なら売る（D-207。D-175 の「修飾語つきは売らない」を変更）。自動売却が修飾語つきを残す（`keepModified`、§6）のはそのまま。
+- 修飾語つきも「弱い」なら売る（D-207。D-175 の「修飾語つきは売らない」を変更）。自動売却が残すのは中ランク以上のエンチャント装備（`keepModified` かつランク ≥ `autoSellKeepEnchantMinTier`：D-313）。
 - 確認は出さず、ボタンに売る数と合計額を出す（D-207）。数と合計額は `Game.query.bulkSellPreview`（count・gold・equipmentUids）で、`BulkSell` と同じ判定で出す。
 - 倉庫からの一括売却（D-120：条件でまとめて選び、合計額を見せて確認してから売る）とは別の扱い。こちらは `Sell` で売る。実装は `Inventory.isWeakForBulkSell`・`Inventory.bulkSellTargets`。
 

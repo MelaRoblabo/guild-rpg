@@ -84,7 +84,7 @@ Protocol.CLIENT_COMMANDS = {
 		whSort = enum(ListPrefs.WH_SORTS, true),
 		whDesc = bool(true),
 		bulkSellRarityMask = int(0, 2 ^ 20, true), -- D-303：一括売却で売るレアリティ（rank r の入＝ 2^(r-1) の位）
-		bulkSellEnchanted = bool(true), -- D-303：エンチャント装備も売るか
+		bulkSellEnchantMask = int(0, 7, true), -- D-313 ③：売るエンチャント装備のランク（ランク t の入＝ 2^(t-1) の位）
 		bulkSellPlus = bool(true), -- D-303：プラス（+1 以上）も売るか
 	},
 	Train = { adventurerUid = str(ID), sessions = int(1, 100000) },

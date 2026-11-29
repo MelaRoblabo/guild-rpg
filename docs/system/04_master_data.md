@@ -17,7 +17,7 @@
 | `Rarities.luau` | レアリティ | `rar_` |
 | `Jobs.luau` | 職業 | `job_` |
 | `Gifts.luau` | ギフト | `gift_` |
-| `Modifiers.luau` | 修飾語 | `mod_` |
+| `Modifiers.luau` | エンチャント（修飾語）。系統ごとに段（tier 1〜3）の行。値は段ごとに1つ（D-313） | `mod_` |
 | `EquipmentBases.luau` | 基本アイテム | `eq_` |
 | `EquipmentLooks.luau` | 装備の見た目（名前と絵。基本アイテム×段×銘入り。D-254） | `eq_` |
 | `Items.luau` | アイテム | `itm_` |
@@ -89,7 +89,8 @@
 | `appearanceGenderWeights` | m 0.5 / f 0.5 | D-050 |
 | `appearanceLooksWeights` | 美形0.15 / 普通0.50 / ブサイク0.20 / 亜人0.15 | D-050 |
 | `gradeWeights` | +0:0.74 / +1:0.20 / +2:0.05 / +3:0.01（仮） | 06章 |
-| `modifierChance` | 0.40（仮） | 06章 |
+| `enchantRankWeights` | エンチャントのランク なし0.65 / 低0.25 / 中0.08 / 高0.02（仮）。どのダンジョンでも同じ | D-313 |
+| `autoSellKeepEnchantMinTier` | 2（自動売却が残すエンチャント装備のランクの下限＝中） | D-313 |
 | `potionChanceRarePlus` | 0.05、内訳 転職0.40 / 見た目変更0.30 / 見た目維持0.30（仮） | Q-011 |
 | `itemEventWeights` | チケット0.02 / 売却用0.98 | Q-011, D-074, D-097 |
 | `sellRarityMult` | 1 / 1.5 / 2.5 / 4 / 7 / 12（仮。レアリティの数だけ） | 06章, D-085 |
@@ -136,7 +137,7 @@
 | `merchantDungeonCount` | 2（品を引くダンジョン＝踏破済みのうち深い方からこの数。一番深いダンジョンとその1つ浅いダンジョン。06章 §12）。検証：1以上の整数 | D-202 |
 | `merchantRarityBias` | 12（品のレアリティの重み＝宝箱の表の重み × この値 ^ (rank − 2)。コモンは除く。「誰かの今の装備より良い品」が約15%になるよう自動プレイで合わせた。06章 §12）。検証：1以上 | D-204 |
 | `merchantStayMaxSeconds` | 1800（商人のところにとどまれる長さの上限。Leave を押さなくてもこの秒数で帰り始める。保存できる値にするため）。検証：1以上の整数 | D-274 |
-| `merchantPriceMult` / `merchantGradeCoef` / `merchantModifierCoef` | 10 / 0.5 / 0.5（10 は M7b-6 で見直して据え置き：D-198。係数 0.5 は仮のまま） | D-152, D-198 |
+| `merchantPriceMult` / `merchantGradeCoef` / `merchantModifierCoef`（エンチャントのランクごとの表：D-313） | 10 / 0.5 / 低0.1・中0.4・高1.0（10 は M7b-6 で見直して据え置き：D-198。係数は仮） | D-152, D-198, D-313 |
 | （配分の目標） | §13 の表。定数ではなく `BalanceTargets.luau`（§14）に置く | D-160, D-200, D-293 |
 
 ## 4. ダンジョン（D-068, D-069）
@@ -185,7 +186,7 @@
 - 冒険者4人（戦士・盗賊・魔法使い・僧侶 各1、Lv1、基礎ステータスは固定値）を初期パーティの隊列1〜4に配置。各自コモンの武器・防具を装備。
 - 設定の初期値 `preferences`（D-117・D-237 ③）：音量（0〜`Constants.volumeSteps`）8、開封演出・帰還のトースト・カットイン・他プレイヤーの馬車はオン、点滅を減らすはオフ。`SetSettings` で保存する（05章）。
 - 一覧の並べ方と一括売却の上限の初期値 `listPrefs`（D-117・D-119・D-231 ⑮）：冒険者の一覧は Lv の高い順、倉庫はレアリティの高い順、条件の一括売却の上限はレア（3）。前回選んだものは `SetListPrefs` で保存する（05章）。
-- 自動売却は最初からオン（コモン・アンコモン、修飾語つきは残す。D-167）。初期値は `autoSell = { enabled = true, maxRarity = 2, keepModified = true }` として StarterSet に置く（検証あり。セーブの移行 v5→v6 もこの値を使う）。売却用アイテム（素材）は設定にかかわらず常に自動で売る（D-167）。
+- 自動売却は最初からオン（コモン・アンコモン、中ランク以上のエンチャント装備は残す。D-167, D-313）。初期値は `autoSell = { enabled = true, maxRarity = 2, keepModified = true }` として StarterSet に置く（検証あり。セーブの移行 v5→v6 もこの値を使う）。売却用アイテム（素材）は設定にかかわらず常に自動で売る（D-167）。
 - 「最初の宝箱を1分以内」（01章）を満たすよう、古い墓地の初回は確実に宝箱1個以上（踏破確定宝箱）を得られる強さにする。
 - 初めて開ける宝箱には `LootTables.firstChest`（枠＝武器、アンコモン、+1）の装備を1つ足す。基本はパーティ1の誰かが付けられて、今の装備より比べる値が高くなるものから選ぶ（D-246 ①）。
 
@@ -220,6 +221,20 @@
 - 専用ギフトの効果の種類は、中身が決まってから必要な分だけ足す（D-165）。
 - ユニークの入手経路は上の3つ（初回踏破・ログインボーナス・雇用の特別な訪問者）。今週の訪問者は雇用の特別な訪問者の中で出やすくするもの（D-169, D-170）。
 - 検証：専用ギフトを2人のユニークが参照したらエラー、持ち主のいない専用ギフトは警告。一般の抽選に出るギフトが1つもなければエラー。
+- 一般のギフトは `descEn`（画面に出す効果の1行。英語：D-315）を持つ。効果の種類は Gifts.luau の先頭の説明のとおり（D-314 で `chestUpgrade`・`fountainMult`・`trapDamageMult`・`lowHpAtkPct`・`battleHealPct`・`materialSellPct`・`merchantDiscount`・`trainingExpPct`・`rebirthSkewMult` を足し、退魔の才 `gift_exorcist` は廃止）。
+
+### 8b. エンチャント（Modifiers.luau、D-313）
+
+| 項目 | 内容 |
+| --- | --- |
+| `family` | 系統（str・mag・dex・agi・hp・pdef・mdef・undead・dragon・beast・construct・demon・heal・leech・twin・crit・taunt・shadow・thorn・undying） |
+| `tier` | 段＝ランク（1 低・2 中・3 高）。不屈（undying）は 3 だけ |
+| `name` / `nameEn` | 段ごとの名前（品名の前に付く） |
+| `descEn` | 画面に出す効果の1行（「Enchant: 」の後ろ：D-315） |
+| `effect` | `{ kind, value, stat? / def? / tag? }`。kind は statPct・defPct・atkVsTagPct・healPct・lifesteal・doubleHit・critMultAdd・aggroMult・thorns・undying |
+
+- 値は段ごとに1つで、アイテムレベルでは伸ばさない。品には `modifierId` だけを持たせる（`modifierValue` はない）。
+- 検証：各ランクに1つ以上の行があること。`Dungeons.modifierPool` は使わない（あればエラー）。
 
 ## 9. クエストのお題（Quests.luau、D-153）
 

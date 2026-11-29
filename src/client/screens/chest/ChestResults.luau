@@ -168,6 +168,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				itemName.TextWrapped = true
 				itemName.LayoutOrder = 1
 				itemName.Parent = info
+				-- エンチャントの効果（品名の下：D-315）
+				local enchant = ChestCommon.enchantLabel(item)
+				if enchant then
+					enchant.TextXAlignment = Enum.TextXAlignment.Left
+					enchant.LayoutOrder = 2
+					enchant.Parent = info
+				end
 				local rr = master.raw.Rarities[item.rarity]
 				local tag = Components.text({
 					text = ChestCommon.rarityShape(item.rarity)
@@ -180,7 +187,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					font = Tokens.font.bodyStrong,
 					xAlign = Enum.TextXAlignment.Left,
 				})
-				tag.LayoutOrder = 2
+				tag.LayoutOrder = 3
 				tag.Parent = info
 				-- 2. 差：DEF 3 → 9（+6）と比べる値の棒
 				local word = VALUE_WORD[slot] or ""

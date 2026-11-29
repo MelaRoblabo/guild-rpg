@@ -20,9 +20,23 @@ export type MemberSnapshot = {
 	agi: number,
 	dex: number,
 	mag: number,
-	tagAtkRates: { [string]: number }, -- 種族タグごとの攻撃力上昇率（退魔の才・退魔の）
-	tagGiftIds: { [string]: { string } }, -- 種族タグに効くギフト（発動演出用）
-	healRate: number, -- 回復量の上昇率（癒しの：D-060）
+	tagAtkRates: { [string]: number }, -- 種族タグごとの攻撃力上昇率（種族に強いエンチャント：D-313）
+	tagGiftIds: { [string]: { string } }, -- 種族タグに効くギフト（発動演出用。D-314 で退魔の才を廃止したので今は空）
+	healRate: number, -- 回復量の上昇率（回復のエンチャント：D-060, D-313）
+	-- エンチャントの戦闘の動き（D-313）
+	lifesteal: number, -- 与えたダメージのこの割合だけ HP が戻る
+	doubleHit: number, -- 攻撃の手番にもう1回攻撃する確率
+	critMultAdd: number, -- クリティカルの倍率に足す
+	aggro: number, -- 狙われやすさの倍率（被弾の重みに掛ける。1 ＝ 変えない）
+	thorns: number, -- 受けたダメージのこの割合を相手に返す
+	undying: boolean, -- 探索1回に1度、倒れる攻撃を HP 1 で耐える
+	-- ギフト（D-314）
+	lowHpAtk: { threshold: number, value: number }?, -- 火事場：HP が threshold 未満で攻撃力 ＋value（個体補正）
+	battleHeal: number, -- 応急手当：戦闘に勝つたびに最大 HP のこの割合を回復
+	chestUpgrade: { chance: number, cap: number }?, -- 宝探し（1人あたりの確率と上限）
+	fountainMult: number, -- 泉の加護（パーティで重ならない。1 ＝ なし）
+	trapDamageMult: number, -- 見切り（パーティで重ならない。1 ＝ なし）
+	materialSell: number, -- 目利き（パーティで重ならない。0 ＝ なし）
 	lucky: boolean,
 	trapDexMult: number, -- 罠師の勘
 	travel: { { terrainTag: string, value: number, giftId: string } }, -- 道案内
@@ -82,6 +96,19 @@ function Formulas.equipExpPct(inst: any, master: any): number
 	return base.expPct * K.equipRarityMult[inst.rarity] * (1 + K.equipGradeCoef * inst.grade)
 end
 
+-- ギフトの効果の値（kind が合うもののうち一番大きい値。持っていなければ nil）。探索の外で効くギフト（D-314）に使う
+function Formulas.giftValue(giftIds: { string }, kind: string, master: any): number?
+	local best: number? = nil
+	for _, g in giftIds do
+		local gift = master.gifts[g]
+		local e = gift and gift.effect
+		if e and e.kind == kind and e.value ~= nil then
+			best = if best == nil then e.value else math.max(best, e.value)
+		end
+	end
+	return best
+end
+
 -- 06章 §1：実効ステータスと探索用の実効値を作る
 function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 	local K = master.K
@@ -92,6 +119,8 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 	local rates = { str = 0, mag = 0, agi = 0, dex = 0, hp = 0 }
 	local tagRates: { [string]: number } = {}
 	local healRate = 0
+	local defRates = { pdef = 0, mdef = 0 }
+	local lifesteal, doubleHit, critMultAdd, aggro, thorns, undying = 0, 0, 0, 1, 0, false
 	local weaponAtk, pdef, mdef = 0, 0, 0
 	local equipExp = 0
 
@@ -113,22 +142,40 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 				end
 			end
 			if inst.modifierId then
+				-- エンチャント（D-313）：値は段ごとに1つ（マスターデータの effect.value）
 				local mod = master.modifiers[inst.modifierId]
-				assert(mod, `未知の修飾語: {inst.modifierId}`)
-				local value = inst.modifierValue or 0
+				assert(mod, `未知のエンチャント: {inst.modifierId}`)
 				local e = mod.effect
-				if e.kind == "flatStat" then
-					flat[e.stat] += value
+				local value = e.value or 0
+				if e.kind == "statPct" then
+					rates[e.stat] += value
+				elseif e.kind == "defPct" then
+					defRates[e.def] += value
 				elseif e.kind == "atkVsTagPct" then
 					tagRates[e.tag] = (tagRates[e.tag] or 0) + value
 				elseif e.kind == "healPct" then
 					healRate += value
+				elseif e.kind == "lifesteal" then
+					lifesteal += value
+				elseif e.kind == "doubleHit" then
+					doubleHit += value
+				elseif e.kind == "critMultAdd" then
+					critMultAdd += value
+				elseif e.kind == "aggroMult" then
+					aggro *= value
+				elseif e.kind == "thorns" then
+					thorns += value
+				elseif e.kind == "undying" then
+					undying = true
 				end
 			end
 		end
 	end
 
 	local lucky, trapDexMult, expRate = false, 1, 0
+	local lowHpAtk: { threshold: number, value: number }? = nil
+	local battleHeal, fountainMult, trapDamageMult, materialSell = 0, 1, 1, 0
+	local chestUpgrade: { chance: number, cap: number }? = nil
 	local tagGiftIds: { [string]: { string } } = {}
 	local travel = {}
 	for _, giftId in def.giftIds do
@@ -149,6 +196,18 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 			table.insert(travel, { terrainTag = e.terrainTag, value = e.value, giftId = giftId })
 		elseif e.kind == "expPct" then
 			expRate += e.value
+		elseif e.kind == "chestUpgrade" then
+			chestUpgrade = { chance = e.chancePerHolder, cap = e.cap }
+		elseif e.kind == "fountainMult" then
+			fountainMult = math.max(fountainMult, e.value)
+		elseif e.kind == "trapDamageMult" then
+			trapDamageMult = math.min(trapDamageMult, e.value)
+		elseif e.kind == "lowHpAtkPct" then
+			lowHpAtk = { threshold = e.threshold, value = e.value }
+		elseif e.kind == "battleHealPct" then
+			battleHeal += e.value
+		elseif e.kind == "materialSellPct" then
+			materialSell = math.max(materialSell, e.value)
 		end
 	end
 
@@ -170,6 +229,9 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 	end
 
 	local attackStat = if job.attackType == "physical" then eff.str else eff.mag -- D-037
+	-- 防御のエンチャントは装備の防御の合計に掛ける（個体補正の上限とは別：D-313）
+	pdef = math.floor(pdef * (1 + defRates.pdef))
+	mdef = math.floor(mdef * (1 + defRates.mdef))
 	return {
 		uid = def.uid,
 		slot = def.slot,
@@ -186,6 +248,18 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 		tagAtkRates = tagRates,
 		tagGiftIds = tagGiftIds,
 		healRate = healRate,
+		lifesteal = lifesteal,
+		doubleHit = doubleHit,
+		critMultAdd = critMultAdd,
+		aggro = aggro,
+		thorns = thorns,
+		undying = undying,
+		lowHpAtk = lowHpAtk,
+		battleHeal = battleHeal,
+		chestUpgrade = chestUpgrade,
+		fountainMult = fountainMult,
+		trapDamageMult = trapDamageMult,
+		materialSell = materialSell,
 		lucky = lucky,
 		trapDexMult = trapDexMult,
 		travel = travel,
@@ -210,8 +284,18 @@ function Formulas.traitAttack(snap: MemberSnapshot, trait: any?): number
 end
 
 -- 06章 §3：戦闘
-function Formulas.attackAgainst(snap: MemberSnapshot, raceTag: string): number
-	return math.floor(snap.atk * (1 + (snap.tagAtkRates[raceTag] or 0)))
+-- 種族に強いエンチャント（D-313）と火事場（D-314：HP が threshold 未満）は個体補正で、合わせて personalBonusCap まで
+-- hpRatio：今の HP ÷ 最大 HP（省略時 1）
+function Formulas.attackAgainst(snap: MemberSnapshot, raceTag: string, hpRatio: number?, K: any?): number
+	local rate = snap.tagAtkRates[raceTag] or 0
+	local low = snap.lowHpAtk
+	if low and (hpRatio or 1) < low.threshold then
+		rate += low.value
+		if K then
+			rate = math.min(rate, K.personalBonusCap)
+		end
+	end
+	return math.floor(snap.atk * (1 + rate))
 end
 
 -- D-068：ダメージ = 攻撃力² ÷ (攻撃力 + 防御)。防御が攻撃力と同じなら半分。最低1
@@ -226,8 +310,9 @@ function Formulas.critRate(dex: number, K: any): number
 	return math.min(dex / (dex + K.critCoef), K.critCap) -- D-010
 end
 
-function Formulas.critDamage(dmg: number, K: any): number
-	return math.floor(dmg * K.critMult)
+-- add：会心のエンチャント（D-313）でクリティカルの倍率に足す値（省略時 0）
+function Formulas.critDamage(dmg: number, K: any, add: number?): number
+	return math.floor(dmg * (K.critMult + (add or 0)))
 end
 
 -- n 番目の戦闘のモンスター（D-003）
@@ -263,12 +348,14 @@ function Formulas.trapEvadeRate(dexSum: number, trapLevel: number, K: any): numb
 end
 
 -- 罠のダメージ = 最大HP × 罠ダメージ率（ダンジョンごとに上書き可。D-067）
-function Formulas.trapDamage(maxHp: number, dungeon: any, K: any): number
-	return math.floor(maxHp * (dungeon.trapDamageRate or K.trapDamageRate))
+-- mult：見切り（D-314）。省略時 1
+function Formulas.trapDamage(maxHp: number, dungeon: any, K: any, mult: number?): number
+	return math.floor(maxHp * (dungeon.trapDamageRate or K.trapDamageRate) * (mult or 1))
 end
 
-function Formulas.fountainHeal(maxHp: number, K: any): number
-	return math.floor(maxHp * K.fountainHealRate)
+-- mult：泉の加護（D-314）。省略時 1
+function Formulas.fountainHeal(maxHp: number, K: any, mult: number?): number
+	return math.floor(maxHp * K.fountainHealRate * (mult or 1))
 end
 
 -- 06章 §6：幸運（D-019, Q-004）
@@ -321,9 +408,16 @@ function Formulas.rebirthBonusSkew(newRebirthCount: number, K: any): number
 	return K.rebirthBonusSkewBase + K.rebirthBonusSkewPerRebirth * (newRebirthCount - 1)
 end
 
-function Formulas.rollRebirthBonus(prevStat: number, newRebirthCount: number, rng: any, K: any): number
+-- skewMult：大器晩成（D-314）で偏り p に掛ける値。省略時 1
+function Formulas.rollRebirthBonus(
+	prevStat: number,
+	newRebirthCount: number,
+	rng: any,
+	K: any,
+	skewMult: number?
+): number
 	local max = Formulas.rebirthBonusMax(prevStat, K)
-	return math.floor(max * rng:float() ^ Formulas.rebirthBonusSkew(newRebirthCount, K))
+	return math.floor(max * rng:float() ^ (Formulas.rebirthBonusSkew(newRebirthCount, K) * (skewMult or 1)))
 end
 
 -- 06章 §22：報酬のゴールド（D-190）。dungeon は基準のダンジョン（踏破した一番深いダンジョン、なければ古い墓地：D-187）

@@ -112,9 +112,15 @@ local function itemCard(parent: Frame, item: any, x: number, band: number, onPin
 	})
 	name.LayoutOrder = 3
 	name.Parent = content
-	-- 比べる値と修飾語
+	-- エンチャントの効果（品名の下：D-315）
+	local enchant = ChestCommon.enchantLabel(item, 23)
+	if enchant then
+		enchant.LayoutOrder = 4
+		enchant.Parent = content
+	end
+	-- 比べる値
 	local stats: Frame = new("Frame", {
-		LayoutOrder = 4,
+		LayoutOrder = 5,
 		Size = UDim2.fromOffset(0, 56),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundTransparency = 1,
@@ -135,13 +141,6 @@ local function itemCard(parent: Frame, item: any, x: number, band: number, onPin
 			C.bronzeHi
 		)
 		c.LayoutOrder = 1
-		c.Parent = stats
-	end
-	if item.modifierId and item.modifierValue then
-		local mv = item.modifierValue
-		local text = if mv < 1 then "+" .. math.floor(mv * 100 + 0.5) .. "%" else "+" .. mv
-		local c = Components.chip("◆", text, C.bronzeHi)
-		c.LayoutOrder = 2
 		c.Parent = stats
 	end
 	return card

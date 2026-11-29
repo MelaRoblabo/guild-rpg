@@ -1,13 +1,19 @@
 --!strict
 -- 戦闘1回分（docs/system/07_expedition_engine.md §2「戦闘1回」）
--- 乱数の消費順（07章 §3）：各行動のクリティカル判定 → モンスターの被弾対象抽選
+-- 乱数の消費順（07章 §3）：各行動のクリティカル判定（→ 2回攻撃を持つ者だけ2回攻撃の判定 → もう1回のクリティカル判定）
+--   → モンスターの被弾対象抽選。吸収・反撃・不屈は乱数を使わない（D-313）
 
 local Formulas = require("./Formulas")
 local Rng = require("./Rng")
 
 local Combat = {}
 
-export type MemberState = { slot: number, snap: Formulas.MemberSnapshot, hp: number }
+export type MemberState = {
+	slot: number,
+	snap: Formulas.MemberSnapshot,
+	hp: number,
+	undyingUsed: boolean?, -- 不屈を使った（探索1回に1度：D-313）
+}
 
 export type MonsterState = {
 	id: string,
@@ -25,11 +31,13 @@ export type Action = {
 	amount: number,
 	crit: boolean?,
 	target: number?, -- heal の対象の隊列番号
+	double: boolean?, -- 2回攻撃のもう1回（D-313）
+	leech: number?, -- 吸収で戻った HP（D-313）
 }
 
 export type TurnLog = {
 	actions: { Action },
-	monster: { target: number, amount: number }?,
+	monster: { target: number, amount: number, thorns: number?, undying: boolean? }?, -- 反撃で返したダメージ・不屈で耐えた（D-313）
 	monsterHp: number,
 }
 
@@ -83,7 +91,7 @@ function Combat.pickTarget(members: { MemberState }, rng: Rng.Rng, K: any): Memb
 		return a.slot < b.slot
 	end)
 	return rng:pickWeighted(list, function(m)
-		return K.hitWeights[m.slot]
+		return K.hitWeights[m.slot] * (m.snap.aggro or 1) -- 挑発・隠密（D-313）
 	end)
 end
 
@@ -111,18 +119,40 @@ function Combat.run(members: { MemberState }, monster: MonsterState, rng: Rng.Rn
 				healTarget.hp += amount
 				table.insert(turn.actions, { kind = "heal", slot = m.slot, amount = amount, target = healTarget.slot })
 			else
-				local atk = Formulas.attackAgainst(m.snap, monster.raceTag)
-				local def = if m.snap.attackType == "physical" then monster.pdef else monster.mdef
-				local dmg = Formulas.damage(atk, def, K)
-				local crit = rng:chance(Formulas.critRate(m.snap.dex, K))
-				if crit then
-					dmg = Formulas.critDamage(dmg, K)
-				end
-				monster.hp = math.max(0, monster.hp - dmg)
-				table.insert(turn.actions, { kind = "attack", slot = m.slot, amount = dmg, crit = crit })
-				if monster.hp <= 0 then
-					turn.monsterHp = 0
-					return { outcome = "win", turns = turns, giftTriggers = triggers }
+				-- 2回攻撃（D-313）：もう1回では判定しない
+				local hits = 1
+				for h = 1, 2 do
+					if h > hits then
+						break
+					end
+					local atk = Formulas.attackAgainst(m.snap, monster.raceTag, m.hp / m.snap.maxHp, K)
+					local def = if m.snap.attackType == "physical" then monster.pdef else monster.mdef
+					local dmg = Formulas.damage(atk, def, K)
+					local crit = rng:chance(Formulas.critRate(m.snap.dex, K))
+					if crit then
+						dmg = Formulas.critDamage(dmg, K, m.snap.critMultAdd)
+					end
+					if h == 1 and (m.snap.doubleHit or 0) > 0 and rng:chance(m.snap.doubleHit) then
+						hits = 2
+					end
+					monster.hp = math.max(0, monster.hp - dmg)
+					local action: Action = { kind = "attack", slot = m.slot, amount = dmg, crit = crit }
+					if h == 2 then
+						action.double = true
+					end
+					-- 吸収（D-313）：与えたダメージの割合だけ戻る
+					if (m.snap.lifesteal or 0) > 0 then
+						local back = math.min(math.floor(dmg * m.snap.lifesteal), m.snap.maxHp - m.hp)
+						if back > 0 then
+							m.hp += back
+							action.leech = back
+						end
+					end
+					table.insert(turn.actions, action)
+					if monster.hp <= 0 then
+						turn.monsterHp = 0
+						return { outcome = "win", turns = turns, giftTriggers = triggers }
+					end
 				end
 			end
 		end
@@ -132,11 +162,33 @@ function Combat.run(members: { MemberState }, monster: MonsterState, rng: Rng.Rn
 		local target = Combat.pickTarget(members, rng, K)
 		local def = if monster.attackType == "physical" then target.snap.pdef else target.snap.mdef
 		local dmg = Formulas.damage(monster.atk, def, K)
-		target.hp = math.max(0, target.hp - dmg)
-		turn.monster = { target = target.slot, amount = dmg }
-
+		local hit: { target: number, amount: number, thorns: number?, undying: boolean? } =
+			{ target = target.slot, amount = dmg }
+		if dmg >= target.hp and target.snap.undying and not target.undyingUsed then
+			-- 不屈（D-313）：探索1回に1度、倒れる攻撃を HP 1 で耐える
+			target.undyingUsed = true
+			target.hp = 1
+			hit.undying = true
+		else
+			target.hp = math.max(0, target.hp - dmg)
+		end
+		-- 反撃（D-313）：受けたダメージの割合を返す。倒れた攻撃でも返す（ただし全滅なら勝ちにしない）
+		if (target.snap.thorns or 0) > 0 then
+			local back = math.floor(dmg * target.snap.thorns)
+			if back > 0 then
+				monster.hp = math.max(0, monster.hp - back)
+				hit.thorns = back
+			end
+		end
+		turn.monster = hit
+		-- 全滅が先（反撃で倒しても、生き残りがいなければ勝ちにしない：D-313）
 		if #alive(members) == 0 then
+			turn.monsterHp = monster.hp
 			return { outcome = "wipe", turns = turns, giftTriggers = triggers }
+		end
+		if monster.hp <= 0 then
+			turn.monsterHp = 0
+			return { outcome = "win", turns = turns, giftTriggers = triggers }
 		end
 	end
 

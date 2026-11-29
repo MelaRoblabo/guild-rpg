@@ -1,0 +1,282 @@
+--!strict
+-- エンチャントの作り直し（D-313）とギフトの追加（D-314）
+local Chest = require("../src/core/Chest")
+local Combat = require("../src/core/Combat")
+local Events = require("../src/core/Events")
+local Formulas = require("../src/core/Formulas")
+local Game = require("../src/core/Game")
+local Inventory = require("../src/core/Inventory")
+local Merchant = require("../src/core/Merchant")
+local Migration = require("../src/core/Migration")
+local Rng = require("../src/core/Rng")
+local Training = require("../src/core/Training")
+local Fixtures = require("./helpers/Fixtures")
+
+local T0 = 1767225600
+
+return function(t)
+	local describe, it, expect = t.describe, t.it, t.expect
+	local master = Fixtures.master()
+	local K = master.K
+	local M = Fixtures.memberState
+
+	local function def(jobId: string, gifts: { string }?, equipment: any?)
+		return {
+			uid = "a",
+			slot = 1,
+			jobId = jobId,
+			baseStats = { str = 100, mag = 100, agi = 100, dex = 100, hp = 100 },
+			giftIds = gifts or {},
+			equipment = equipment or {},
+		}
+	end
+	local function armor(modifierId: string?)
+		return { baseId = "eq_arm_chainmail", rarity = 1, grade = 0, itemLevel = 1, modifierId = modifierId }
+	end
+
+	describe("D-313 エンチャントの表", function()
+		it("D-313 系統ごとに低・中・高の3段。不屈だけは高ランクだけ", function()
+			local tiers: { [string]: { number } } = {}
+			for _, m in master.raw.Modifiers do
+				tiers[m.family] = tiers[m.family] or {}
+				table.insert(tiers[m.family], m.tier)
+			end
+			local n = 0
+			for family, list in tiers do
+				n += 1
+				if family == "undying" then
+					expect(list).toEqual({ 3 })
+				else
+					expect(list).toEqual({ 1, 2, 3 })
+				end
+			end
+			expect(n).toBe(20)
+			expect(#master.modifiersByTier[1]).toBe(19)
+			expect(#master.modifiersByTier[2]).toBe(19)
+			expect(#master.modifiersByTier[3]).toBe(20)
+		end)
+		it("D-313 能力・HP は +2/6/10%、防御・種族・回復は +4/10/18%", function()
+			expect(master.modifiers.mod_str_1.effect.value).toBe(0.02)
+			expect(master.modifiers.mod_hp_3.effect.value).toBe(0.10)
+			expect(master.modifiers.mod_pdef_2.effect.value).toBe(0.10)
+			expect(master.modifiers.mod_dragon_3.effect.value).toBe(0.18)
+			expect(master.modifiers.mod_heal_1.effect.value).toBe(0.04)
+		end)
+		it("D-315 どのエンチャントにも画面に出す効果の1行がある", function()
+			for _, m in master.raw.Modifiers do
+				expect(type(m.descEn) == "string" and #m.descEn > 0).toBe(true)
+			end
+			expect(master.modifiers.mod_str_1.descEn).toBe("STR +2%")
+		end)
+		it(
+			"D-313 統計: ランクは なし65%・低25%・中8%・高2%。最初のダンジョンからも高ランクが出る（4万個、誤差±1%）",
+			function()
+				local d = master.dungeons.dng_graveyard
+				local rng = Rng.new(7)
+				local counts = { 0, 0, 0, 0 } -- [1] ＝ なし、[2]〜[4] ＝ 低・中・高
+				local N = 40000
+				for _ = 1, N do
+					local item = Chest.rollEquipment(1, d, rng, master)
+					local tier = if item.modifierId then master.modifiers[item.modifierId].tier else 0
+					counts[tier + 1] += 1
+					expect(item.modifierValue).toBe(nil) -- 値は段ごとに1つなので品に持たない
+				end
+				expect(math.abs(counts[1] / N - 0.65) < 0.01).toBe(true)
+				expect(math.abs(counts[2] / N - 0.25) < 0.01).toBe(true)
+				expect(math.abs(counts[3] / N - 0.08) < 0.01).toBe(true)
+				expect(math.abs(counts[4] / N - 0.02) < 0.01).toBe(true)
+			end
+		)
+	end)
+
+	describe("D-313 エンチャントの効き方", function()
+		it("D-313 能力の割合：STR +10% は個体補正（ギフトと合わせて +50% まで）", function()
+			local s = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor("mod_str_3") }), master)
+			local base = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor() }), master)
+			expect(s.atk - base.atk).toBe(10)
+		end)
+		it("D-313 防御の割合：装備の物理防御の合計に +18%", function()
+			local s = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor("mod_pdef_3") }), master)
+			local base = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor() }), master)
+			expect(s.pdef).toBe(math.floor(base.pdef * 1.18))
+			expect(s.mdef).toBe(base.mdef)
+		end)
+		it("D-313 会心：クリティカルの倍率に足す", function()
+			expect(Formulas.critDamage(100, K, 0.30)).toBe(math.floor(100 * (K.critMult + 0.30)))
+		end)
+		it("D-313 挑発・隠密：狙われやすさに掛ける（統計 10万回）", function()
+			local members = {
+				M({ slot = 1 }),
+				M({ slot = 2, aggro = 2.0 }),
+			}
+			local rng = Rng.new(3)
+			local hits = { 0, 0 }
+			local N = 100000
+			for _ = 1, N do
+				hits[Combat.pickTarget(members, rng, K).slot] += 1
+			end
+			local w1, w2 = K.hitWeights[1], K.hitWeights[2] * 2
+			expect(math.abs(hits[2] / N - w2 / (w1 + w2)) < 0.01).toBe(true)
+		end)
+		it(
+			"D-313 2回攻撃：確率でその手番にもう1回攻撃する（もう1回では判定しない）",
+			function()
+				local r = Combat.run(
+					{ M({ atk = 10, doubleHit = 1 }) },
+					Fixtures.monster({ hp = 10000, atk = 0 }),
+					Rng.new(1),
+					K
+				)
+				local first = r.turns[1].actions
+				expect(#first).toBe(2)
+				expect(first[2].double).toBe(true)
+			end
+		)
+		it("D-313 吸収：与えたダメージの割合だけ HP が戻る", function()
+			local m = M({ atk = 100, lifesteal = 0.5 }, 10)
+			local r = Combat.run({ m }, Fixtures.monster({ hp = 10000, atk = 0 }), Rng.new(1), K)
+			local a = r.turns[1].actions[1]
+			expect(a.leech).toBe(math.min(math.floor(a.amount * 0.5), 100 - 10))
+		end)
+		it("D-313 反撃：受けたダメージの割合を返し、それで倒せる", function()
+			local r = Combat.run(
+				{ M({ atk = 1, thorns = 1, maxHp = 10000 }) },
+				Fixtures.monster({ hp = 30, atk = 40, pdef = 10000 }),
+				Rng.new(1),
+				K
+			)
+			expect(r.outcome).toBe("win")
+			expect(r.turns[1].monster.thorns > 0).toBe(true)
+		end)
+		it("D-313 反撃で倒しても、生き残りがいなければ全滅（勝ちにしない）", function()
+			local r = Combat.run(
+				{ M({ atk = 1, thorns = 1, maxHp = 10 }) },
+				Fixtures.monster({ hp = 30, atk = 40, pdef = 10000 }),
+				Rng.new(1),
+				K
+			)
+			expect(r.outcome).toBe("wipe")
+		end)
+		it("D-313 不屈：探索1回に1度だけ、倒れる攻撃を HP 1 で耐える", function()
+			local m = M({ atk = 1, undying = true, maxHp = 10 })
+			local r = Combat.run({ m }, Fixtures.monster({ hp = 10000, atk = 100, pdef = 10000 }), Rng.new(1), K)
+			expect(r.turns[1].monster.undying).toBe(true)
+			expect(r.outcome).toBe("wipe")
+			expect(m.undyingUsed).toBe(true)
+		end)
+	end)
+
+	describe("D-314 ギフト", function()
+		it("D-314 退魔の才は廃止し、ギフトは16種", function()
+			expect(master.gifts.gift_exorcist).toBe(nil)
+			expect(#master.giftList).toBe(16)
+			for _, g in master.giftList do
+				expect(type(g.descEn) == "string" and #g.descEn > 0).toBe(true) -- D-315
+			end
+		end)
+		it("D-314 夜目：屋内のダンジョンで片道 ×0.7（屋外では効かない）", function()
+			local snap = Formulas.memberSnapshot(def("job_warrior", { "gift_nighteye" }), master)
+			local plain = Formulas.memberSnapshot(def("job_warrior"), master)
+			local indoor, outdoor = master.dungeons.dng_tower, master.dungeons.dng_graveyard
+			expect(Formulas.travelSeconds({ snap }, indoor, K)).toBe(
+				math.ceil(Formulas.travelSeconds({ plain }, indoor, K) * 0.7 - 1e-9)
+			)
+			expect(Formulas.travelSeconds({ snap }, outdoor, K)).toBe(Formulas.travelSeconds({ plain }, outdoor, K))
+		end)
+		it("D-314 泉の加護 ×1.5・見切り ×0.75（パーティで重ならない）", function()
+			expect(Formulas.fountainHeal(100, K, 1.5)).toBe(math.floor(100 * K.fountainHealRate * 1.5))
+			expect(Formulas.trapDamage(100, {}, K, 0.75)).toBe(math.floor(100 * K.trapDamageRate * 0.75))
+			local snap = Formulas.memberSnapshot(def("job_warrior", { "gift_spring", "gift_trapwise" }), master)
+			expect(snap.fountainMult).toBe(1.5)
+			expect(snap.trapDamageMult).toBe(0.75)
+		end)
+		it("D-314 火事場：HP が 30% 未満のときだけ攻撃力 +20%", function()
+			local s = Formulas.memberSnapshot(def("job_warrior", { "gift_laststand" }), master)
+			expect(Formulas.attackAgainst(s, "beast", 0.5, K)).toBe(s.atk)
+			expect(Formulas.attackAgainst(s, "beast", 0.2, K)).toBe(math.floor(s.atk * 1.2))
+		end)
+		it(
+			"D-314 宝探し：持つ人がいると、ランクをもう一度引いて高い方にすることがある",
+			function()
+				local d = master.dungeons.dng_graveyard
+				local function avg(snap: any): number
+					local rng = Rng.new(11)
+					local sum, N = 0, 20000
+					for _ = 1, N do
+						local ctx: any = {
+							members = { { slot = 1, snap = snap, hp = 100 } },
+							dungeon = d,
+							rng = rng,
+							K = K,
+							rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0, guildExp = 0 },
+							giftTriggers = {},
+						}
+						sum += Events.secureChest(ctx)[1]
+					end
+					return sum / N
+				end
+				local hunter = Fixtures.snap({ chestUpgrade = { chance = 1, cap = 1 } })
+				expect(avg(hunter) > avg(Fixtures.snap({}))).toBe(true)
+			end
+		)
+		it("D-314 目利き：素材の売却額に掛ける", function()
+			local s = Game.newState(master, 1, T0)
+			local itemId = "itm_old_gear"
+			local before = s.gold
+			local g = Inventory.gainItem(s, itemId, 10, master, 1.15)
+			expect(g).toBe(math.floor(master.items[itemId].sellPrice * 10 * 1.15))
+			expect(s.gold - before).toBe(g)
+		end)
+		it("D-314 早熟：トレーニングの1回の経験値 +25%", function()
+			local s = Game.newState(master, 1, T0)
+			local base = Training.facility(s, master).expPerSession
+			expect(Training.gain({ giftIds = { "gift_prodigy" } }, s, master)).toBe(math.floor(base * 1.25))
+			expect(Training.gain({ giftIds = {} }, s, master)).toBe(base)
+		end)
+		it(
+			"D-314 大器晩成：転生の加算分の偏り p に ×0.85（同じ乱数なら大きく出る）",
+			function()
+				local a = Formulas.rollRebirthBonus(100, 1, Rng.new(5), K)
+				local b = Formulas.rollRebirthBonus(100, 1, Rng.new(5), K, 0.85)
+				expect(b >= a).toBe(true)
+				expect(Formulas.giftValue({ "gift_latebloomer" }, "rebirthSkewMult", master)).toBe(0.85)
+			end
+		)
+		it("D-314 値切り上手：商人へ行ったパーティにいれば価格 −10%", function()
+			local item = { baseId = "eq_wpn_sword", rarity = 2, grade = 0, itemLevel = 1 }
+			expect(Merchant.price(item, master, 0.10)).toBe(math.floor(Merchant.price(item, master) * 0.9 + 1e-9))
+		end)
+	end)
+
+	describe("D-313 売却・セーブ", function()
+		it("D-313 自動売却は中ランク以上のエンチャント装備だけ残す", function()
+			expect(K.autoSellKeepEnchantMinTier).toBe(2)
+		end)
+		it(
+			"D-313 D-314 セーブ v15 → v16：エンチャントは低ランクへ読み替え、退魔の才は頑健へ（頑健持ちは外すだけ）",
+			function()
+				local s = Game.newState(master, 1, T0)
+				s.version = 15
+				s.equipment.eq_x = {
+					uid = "eq_x",
+					baseId = "eq_wpn_sword",
+					rarity = 1,
+					grade = 0,
+					itemLevel = 1,
+					modifierId = "mod_swift",
+					modifierValue = 5,
+				}
+				s.adventurers.adv_a = { uid = "adv_a", giftIds = { "gift_exorcist" } }
+				s.adventurers.adv_b = { uid = "adv_b", giftIds = { "gift_sturdy", "gift_exorcist" } }
+				s.settings.listPrefs = { bulkSellEnchanted = true }
+				Migration.migrate(s, master)
+				expect(s.version).toBe(Migration.CURRENT)
+				expect(s.equipment.eq_x.modifierId).toBe("mod_agi_1")
+				expect(s.equipment.eq_x.modifierValue).toBe(nil)
+				expect(s.adventurers.adv_a.giftIds).toEqual({ "gift_sturdy" })
+				expect(s.adventurers.adv_b.giftIds).toEqual({ "gift_sturdy" })
+				expect(s.settings.listPrefs.bulkSellEnchantMask).toBe(7)
+			end
+		)
+	end)
+end

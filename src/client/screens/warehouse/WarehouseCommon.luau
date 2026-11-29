@@ -67,7 +67,8 @@ function WarehouseCommon.values(item: any): { { icon: string, text: string } }
 	if item.modifierId then
 		local mod = master.modifiers[item.modifierId]
 		if mod then
-			table.insert(out, { icon = WarehouseCommon.icon.modifier, text = mod.nameEn }) -- エンチャント（D-303）
+			-- エンチャント（D-303）。効果の1行（D-315）。倉庫の詳細では品名の下に別に出すので、この札は使わない
+			table.insert(out, { icon = WarehouseCommon.icon.modifier, text = mod.descEn })
 		end
 	end
 	return out

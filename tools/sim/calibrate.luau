@@ -69,7 +69,6 @@ for i, t in Templates do
 		battleReward = { exp = 100, gold = math.floor(GOLD_BASE * GOLD_GROWTH ^ (i - 1) + 0.5) },
 		sellableItems = t.sellableItems,
 		jobPotionTargets = t.jobPotionTargets,
-		modifierPool = t.modifierPool,
 		unlockAfterClear = if i > 1 then Templates[i - 1].id else nil,
 		unlockGold = t.unlockGold, -- D-279
 	}
@@ -271,7 +270,6 @@ for _, r in lines do
 	table.insert(out, `\t\trewardGoldBase = {r.rewardGoldBase},`)
 	table.insert(out, `\t\tsellableItems = {weighted(r.sellableItems)},`)
 	table.insert(out, `\t\tjobPotionTargets = {list(r.jobPotionTargets)},`)
-	table.insert(out, `\t\tmodifierPool = {list(r.modifierPool)},`)
 	if r.unlockAfterClear then
 		table.insert(out, `\t\tunlockAfterClear = "{r.unlockAfterClear}",`)
 		table.insert(

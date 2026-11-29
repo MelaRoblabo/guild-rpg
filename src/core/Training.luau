@@ -23,12 +23,19 @@ function Training.levelCap(adv: any, state: any, master: any): number
 	return math.min(adv.levelCap, Training.facility(state, master).levelCap)
 end
 
+-- 1回の経験値。倍率は掛けないが、早熟だけは例外（D-173・D-314）
+function Training.gain(adv: any, state: any, master: any): number
+	local base = Training.facility(state, master).expPerSession
+	local rate = Formulas.giftValue(adv.giftIds, "trainingExpPct", master) or 0
+	return math.floor(base * (1 + rate))
+end
+
 -- 最大 sessions 回行う。上限レベルに達するか、ゴールドが足りなくなったら止める
 -- 戻り値：{ sessions = 実施回数, gold = 費用合計, levels = 上がったレベルの一覧 }
 function Training.run(state: any, adv: any, sessions: number, rng: Rng.Rng, master: any): any
 	local K = master.K
 	local cap = Training.levelCap(adv, state, master)
-	local gain = Training.facility(state, master).expPerSession
+	local gain = Training.gain(adv, state, master)
 	local done, spent, levels = 0, 0, {}
 	while done < sessions and adv.level < cap do
 		local cost = Training.sessionCost(adv.level, K)
@@ -50,7 +57,7 @@ end
 function Training.quote(state: any, adv: any, targetLevel: number, master: any): any
 	local K = master.K
 	local cap = math.min(targetLevel, Training.levelCap(adv, state, master))
-	local gain = Training.facility(state, master).expPerSession
+	local gain = Training.gain(adv, state, master)
 	local level, exp, sessions, gold = adv.level, adv.exp, 0, 0
 	while level < cap do
 		local need = Formulas.expToNext(level, K, adv.rebirthCount)

@@ -147,7 +147,7 @@ return function(t)
 
 	describe("一覧の並べ方と一括売却の上限（D-117・D-231 ⑮）", function()
 		it(
-			"D-231 ⑮ D-303 保存がなければ初期値（Lv の高い順・レアリティの高い順・一括売却は Common〜Rare、エンチャントは売らずプラスは売る）",
+			"D-231 ⑮ D-303 D-313 保存がなければ初期値（Lv の高い順・レアリティの高い順・一括売却は Common〜Rare、エンチャントは低ランクだけ売りプラスは売る）",
 			function()
 				local s = Game.newState(master, 1, T0)
 				local p = Game.query.listPrefs(s, master)
@@ -157,7 +157,8 @@ return function(t)
 				for r = 1, master.rarityCount do
 					expect(ListPrefs.rarityOn(p.bulkSellRarityMask, r)).toBe(r <= 3)
 				end
-				expect(p.bulkSellEnchanted).toBe(false)
+				-- D-313 ③：エンチャント装備はランクごと。初期は低ランクだけ売る
+				expect(p.bulkSellEnchantMask).toBe(ListPrefs.maskOf({ 1 }))
 				expect(p.bulkSellPlus).toBe(true)
 			end
 		)
@@ -177,7 +178,7 @@ return function(t)
 			expect(
 				exec(
 					s,
-					{ type = "SetListPrefs", bulkSellRarityMask = mask, bulkSellEnchanted = true, bulkSellPlus = false }
+					{ type = "SetListPrefs", bulkSellRarityMask = mask, bulkSellEnchantMask = 6, bulkSellPlus = false }
 				).ok
 			).toBe(true)
 			local p = Game.query.listPrefs(s, master)
@@ -185,7 +186,7 @@ return function(t)
 			expect(p.advDesc).toBe(false)
 			expect(p.whSort).toBe("rarity")
 			expect(p.bulkSellRarityMask).toBe(mask)
-			expect(p.bulkSellEnchanted).toBe(true)
+			expect(p.bulkSellEnchantMask).toBe(6)
 			expect(p.bulkSellPlus).toBe(false)
 			expect(s.settings.listPrefs.bulkSellRarityMask).toBe(mask)
 		end)

@@ -144,6 +144,8 @@ Words.getsHitMore = "Gets hit more" -- 編成の面の的の凡例：小さい�
 
 -- 倉庫の Bulk Sell（D-303）
 Words.enchanted = "Enchanted" -- エンチャント装備（修飾語つき）も売る
+Words.enchant = "Enchant" -- 品名の下のエンチャントの効果の行「Enchant: STR +2%」（D-315）
+Words.enchantTier = { "Low", "Mid", "High" } -- エンチャントのランク（D-313。Bulk Sell の入切）
 Words.plusGear = "Plus (+1~)" -- プラス（+1 以上）も売る
 Words.reason.keepLocked = "Locked items stay" -- 保護中は売らない
 

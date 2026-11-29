@@ -28,8 +28,7 @@ export type EquipmentItem = {
 	baseId: string,           -- 基本アイテムID
 	rarity: number,           -- 1=コモン … 6=ミシック（増やせる：D-085）
 	grade: number,            -- 0〜3
-	modifierId: string?,
-	modifierValue: number?,
+	modifierId: string?,      -- エンチャント（D-313）。値は Modifiers の段ごとの値（品には持たない。v16 で modifierValue をなくした）
 	equippedBy: string?,      -- 冒険者 uid
 	locked: boolean,
 	fromMerchant: boolean?,   -- 旅の商人で買った装備。一括売却・自動売却で売らない（D-152, D-175）。M7b-4 の段階で追加（version はその段階で上げる）

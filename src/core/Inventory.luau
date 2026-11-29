@@ -29,10 +29,11 @@ end
 
 -- アイテムを手に入れる。売却用アイテム（素材）は常にその場で売り、items に入れない（D-167）
 -- 売って得たゴールドを返す（売らなかったら 0）
-function Inventory.gainItem(state: any, itemId: string, count: number, master: any): number
+-- sellMult：目利き（D-314）で売却額に掛ける値。省略時 1
+function Inventory.gainItem(state: any, itemId: string, count: number, master: any, sellMult: number?): number
 	local item = master.items[itemId]
 	if item and item.kind == "sellable" then
-		local gold = item.sellPrice * count
+		local gold = math.floor(item.sellPrice * count * (sellMult or 1))
 		state.gold += gold
 		state.stats.goldFromSales = (state.stats.goldFromSales or 0) + gold
 		return gold

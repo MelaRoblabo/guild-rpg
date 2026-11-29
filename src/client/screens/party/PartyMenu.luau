@@ -68,7 +68,6 @@ local function snapAfter(view: any, adv: any, slot: number, plan: { any }): any
 				grade = e.grade,
 				itemLevel = e.itemLevel,
 				modifierId = e.modifierId,
-				modifierValue = e.modifierValue,
 			}
 		end
 	end

@@ -52,7 +52,6 @@ return {
 		rewardGoldBase = 100, -- 仮（M7b-6）
 		sellableItems = { { id = "itm_bone_fragment", weight = 1 } },
 		jobPotionTargets = { "job_priest", "job_bishop" },
-		modifierPool = { "mod_exorcism", "mod_healing" },
 	},
 	{
 		id = "dng_ruins",
@@ -77,7 +76,6 @@ return {
 		rewardGoldBase = 150, -- 仮（M7b-6）
 		sellableItems = { { id = "itm_old_gear", weight = 1 } },
 		jobPotionTargets = { "job_thief", "job_ninja" },
-		modifierPool = { "mod_trapward", "mod_swift" },
 	},
 	{
 		id = "dng_tower",
@@ -100,7 +98,6 @@ return {
 		rewardGoldBase = 210, -- 仮（M7b-6）
 		sellableItems = { { id = "itm_magic_shard", weight = 1 } },
 		jobPotionTargets = { "job_mage", "job_sage" },
-		modifierPool = { "mod_healing", "mod_swift" },
 	},
 	{
 		id = "dng_castle",
@@ -123,7 +120,6 @@ return {
 		rewardGoldBase = 310, -- 仮（M7b-6）
 		sellableItems = { { id = "itm_knight_crest", weight = 1 } },
 		jobPotionTargets = { "job_warrior", "job_knight" },
-		modifierPool = { "mod_exorcism", "mod_trapward" },
 	},
 	{
 		id = "dng_sunken_temple",
@@ -146,7 +142,6 @@ return {
 		rewardGoldBase = 440, -- 仮（M7b-6）
 		sellableItems = { { id = "itm_tide_pearl", weight = 1 } },
 		jobPotionTargets = { "job_mage", "job_sage" },
-		modifierPool = { "mod_healing", "mod_exorcism" },
 	},
 	{
 		id = "dng_mist_forest",
@@ -169,7 +164,6 @@ return {
 		rewardGoldBase = 640, -- 仮（M7b-6）
 		sellableItems = { { id = "itm_amber_sap", weight = 1 } },
 		jobPotionTargets = { "job_thief", "job_ninja" },
-		modifierPool = { "mod_swift", "mod_trapward" },
 	},
 	{
 		id = "dng_labyrinth",
@@ -194,7 +188,6 @@ return {
 		rewardGoldBase = 930, -- 仮（M7b-6）
 		sellableItems = { { id = "itm_labyrinth_coin", weight = 1 } },
 		jobPotionTargets = { "job_warrior", "job_knight" },
-		modifierPool = { "mod_trapward", "mod_swift" },
 	},
 	{
 		id = "dng_abbey",
@@ -217,7 +210,6 @@ return {
 		rewardGoldBase = 1350, -- 仮（M7b-6）
 		sellableItems = { { id = "itm_holy_relic", weight = 1 } },
 		jobPotionTargets = { "job_priest", "job_bishop" },
-		modifierPool = { "mod_exorcism", "mod_healing" },
 	},
 	{
 		id = "dng_iron_fortress",
@@ -240,7 +232,6 @@ return {
 		rewardGoldBase = 1950, -- 仮（M7b-6）
 		sellableItems = { { id = "itm_steel_cog", weight = 1 } },
 		jobPotionTargets = { "job_warrior", "job_knight" },
-		modifierPool = { "mod_trapward", "mod_swift" },
 	},
 	{
 		id = "dng_dragon_nest",
@@ -263,7 +254,6 @@ return {
 		rewardGoldBase = 2830, -- 仮（M7b-6）
 		sellableItems = { { id = "itm_dragon_scale", weight = 1 } },
 		jobPotionTargets = { "job_mage", "job_sage" },
-		modifierPool = { "mod_swift", "mod_healing" },
 	},
 	{
 		id = "dng_demon_gate",
@@ -286,7 +276,6 @@ return {
 		rewardGoldBase = 4110, -- 仮（M7b-6）
 		sellableItems = { { id = "itm_demon_horn", weight = 1 } },
 		jobPotionTargets = { "job_thief", "job_ninja" },
-		modifierPool = { "mod_healing", "mod_trapward" },
 	},
 	{
 		id = "dng_sky_throne",
@@ -309,6 +298,5 @@ return {
 		rewardGoldBase = 5960, -- 仮（M7b-6）
 		sellableItems = { { id = "itm_sky_feather", weight = 1 } },
 		jobPotionTargets = { "job_priest", "job_bishop" },
-		modifierPool = { "mod_exorcism", "mod_swift" },
 	},
 }

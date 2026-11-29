@@ -1,6 +1,6 @@
 --!strict
 -- 宝箱の中身の抽選と開封（ゲーム仕様書06章 §3、D-015、D-058、Q-011、Q-020）
--- 中身は開封時に抽選する（D-015）。乱数の消費順：装備の数 → 各装備（基本・グレード・修飾語の有無・種類・値）
+-- 中身は開封時に抽選する（D-015）。乱数の消費順：装備の数 → 各装備（基本・グレード・エンチャントのランク・種類：D-313）
 --   → 追加（売却用/ゴールド）→ 売却用の種類 → ポーション判定 → ポーションの種類 → 転職ポーションの職業
 
 local Formulas = require("./Formulas")
@@ -29,16 +29,13 @@ function Chest.rollEquipment(rank: number, dungeon: any, rng: Rng.Rng, master: a
 	end
 	local base = rng:pickWeighted(candidates, uniform)
 	local grade = rng:pickWeighted(K.gradeWeights, weightOf).grade
-	local modifierId, modifierValue = nil, nil
-	if rng:chance(K.modifierChance) and #dungeon.modifierPool > 0 then
-		modifierId = rng:pickWeighted(dungeon.modifierPool, uniform)
-		local mod = master.modifiers[modifierId]
-		if mod.effect.kind == "flatStat" then
-			-- 固定値の修飾語はアイテムレベルに応じて大きくする（D-069）
-			modifierValue = math.floor(rng:int(mod.range.min, mod.range.max) * K.equipTierMult ^ (dungeon.tier - 1))
-		else
-			modifierValue = math.floor((mod.range.min + rng:float() * (mod.range.max - mod.range.min)) * 100 + 0.5)
-				/ 100
+	-- エンチャント（D-313）：ランクを引き、そのランクの系統から等確率で1つ。値は段ごとに1つなので持たない
+	local modifierId = nil
+	local tier = rng:pickWeighted(K.enchantRankWeights, weightOf).tier
+	if tier > 0 then
+		local pool = master.modifiersByTier[tier]
+		if pool and #pool > 0 then
+			modifierId = rng:pickWeighted(pool, uniform)
 		end
 	end
 	return {
@@ -47,7 +44,6 @@ function Chest.rollEquipment(rank: number, dungeon: any, rng: Rng.Rng, master: a
 		grade = grade,
 		itemLevel = dungeon.tier,
 		modifierId = modifierId,
-		modifierValue = modifierValue,
 	}
 end
 

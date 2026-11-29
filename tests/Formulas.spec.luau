@@ -98,25 +98,35 @@ return function(t)
 			local s = Formulas.memberSnapshot(def("job_warrior", { "gift_swift" }), m)
 			expect(s.agi).toBe(15)
 		end)
-		it("D-070 退魔の才：アンデッドへの攻撃力+30%", function()
-			local s = Formulas.memberSnapshot(def("job_warrior", { "gift_exorcist" }), master)
-			expect(Formulas.attackAgainst(s, "undead")).toBe(26)
-			expect(Formulas.attackAgainst(s, "beast")).toBe(20)
+		it("D-314 退魔の才は廃止（ギフトにない）", function()
+			expect(master.gifts.gift_exorcist).toBe(nil)
 		end)
-		it("D-060 癒しの：回復量が上がる", function()
+		it(
+			"D-313 種族に強いエンチャント：退魔（高ランク）でアンデッドへの攻撃力+18%",
+			function()
+				local s = Formulas.memberSnapshot(
+					def("job_warrior", nil, {
+						armor = { baseId = "eq_arm_leather", rarity = 1, grade = 0, modifierId = "mod_undead_3" },
+					}),
+					master
+				)
+				expect(Formulas.attackAgainst(s, "undead")).toBe(math.floor(s.atk * 1.18))
+				expect(Formulas.attackAgainst(s, "beast")).toBe(s.atk)
+			end
+		)
+		it("D-060 D-313 癒しの（回復の低ランク）：回復量が上がる", function()
 			local s = Formulas.memberSnapshot(
 				def("job_priest", nil, {
 					weapon = {
 						baseId = "eq_wpn_mace",
 						rarity = 1,
 						grade = 0,
-						modifierId = "mod_healing",
-						modifierValue = 0.1,
+						modifierId = "mod_heal_1",
 					},
 				}),
 				master
 			)
-			expect(Formulas.healAmount(s, K)).toBe(math.floor(30 * 0.3 * 1.1))
+			expect(Formulas.healAmount(s, K)).toBe(math.floor(30 * 0.3 * 1.04)) -- D-313：回復の低ランク +4%
 		end)
 	end)
 

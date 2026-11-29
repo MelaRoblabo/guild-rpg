@@ -322,7 +322,7 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 	-- 売却用アイテム（素材）は常にその場で売る（D-167）
 	local itemsSoldGold = 0
 	for itemId, c in r.items do
-		itemsSoldGold += Inventory.gainItem(state, itemId, c, master)
+		itemsSoldGold += Inventory.gainItem(state, itemId, c, master, 1 + (r.materialSell or 0)) -- 目利き（D-314）
 	end
 	-- 宝箱はギルドの宝箱置き場へ（倉庫とは別、上限なし：D-084）。普通の探索の山の鍵は dungeonId（D-166）
 	-- レアダンジョンは special:rare:<相当するダンジョン>（D-171, D-185）
@@ -788,7 +788,10 @@ handlers.OpenChests = function(state, cmd, ctx)
 			res.autoSoldGold = 0
 			for _, uid in res.equipmentUids do
 				local item = state.equipment[uid]
-				if item.rarity <= auto.maxRarity and not (auto.keepModified and item.modifierId) then
+				-- エンチャント装備は中ランク以上だけ残す（D-313 ③：autoSellKeepEnchantMinTier）
+				local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
+				local keep = auto.keepModified and mod ~= nil and mod.tier >= master.K.autoSellKeepEnchantMinTier
+				if item.rarity <= auto.maxRarity and not keep then
 					local price = Inventory.equipmentSellPrice(item, master)
 					state.gold += price
 					res.autoSoldGold += price
@@ -1150,7 +1153,7 @@ handlers.RebirthStart = function(state, cmd, ctx)
 		inherited = Rebirth.inherited(adv.baseStats),
 		bonusMax = Rebirth.bonusMax(adv.baseStats, master),
 		previousBonus = nil,
-		currentBonus = Rebirth.rollBonus(adv.baseStats, adv.rebirthCount + 1, rng, master),
+		currentBonus = Rebirth.rollBonus(adv.baseStats, adv.rebirthCount + 1, rng, master, adv.giftIds),
 		freeRerollsLeft = master.K.rebirthFreeRerolls,
 	}
 	return { ok = true, events = { { type = "RebirthStarted", at = ctx.now, uid = adv.uid, cost = cost } } }
@@ -1173,7 +1176,7 @@ handlers.RebirthReroll = function(state, _cmd, ctx)
 	end
 	local adv = state.adventurers[r.adventurerUid]
 	r.previousBonus = r.currentBonus -- D-086：直前の結果だけを残す
-	r.currentBonus = Rebirth.rollBonus(adv.baseStats, adv.rebirthCount + 1, takeRng(state), ctx.master)
+	r.currentBonus = Rebirth.rollBonus(adv.baseStats, adv.rebirthCount + 1, takeRng(state), ctx.master, adv.giftIds)
 	bump(state, "rebirthRerolls")
 	return { ok = true, events = { { type = "RebirthRerolled", at = ctx.now, usedTicket = usedTicket } } }
 end

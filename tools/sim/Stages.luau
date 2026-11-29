@@ -102,7 +102,7 @@ Stages.COMPOSITIONS = {
 	},
 	gifts = {
 		jobs = { "job_warrior", "job_thief", "job_mage", "job_priest" },
-		gifts = { { "gift_sturdy" }, { "gift_trapsense" }, { "gift_exorcist" }, { "gift_lucky" } },
+		gifts = { { "gift_sturdy" }, { "gift_trapsense" }, { "gift_laststand" }, { "gift_lucky" } },
 		desc = "バランス＋ギフト（頑健・罠師の勘・退魔の才・幸運）",
 	},
 }

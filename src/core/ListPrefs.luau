@@ -40,13 +40,21 @@ function ListPrefs.get(state: any, master: any): any
 	elseif type(s.bulkSellMaxRarity) == "number" then
 		mask = bit32.lshift(1, s.bulkSellMaxRarity) - 1
 	end
+	-- エンチャント装備のランクごとの入切（D-313 ③。ランク t の入 ＝ 2^(t-1) の位）。
+	-- 前の版の「エンチャント装備も売る」（真偽値）だけが保存されていれば、入なら全部・切なら売らない
+	local enchantMask = ListPrefs.maskOf(d.bulkSellEnchantTiers)
+	if type(s.bulkSellEnchantMask) == "number" then
+		enchantMask = s.bulkSellEnchantMask
+	elseif type(s.bulkSellEnchanted) == "boolean" then
+		enchantMask = if s.bulkSellEnchanted then 7 else 0
+	end
 	return {
 		advSort = if has(ListPrefs.ADV_SORTS, s.advSort) then s.advSort else d.advSort,
 		advDesc = if type(s.advDesc) == "boolean" then s.advDesc else d.advDesc,
 		whSort = if has(ListPrefs.WH_SORTS, s.whSort) then s.whSort else d.whSort,
 		whDesc = if type(s.whDesc) == "boolean" then s.whDesc else d.whDesc,
 		bulkSellRarityMask = mask,
-		bulkSellEnchanted = if type(s.bulkSellEnchanted) == "boolean" then s.bulkSellEnchanted else d.bulkSellEnchanted,
+		bulkSellEnchantMask = enchantMask,
 		bulkSellPlus = if type(s.bulkSellPlus) == "boolean" then s.bulkSellPlus else d.bulkSellPlus,
 	}
 end
@@ -65,9 +73,13 @@ function ListPrefs.set(state: any, cmd: any, master: any): string?
 	then
 		return "INVALID_RARITY"
 	end
+	local em = cmd.bulkSellEnchantMask
+	if em ~= nil and (type(em) ~= "number" or em ~= math.floor(em) or em < 0 or em > 7) then
+		return "INVALID_RARITY"
+	end
 	local cur = ListPrefs.get(state, master)
 	for _, key in
-		{ "advSort", "advDesc", "whSort", "whDesc", "bulkSellRarityMask", "bulkSellEnchanted", "bulkSellPlus" }
+		{ "advSort", "advDesc", "whSort", "whDesc", "bulkSellRarityMask", "bulkSellEnchantMask", "bulkSellPlus" }
 	do
 		if cmd[key] ~= nil then
 			cur[key] = cmd[key]

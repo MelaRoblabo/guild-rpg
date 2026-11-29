@@ -30,7 +30,6 @@ return {
 		rewardGoldBase = 100,
 		sellableItems = { { id = "itm_bone_fragment", weight = 1 } },
 		jobPotionTargets = { "job_priest", "job_bishop" },
-		modifierPool = { "mod_exorcism", "mod_healing" },
 	},
 	{
 		id = "dng_ruins",
@@ -57,7 +56,6 @@ return {
 		rewardGoldBase = 150,
 		sellableItems = { { id = "itm_old_gear", weight = 1 } },
 		jobPotionTargets = { "job_thief", "job_ninja" },
-		modifierPool = { "mod_trapward", "mod_swift" },
 		unlockAfterClear = "dng_graveyard",
 		unlockGold = 1000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -85,7 +83,6 @@ return {
 		rewardGoldBase = 210,
 		sellableItems = { { id = "itm_magic_shard", weight = 1 } },
 		jobPotionTargets = { "job_mage", "job_sage" },
-		modifierPool = { "mod_healing", "mod_swift" },
 		unlockAfterClear = "dng_ruins",
 		unlockGold = 3000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -113,7 +110,6 @@ return {
 		rewardGoldBase = 310,
 		sellableItems = { { id = "itm_knight_crest", weight = 1 } },
 		jobPotionTargets = { "job_warrior", "job_knight" },
-		modifierPool = { "mod_exorcism", "mod_trapward" },
 		unlockAfterClear = "dng_tower",
 		unlockGold = 8000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -141,7 +137,6 @@ return {
 		rewardGoldBase = 440,
 		sellableItems = { { id = "itm_tide_pearl", weight = 1 } },
 		jobPotionTargets = { "job_mage", "job_sage" },
-		modifierPool = { "mod_healing", "mod_exorcism" },
 		unlockAfterClear = "dng_castle",
 		unlockGold = 20000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -169,7 +164,6 @@ return {
 		rewardGoldBase = 640,
 		sellableItems = { { id = "itm_amber_sap", weight = 1 } },
 		jobPotionTargets = { "job_thief", "job_ninja" },
-		modifierPool = { "mod_swift", "mod_trapward" },
 		unlockAfterClear = "dng_sunken_temple",
 		unlockGold = 50000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -198,7 +192,6 @@ return {
 		rewardGoldBase = 930,
 		sellableItems = { { id = "itm_labyrinth_coin", weight = 1 } },
 		jobPotionTargets = { "job_warrior", "job_knight" },
-		modifierPool = { "mod_trapward", "mod_swift" },
 		unlockAfterClear = "dng_mist_forest",
 		unlockGold = 120000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -226,7 +219,6 @@ return {
 		rewardGoldBase = 1350,
 		sellableItems = { { id = "itm_holy_relic", weight = 1 } },
 		jobPotionTargets = { "job_priest", "job_bishop" },
-		modifierPool = { "mod_exorcism", "mod_healing" },
 		unlockAfterClear = "dng_labyrinth",
 		unlockGold = 300000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -254,7 +246,6 @@ return {
 		rewardGoldBase = 1950,
 		sellableItems = { { id = "itm_steel_cog", weight = 1 } },
 		jobPotionTargets = { "job_warrior", "job_knight" },
-		modifierPool = { "mod_trapward", "mod_swift" },
 		unlockAfterClear = "dng_abbey",
 		unlockGold = 700000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -282,7 +273,6 @@ return {
 		rewardGoldBase = 2830,
 		sellableItems = { { id = "itm_dragon_scale", weight = 1 } },
 		jobPotionTargets = { "job_mage", "job_sage" },
-		modifierPool = { "mod_swift", "mod_healing" },
 		unlockAfterClear = "dng_iron_fortress",
 		unlockGold = 1500000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -310,7 +300,6 @@ return {
 		rewardGoldBase = 4110,
 		sellableItems = { { id = "itm_demon_horn", weight = 1 } },
 		jobPotionTargets = { "job_thief", "job_ninja" },
-		modifierPool = { "mod_healing", "mod_trapward" },
 		unlockAfterClear = "dng_dragon_nest",
 		unlockGold = 3000000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -338,7 +327,6 @@ return {
 		rewardGoldBase = 5960,
 		sellableItems = { { id = "itm_sky_feather", weight = 1 } },
 		jobPotionTargets = { "job_priest", "job_bishop" },
-		modifierPool = { "mod_exorcism", "mod_swift" },
 		unlockAfterClear = "dng_demon_gate",
 		unlockGold = 6000000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},

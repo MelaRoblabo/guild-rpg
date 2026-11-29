@@ -72,6 +72,12 @@ return function(t)
 				return r <= n
 			end
 		end
+		local function off(_t: number): boolean
+			return false
+		end
+		local function on3(_t: number): boolean
+			return true
+		end
 		it(
 			"D-303 入にしたレアリティだけ。エンチャント装備は売らない設定なら売らない。保護・装備中は売らない。合計は売却額の和",
 			function()
@@ -79,11 +85,11 @@ return function(t)
 				local a = add(s, { rarity = 2 })
 				local b = add(s, { rarity = 3 })
 				local over = add(s, { rarity = 4 })
-				local modded = add(s, { rarity = 1, modifierId = "mod_swift", modifierValue = 2 })
+				local modded = add(s, { rarity = 1, modifierId = "mod_agi_1" })
 				local locked = add(s, { rarity = 1 })
 				s.equipment[locked].locked = true
 				local uids, total =
-					Stock.bulkPlan(s, "weapon", { rarityOn = upTo(3), enchanted = false, plus = true }, master, deps)
+					Stock.bulkPlan(s, "weapon", { rarityOn = upTo(3), enchantOn = off, plus = true }, master, deps)
 				expect(table.find(uids, a) ~= nil).toBe(true)
 				expect(table.find(uids, b) ~= nil).toBe(true)
 				expect(table.find(uids, over)).toBe(nil)
@@ -112,28 +118,38 @@ return function(t)
 					rarityOn = function(r: number): boolean
 						return r == 2
 					end,
-					enchanted = true,
+					enchantOn = on3,
 					plus = true,
 				}, master, deps)
 				expect(table.find(uids, unc) ~= nil).toBe(true)
 				expect(table.find(uids, common)).toBe(nil)
 			end
 		)
-		it("D-303 エンチャント装備・プラスは、それぞれ入のときだけ売る", function()
-			local s = state()
-			local plain = add(s, { rarity = 1 })
-			local modded = add(s, { rarity = 1, modifierId = "mod_swift", modifierValue = 2 })
-			local plus = add(s, { rarity = 1, grade = 2 })
-			local function has(f: any, uid: string): boolean
-				return table.find((Stock.bulkPlan(s, "weapon", f, master, deps)), uid) ~= nil
+		it(
+			"D-303 D-313 エンチャント装備（ランクごと）・プラスは、それぞれ入のときだけ売る",
+			function()
+				local s = state()
+				local plain = add(s, { rarity = 1 })
+				local modded = add(s, { rarity = 1, modifierId = "mod_agi_1" })
+				local plus = add(s, { rarity = 1, grade = 2 })
+				local function has(f: any, uid: string): boolean
+					return table.find((Stock.bulkPlan(s, "weapon", f, master, deps)), uid) ~= nil
+				end
+				local on = upTo(6)
+				local high = add(s, { rarity = 1, modifierId = "mod_agi_3" })
+				local lowOnly = function(tier: number): boolean
+					return tier == 1
+				end
+				expect(has({ rarityOn = on, enchantOn = off, plus = false }, plain)).toBe(true)
+				expect(has({ rarityOn = on, enchantOn = off, plus = false }, modded)).toBe(false)
+				expect(has({ rarityOn = on, enchantOn = off, plus = false }, plus)).toBe(false)
+				expect(has({ rarityOn = on, enchantOn = on3, plus = false }, modded)).toBe(true)
+				expect(has({ rarityOn = on, enchantOn = off, plus = true }, plus)).toBe(true)
+				-- 低ランクだけ入なら、低ランクは売り高ランクは売らない（D-313 ③）
+				expect(has({ rarityOn = on, enchantOn = lowOnly, plus = false }, modded)).toBe(true)
+				expect(has({ rarityOn = on, enchantOn = lowOnly, plus = false }, high)).toBe(false)
 			end
-			local on = upTo(6)
-			expect(has({ rarityOn = on, enchanted = false, plus = false }, plain)).toBe(true)
-			expect(has({ rarityOn = on, enchanted = false, plus = false }, modded)).toBe(false)
-			expect(has({ rarityOn = on, enchanted = false, plus = false }, plus)).toBe(false)
-			expect(has({ rarityOn = on, enchanted = true, plus = false }, modded)).toBe(true)
-			expect(has({ rarityOn = on, enchanted = false, plus = true }, plus)).toBe(true)
-		end)
+		)
 	end)
 
 	describe("D-167 アイテムのタブ（Stock.items）", function()

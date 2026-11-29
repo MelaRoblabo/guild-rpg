@@ -463,7 +463,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				end)
 			end
 		end
-		-- ギフト（最大 giftMax。空きは点線＝転生で増える：D-024）
+		-- ギフト（最大 giftMax。空きは点線＝転生で増える：D-024）。押すと効果を1行の吹き出しで出す（D-315）
 		local gifts: Frame = new("Frame", {
 			Name = "Gifts",
 			LayoutOrder = 4,
@@ -484,13 +484,25 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local g = adv.giftIds[k]
 			if g then
 				local gift = master.gifts[g]
+				local cell: TextButton = new("TextButton", {
+					Name = "Gift" .. k,
+					Text = "",
+					AutoButtonColor = false,
+					LayoutOrder = k,
+					BackgroundTransparency = 1,
+					Parent = gifts,
+				})
 				local t = pill("", if gift then gift.nameEn else g, 21)
 				local medal = Art.icon(Art.gift(g), 28, 0)
 				if medal then
 					medal.Parent = t -- メダルの絵を語の左に（D-245）
 				end
-				t.LayoutOrder = k
-				t.Parent = gifts
+				t.Parent = cell
+				cell.Activated:Connect(function()
+					if gift and gift.descEn then
+						Motion.reason(cell, gift.descEn) -- 効果の1行（D-315。文言は Gifts.descEn）
+					end
+				end)
 			else
 				new("Frame", {
 					Name = "Empty" .. k,

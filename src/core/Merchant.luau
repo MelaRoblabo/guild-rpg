@@ -199,15 +199,37 @@ function Merchant.sent(state: any, slot: number): boolean
 	return (state.merchant ~= nil and state.merchant.eventSlot == slot) or Merchant.expeditionFor(state, slot) ~= nil
 end
 
--- 価格（06章 §12）：floor(売却価格 × merchantPriceMult × (1 + merchantGradeCoef × grade) × (修飾語つきなら 1 + merchantModifierCoef))
-function Merchant.price(item: any, master: any): number
+-- 価格（06章 §12）：floor(売却価格 × merchantPriceMult × (1 + merchantGradeCoef × grade)
+--   × (エンチャントつきなら 1 + merchantModifierCoef[ランク]) × (1 − 値切り上手))
+-- discount：値切り上手（D-314）の値。省略時 0
+function Merchant.price(item: any, master: any, discount: number?): number
 	local K = master.K
+	local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
+	local enchant = if mod then 1 + (K.merchantModifierCoef[mod.tier] or 0) else 1 -- ランクごと（D-313 ③）
 	return math.floor(
 		Inventory.equipmentSellPrice(item, master)
 			* K.merchantPriceMult
 			* (1 + K.merchantGradeCoef * item.grade)
-			* (if item.modifierId then 1 + K.merchantModifierCoef else 1)
+			* enchant
+			* (1 - (discount or 0))
 	)
+end
+
+-- 値切り上手（D-314）：その時間帯の商人へ行ったパーティのメンバーが持つ merchantDiscount の一番大きい値（重ならない）
+function Merchant.discount(state: any, slot: number, master: any): number
+	local e = Merchant.expeditionFor(state, slot)
+	local best = 0
+	for _, uid in (e and e.memberUids) or {} do
+		local adv = state.adventurers[uid]
+		for _, g in (adv and adv.giftIds) or {} do
+			local gift = master.gifts[g]
+			local eff = gift and gift.effect
+			if eff and eff.kind == "merchantDiscount" then
+				best = math.max(best, eff.value)
+			end
+		end
+	end
+	return best
 end
 
 local function uniform(_e: any): number
@@ -231,7 +253,7 @@ function Merchant.rarityTable(dungeon: any, K: any): { any }
 	return if #out > 0 then out else dungeon.chestRarityTable
 end
 
--- 品ぞろえ：{ { item = 装備の中身（baseId・rarity・grade・itemLevel・modifierId・modifierValue）, price, dungeonId } }
+-- 品ぞろえ：{ { item = 装備の中身（baseId・rarity・grade・itemLevel・modifierId）, price, dungeonId } }
 -- 乱数の消費順：品の数 → 品ごとに（ダンジョン → レアリティ → 装備の抽選）
 function Merchant.goods(state: any, slot: number, master: any): { any }
 	local K = master.K
@@ -239,11 +261,12 @@ function Merchant.goods(state: any, slot: number, master: any): { any }
 	local dungeonIds = Merchant.dungeonIdsFor(state, slot, master)
 	local n = rng:int(K.merchantItemCount.min, K.merchantItemCount.max)
 	local out = {}
+	local discount = Merchant.discount(state, slot, master) -- 値切り上手（D-314）
 	for _ = 1, n do
 		local d = master.dungeons[rng:pickWeighted(dungeonIds, uniform)]
 		local rank = rng:pickWeighted(Merchant.rarityTable(d, K), weightOf).rank -- D-189, D-204
 		local item = Chest.rollEquipment(rank, d, rng, master)
-		table.insert(out, { item = item, price = Merchant.price(item, master), dungeonId = d.id })
+		table.insert(out, { item = item, price = Merchant.price(item, master, discount), dungeonId = d.id })
 	end
 	return out
 end

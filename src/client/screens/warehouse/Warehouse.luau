@@ -438,9 +438,18 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				name.Size = UDim2.fromScale(1, 0)
 				name.TextWrapped = true
 				name.Parent = rightContent
+				-- エンチャントの効果（品名の下：D-315）
+				local enchant = ChestCommon.enchantLabel(item)
+				if enchant then
+					enchant.LayoutOrder = 4
+					enchant.AutomaticSize = Enum.AutomaticSize.Y
+					enchant.Size = UDim2.fromScale(1, 0)
+					enchant.TextWrapped = true
+					enchant.Parent = rightContent
+				end
 				local vals: Frame = new("Frame", {
 					Name = "Values",
-					LayoutOrder = 4,
+					LayoutOrder = 5,
 					Size = UDim2.fromScale(1, 0),
 					AutomaticSize = Enum.AutomaticSize.Y,
 					BackgroundTransparency = 1,
@@ -456,13 +465,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					Parent = rightContent,
 				})
 				for i, v in WarehouseCommon.values(item) do
-					local pill = WarehouseCommon.pill(v.icon, v.text, if v.icon == I.modifier then 21 else 25)
-					pill.LayoutOrder = i
-					pill.Parent = vals
+					if v.icon ~= I.modifier then -- エンチャントは品名の下の行に出す（D-315）
+						local pill = WarehouseCommon.pill(v.icon, v.text, 25)
+						pill.LayoutOrder = i
+						pill.Parent = vals
+					end
 				end
 				local jobs: Frame = new("Frame", {
 					Name = "Jobs",
-					LayoutOrder = 5,
+					LayoutOrder = 6,
 					Size = UDim2.fromScale(1, 0),
 					AutomaticSize = Enum.AutomaticSize.Y,
 					BackgroundTransparency = 1,
@@ -801,7 +812,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 
 		-- Bulk Sell の面（D-120・D-231 ①⑮・D-303）：売るものを3つの入切で選び、対象と合計を見て Sell。
-		--   レアリティ＝種類ごとの入切（その色の文字で名前）、Enchanted＝エンチャント装備も売る、Plus＝+1 以上も売る。
+		--   レアリティ＝種類ごとの入切（その色の文字で名前）、Enchanted＝エンチャント装備をランク（Low・Mid・High）ごとに売るか（D-313 ③）、Plus＝+1 以上も売る。
 		--   入切は押すたびに保存（前回の入切：SetListPrefs）。保護中・装備中は売らない
 		if overlay == "bulk" and isGear then
 			local mask = prefs.bulkSellRarityMask
@@ -809,11 +820,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				rarityOn = function(r: number): boolean
 					return ListPrefs.rarityOn(mask, r)
 				end,
-				enchanted = prefs.bulkSellEnchanted,
+				enchantOn = function(tier: number): boolean
+					return ListPrefs.rarityOn(prefs.bulkSellEnchantMask, tier)
+				end,
 				plus = prefs.bulkSellPlus,
 			}
 			local uids, total = Stock.bulkPlan(view, tab, filter, master, deps)
-			local _, content = sheet(body, "BulkSheet", UDim2.fromOffset(820, 470), function()
+			local _, content = sheet(body, "BulkSheet", UDim2.fromOffset(940, 470), function()
 				overlay = nil
 				render()
 			end)
@@ -889,7 +902,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						FillDirection = Enum.FillDirection.Horizontal,
 						HorizontalAlignment = Enum.HorizontalAlignment.Center,
 						VerticalAlignment = Enum.VerticalAlignment.Center,
-						Padding = UDim.new(0, 36),
+						Padding = UDim.new(0, 18),
 						SortOrder = Enum.SortOrder.LayoutOrder,
 					}),
 				},
@@ -923,8 +936,27 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				sw.LayoutOrder = 2
 				sw.Parent = f
 			end
-			option(1, Words.enchanted, prefs.bulkSellEnchanted, { bulkSellEnchanted = not prefs.bulkSellEnchanted })
-			option(2, Words.plusGear, prefs.bulkSellPlus, { bulkSellPlus = not prefs.bulkSellPlus })
+			-- Enchanted：ランクごとの入切（D-313 ③）
+			local enchHead = Components.text({
+				text = Words.enchanted,
+				size = 23,
+				color = C.specialPurple,
+				font = Tokens.font.display,
+			})
+			enchHead.Name = "EnchantedHead"
+			enchHead.LayoutOrder = 0
+			enchHead.ZIndex = 33
+			enchHead.Parent = opts
+			local emask = prefs.bulkSellEnchantMask
+			for tier = 1, 3 do
+				option(
+					tier,
+					Words.enchantTier[tier],
+					ListPrefs.rarityOn(emask, tier),
+					{ bulkSellEnchantMask = bit32.bxor(emask, bit32.lshift(1, tier - 1)) }
+				)
+			end
+			option(4, Words.plusGear, prefs.bulkSellPlus, { bulkSellPlus = not prefs.bulkSellPlus })
 			-- 保護中・装備中は売らない（固定の札）
 			local keep = WarehouseCommon.pill(I.pin, Words.reason.keepLocked, 21)
 			keep.LayoutOrder = 3

@@ -8,7 +8,7 @@ local ExclusiveGift = require("./ExclusiveGift")
 
 local Migration = {}
 
-Migration.CURRENT = 15
+Migration.CURRENT = 16
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -205,6 +205,48 @@ local STEPS: { [number]: (any, any) -> () } = {
 			p.haul = nil
 		end
 		state.version = 15
+	end,
+	-- v15 → v16：エンチャントの作り直し（D-313）と退魔の才の廃止（D-314）。公開前なので一番簡単な形
+	--   今の4種類のエンチャントは新しい系統の低ランクに読み替え、値（modifierValue）は捨てる（値は段ごとに1つ）
+	--   退魔の才は頑健に入れ替え、すでに頑健を持っていれば外すだけ
+	[15] = function(state)
+		local MOD = {
+			mod_trapward = "mod_dex_1",
+			mod_swift = "mod_agi_1",
+			mod_exorcism = "mod_undead_1",
+			mod_healing = "mod_heal_1",
+		}
+		for _, item in state.equipment or {} do
+			if item.modifierId and MOD[item.modifierId] then
+				item.modifierId = MOD[item.modifierId]
+			end
+			item.modifierValue = nil
+		end
+		local function fixGifts(ids: { string }?)
+			if ids == nil then
+				return
+			end
+			local i = table.find(ids, "gift_exorcist")
+			if i then
+				if table.find(ids, "gift_sturdy") then
+					table.remove(ids, i)
+				else
+					ids[i] = "gift_sturdy"
+				end
+			end
+		end
+		for _, adv in state.adventurers or {} do
+			fixGifts(adv.giftIds)
+		end
+		for _, c in (state.hireSession and state.hireSession.candidates) or {} do
+			fixGifts(c.giftIds)
+		end
+		local lp = state.settings and state.settings.listPrefs
+		if lp and type(lp.bulkSellEnchanted) == "boolean" then
+			lp.bulkSellEnchantMask = if lp.bulkSellEnchanted then 7 else 0 -- D-313 ③：ランクごとの入切へ
+			lp.bulkSellEnchanted = nil
+		end
+		state.version = 16
 	end,
 }
 

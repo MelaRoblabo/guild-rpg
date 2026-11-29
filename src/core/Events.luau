@@ -1,6 +1,6 @@
 --!strict
 -- イベントフロア1回分と宝箱の確保（docs/system/07_expedition_engine.md、D-014〜D-019）
--- 乱数の消費順（07章 §3）：イベント種別 → 種別ごとの抽選 → 幸運判定
+-- 乱数の消費順（07章 §3）：イベント種別 → 種別ごとの抽選 → 宝探しの判定（持つ者がいるときだけ。当たればランクをもう1回）→ 幸運判定
 
 local Combat = require("./Combat")
 local Formulas = require("./Formulas")
@@ -15,6 +15,7 @@ export type Rewards = {
 	items: { [string]: number },
 	floorsCleared: number,
 	guildExp: number,
+	materialSell: number?, -- 目利き（D-314）：素材の売却額の上乗せ
 }
 
 export type EventContext = {
@@ -37,7 +38,24 @@ end
 
 -- 宝箱を1個確保し、幸運の判定を行う（D-019）。確保したランクの一覧を返す
 function Events.secureChest(ctx: EventContext): { number }
-	local ranks = { Events.rollChestRank(ctx) }
+	local first = Events.rollChestRank(ctx)
+	-- 宝探し（D-314）：1人あたりの確率（上限あり）で、ランクをもう一度引いて高い方。表の外のランクは出ない
+	local hunters, chance, cap = {}, 0, 0
+	for _, m in ctx.members do
+		local cu = m.snap.chestUpgrade
+		if m.hp > 0 and cu then
+			table.insert(hunters, m)
+			chance += cu.chance
+			cap = math.max(cap, cu.cap)
+		end
+	end
+	if #hunters > 0 and ctx.rng:chance(math.min(chance, cap)) then
+		first = math.max(first, Events.rollChestRank(ctx))
+		for _, m in hunters do
+			table.insert(ctx.giftTriggers, { uid = m.snap.uid, giftId = "gift_treasure" })
+		end
+	end
+	local ranks = { first }
 	local holders = {}
 	for _, m in ctx.members do
 		if m.hp > 0 and m.snap.lucky then
@@ -89,9 +107,16 @@ function Events.run(ctx: EventContext): (string, any, boolean)
 		local evaded = ctx.rng:chance(evadeRate)
 		local damage = {}
 		if not evaded then
+			-- 見切り（D-314）：生存者のうち一番小さい倍率だけ（パーティで重ならない）
+			local mult = 1
 			for _, m in ctx.members do
 				if m.hp > 0 then
-					local d = Formulas.trapDamage(m.snap.maxHp, ctx.dungeon, K)
+					mult = math.min(mult, m.snap.trapDamageMult or 1)
+				end
+			end
+			for _, m in ctx.members do
+				if m.hp > 0 then
+					local d = Formulas.trapDamage(m.snap.maxHp, ctx.dungeon, K, mult)
 					m.hp = math.max(0, m.hp - d)
 					table.insert(damage, { slot = m.slot, amount = d })
 				end
@@ -102,9 +127,16 @@ function Events.run(ctx: EventContext): (string, any, boolean)
 	elseif kind == "fountain" then
 		-- D-018：生存者のみ回復、復活なし
 		local healed = {}
+		-- 泉の加護（D-314）：生存者のうち一番大きい倍率だけ（パーティで重ならない）
+		local mult = 1
 		for _, m in ctx.members do
 			if m.hp > 0 then
-				local h = math.min(Formulas.fountainHeal(m.snap.maxHp, K), m.snap.maxHp - m.hp)
+				mult = math.max(mult, m.snap.fountainMult or 1)
+			end
+		end
+		for _, m in ctx.members do
+			if m.hp > 0 then
+				local h = math.min(Formulas.fountainHeal(m.snap.maxHp, K, mult), m.snap.maxHp - m.hp)
 				m.hp += h
 				table.insert(healed, { slot = m.slot, amount = h })
 			end

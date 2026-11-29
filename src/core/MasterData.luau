@@ -62,6 +62,15 @@ function Checker.probability(self: Checker, path: string, v: any): boolean
 	return self:number(path, v, 0, 1)
 end
 
+-- 空でない文字列
+function Checker.string(self: Checker, path: string, v: any): boolean
+	if type(v) ~= "string" or v == "" then
+		self:error(path, "空でない文字列が必要")
+		return false
+	end
+	return true
+end
+
 function Checker.array(self: Checker, path: string, v: any, length: number?): boolean
 	if type(v) ~= "table" then
 		self:error(path, "配列が必要")
@@ -328,7 +337,13 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 			c:integer(`{p}.gradeWeights[{i}].grade`, e.grade, 0, 3)
 		end
 	end
-	c:probability(p .. ".modifierChance", k.modifierChance)
+	-- エンチャントのランク（D-313）
+	if c:weights(p .. ".enchantRankWeights", k.enchantRankWeights, "weight", true) then
+		for i, e in k.enchantRankWeights do
+			c:integer(`{p}.enchantRankWeights[{i}].tier`, e.tier, 0, 3)
+		end
+	end
+	c:integer(p .. ".autoSellKeepEnchantMinTier", k.autoSellKeepEnchantMinTier, 1, 4)
 	c:probability(p .. ".potionChanceRarePlus", k.potionChanceRarePlus)
 	c:weights(p .. ".potionKindWeights", k.potionKindWeights, "weight", true)
 	c:weights(p .. ".itemEventWeights", k.itemEventWeights, "weight", true)
@@ -408,7 +423,11 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:number(p .. ".merchantRarityBias", k.merchantRarityBias, 1) -- D-204（1 以上：下位を重くしない）
 	c:number(p .. ".merchantPriceMult", k.merchantPriceMult, 0)
 	c:number(p .. ".merchantGradeCoef", k.merchantGradeCoef, 0)
-	c:number(p .. ".merchantModifierCoef", k.merchantModifierCoef, 0)
+	if c:array(p .. ".merchantModifierCoef", k.merchantModifierCoef) then
+		for i = 1, 3 do
+			c:number(`{p}.merchantModifierCoef[{i}]`, k.merchantModifierCoef[i], 0) -- ランクごと（D-313 ③）
+		end
+	end
 	c:integer(p .. ".merchantStayMaxSeconds", k.merchantStayMaxSeconds, 1) -- D-274
 
 	c:integer(p .. ".questDailyCount", k.questDailyCount, 1)
@@ -542,8 +561,23 @@ local function validateContent(c: Checker, d: any)
 	end
 
 	-- ギフト
-	local giftKinds =
-		{ statPct = true, lucky = true, atkVsTagPct = true, travelMult = true, trapDexMult = true, expPct = true }
+	local giftKinds = {
+		statPct = true,
+		lucky = true,
+		travelMult = true,
+		trapDexMult = true,
+		expPct = true,
+		-- D-314
+		chestUpgrade = true,
+		fountainMult = true,
+		trapDamageMult = true,
+		lowHpAtkPct = true,
+		battleHealPct = true,
+		materialSellPct = true,
+		merchantDiscount = true,
+		trainingExpPct = true,
+		rebirthSkewMult = true,
+	}
 	c:uniqueIds("Gifts", d.Gifts, "gift_")
 	if type(d.Gifts) == "table" then
 		local general = 0
@@ -595,9 +629,18 @@ local function validateContent(c: Checker, d: any)
 				if e.kind == "statPct" then
 					oneOf(c, p .. ".effect.stat", e.stat, STAT_SET)
 				end
-				if e.kind ~= "lucky" then
+				if e.kind == "chestUpgrade" then
+					c:probability(p .. ".effect.chancePerHolder", e.chancePerHolder)
+					c:probability(p .. ".effect.cap", e.cap)
+				elseif e.kind == "lowHpAtkPct" then
+					c:probability(p .. ".effect.threshold", e.threshold)
+					c:number(p .. ".effect.value", e.value, 0)
+				elseif e.kind ~= "lucky" then
 					c:number(p .. ".effect.value", e.value, 0)
 				end
+			end
+			if not exclusive then
+				c:string(p .. ".descEn", g.descEn) -- 画面に出す効果の1行（D-315）
 			end
 		end
 		if general == 0 then
@@ -605,20 +648,51 @@ local function validateContent(c: Checker, d: any)
 		end
 	end
 
-	-- 修飾語
+	-- エンチャント（修飾語。D-313）：系統ごとに段（tier 1〜3）の行。値は段ごとに1つ
 	c:uniqueIds("Modifiers", d.Modifiers, "mod_")
 	if type(d.Modifiers) == "table" then
+		local modKinds = {
+			statPct = true,
+			defPct = true,
+			atkVsTagPct = true,
+			healPct = true,
+			lifesteal = true,
+			doubleHit = true,
+			critMultAdd = true,
+			aggroMult = true,
+			thorns = true,
+			undying = true,
+		}
+		local tiers: { [number]: number } = {}
 		for i, m in d.Modifiers do
 			local p = `Modifiers[{i}]`
+			c:string(p .. ".family", m.family)
+			if c:integer(p .. ".tier", m.tier, 1, 3) then
+				tiers[m.tier] = (tiers[m.tier] or 0) + 1
+			end
+			c:string(p .. ".nameEn", m.nameEn)
+			c:string(p .. ".descEn", m.descEn) -- 画面に出す効果の1行（D-315）
 			if type(m.effect) ~= "table" then
 				c:error(p .. ".effect", "effect が必要")
 			else
-				oneOf(c, p .. ".effect.kind", m.effect.kind, { flatStat = true, atkVsTagPct = true, healPct = true })
-				if m.effect.kind == "flatStat" then
-					oneOf(c, p .. ".effect.stat", m.effect.stat, STAT_SET)
+				local e = m.effect
+				oneOf(c, p .. ".effect.kind", e.kind, modKinds)
+				if e.kind == "statPct" then
+					oneOf(c, p .. ".effect.stat", e.stat, STAT_SET)
+				elseif e.kind == "defPct" then
+					oneOf(c, p .. ".effect.def", e.def, { pdef = true, mdef = true })
+				elseif e.kind == "atkVsTagPct" then
+					c:string(p .. ".effect.tag", e.tag)
+				end
+				if e.kind ~= "undying" then
+					c:number(p .. ".effect.value", e.value, 0)
 				end
 			end
-			c:range(p .. ".range", m.range)
+		end
+		for t = 1, 3 do
+			if (tiers[t] or 0) == 0 then
+				c:error("Modifiers", `ランク {t} のエンチャントが1つもない（D-313）`)
+			end
 		end
 	end
 
@@ -681,7 +755,6 @@ local function validateContent(c: Checker, d: any)
 
 	-- ダンジョン
 	local dungeonIds = c:uniqueIds("Dungeons", d.Dungeons, "dng_")
-	local modIds = idSet(d.Modifiers)
 	if type(d.Dungeons) == "table" then
 		for i, g in d.Dungeons do
 			local p = `Dungeons[{i}]`
@@ -783,10 +856,11 @@ local function validateContent(c: Checker, d: any)
 					c:ref(`{p}.jobPotionTargets[{k}]`, j, jobIds)
 				end
 			end
-			if c:array(p .. ".modifierPool", g.modifierPool) then
-				for k, m in g.modifierPool do
-					c:ref(`{p}.modifierPool[{k}]`, m, modIds)
-				end
+			if g.modifierPool ~= nil then
+				c:error(
+					p .. ".modifierPool",
+					"エンチャントはどのダンジョンでも同じ表から出る（D-313）。modifierPool は使わない"
+				)
 			end
 			if g.unlockAfterClear ~= nil then
 				c:ref(p .. ".unlockAfterClear", g.unlockAfterClear, dungeonIds)
@@ -868,9 +942,15 @@ local function validateLootAndStarter(c: Checker, d: any)
 		if table.find(ListPrefs.WH_SORTS, LP.whSort) == nil then
 			c:error("StarterSet.listPrefs.whSort", "並べ替えの種類が不正")
 		end
-		for _, key in { "advDesc", "whDesc", "bulkSellEnchanted", "bulkSellPlus" } do
+		for _, key in { "advDesc", "whDesc", "bulkSellPlus" } do
 			if type(LP[key]) ~= "boolean" then
 				c:error(`StarterSet.listPrefs.{key}`, "真偽値が必要")
+			end
+		end
+		-- エンチャント装備のランクごとの入切（D-313 ③）
+		if c:array("StarterSet.listPrefs.bulkSellEnchantTiers", LP.bulkSellEnchantTiers) then
+			for i, t in LP.bulkSellEnchantTiers do
+				c:integer(`StarterSet.listPrefs.bulkSellEnchantTiers[{i}]`, t, 1, 3)
 			end
 		end
 		if c:array("StarterSet.listPrefs.bulkSellRarities", LP.bulkSellRarities) then
@@ -1746,6 +1826,15 @@ function MasterData.formatIssues(issues: { Issue }): string
 end
 
 -- 検証して、error があれば失敗させる（起動しない）
+-- ランク（tier 1〜3）ごとのエンチャントの ID の並び（データの順）
+local function modifiersByTier(rows: { any }): { [number]: { string } }
+	local out: { [number]: { string } } = { {}, {}, {} }
+	for _, m in rows do
+		table.insert(out[m.tier], m.id)
+	end
+	return out
+end
+
 function MasterData.load(data: any): any
 	local issues = MasterData.validate(data)
 	local errors = {}
@@ -1826,6 +1915,7 @@ function MasterData.load(data: any): any
 		gifts = byId(data.Gifts),
 		giftList = generalGifts, -- 一般の抽選（雇用の初期ギフト・転生で増えるギフト）に出るギフト。専用ギフトは除く（D-165）
 		modifiers = byId(data.Modifiers),
+		modifiersByTier = modifiersByTier(data.Modifiers), -- ランク（tier）ごとのエンチャントの ID（データの順。D-313）
 		equipmentBases = byId(data.EquipmentBases),
 		equipmentLooks = lookIndex, -- [baseId][band] = { normal = 見た目, named = 見た目? }（D-254）
 		images = data.Images, -- 画像のアセットID（15章 §4）

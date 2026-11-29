@@ -127,7 +127,6 @@ function EquipChoice.compare(state: any, adv: any, slot: string, itemUid: string
 			grade = e.grade,
 			itemLevel = e.itemLevel,
 			modifierId = e.modifierId,
-			modifierValue = e.modifierValue,
 		}
 	else
 		eq[slot] = nil

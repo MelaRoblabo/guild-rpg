@@ -27,14 +27,15 @@ return {
 		cutIns = true,
 		otherCarts = true,
 	},
-	-- 一括売却の初期の入切（D-303）：Common・Uncommon・Rare を売る、エンチャント装備は売らない、プラスは売る（前の「上限はレア・修飾語つきは売らない」と同じ）
+	-- 一括売却の初期の入切（D-303）：Common・Uncommon・Rare を売る、プラスは売る。
+	-- エンチャント装備はランクごと（D-313 ③）：低ランク（オマケ）は売り、中・高は売らない（自動売却が残すのと同じ線）
 	listPrefs = {
 		advSort = "level",
 		advDesc = true,
 		whSort = "rarity",
 		whDesc = true,
 		bulkSellRarities = { 1, 2, 3 },
-		bulkSellEnchanted = false,
+		bulkSellEnchantTiers = { 1 },
 		bulkSellPlus = true,
 	},
 	adventurers = {

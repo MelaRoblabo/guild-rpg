@@ -160,7 +160,7 @@ return function(t)
 			s.version = 14
 			s.parties[1].haul = { runs = 1, gold = 10, chests = { [first.id] = 2 }, dungeonId = first.id }
 			Migration.migrate(s, master)
-			expect(s.version).toBe(15)
+			expect(s.version).toBe(Migration.CURRENT) -- v15 のあと v15 → 16（D-313）も通る
 			expect(s.parties[1].haul).toBe(nil)
 		end)
 	end)

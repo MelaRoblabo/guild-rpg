@@ -16,6 +16,7 @@ local Portrait = require("../../ui/Portrait")
 local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
 local Upgrades = require("../../chest/Upgrades")
+local Words = require("../../ui/Words")
 local master = require("../../Master")
 
 local C = Tokens.color
@@ -116,6 +117,31 @@ end
 function ChestCommon.itemName(item: any): string
 	local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
 	return (if mod then mod.nameEn .. " " else "") .. EquipmentLook.nameEn(item, master) -- 段とレアリティの名前（D-254）
+end
+
+-- エンチャントの効果の1行（「Enchant: STR +2%」：D-315）。エンチャントがなければ nil
+function ChestCommon.enchantText(item: any): string?
+	local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
+	if mod == nil then
+		return nil
+	end
+	return Words.enchant .. ": " .. mod.descEn
+end
+
+-- 品名の下に置くエンチャントの効果の行（D-315）。エンチャントがなければ nil
+function ChestCommon.enchantLabel(item: any, size: number?): TextLabel?
+	local text = ChestCommon.enchantText(item)
+	if text == nil then
+		return nil
+	end
+	local label = Components.text({
+		text = text,
+		size = size or 21,
+		color = Tokens.color.specialPurple,
+		font = Tokens.font.bodyStrong,
+	})
+	label.Name = "Enchant"
+	return label
 end
 
 function ChestCommon.isBusy(view: any, advUid: string): boolean

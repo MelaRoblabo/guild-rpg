@@ -36,7 +36,7 @@ return {
 		appearanceId = "uni_bran",
 		jobId = "job_knight",
 		baseStats = { str = 24, mag = 6, agi = 12, dex = 12, hp = 74 },
-		giftIds = { "gift_exorcist" },
+		giftIds = { "gift_sturdy" }, -- D-314：退魔の才は廃止して頑健へ
 		acquire = "firstClear:dng_castle",
 		jobChange = "none",
 	},

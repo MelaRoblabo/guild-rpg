@@ -507,9 +507,7 @@ function Text.warehouse(save: any, master: any): string
 		local mod = ""
 		if e.modifierId then
 			local m = master.modifiers[e.modifierId]
-			mod = if m.effect.kind == "flatStat"
-				then ` {m.name}：{STAT_NAME[m.effect.stat]}+{e.modifierValue}`
-				else ` {m.name}：+{math.floor(e.modifierValue * 100 + 0.5)}%`
+			mod = ` {m.name}：{m.descEn}` -- 値は段ごとに1つ（D-313）
 		end
 		table.insert(
 			lines,

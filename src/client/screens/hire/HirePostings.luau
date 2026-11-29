@@ -6,6 +6,7 @@
 --   - Hire は最初から押せない色で出し、票を選ぶと金。押せない色でも押すと理由を出す（D-250 ⑥・D-264 ②）。
 --     選ぶまでは票が少し揺れる（D-250 ⑥）。
 --   - 特別な訪問者（ユニーク）は金の票で、能力は最初から決まっている。採用すると面接を飛ばして S-21e へ。
+--   - ギフトの名前を押すと、効果を1行の吹き出しで出す（D-315。文言は Gifts.descEn）。
 --   - 右下の並び（D-310）：Cancel（茶）・Reroll（金、費用は雇用費と同じ hireCost：D-311）・Hire。
 --     Reroll はゴールドを払って候補を全員引き直す（面接の前だけ）。足りなければ押せない色で、押すと理由。
 --     Cancel は雇用をやめて閉じる（雇用費は戻らない）。右上の × も Cancel と同じ。
@@ -168,7 +169,23 @@ local function sheet(candidate: any, index: number): Sheet
 			xAlign = Enum.TextXAlignment.Left,
 		})
 		t.ZIndex = 4
-		t.Parent = gifts
+		-- ギフトの名前を押すと効果を1行の吹き出しで出す（D-315。職業を押すと Growth が出るのと同じ形）
+		local tap: TextButton = new("TextButton", {
+			Name = "Gift_" .. g,
+			Text = "",
+			AutoButtonColor = false,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(0, 34),
+			AutomaticSize = Enum.AutomaticSize.X,
+			ZIndex = 4,
+			Parent = gifts,
+		})
+		t.Parent = tap
+		tap.Activated:Connect(function()
+			if gift and gift.descEn then
+				Motion.reason(tap, gift.descEn)
+			end
+		end)
 		if medalImage then
 			-- メダルの絵を語の左に（文字を右へずらす）
 			local pad = Instance.new("UIPadding")

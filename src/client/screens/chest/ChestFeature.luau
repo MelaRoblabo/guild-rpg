@@ -222,9 +222,24 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		font = Tokens.font.display,
 		stroke = true,
 	})
-	tag.LayoutOrder = 2
+	tag.LayoutOrder = 3
 	tag.ZIndex = 13
 	tag.Parent = caption
+	-- エンチャントの効果（品名の下：D-315）。暗い場面なので明るい字に縁
+	local enchantText = if item then ChestCommon.enchantText(item) else nil
+	if enchantText then
+		local en = Components.text({
+			text = enchantText,
+			size = Tokens.text.body,
+			color = C.inkLight,
+			font = Tokens.font.bodyStrong,
+			stroke = true,
+		})
+		en.Name = "Enchant"
+		en.LayoutOrder = 2
+		en.ZIndex = 13
+		en.Parent = caption
+	end
 
 	-- 語付きの Skip（D-267 ②）
 	local actions = Screen.actionRow(frame)

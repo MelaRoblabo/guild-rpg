@@ -23,10 +23,18 @@ function Rebirth.inherited(base: Types.StatBlock): Types.StatBlock
 end
 
 -- 加算分の抽選（D-072）。乱数の消費順は STAT_KEYS の順
-function Rebirth.rollBonus(base: Types.StatBlock, newRebirthCount: number, rng: Rng.Rng, master: any): Types.StatBlock
+-- giftIds：大器晩成（D-314）で偏り p に掛ける値を探す。省略時は掛けない
+function Rebirth.rollBonus(
+	base: Types.StatBlock,
+	newRebirthCount: number,
+	rng: Rng.Rng,
+	master: any,
+	giftIds: { string }?
+): Types.StatBlock
+	local skew = if giftIds then Formulas.giftValue(giftIds, "rebirthSkewMult", master) else nil
 	local out: any = {}
 	for _, s in Types.STAT_KEYS do
-		out[s] = Formulas.rollRebirthBonus(base[s], newRebirthCount, rng, master.K)
+		out[s] = Formulas.rollRebirthBonus(base[s], newRebirthCount, rng, master.K, skew)
 	end
 	return out
 end

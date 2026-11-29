@@ -72,9 +72,15 @@ function Stock.list(state: any, slot: string, prefs: any, master: any, deps: Dep
 	return out
 end
 
+-- エンチャントのランク（1〜3。D-313）。エンチャントがなければ 0
+local function enchantTier(item: any, master: any): number
+	local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
+	return if mod then mod.tier else 0
+end
+
 export type BulkFilter = {
 	rarityOn: (rank: number) -> boolean, -- そのレアリティを売るか
-	enchanted: boolean, -- エンチャント装備も売るか
+	enchantOn: (tier: number) -> boolean, -- そのランク（1〜3）のエンチャント装備を売るか（D-313 ③）
 	plus: boolean, -- プラス（+1 以上）も売るか
 }
 
@@ -85,7 +91,7 @@ function Stock.bulkPlan(state: any, slot: string, filter: BulkFilter, master: an
 		if
 			item.equippedBy == nil
 			and not item.locked
-			and (filter.enchanted or item.modifierId == nil)
+			and (item.modifierId == nil or filter.enchantOn(enchantTier(item, master)))
 			and (filter.plus or (item.grade or 0) == 0)
 			and filter.rarityOn(item.rarity)
 			and slotOf(item, master) == slot
