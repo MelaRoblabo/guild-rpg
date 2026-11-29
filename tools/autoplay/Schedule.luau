@@ -3,32 +3,27 @@
 -- ゲームの数値ではなく、試し方の設定。ログインの回数・時刻は仮（M7b-6）。
 --   at      ログインする時刻（その日の 0時からの時間。時刻は tzOffsetHours の地域の時計）
 --   minutes そのログインで遊ぶ分数
--- 1日のオンラインの合計は D-161 の型（ライト約0.6・コア約2.5・ヘビー約6時間）に合わせる。
+-- 型は D-319（ライト1回15分・コア2回で1時間・ヘビー3回で4時間。受け取りだけのログインを含む）。
 
 local Schedule = {}
 
 -- 時計の地域（日本時間）。ゲームの日の区切りは UTC 0時＝日本の朝9時（06章 §11、D-168）
 Schedule.tzOffsetHours = 9
 
--- 仮（M7b-6）。朝・昼・夜に分けて遊ぶ想定
+-- 遊び方の型（D-319）。受け取りだけのログイン（RECEIVE 分）は、留守の報酬を受け取り、宝箱を開け、出し直してすぐ閉じる
+local RECEIVE = 3 -- 受け取りだけのログインの分数
 Schedule.profiles = {
-	light = { -- 合計 36分（約0.6時間）
-		{ at = 8.0, minutes = 10 },
-		{ at = 12.5, minutes = 10 },
-		{ at = 21.0, minutes = 16 },
+	light = { -- 1日1回・15分
+		{ at = 21.0, minutes = 15 },
 	},
-	core = { -- 合計 150分（2.5時間）
-		{ at = 7.5, minutes = 20 },
-		{ at = 12.25, minutes = 25 },
-		{ at = 19.0, minutes = 60 },
-		{ at = 22.5, minutes = 45 },
+	core = { -- 1日2回：朝は受け取りだけ、夜に1時間
+		{ at = 7.5, minutes = RECEIVE },
+		{ at = 21.0, minutes = 60 },
 	},
-	heavy = { -- 合計 360分（6時間）
-		{ at = 7.0, minutes = 30 },
-		{ at = 12.0, minutes = 45 },
-		{ at = 15.0, minutes = 60 },
-		{ at = 19.0, minutes = 120 },
-		{ at = 22.5, minutes = 105 },
+	heavy = { -- 1日3回：朝・昼は受け取りだけ、夜に4時間
+		{ at = 7.0, minutes = RECEIVE },
+		{ at = 12.5, minutes = RECEIVE },
+		{ at = 19.0, minutes = 240 },
 	},
 }
 
