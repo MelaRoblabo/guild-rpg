@@ -50,6 +50,19 @@ local function makeLayer(id: string, params: any?): { holder: Frame, built: Buil
 		Active = not built.passThrough, -- 下の画面を押せないようにする（3D マップの面は通す）
 		Parent = Root.canvas,
 	})
+	if not built.passThrough then
+		-- 下の画面を押せないようにする受け皿（Frame の Active は 3D への入力しか止めず、下の画面のボタンには届いてしまう）。
+		-- 画面の中身より下に置くので、画面のボタンはそのまま押せる
+		Create.new("TextButton", {
+			Name = "Blocker",
+			Text = "",
+			AutoButtonColor = false,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 0,
+			Parent = holder,
+		})
+	end
 	built.frame.Parent = holder
 	return { holder = holder, built = built }
 end
