@@ -9,6 +9,7 @@
 
 local Calendar = require("./Calendar")
 local Chest = require("./Chest")
+local ChestFx = require("./ChestFx")
 local DailyTrait = require("./DailyTrait")
 local Expedition = require("./Expedition")
 local Formulas = require("./Formulas")
@@ -754,7 +755,7 @@ handlers.OpenChests = function(state, cmd, ctx)
 	-- D-089, D-166：まとめ開き。指定した宝箱の山から最大 count 個（省略時 chestBatchOpen）を、残り数で重み付けして1つずつ引く
 	local master = ctx.master
 	local pileKey = cmd.pileKey
-	-- 中身の表と演出ライン（普通の山・特別な宝箱・レアダンジョンの山：D-166, D-171）
+	-- 中身の表（普通の山・特別な宝箱・レアダンジョンの山：D-166, D-171）
 	local source = if type(pileKey) == "string" then Chest.pileSource(pileKey, state, master) else nil
 	if not source then
 		return fail("PILE_NOT_FOUND")
@@ -769,6 +770,8 @@ handlers.OpenChests = function(state, cmd, ctx)
 	local n = math.min(cmd.count or master.K.chestBatchOpen, available)
 	local perChest = Chest.maxEquipmentPerChest(master)
 	local pickRng = takeRng(state)
+	-- 開封演出の基準点と分布（D-317）。開け始めに1回だけ出す
+	local fx = ChestFx.context(state, source, master)
 	local normal, special = {}, {}
 	local opened = 0
 	local stoppedBy = nil
@@ -812,8 +815,30 @@ handlers.OpenChests = function(state, cmd, ctx)
 				res.firstUpgrade = extra.uid
 			end
 		end
-		-- D-089：宝箱の山ごとの発生ライン以上のレアリティなら演出あり（派手さはレアリティで決まる）
-		res.effect = rank >= source.effectMinRarity
+		-- D-317：門を通った品があれば演出あり。段は上位割合で決まる（自動売却した品は数えない）
+		local level, fxUid, fxRate = ChestFx.evaluate(state, res.equipmentUids, fx, master)
+		if res.firstUpgrade and level == ChestFx.NONE then
+			-- 初めての開封の確定の装備（D-246 ①）は少なくとも小で見せる（Equip の誘導があるため）
+			local item = state.equipment[res.firstUpgrade]
+			level, fxUid = ChestFx.SMALL, res.firstUpgrade
+			fxRate = ChestFx.tailRate(fx.dist, ChestFx.value(item, master))
+		end
+		res.fxLevel = level
+		res.fxUid = fxUid
+		res.fxRate = fxRate
+		res.effect = level > ChestFx.NONE
+		-- 演出の台本（D-321）。専用の乱数で選ぶので、中身の抽選の並びは変わらない
+		local fxItem = if fxUid then state.equipment[fxUid] else nil
+		if fxItem then
+			local mod = if fxItem.modifierId then master.modifiers[fxItem.modifierId] else nil
+			res.fxScript = ChestFx.script(
+				level,
+				fxItem.rarity,
+				if mod then mod.tier else 0,
+				ChestFx.scriptRng(state.seed, state.stats.chestsOpened or 0),
+				master
+			)
+		end
 		opened += 1
 		res.order = opened
 		table.insert(if res.effect then special else normal, res)
@@ -825,13 +850,15 @@ handlers.OpenChests = function(state, cmd, ctx)
 	if state.stats.firstChestOpenedAt == nil then
 		state.stats.firstChestOpenedAt = ctx.now
 	end
-	-- 表示の順（D-089）：演出なしをまとめて一覧 → 演出ありをレアリティの低い順に1つずつ（最後が一番派手）
-	table.sort(special, function(x, y)
-		if x.rank ~= y.rank then
-			return x.rank < y.rank
-		end
-		return x.order < y.order
-	end)
+	-- 表示の順（D-089・D-317）：演出なしをまとめて一覧 → 演出ありを段の低い順、同じ段は珍しくない順に1つずつ（最後が一番派手）
+	table.sort(special, ChestFx.revealOrder)
+	-- 束ごとの語彙（先読み・群予告：D-321）
+	local topLevel = 0
+	for _, r in special do
+		topLevel = math.max(topLevel, r.fxLevel or 0)
+	end
+	local fxBatch =
+		ChestFx.batchScript(topLevel, ChestFx.scriptRng(state.seed, -(state.stats.chestsOpened or 0)), master)
 	local events: { any } = {
 		{
 			type = "ChestsOpened",
@@ -842,6 +869,7 @@ handlers.OpenChests = function(state, cmd, ctx)
 			special = special,
 			remaining = Chest.pileTotal(state, pileKey),
 			stoppedBy = stoppedBy,
+			fxBatch = fxBatch,
 		},
 	}
 	Quest.count(state, "chestsOpened", opened, ctx.now, master, rngTaker(state), events) -- D-153

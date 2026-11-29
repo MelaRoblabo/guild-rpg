@@ -180,57 +180,23 @@ return function(t)
 			end
 		)
 		it(
-			"D-089 発生ライン以上は演出あり。演出なしの一覧 → 演出ありはレアリティの低い順",
+			"D-089 D-317 演出なしの一覧 → 演出ありは段の低い順（同じ段は珍しくない順）。演出ありだけ段を持つ",
 			function()
 				local d = master.dungeons.dng_castle
 				local s = pile(d.id, { 20, 20, 20, 20, 20, 20 })
 				local r = ev(exec(s, { type = "OpenChests", pileKey = d.id }))
 				expect(#r.normal + #r.special).toBe(100)
 				for _, x in r.normal do
-					expect(x.rank < d.chestEffectMinRarity).toBeTruthy()
 					expect(x.effect).toBe(false)
+					expect(x.fxLevel).toBe(0)
 				end
-				local prev = 0
-				for _, x in r.special do
-					expect(x.rank >= d.chestEffectMinRarity).toBeTruthy()
-					expect(x.rank >= prev).toBeTruthy()
-					prev = x.rank
-				end
-			end
-		)
-		it("D-090 どのダンジョンも演出が入る割合は基準（10〜15%）に収まる", function()
-			for _, d in master.dungeonList do
-				local total, tail = 0, 0
-				for r, w in d.chestRarityWeights do
-					total += w
-					if r >= d.chestEffectMinRarity then
-						tail += w
+				for i, x in r.special do
+					expect(x.effect).toBe(true)
+					expect(x.fxLevel >= 1).toBeTruthy()
+					expect(x.fxUid ~= nil).toBeTruthy()
+					if i > 1 then
+						expect(require("../src/core/ChestFx").revealOrder(r.special[i], r.special[i - 1])).toBe(false)
 					end
-				end
-				expect(tail / total >= K.chestEffectRate.min - 1e-9).toBeTruthy()
-				expect(tail / total <= K.chestEffectRate.max + 1e-9).toBeTruthy()
-			end
-		end)
-		it(
-			"D-188 D-171 D-185 どのダンジョンも普通の演出率（10〜15%）とレアダンジョンの演出率（20〜30%）の両方に収まる",
-			function()
-				expect(#master.dungeonList).toBe(12)
-				for _, d in master.dungeonList do
-					local total, tail, rareTail = 0, 0, 0
-					expect(type(d.rareChestEffectMinRarity)).toBe("number")
-					for r, w in d.chestRarityWeights do
-						total += w
-						if r >= d.chestEffectMinRarity then
-							tail += w
-						end
-						if r >= d.rareChestEffectMinRarity then
-							rareTail += w
-						end
-					end
-					expect(tail / total >= K.chestEffectRate.min - 1e-9).toBeTruthy()
-					expect(tail / total <= K.chestEffectRate.max + 1e-9).toBeTruthy()
-					expect(rareTail / total >= K.rareDungeonEffectRate.min - 1e-9).toBeTruthy()
-					expect(rareTail / total <= K.rareDungeonEffectRate.max + 1e-9).toBeTruthy()
 				end
 			end
 		)
@@ -262,25 +228,26 @@ return function(t)
 				end
 			end
 		)
-		it("D-188 rareChestEffectMinRarity はすべてのダンジョンに必須（検証で止める）", function()
-			local e = {}
-			local d = Fixtures.clone(require("../src/data"))
-			d.Dungeons[5].rareChestEffectMinRarity = nil
-			for _, i in require("../src/core/MasterData").validate(d) do
-				if i.level == "error" then
-					table.insert(e, i.path)
+		it(
+			"D-317 D-318 廃止した演出ライン（chestEffectMinRarity など）が残っていたら検証で止める",
+			function()
+				local e = {}
+				local d = Fixtures.clone(require("../src/data"))
+				d.Dungeons[5].chestEffectMinRarity = 3
+				d.Dungeons[6].rareChestEffectMinRarity = 2
+				d.SpecialChests[2].effectMinRarity = 4
+				d.Constants.chestEffectRate = { min = 0.1, max = 0.15 }
+				for _, i in require("../src/core/MasterData").validate(d) do
+					if i.level == "error" then
+						table.insert(e, i.path)
+					end
 				end
+				expect(table.find(e, "Dungeons[5].chestEffectMinRarity") ~= nil).toBeTruthy()
+				expect(table.find(e, "Dungeons[6].rareChestEffectMinRarity") ~= nil).toBeTruthy()
+				expect(table.find(e, "SpecialChests[2].effectMinRarity") ~= nil).toBeTruthy()
+				expect(table.find(e, "Constants.chestEffectRate") ~= nil).toBeTruthy()
 			end
-			expect(table.find(e, "Dungeons[5].rareChestEffectMinRarity") ~= nil).toBeTruthy()
-		end)
-		it("D-089 演出の発生ラインはダンジョンごとに決まっている", function()
-			for _, d in master.dungeonList do
-				expect(d.chestEffectMinRarity >= 1 and d.chestEffectMinRarity <= master.rarityCount).toBeTruthy()
-			end
-			expect(
-				master.dungeons.dng_sky_throne.chestEffectMinRarity > master.dungeons.dng_graveyard.chestEffectMinRarity
-			).toBeTruthy()
-		end)
+		)
 		it(
 			"D-084 / D-091 古いセーブは移行される（宝箱の一覧→数、解錠技術は削除）",
 			function()
@@ -346,21 +313,19 @@ return function(t)
 			"D-166 表のない特別な山（special:...）があっても壊れない（開けずに残す）",
 			function()
 				-- M7b-4 で SpecialChests の表を持つ山（special:raid など）は開けられるようになった（Rewards.spec）。
-				-- 表のない種類と、演出ライン（rareChestEffectMinRarity）のないダンジョンのレアダンジョンの山は開けられない
-				-- （D-188 で本番データは全ダンジョンが演出ラインを持つので、読み込んだ後に古城の演出ラインを外して確かめる）
+				-- 表のない種類と、ないダンジョンのレアダンジョンの山は開けられない（D-317 で演出ラインの条件はなくなった）
 				local m = Fixtures.master()
-				m.dungeons.dng_castle.rareChestEffectMinRarity = nil
 				local function execM(s: any, cmd: any, now: number?)
 					return Game.execute(s, cmd, { now = now or T0, master = m, online = true })
 				end
 				local s = newState()
 				Chest.add(s, "special:unknown", 3, 2)
 				Chest.add(s, "special:raid", 3, 2)
-				Chest.add(s, "special:rare:dng_castle", 1, 1)
+				Chest.add(s, "special:rare:dng_nowhere", 1, 1)
 				Chest.add(s, "dng_graveyard", 1, 1)
 				local before = Game._deepClone(s)
 				expect(execM(s, { type = "OpenChests", pileKey = "special:unknown" }).error).toBe("PILE_NOT_FOUND")
-				expect(execM(s, { type = "OpenChests", pileKey = "special:rare:dng_castle" }).error).toBe(
+				expect(execM(s, { type = "OpenChests", pileKey = "special:rare:dng_nowhere" }).error).toBe(
 					"PILE_NOT_FOUND"
 				)
 				expect(s).toEqual(before)
@@ -375,7 +340,7 @@ return function(t)
 				Game.advance(s, { now = e.returnAt, master = m, online = true })
 				local serde = require("@lune/serde")
 				local decoded = serde.decode("json", serde.encode("json", s))
-				expect(decoded.chests["special:rare:dng_castle"]).toEqual({ 1 })
+				expect(decoded.chests["special:rare:dng_nowhere"]).toEqual({ 1 })
 			end
 		)
 	end)

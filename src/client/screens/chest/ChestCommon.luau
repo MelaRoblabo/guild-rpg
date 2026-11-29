@@ -9,6 +9,7 @@ local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Chest = require("@game/ReplicatedStorage/Core/Chest")
+local ChestFx = require("@game/ReplicatedStorage/Core/ChestFx")
 local EquipmentLook = require("@game/ReplicatedStorage/Core/EquipmentLook")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
@@ -184,8 +185,8 @@ end
 export type Batch = {
 	piles: { string }, -- 開けた山（続けて開けるときに使う）
 	all: boolean, -- All で開けたか
-	normal: { any }, -- 演出なし（Chest.open の結果に effect・order・autoSold などが付いたもの）
-	special: { any }, -- 演出あり（レアリティの低い順。最後が一番派手：D-089）
+	normal: { any }, -- 演出なし（Chest.open の結果に effect・fxLevel・order・autoSold などが付いたもの）
+	special: { any }, -- 演出あり（段の低い順。最後が一番派手：D-317。fxLevel・fxRate・fxUid を持つ）
 	opened: number,
 	gold: number, -- 宝箱のゴールド＋素材の売却＋自動売却
 	autoSold: number, -- 自動売却した装備の数
@@ -249,10 +250,8 @@ function ChestCommon.open(piles: { string }, all: boolean, counts: { [string]: n
 	if batch.opened == 0 then
 		return nil
 	end
-	-- 複数の山を開けたときも、演出つきはレアリティの低い順（D-089）
-	table.sort(batch.special, function(a, b)
-		return a.rank < b.rank
-	end)
+	-- 複数の山を開けたときも、演出つきは段の低い順・同じ段は珍しくない順（D-317。core と同じ並べ方）
+	table.sort(batch.special, ChestFx.revealOrder)
 	-- 最後の山の結果の後で、届いた状態から計算する（sendAndWait で状態が届いている）
 	local view = Session.view
 	batch.plan = Upgrades.plan(view, batch.itemUids, master, ChestCommon.deps)

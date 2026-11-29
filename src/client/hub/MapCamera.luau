@@ -114,6 +114,15 @@ function MapCamera.enable()
 	enabled = true
 end
 
+-- 開封演出（D-321）がカメラを使う間は止める。止めている間はカメラに触らず、入力も受けない
+local suspended = false
+function MapCamera.suspend(on: boolean)
+	suspended = on
+end
+function MapCamera.isSuspended(): boolean
+	return suspended
+end
+
 -- 地図の上を滑らせる（画面の動きを地面の向きに直す）
 local function pan(delta: Vector2)
 	local right = Vector3.new(math.cos(yaw), 0, -math.sin(yaw))
@@ -148,7 +157,7 @@ local function endDrag()
 end
 
 UserInputService.InputBegan:Connect(function(input, gp)
-	if not enabled or gp then
+	if not enabled or suspended or gp then
 		return
 	end
 	local t = input.UserInputType
@@ -163,7 +172,7 @@ UserInputService.InputBegan:Connect(function(input, gp)
 end)
 
 UserInputService.InputChanged:Connect(function(input, gp)
-	if not enabled then
+	if not enabled or suspended then
 		return
 	end
 	local t = input.UserInputType
@@ -293,7 +302,7 @@ local function ease(x: number): number
 end
 
 RunService:BindToRenderStep("GuildMapCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
-	if not enabled then
+	if not enabled or suspended then
 		return
 	end
 	local cam = Workspace.CurrentCamera

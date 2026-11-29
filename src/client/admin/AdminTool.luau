@@ -2,7 +2,8 @@
 -- 管理者モードの道具（D-306）。左上の Roblox のメニューの横に ⚙ のボタンを出し、押すと Admin の面を開く。
 --   - ボタンを出すのは、サーバーが管理者と答えたときだけ（Remotes.Admin の hello）。判定はサーバーだけで行い、
 --     ここでは何も決めない（ボタンを無理に出しても、サーバーが毎回拒む）。
---   - 面：所持金の編集・マップイベント（レイドボス・レアダンジョン）を出す・自分のデータの初期化（2回押し）。
+--   - 面：所持金の編集・マップイベント（レイドボス・レアダンジョン）を出す・開封演出の確認・自分のデータの初期化（2回押し）。
+--   - 開封演出の確認（D-321・D-147 ④）：段を選んで、倉庫の品1つで演出を再生する。この端末だけで動き、サーバーには何も送らない。
 --   - 開発の道具なので、ゲームの画面（Guild UI）とは別の小さな面にする。語は英語。
 --   操作を足すときは、サーバーの Admin の ops と、ここの行を1つずつ足す。
 
@@ -10,7 +11,12 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ChestFx = require("@game/ReplicatedStorage/Core/ChestFx")
+local Rng = require("@game/ReplicatedStorage/Core/Rng")
 local Create = require("../ui/Create")
+local Nav = require("../ui/Nav")
+local Session = require("../Session")
+local master = require("../Master")
 local Tokens = require("../ui/Tokens")
 local Components = require("../ui/Components")
 
@@ -238,8 +244,77 @@ function AdminTool.mount()
 			box.Text = tostring(r.result.gold)
 		end
 	end)
-	reset.LayoutOrder = 4
+	reset.LayoutOrder = 5
 	reset.Parent = panel
+
+	-- 開封演出の確認：段（Small・Medium・Big・Max）を選んで、倉庫の品1つで再生する（結果は保存しない）
+	local fxRow: Frame = new("Frame", {
+		LayoutOrder = 4,
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 40),
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				Padding = UDim.new(0, 8),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = panel,
+	})
+	for lv, name in { "FX S", "FX M", "FX L", "FX Max" } do
+		local b = plainButton(name, C.bronze, 94, function()
+			local view = Session.view
+			local item = nil
+			if view then
+				for _, e in view.equipment do
+					if item == nil or e.rarity > item.rarity then
+						item = e
+					end
+				end
+			end
+			if item == nil then
+				say("No equipment to show", false)
+				return
+			end
+			local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
+			local res = {
+				rank = item.rarity,
+				equipmentUids = { item.uid },
+				fxUid = item.uid,
+				fxLevel = lv,
+				fxRate = 0,
+				fxScript = ChestFx.script(
+					lv,
+					item.rarity,
+					if mod then mod.tier else 0,
+					Rng.new(math.floor(os.clock() * 1000)),
+					master
+				),
+				gold = 0,
+				items = {},
+				soldItems = {},
+				soldItemsGold = 0,
+				order = 1,
+			}
+			local batch = {
+				piles = {},
+				all = false,
+				normal = {},
+				special = { res },
+				opened = 1,
+				gold = 0,
+				autoSold = 0,
+				itemUids = {},
+				plan = {},
+				upgradeItems = 0,
+				first = true, -- 設定にかかわらずフル
+			}
+			panel.Visible = false
+			Nav.open("ChestReveal", { batch = batch, index = 1 })
+		end)
+		b.LayoutOrder = lv
+		b.Parent = fxRow
+	end
 
 	open.Activated:Connect(function()
 		panel.Visible = not panel.Visible

@@ -193,9 +193,34 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:weights(p .. ".eventWeights", k.eventWeights, "weight", true)
 	c:probability(p .. ".fountainHealRate", k.fountainHealRate)
 	c:integer(p .. ".chestBatchOpen", k.chestBatchOpen, 1) -- D-089
-	if c:range(p .. ".chestEffectRate", k.chestEffectRate) then -- D-090
-		c:probability(p .. ".chestEffectRate.min", k.chestEffectRate.min)
-		c:probability(p .. ".chestEffectRate.max", k.chestEffectRate.max)
+	-- 開封演出（D-317・D-318）。エンチャントの点は validateContent で Modifiers と突き合わせる
+	c:number(p .. ".chestFxScorePerTier", k.chestFxScorePerTier, 0)
+	if k.chestFxScorePerTier ~= nil and k.chestFxScorePerTier <= 0 then
+		c:error(p .. ".chestFxScorePerTier", "0より大きいことが必要")
+	end
+	c:number(p .. ".chestFxBigMinMargin", k.chestFxBigMinMargin, 0)
+	if c:array(p .. ".chestFxLevelRates", k.chestFxLevelRates) then
+		local prev = 1
+		for i, r in k.chestFxLevelRates do
+			if c:probability(`{p}.chestFxLevelRates[{i}]`, r) then
+				if r >= prev then
+					c:error(
+						`{p}.chestFxLevelRates[{i}]`,
+						"前の線より小さいことが必要（上の段ほど珍しい）"
+					)
+				end
+				prev = r
+			end
+		end
+	end
+	if type(k.chestFxEnchantScore) ~= "table" then
+		c:error(p .. ".chestFxEnchantScore", "表が必要（D-318）")
+	end
+	-- 廃止した演出ラインの基準（D-317）。残っていたら止める
+	for _, old in { "chestEffectRate", "rareDungeonEffectRate" } do
+		if k[old] ~= nil then
+			c:error(p .. "." .. old, "廃止（D-317：開封演出は ChestFx の門と段で決める）")
+		end
 	end
 	c:number(p .. ".trapK", k.trapK, 0)
 	c:probability(p .. ".trapDamageRate", k.trapDamageRate)
@@ -382,10 +407,6 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:integer(p .. ".calendarSeed", k.calendarSeed)
 
 	-- 特別な宝箱・クエスト・プレイ時間（D-153, D-154, D-171）
-	if c:range(p .. ".rareDungeonEffectRate", k.rareDungeonEffectRate) then
-		c:probability(p .. ".rareDungeonEffectRate.min", k.rareDungeonEffectRate.min)
-		c:probability(p .. ".rareDungeonEffectRate.max", k.rareDungeonEffectRate.max)
-	end
 	-- マップイベント・レアダンジョン・レイド・旅の商人（D-152, D-179）
 	c:integer(p .. ".mapEventIntervalSeconds", k.mapEventIntervalSeconds, 1)
 	c:integer(p .. ".mapEventNoticeSeconds", k.mapEventNoticeSeconds, 0)
@@ -488,29 +509,6 @@ end
 
 local function rarityCount(d: any): number
 	return if type(d.Rarities) == "table" then #d.Rarities else 0
-end
-
--- 演出が入る割合（minRarity 以上が出る割合）が lo〜hi に収まるか（D-090, D-166, D-171）
-local function checkEffectRate(c: Checker, path: string, weights: any, minRarity: number, lo: number, hi: number)
-	local sum, tail = 0, 0
-	for r, w in weights do
-		if type(w) == "number" then
-			sum += w
-			if r >= minRarity then
-				tail += w
-			end
-		end
-	end
-	if sum <= 0 then
-		return
-	end
-	local rate = tail / sum
-	if rate < lo - 1e-9 or rate > hi + 1e-9 then
-		c:error(
-			path,
-			string.format("演出が入る割合 %.1f%% が基準 %.0f〜%.0f%% の外", rate * 100, lo * 100, hi * 100)
-		)
-	end
 end
 
 local function validateContent(c: Checker, d: any)
@@ -687,6 +685,23 @@ local function validateContent(c: Checker, d: any)
 				if e.kind ~= "undying" then
 					c:number(p .. ".effect.value", e.value, 0)
 				end
+				-- 開封演出の点（D-318）：行の fxScore か、効果の種類×ランクの表の値が必要。種類を足したら点も決める
+				if m.fxScore ~= nil then
+					c:number(p .. ".fxScore", m.fxScore, 0)
+				else
+					local K = d.Constants
+					local tbl = if type(K) == "table" then K.chestFxEnchantScore else nil
+					local row = if type(tbl) == "table" and type(e.kind) == "string" then tbl[e.kind] else nil
+					local v = if type(row) == "table" and type(m.tier) == "number" then row[m.tier] else nil
+					if type(v) ~= "number" or v < 0 then
+						c:error(
+							p .. ".effect.kind",
+							`開封演出の点がない：Constants.chestFxEnchantScore.{tostring(e.kind)}[{tostring(
+								m.tier
+							)}] か行の fxScore が必要（D-318）`
+						)
+					end
+				end
 			end
 		end
 		for t = 1, 3 do
@@ -778,7 +793,12 @@ local function validateContent(c: Checker, d: any)
 			end
 			c:number(p .. ".refAgi", g.refAgi, 1)
 			c:integer(p .. ".tier", g.tier, 1)
-			c:integer(p .. ".chestEffectMinRarity", g.chestEffectMinRarity, 1, rarityCount(d)) -- D-089
+			-- 廃止した演出ライン（D-317）。残っていたら止める
+			for _, old in { "chestEffectMinRarity", "rareChestEffectMinRarity" } do
+				if g[old] ~= nil then
+					c:error(p .. "." .. old, "廃止（D-317：開封演出は ChestFx の門と段で決める）")
+				end
+			end
 			-- 宝箱のレアリティの出現率（D-085）。長さはレアリティの数以下（足りない上位は0）、合計は正
 			if c:array(p .. ".chestRarityWeights", g.chestRarityWeights) then
 				if #g.chestRarityWeights > rarityCount(d) then
@@ -792,51 +812,6 @@ local function validateContent(c: Checker, d: any)
 				end
 				if sum <= 0 then
 					c:error(p .. ".chestRarityWeights", "合計が0より大きいことが必要")
-				elseif
-					type(g.chestEffectMinRarity) == "number"
-					and type(d.Constants) == "table"
-					and type(d.Constants.chestEffectRate) == "table"
-				then
-					-- 開封演出が入る割合を基準の範囲に収める（D-090）
-					local tail = 0
-					for r, w in g.chestRarityWeights do
-						if r >= g.chestEffectMinRarity and type(w) == "number" then
-							tail += w
-						end
-					end
-					local rate = tail / sum
-					local band = d.Constants.chestEffectRate
-					if rate < band.min - 1e-9 or rate > band.max + 1e-9 then
-						c:error(
-							p .. ".chestEffectMinRarity",
-							string.format(
-								"演出が入る割合 %.1f%% が基準 %.0f〜%.0f%% の外",
-								rate * 100,
-								band.min * 100,
-								band.max * 100
-							)
-						)
-					end
-				end
-			end
-			-- レアダンジョンの山の演出ライン（D-171, D-185）。全ダンジョン必須（D-188 で表を作り直し、
-			-- 普通の演出率 10〜15% とレアダンジョン用の 20〜30% の両方の線が引けるようにした）。その割合を rareDungeonEffectRate に収める
-			do
-				local q = p .. ".rareChestEffectMinRarity"
-				if
-					c:integer(q, g.rareChestEffectMinRarity, 1, rarityCount(d))
-					and type(g.chestRarityWeights) == "table"
-					and type(d.Constants) == "table"
-					and type(d.Constants.rareDungeonEffectRate) == "table"
-				then
-					checkEffectRate(
-						c,
-						q,
-						g.chestRarityWeights,
-						g.rareChestEffectMinRarity,
-						d.Constants.rareDungeonEffectRate.min,
-						d.Constants.rareDungeonEffectRate.max
-					)
 				end
 			end
 			-- 報酬のゴールドの基準額（D-190, D-198）：ダンジョンごとに1つ（ひな形から calibrate が写す）
@@ -1119,6 +1094,32 @@ local function validateHiringData(c: Checker, d: any)
 				asset(`Images.{group}.{key}`, v)
 			end
 		end
+		-- 開封演出のエフェクトの絵（D-321）。鍵は決まった名前だけ（assets/fx の絵を上げたもの）
+		local FX_KEYS = {
+			flare = true,
+			ring = true,
+			rays = true,
+			rune = true,
+			feather = true,
+			speed = true,
+			smoke = true,
+			beam = true,
+			crack = true,
+			sparkle = true,
+			orb = true,
+			impact = true,
+			lightning = true,
+			streak = true,
+			wisp = true,
+			cardback = true,
+			cardframe = true,
+		}
+		for key, v in d.Images.fx or {} do
+			asset(`Images.fx.{key}`, v)
+			if not FX_KEYS[key] then
+				c:error(`Images.fx.{key}`, "知らない鍵（assets/fx の絵の鍵だけ）")
+			end
+		end
 		if d.Images.map then
 			for i, v in d.Images.map.tiles or {} do
 				asset(`Images.map.tiles[{i}]`, v)
@@ -1358,7 +1359,6 @@ local function validateSpecialChests(c: Checker, d: any)
 				)
 			end
 		else
-			local okWeights = false
 			if c:array(p .. ".rarityWeights", r.rarityWeights) then
 				if #r.rarityWeights > nRarity then
 					c:error(p .. ".rarityWeights", `レアリティの数（{nRarity}）以下が必要`)
@@ -1371,25 +1371,13 @@ local function validateSpecialChests(c: Checker, d: any)
 				end
 				if sum <= 0 then
 					c:error(p .. ".rarityWeights", "合計が0より大きいことが必要")
-				else
-					okWeights = true
 				end
 			end
-			local okLine = c:integer(p .. ".effectMinRarity", r.effectMinRarity, 1, nRarity)
-			local okLo = c:probability(p .. ".effectRateMin", r.effectRateMin)
-			local okHi = c:probability(p .. ".effectRateMax", r.effectRateMax)
-			if okLo and okHi and r.effectRateMin > r.effectRateMax then
-				c:error(p, "effectRateMin > effectRateMax")
-			elseif okWeights and okLine and okLo and okHi then
-				-- 行ごとの基準で演出率を検査する（D-090 の 10〜15% は普通のダンジョンだけ：D-166）
-				checkEffectRate(
-					c,
-					p .. ".effectMinRarity",
-					r.rarityWeights,
-					r.effectMinRarity,
-					r.effectRateMin,
-					r.effectRateMax
-				)
+		end
+		-- 演出の線は持たない（D-317）。残っていたら止める
+		for _, old in { "effectMinRarity", "effectRateMin", "effectRateMax" } do
+			if r[old] ~= nil then
+				c:error(p .. "." .. old, "廃止（D-317：開封演出は ChestFx の門と段で決める）")
 			end
 		end
 	end
@@ -1797,6 +1785,70 @@ local function validateEnglishNames(c: Checker, d: any)
 	end
 end
 
+-- 開封演出の台本の信頼度の表（D-321）。正直さ（D-141）に関わる値は、表の段階で止める
+local CUT_IN_FRAMES = { none = true, bronze = true, silver = true, gold = true }
+local function validateChestFxScripts(c: Checker, d: any)
+	local t = d.ChestFxScripts
+	if type(t) ~= "table" then
+		c:error("ChestFxScripts", "表が必要（D-321）")
+		return
+	end
+	local K = d.Constants
+	local nLevels = if type(K) == "table" and type(K.chestFxLevelRates) == "table" then #K.chestFxLevelRates + 1 else 4
+	local BIG, MAX = 3, nLevels
+	if c:array("ChestFxScripts.levels", t.levels, nLevels) then
+		for lv, row in t.levels do
+			local p = `ChestFxScripts.levels[{lv}]`
+			c:probability(p .. ".omen", row.omen)
+			c:probability(p .. ".lock", row.lock)
+			c:probability(p .. ".holdChange", row.holdChange)
+			c:integer(p .. ".climb", row.climb, 0)
+			c:number(p .. ".seconds", row.seconds, 0)
+			if type(row.chanceButton) ~= "boolean" then
+				c:error(p .. ".chanceButton", "true か false が必要")
+			end
+			if lv ~= MAX and type(row.lock) == "number" and row.lock > 0 then
+				c:error(p .. ".lock", "確定演出は最大の段だけ（D-141）")
+			end
+			if c:weights(p .. ".seals", row.seals, "weight") then
+				for i, e in row.seals do
+					if c:integer(`{p}.seals[{i}].v`, e.v, 1, 4) and e.v == 4 and lv < BIG and e.weight > 0 then
+						c:error(`{p}.seals[{i}].v`, "封印4つは大以上の段だけ（D-141）")
+					end
+				end
+			end
+			if c:weights(p .. ".falseStarts", row.falseStarts, "weight") then
+				for i, e in row.falseStarts do
+					c:integer(`{p}.falseStarts[{i}].v`, e.v, 0)
+				end
+			end
+			if c:weights(p .. ".cutIn", row.cutIn, "weight") then
+				for i, e in row.cutIn do
+					if not CUT_IN_FRAMES[e.v] then
+						c:error(`{p}.cutIn[{i}].v`, "none・bronze・silver・gold のどれか")
+					end
+				end
+			end
+			if c:weights(p .. ".hold", row.hold, "weight") then
+				for i, e in row.hold do
+					c:integer(`{p}.hold[{i}].v`, e.v, 0, 4)
+				end
+			end
+		end
+	end
+	if type(t.batch) ~= "table" then
+		c:error("ChestFxScripts.batch", "表が必要")
+	else
+		for _, key in { "foreshadow", "swarm" } do
+			if c:array(`ChestFxScripts.batch.{key}`, t.batch[key], nLevels) then
+				for lv, v in t.batch[key] do
+					c:probability(`ChestFxScripts.batch.{key}[{lv}]`, v)
+				end
+			end
+		end
+	end
+end
+
 function MasterData.validate(data: any): { Issue }
 	local c = newChecker()
 	if type(data) ~= "table" then
@@ -1811,6 +1863,7 @@ function MasterData.validate(data: any): { Issue }
 	validateExpansions(c, data)
 	validateDailyTraits(c, data)
 	validateSpecialChests(c, data)
+	validateChestFxScripts(c, data)
 	validateRewardSources(c, data)
 	validateMapEvents(c, data)
 	validateEnglishNames(c, data)
@@ -1931,6 +1984,7 @@ function MasterData.load(data: any): any
 		dailyTraits = byId(data.DailyTraits),
 		dailyTraitList = data.DailyTraits,
 		specialChests = specialChests,
+		chestFxScripts = data.ChestFxScripts, -- 開封演出の台本の信頼度の表（D-321）
 		quests = byId(data.Quests),
 		questList = data.Quests,
 		loginBonus = data.LoginBonus,

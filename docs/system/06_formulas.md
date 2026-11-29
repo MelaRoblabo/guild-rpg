@@ -134,10 +134,7 @@
 ```
 ギルド経験値(帰還ごと) = 攻略フロア数 × guildExpPerFloor + (踏破なら guildExpClearBonus) + (初回踏破なら guildExpFirstClear)
 （派遣費の式は D-163 で削除。D-079 は廃止）
-演出あり = 宝箱のレアリティ ≥ 宝箱の山の chestEffectMinRarity（特別な宝箱は SpecialChests の effectMinRarity）   -- D-089, D-166
-  普通のダンジョンの演出率（chestEffectMinRarity 以上が出る割合）は chestEffectRate（10〜15%）の範囲   -- D-090（検査は普通のダンジョンだけ）
-  同じ表の rareChestEffectMinRarity 以上が出る割合は rareDungeonEffectRate（20〜30%）の範囲。全ダンジョンで両方を満たす   -- D-171, D-185, D-188（§19）
-  特別な宝箱の演出率は行ごとの effectRateMin〜effectRateMax の範囲                              -- §19、D-166
+演出の有無と段 = §25（D-317。旧：レアリティの演出ライン D-089・D-090 は廃止）
 まとめ開き：指定した宝箱の山から min(count, chestBatchOpen, 残り) 個を、ランクごとの残り数で重み付けして1つずつ引く   -- D-089, D-166
 宝箱は倉庫とは別に「宝箱の山×ランクの数」で保管する。上限なし   -- D-084, D-166
 売却価格 = floor( 基本売却価格 × sellRarityMult[rarity] × (1 + sellGradeCoef × grade) × equipTierMult^(アイテムレベル − 1) )   -- D-069
@@ -309,9 +306,7 @@ rng = Rng.new(Rng.derive(calendarSeed, weekIndex))           -- 全員共通。�
 ```
 ランク           = SpecialChests の rarityWeights から重み付き抽選
                    （レアダンジョンの山 special:rare:<dng> は、そのダンジョンの chestRarityWeights：D-171）
-演出率の検査     = 行ごとに effectMinRarity 以上が出る割合が effectRateMin〜effectRateMax（D-090 の検査は普通のダンジョンだけ）
-                   （レアダンジョンの山は、そのダンジョンの rareChestEffectMinRarity 以上が出る割合を rareDungeonEffectRate（20〜30%）で検査：D-171）
-演出の選び方の順位 = 「その宝箱の表での順位」（D-142 の「そのダンジョンでの順位」を読み替える）
+演出の段         = その宝箱の表から出る品の中での価値点の上位割合（§25、D-317。D-142 の順位を読み替える）
 中身のアイテムレベル = 開けたときに踏破している一番深いダンジョンの tier（山は数だけを保存するため：D-171）
                    中身のそのほか（修飾語の候補・売却用アイテム・ゴールド・転職ポーションの職業）も同じダンジョンの表
                    （まだどこも踏破していなければ古い墓地：D-187）
@@ -401,3 +396,46 @@ rng = Rng.new(Rng.derive(calendarSeed, weekIndex))           -- 全員共通。�
 - 同じ値なら今の装備を残す。品どうしが同じ値なら uid の順。
 - 補助・修飾語は見ない。他の冒険者が付けている品は使わない。探索中のパーティはできない（PARTY_BUSY）。
 - 画面は提案（`Game.query.autoEquipPlan`）の前後の差を見せてから、人が Equip／Cancel で決める（D-231 ⑨）。実装は `AutoEquip.plan`・`AutoEquip.apply`。
+
+## 25. 開封演出の出し分け（D-317・D-318）
+
+```
+価値点(x)   = chestFxScorePerTier × log(性能の倍率(x)) / log(equipTierMult) + エンチャントの点(x)
+              性能の倍率 = §2 の equipRarityMult[レアリティ] × (1 + equipGradeCoef × グレード) × equipTierMult^(アイテムレベル − 1)
+              10点 ＝ アイテムレベル1つ分（強さ ×1.3）。点の差がそのまま強さの比になる
+エンチャントの点 = Modifiers の行の fxScore があればそれ、なければ chestFxEnchantScore[effect.kind][tier]（なしは 0）
+基準点[枠]  = 全パーティに入っている人（冒険中も含む。待機中は含まない）が、その枠（武器・防具・補助）に今付けている品の価値点の中央値
+              空いた枠は数えない。誰も付けていなければ 0。数が偶数なら真ん中の2つの平均
+門          = 価値点(x) > 基準点[x の枠]
+              かつ、x を付けられるパーティの誰かについて「同じ枠が空」か「価値点(x) > 今の品の価値点」
+上位割合 p  = その宝箱の山から出る1個の装備が、価値点(x) 以上になる確率
+              分布 = 山のレアリティの表 × gradeWeights × enchantRankWeights × ランクの中の行（等確率）。アイテムレベルは山のもの
+              （普通の山とレアダンジョンの山は chestRarityWeights、特別な宝箱は行の rarityWeights：§19）
+段          = 門を通らなければ 0（演出なし）
+              p ≤ chestFxLevelRates[1] で 2（中）、≤ [2] で 3（大）、≤ [3] で 4（最大）、ほかは 1（小）
+              価値点(x) − 基準点 < chestFxBigMinMargin なら 2（中）まで
+1箱の段     = その箱の装備（自動売却した品を除く）のうち、門を通った品の段の最大。同じ段なら p の小さい品（fxUid）
+              初めての開封の確定の装備（D-246 ①）は少なくとも 1（小）
+```
+
+- 基準点と分布は開封のコマンドの最初に1回だけ出し、開けている途中で付け替えても変えない。
+- 結果の `special` は段の低い順、同じ段は p の大きい順（珍しくない順）、同じなら開けた順。最後が一番派手（`ChestFx.revealOrder`。画面で山をまたいで並べるときも同じ）。
+- 漏れ防止（D-318）：分布はマスターデータの表からその場で組み立てるので、レアリティ・グレード・基本アイテム・エンチャントの行を足すだけで入る。効果の種類×ランクに点がなければマスターデータの検査で止まる。
+- 演出の見せ方は段ごとの部品（`src/client/chest/FxStages.luau` の `byLevel`）。差し替えても core の判定は変わらない。
+- 実装は `src/core/ChestFx.luau`（`value`・`baselines`・`passes`・`distribution`・`tailRate`・`level`・`evaluate`）。
+
+## 25b. 開封演出の台本（D-321）
+
+```
+台本 = ChestFx.script(段, 実際のレアリティ, エンチャントのランク, 台本専用の乱数)
+       段ごとの行（ChestFxScripts.levels[段]）から：予告（確率）・封印の数（重み）・擬似連の回数（重み）・カットインの枠（重み）
+       ・チャンスボタン・確定演出（確率）・取り置きの光（重み）と保留変化（確率）
+昇格の始まり = clamp(実際のレアリティ − climb, 1, 実際のレアリティ)。実際のレアリティで止まる
+束の語彙     = ChestFx.batchScript(その束で一番良い段)：先読み・群予告（ChestFxScripts.batch の確率）
+台本の乱数   = Rng.new(Rng.derive(Rng.derive(state.seed, 0x4658), 開けた宝箱の通し番号))。中身の抽選の並び（rngCounter）は使わない
+```
+
+- 正直さ（D-141）：確定演出は最大の段だけ、封印4つは大以上の段だけ（表の検査と core の両方で止める）、昇格は実際の格で止まり降格しない。テストは `tests/ChestFx.spec.luau`。
+- 開封の結果：演出つきの箱に `fxScript`、`ChestsOpened` に `fxBatch`（`foreshadow`・`swarm`）。
+- 再生は client の `FxDirector`（3D の舞台・カメラ `FxCamera`・光 `FxLighting`）。語彙の部品は `FxDirector.elements` で1つずつ差し替える。
+

@@ -44,7 +44,7 @@
 
 - `id` の重複がない。参照先の `id` が存在する。
 - 確率の表は合計が 1（許容誤差 1e-9）。重み表は全部 0 以上で合計 > 0。
-- 演出率（D-090）の 10〜15% の検査は普通のダンジョンの `chestRarityWeights` だけ。特別な宝箱は `SpecialChests` の行ごとの基準で検査する（D-166）。レアダンジョンの山は、相当するダンジョンの表をレアダンジョン用の基準（20〜30%）で検査する（D-171）。12ダンジョンすべてが `chestEffectMinRarity`（10〜15%）と `rareChestEffectMinRarity`（20〜30%）の両方を持ち、両方の範囲に収まることを検査する（D-188）。
+- 開封演出（D-317・D-318）：エンチャントの行ごとに、行の `fxScore` か `Constants.chestFxEnchantScore[効果の種類][ランク]` の点があること（効果の種類を足したら点も決める）。`chestFxLevelRates` は確率で、上の段ほど小さいこと。廃止した演出ラインの項目（Dungeons の `chestEffectMinRarity`・`rareChestEffectMinRarity`、SpecialChests の `effectMinRarity`・`effectRateMin`・`effectRateMax`、Constants の `chestEffectRate`・`rareDungeonEffectRate`）が残っていたらエラー。
 - 専用ギフト（`exclusive = true`）は、持ち主のユニークが1人だけ参照している（D-165）。ログインボーナス用のユニーク（`acquire = "login"`）は今週の訪問者の候補に入らない（D-155, D-158）。
 - 必須項目が揃っている。数値の範囲（確率は 0〜1、レアリティは 1〜5 など）。
 - 英語名（D-231 ⑥）：上の表の行に `nameEn` があり、冒険者の名前とあわせて ASCII の空でない文字列である。
@@ -101,7 +101,10 @@
 | `guildLevelMax` | 100（GuildLevels.luau の maxLevel。Q-017 の 20 は D-074 で変更：D-231 ④） | D-074, D-231 |
 | （宝箱の保管上限） | なし（旧 `chestStorageMax` 500 は廃止） | D-084 |
 | `chestBatchOpen` | 100（まとめて開く個数） | D-089 |
-| `chestEffectRate` | 0.10〜0.15（開封演出が入る割合の基準。普通のダンジョンだけ） | D-090, D-166 |
+| `chestFxScorePerTier` | 10（価値点の強さの点で、アイテムレベル1つ分＝×equipTierMult を何点にするか。仮） | D-317 |
+| `chestFxEnchantScore` | エンチャントの点（効果の種類×ランク）。能力・防御・特効・回復 3/10/20、吸収・連撃・会心・挑発と影・反撃 5/15/30、不死 40（仮） | D-317, D-318 |
+| `chestFxLevelRates` | `{ 0.10, 0.02, 0.003 }`（段の線：その山の中での上位割合。中・大・最大。仮） | D-317 |
+| `chestFxBigMinMargin` | 10（基準点をこの点数未満しか上回らない品は「中」まで。仮） | D-317 |
 | `offlineTimeMult` | 10（留守番の探索1回の時間の倍率） | D-161 |
 | `offlineMaxSeconds` | 21600（1回の留守で6時間まで。拡張しない） | D-161 |
 | （休息ボーナス） | なし（旧 `restBonusRate`・`restBonusMaxSeconds`・`restBonusExpMult` は廃止） | D-280 |
@@ -125,7 +128,6 @@
 | `mapEventIntervalSeconds` / `mapEventNoticeSeconds` / `mapEventWindowSeconds` | 300 / 60 / 180 | D-152 |
 | `mapEventKindWeights` | `{ { id = "mev_rare_dungeon", weight }, … }`。レアダンジョン 3・レイド 1・商人 6（M7b-6：配分 D-160 のマップイベントとオンラインの価値 D-161 に合わせた） | D-152 |
 | `rareDungeonChestMult` | 1.5〜2 の範囲で未決（M7b-6）。M7b-4 は 1.5 の仮 | D-152 |
-| `rareDungeonEffectRate` | `{ min = 0.20, max = 0.30 }`（レアダンジョンの山の演出率の基準） | D-171 |
 | `raidHpMult` / `raidHpSpread` / `raidDamagePerAtk` | 式は 06章 §12 の仮の式のまま。値は M7b-6 で 3 / `{ min = 0.6, max = 1.4 }` / 1（1パーティでときどき・2パーティでたいてい・3パーティでほぼ倒せる。docs/reports/M7b6_balance.md） | D-152, D-179 |
 | `raidTravelSeconds` | レイドへの片道秒（30。M7b-6 で 60 から短くした：オンラインの価値 D-161）。`mapEventWindowSeconds + raidTravelSeconds ≤ mapEventIntervalSeconds` を検証（最後のダメージが次の時間帯より前に入る） | D-152 |
 | `volumeSteps` | 設定の音量の段（0〜10。S-61） | D-237 ③ |
@@ -146,33 +148,33 @@
 - 調整の考え方：各ダンジョンに「想定段階」（`tools/sim/Stages.luau`。転生回数・レベル・装備）を割り当て、その段階のバランス編成で
   踏破率約60%（古い墓地は約97%）、所要秒が目標（50秒 → 150秒）になるよう、強さ・距離・罠レベル・経験値を自動で決める。
 - 数値を変えたいときは、テンプレートの目標値か段階の想定を変えて `lune run tools/sim/calibrate` を再実行する。
-- 宝箱のレアリティの出現率 `chestRarityWeights`（D-085）もテンプレートに書き、calibrate がそのまま写す（%、[1]=コモン…）。2本の演出ライン `chestEffectMinRarity`・`rareChestEffectMinRarity` も同じ（D-188）。
+- 宝箱のレアリティの出現率 `chestRarityWeights`（D-085）もテンプレートに書き、calibrate がそのまま写す（%、[1]=コモン…）。開封演出の線はテンプレートに持たない（D-317）。
 - 報酬のゴールドの基準額 `rewardGoldBase`（整数。全ダンジョン必須）もテンプレートに書き、calibrate がそのまま写す（D-198。以前は `Constants.rewardGoldBase` の辞書。Constants に残すと検証で止める）。報酬のゴールド = floor(踏破した一番深いダンジョンの rewardGoldBase × 報酬ごとの係数)（06章 §22、D-190, D-187）。仮（M7b-6）：各ダンジョンの `battleReward.gold` に比例させ古い墓地 100 〜 天空の玉座 5960。
 - ゴールドで先に解放する金額 `unlockGold`（整数。`unlockAfterClear` のあるダンジョン＝2番目以降は必須）もテンプレートに書き、calibrate がそのまま写す（D-279。金額は仮）。
 
-| ダンジョン | コモン | アンコモン | レア | エピック | レジェンド | ミシック | 演出ライン | 演出率 | レアダンジョンの演出ライン | 演出率 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 古い墓地 | 78 | 12 | 10 | | | | レア | 10% | アンコモン | 22% |
-| 罠の遺跡 | 75 | 13 | 12 | | | | レア | 12% | アンコモン | 25% |
-| 封印の塔 | 72 | 16 | 10 | 2 | | | レア | 12% | アンコモン | 28% |
-| 騎士の古城 | 62 | 16 | 12 | 10 | | | エピック | 10% | レア | 22% |
-| 水没神殿 | 50 | 28 | 12 | 9 | 1 | | エピック | 10% | レア | 22% |
-| 霧の大森林 | 40 | 32 | 15 | 11 | 2 | | エピック | 13% | レア | 28% |
-| 地下大迷宮 | 35 | 36 | 15 | 11 | 3 | | エピック | 14% | レア | 29% |
-| 呪われた修道院 | 20 | 33 | 25 | 12 | 9 | 1 | レジェンド | 10% | エピック | 22% |
-| 鋼鉄の要塞 | 12 | 30 | 30 | 15 | 11 | 2 | レジェンド | 13% | エピック | 28% |
-| 竜の巣 | 9 | 32 | 31 | 14 | 11 | 3 | レジェンド | 14% | エピック | 28% |
-| 魔界の門 | 6 | 31 | 34 | 14 | 10 | 5 | レジェンド | 15% | エピック | 29% |
-| 天空の玉座 | 1 | 12 | 30 | 32 | 15 | 10 | ミシック | 10% | レジェンド | 25% |
+| ダンジョン | コモン | アンコモン | レア | エピック | レジェンド | ミシック |
+| --- | --- | --- | --- | --- | --- | --- |
+| 古い墓地 | 78 | 12 | 10 | | | |
+| 罠の遺跡 | 75 | 13 | 12 | | | |
+| 封印の塔 | 72 | 16 | 10 | 2 | | |
+| 騎士の古城 | 62 | 16 | 12 | 10 | | |
+| 水没神殿 | 50 | 28 | 12 | 9 | 1 | |
+| 霧の大森林 | 40 | 32 | 15 | 11 | 2 | |
+| 地下大迷宮 | 35 | 36 | 15 | 11 | 3 | |
+| 呪われた修道院 | 20 | 33 | 25 | 12 | 9 | 1 |
+| 鋼鉄の要塞 | 12 | 30 | 30 | 15 | 11 | 2 |
+| 竜の巣 | 9 | 32 | 31 | 14 | 11 | 3 |
+| 魔界の門 | 6 | 31 | 34 | 14 | 10 | 5 |
+| 天空の玉座 | 1 | 12 | 30 | 32 | 15 | 10 |
 
-- 表は D-188 で作り直した（M7b-6）。古い墓地・罠の遺跡・騎士の古城・地下大迷宮・竜の巣・魔界の門の6つを変え、古い墓地・罠の遺跡・騎士の古城は普通の演出ラインも1段上げた。古い墓地はコモン・アンコモンの2つだけでは2本の線が引けないため、レアを足した。
+- 表は D-188 で作り直した（M7b-6）。古い墓地・罠の遺跡・騎士の古城・地下大迷宮・竜の巣・魔界の門の6つを変え、当時は演出ライン（D-089・D-090・D-171）に合わせたが、演出ラインは D-317 で廃止し、表だけ残している。
 
-- 開封演出（D-089, D-090）：`chestEffectMinRarity` 以上のレアリティで演出が入る。**演出率（そのダンジョンで演出が入る割合）は `chestEffectRate`（10〜15%）に収める**。外れるとマスターデータの検証でエラーになる。
+- 開封演出（D-317）：表では決めない。今の装備との比べ方（門）と、この表から出る品の中での上位割合（段）で決まる（06章 §25）。
 - 上位のレアリティの出やすさ（そのレアリティ以上が出る割合）は、深いダンジョンほど増える（または同じ）。
 
-- **レアリティを増やすとき（D-085）**：`Rarities.luau` の末尾に行を足し、`equipRarityMult`・`sellRarityMult` を同じ長さに伸ばし、出したいダンジョンの `chestRarityWeights` に値を足し、必要なら `chestEffectMinRarity` を見直す。検証が長さの食い違いをエラーにする。
+- **レアリティを増やすとき（D-085）**：`Rarities.luau` の末尾に行を足し、`equipRarityMult`・`sellRarityMult` を同じ長さに伸ばし、出したいダンジョンの `chestRarityWeights` に値を足し。開封演出の判定は `equipRarityMult` から自動で付いてくる（D-318）。検証が長さの食い違いをエラーにする。
 - 派遣費 `dispatchFee` は廃止（D-163。D-079 を廃止）。テンプレート・calibrate・Dungeons から消す。
-- レアダンジョンの山（`special:rare:<dungeonId>`）は、そのダンジョンの `chestRarityWeights` をそのまま使う。演出ラインだけ別に `rareChestEffectMinRarity` をテンプレートに書き、calibrate が写す。この演出ライン以上が出る割合が `rareDungeonEffectRate`（20〜30%）に収まるかを検証する（D-171, D-185）。
+- レアダンジョンの山（`special:rare:<dungeonId>`）は、そのダンジョンの `chestRarityWeights` をそのまま使う（D-171, D-185）。
 - 経験値は「深いダンジョンほど1秒あたりの経験値が前の1.08倍以上」になるよう calibrate が引き上げる（D-097）。
 - 結果の確認は `lune run tools/sim -- sweep`。報告は `docs/reports/M1b_balance.md`。
 
@@ -232,9 +234,10 @@
 | `name` / `nameEn` | 段ごとの名前（品名の前に付く） |
 | `descEn` | 画面に出す効果の1行（「Enchant: 」の後ろ：D-315） |
 | `effect` | `{ kind, value, stat? / def? / tag? }`。kind は statPct・defPct・atkVsTagPct・healPct・lifesteal・doubleHit・critMultAdd・aggroMult・thorns・undying |
+| `fxScore` | 任意。開封演出の点（D-317）をこの行だけ上書きする。なければ `Constants.chestFxEnchantScore[kind][tier]` |
 
 - 値は段ごとに1つで、アイテムレベルでは伸ばさない。品には `modifierId` だけを持たせる（`modifierValue` はない）。
-- 検証：各ランクに1つ以上の行があること。`Dungeons.modifierPool` は使わない（あればエラー）。
+- 検証：各ランクに1つ以上の行があること。開封演出の点（`fxScore` か `chestFxEnchantScore`）があること（D-318）。`Dungeons.modifierPool` は使わない（あればエラー）。
 
 ## 9. クエストのお題（Quests.luau、D-153）
 
@@ -272,29 +275,39 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 
 ## 11. 特別な宝箱（SpecialChests.luau、D-166）
 
-各行：`id, pileKey, rarityWeights, effectMinRarity, effectRateMin, effectRateMax`。
+各行：`id, pileKey, rarityWeights`。
 
-| id | pileKey | 出どころ | 演出率の基準 |
-| --- | --- | --- | --- |
-| `spc_rare` | `special:rare:<相当するダンジョン>` | レアダンジョン（D-152）。中身の表は相当するダンジョンの `chestRarityWeights` を使う（行に表を持たない） | `rareDungeonEffectRate`（20〜30%）（D-171） |
-| `spc_raid` | `special:raid` | レイドのレアな宝箱（D-152） | 未決（M7b-6） |
-| `spc_quest` | `special:quest` | クエストの報酬（D-153） | 未決（M7b-6） |
-| `spc_login` | `special:login` | ログインボーナス（D-155） | 未決（M7b-6） |
-| `spc_playtime` | `special:playtime` | プレイ時間報酬（D-154） | 未決（M7b-6） |
+| id | pileKey | 出どころ |
+| --- | --- | --- |
+| `spc_rare` | `special:rare:<相当するダンジョン>` | レアダンジョン（D-152）。中身の表は相当するダンジョンの `chestRarityWeights` を使う（行に表を持たない） |
+| `spc_raid` | `special:raid` | レイドのレアな宝箱（D-152） |
+| `spc_quest` | `special:quest` | クエストの報酬（D-153） |
+| `spc_login` | `special:login` | ログインボーナス（D-155） |
+| `spc_playtime` | `special:playtime` | プレイ時間報酬（D-154） |
 
-- 出現率（`rarityWeights`）と演出率は未決（M7b-6）。検証は行ごとに `effectRateMin`〜`effectRateMax` に収まるかを見る（D-090 の検査は普通のダンジョンだけ）。
-- M7b-4 で置いた仮の値（M7b-6 で決める）：
+- 出現率（`rarityWeights`）は仮（M7b-6）。開封演出の線は持たない（D-317：今の装備との比べ方と、この表の中での上位割合で決まる）。
+- M7b-4 で置いた仮の値：
 
-| id | rarityWeights（%） | effectMinRarity | 演出率 | 基準 |
-| --- | --- | --- | --- | --- |
-| `spc_raid` | 0 / 0 / 70 / 22 / 7 / 1 | エピック | 30% | 20〜40% |
-| `spc_quest` | 50 / 30 / 15 / 5 | レア | 20% | 15〜25% |
-| `spc_login` | 50 / 30 / 15 / 5 | レア | 20% | 15〜25% |
-| `spc_playtime` | 70 / 20 / 8 / 2 | レア | 10% | 8〜15% |
+| id | rarityWeights（%） |
+| --- | --- |
+| `spc_raid` | 0 / 0 / 70 / 22 / 7 / 1 |
+| `spc_quest` | 50 / 30 / 15 / 5 |
+| `spc_login` | 50 / 30 / 15 / 5 |
+| `spc_playtime` | 70 / 20 / 8 / 2 |
 
-- `spc_rare` の行は `pileKey = "special:rare"` だけを持ち、表・演出の値を持たない（相当するダンジョンの `chestRarityWeights` と `rareChestEffectMinRarity`、基準は `rareDungeonEffectRate`）。`rareChestEffectMinRarity` は全ダンジョン必須（D-188 で表を作り直し、12ダンジョンすべてで 20〜30% の線が引けるようにした。無いと検証で止める）。core は念のため、持たないダンジョンのレアダンジョンの山を開けない（PILE_NOT_FOUND）。
+- `spc_rare` の行は `pileKey = "special:rare"` だけを持ち、表を持たない（相当するダンジョンの `chestRarityWeights` を使う）。ないダンジョンのレアダンジョンの山は開けない（PILE_NOT_FOUND）。
 - クエスト・ログインボーナス・プレイ時間の宝箱は特別な宝箱（D-171）。D-154 の「進み具合に合った」は中身のアイテムレベルのこと。
 - 中身のアイテムレベルは「開けたときに踏破している一番深いダンジョン」（06章 §19、D-171）。まだどこも踏破していなければ古い墓地（D-187）。レアダンジョンの山は相当するダンジョンのアイテムレベル（D-187）。
+
+## 11b. 開封演出の台本（ChestFxScripts.luau、D-321）
+
+| 項目 | 内容 |
+| --- | --- |
+| `levels[段]` | 段（1 小〜4 最大。`chestFxLevelRates` の線の数＋1）ごとの行：`omen`（予告の確率）・`seals`（封印の数 1〜4 の重み）・`falseStarts`（擬似連の回数の重み）・`cutIn`（none・bronze・silver・gold の重み）・`chanceButton`・`lock`（確定演出の確率）・`climb`（昇格で上がる段数）・`hold`（取り置きの光 0〜4 の重み）・`holdChange`（保留変化の確率）・`seconds`（長さの目安） |
+| `batch.foreshadow` / `batch.swarm` | 束で一番良い段ごとの、先読み・群予告の確率 |
+
+- 値はすべて仮（M8-FX で自動プレイと実機で調整する）。
+- 検証：段の数が合うこと。確定演出（`lock` > 0）は最大の段だけ。封印4つ（`seals` の v = 4）は大以上の段だけ（D-141）。
 
 ## 12. マップイベント・旅の商人（MapEvents.luau・Merchant.luau、D-152）
 

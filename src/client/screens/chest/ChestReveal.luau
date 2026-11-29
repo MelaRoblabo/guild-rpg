@@ -1,19 +1,20 @@
 --!strict
 -- S-31c・d 演出つきの宝箱を1つずつ明かす（D-089・D-144・D-223 ③）。
---   1拍目（溜め）：宝箱と光。上に何個目かの★、下にレアリティの形が1段ずつ上がる。ボタンなし（触ると速まる・長押しで飛ばす）。
---     本番の演出（予告・擬似連・カットインなど）は M8-FX（D-140〜D-147）。途中で実際より上の格は見せない（D-141）。
---   2拍目（明かす）：左に品のカード（レアリティの形と色・名前・グレード・比べる値・修飾語、保護のピン）。
+--   1拍目（溜め）：上に何個目かの★。中身は段（fxLevel：D-317）ごとの演出の部品（client/chest/FxStages：D-318）。
+--     ボタンなし（触ると速まる・長押しで飛ばす）。演出を作り替えるときは FxStages を差し替える（この画面は触らない）。
+--   2拍目（明かす）：演出のもとになった品（fxUid）を見せる。左に品のカード（レアリティの形と色・名前・グレード・比べる値・修飾語、保護のピン）。
 --     右に「誰が強くなるか」（バストアップ・名前の札・比べる値の行）。Equip が金、次の宝箱が茶（D-223 ③）。
 --     強くなる人がいなければ品のカードだけ。強くなる人が探索中なら Equip は押せない（05章 §5）。
 --   × は残りを飛ばして結果へ。
 
 local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
 
 local ChestCommon = require("./ChestCommon")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local Art = require("../../ui/Art")
+local FxStages = require("../../chest/FxStages")
+local Game = require("@game/ReplicatedStorage/Core/Game")
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
@@ -30,8 +31,6 @@ local I = ChestCommon.icon
 local new = Create.new
 local CHILDREN = Create.Children
 
--- 仮の時間（本番の値は M8-FX で決めてマスターデータへ：D-143・D-144）
-local STEP = 0.35 -- レアリティの形が1段上がる秒
 local HOLD_SKIP = 0.6
 
 -- 品のカード
@@ -154,6 +153,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local band = Root.bandBottom()
 	local frame = Screen.scene("ChestReveal")
 	local alive = true
+	-- 3D の舞台で見せるときは背景を透かす（明かすときに暗い幕を少しかける：D-321）
+	local use3D = FxStages.uses3D()
+	if use3D then
+		frame.BackgroundTransparency = 1
+		local g = frame:FindFirstChildOfClass("UIGradient")
+		if g then
+			g:Destroy()
+		end
+	end
 
 	local function goNext()
 		if index < #batch.special then
@@ -213,40 +221,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		s.Parent = pip
 	end
 
-	local halo: Frame = new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0, band + 294),
-		Size = UDim2.fromOffset(460, 460),
-		BackgroundColor3 = C.rewardGlow,
-		BackgroundTransparency = 0.85,
-		[CHILDREN] = { Components.corner(230) },
-		Parent = buildUp,
-	})
-	local chest = Components.text({ text = I.chest, size = 40, color = C.ch28, font = Tokens.font.number })
-	chest.AutomaticSize = Enum.AutomaticSize.None
-	chest.AnchorPoint = Vector2.new(0.5, 0.5)
-	chest.Position = UDim2.new(0.5, 0, 0, band + 294)
-	chest.Size = UDim2.fromOffset(300, 300)
-	chest.TextScaled = true
-	chest.TextColor3 = C.bronzeHi
-	chest.Parent = buildUp
-	local steps: Frame = new("Frame", {
-		Name = "Steps",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, band + 512),
-		Size = UDim2.fromOffset(0, 40),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundTransparency = 1,
-		[CHILDREN] = {
-			new("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				Padding = UDim.new(0, 16),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		},
-		Parent = buildUp,
-	})
-
 	-- 2拍目：明かす
 	local revealed: Frame = new("Frame", {
 		Name = "Revealed",
@@ -257,16 +231,20 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	local function showReveal()
 		buildUp.Visible = false
+		if use3D then
+			frame.BackgroundColor3 = Color3.new(0, 0, 0)
+			frame.BackgroundTransparency = 0.45 -- 3D のカードが透けて見える暗さ
+		end
 		revealed.Visible = true
 		revealed:ClearAllChildren() -- ピンを押したら作り直す
 		local view = Session.view
-		local uid = res.equipmentUids[1]
+		-- 見せるのは演出のもとになった品（D-317。なければ最初の品）
+		local uid = res.fxUid or res.equipmentUids[1]
 		local item = if uid then view.equipment[uid] else nil
 		local actions = Screen.actionRow(revealed)
 		-- 強くなる人がいて装備できるときは Equip が金・次が茶。それ以外は次が金（右下のメイン：D-219 ③）
 		local equipable = false
-		local uid0 = res.equipmentUids[1]
-		local item0 = if uid0 then view.equipment[uid0] else nil
+		local item0 = item
 		local best0 = if item0 then Upgrades.forItem(view, item0.uid, master, ChestCommon.deps)[1] else nil
 		if best0 and not ChestCommon.isBusy(view, best0.advUid) then
 			equipable = true
@@ -403,39 +381,34 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	end)
 	close.ZIndex = 30
 
-	task.spawn(function()
-		-- レアリティの形を1段ずつ（最後が実際のレアリティ。降格しない：D-141）
-		for rank = 1, res.rank or 1 do
-			if not alive then
-				return
-			end
-			local s = Components.text({
-				text = ChestCommon.rarityShape(rank),
-				size = 34,
-				color = ChestCommon.rarityColor(rank),
-				font = Tokens.font.number,
-			})
-			s.LayoutOrder = rank
-			s.Parent = steps
-			halo.BackgroundColor3 = ChestCommon.rarityColor(rank)
-			TweenService:Create(chest, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, true), {
-				Rotation = if rank % 2 == 0 then 4 else -4,
-			}):Play()
-			if not skip then
-				task.wait(STEP / speed)
-			end
-		end
-		task.wait(if skip then 0.05 else 0.3 / speed)
-		if alive then
-			showReveal()
-		end
-	end)
+	-- 1拍目の中身は段ごとの演出の部品（D-318）。フルか短い版かは初回と設定 Chest opening（D-267 ④⑤）
+	local view0 = Session.view
+	local prefs = if view0 then Game.query.preferences(view0, master) else nil
+	local fxUid = res.fxUid or res.equipmentUids[1]
+	FxStages.play({
+		holder = buildUp,
+		band = band,
+		res = res,
+		item = if view0 and fxUid then view0.equipment[fxUid] else nil,
+		level = res.fxLevel or 1,
+		full = batch.first == true or prefs == nil or prefs.chestAnimation ~= false,
+		speed = function(): number
+			return speed
+		end,
+		skipped = function(): boolean
+			return skip
+		end,
+		alive = function(): boolean
+			return alive
+		end,
+	}, showReveal)
 
 	return {
 		frame = frame,
 		scrim = 1,
 		destroy = function()
 			alive = false
+			FxStages.release()
 			holding = false
 			inputConn:Disconnect()
 		end,

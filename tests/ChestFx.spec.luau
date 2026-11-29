@@ -1,0 +1,416 @@
+--!strict
+-- 開封演出の出し分け（D-317・D-318、06章 §25）
+local Chest = require("../src/core/Chest")
+local ChestFx = require("../src/core/ChestFx")
+local Game = require("../src/core/Game")
+local Inventory = require("../src/core/Inventory")
+local MasterData = require("../src/core/MasterData")
+local Party = require("../src/core/Party")
+local Fixtures = require("./helpers/Fixtures")
+
+local T0 = 1_800_000_000
+
+return function(t)
+	local describe, it, expect = t.describe, t.it, t.expect
+	local master = Fixtures.master()
+	local K = master.K
+
+	local function ctx()
+		return { now = T0, master = master, online = true }
+	end
+	-- パーティ1の先頭の冒険者と、その人の今の武器
+	local function leader(s: any): any
+		return s.adventurers[s.parties[1].slots[1]]
+	end
+	local function weaponOf(s: any, adv: any): any
+		return s.equipment[adv.equipment.weapon]
+	end
+	local function mustEquip(s: any, adv: any, item: any, m: any)
+		local err = Inventory.equip(s, adv, item, m)
+		assert(err == nil, tostring(err))
+	end
+	local function newItem(s: any, baseId: string, rarity: number, grade: number, level: number, mod: string?): any
+		return Inventory.newEquipment(
+			s,
+			{ baseId = baseId, rarity = rarity, grade = grade, itemLevel = level, modifierId = mod }
+		)
+	end
+	-- パーティの全員の武器を、同じ基本・同じ強さの品に付け替える
+	local function equipAll(s: any, rarity: number, level: number)
+		for _, uid in s.parties[1].slots do
+			local adv = s.adventurers[uid]
+			if adv then
+				local cur = weaponOf(s, adv)
+				if cur then
+					local it2 = newItem(s, cur.baseId, rarity, 0, level)
+					mustEquip(s, adv, it2, master)
+				end
+			end
+		end
+	end
+	local function modOf(kind: string, tier: number): string
+		for id, m in master.modifiers do
+			if m.effect.kind == kind and m.tier == tier then
+				return id
+			end
+		end
+		error("no modifier " .. kind)
+	end
+
+	describe("D-317 価値点", function()
+		it("D-317 強さの点は10点でアイテムレベル1つ分（性能の倍率の比）", function()
+			local a = ChestFx.strength(1, 0, 1, K)
+			local b = ChestFx.strength(1, 0, 2, K)
+			expect(a).toBeCloseTo(0, 1e-9)
+			expect(b - a).toBeCloseTo(K.chestFxScorePerTier, 1e-9)
+			-- レアリティ・グレードも倍率どおり（差が同じなら強さの比も同じ）
+			local r = ChestFx.strength(3, 0, 1, K)
+			expect(r).toBeCloseTo(
+				K.chestFxScorePerTier * math.log(K.equipRarityMult[3]) / math.log(K.equipTierMult),
+				1e-9
+			)
+			local g = ChestFx.strength(1, 2, 1, K)
+			expect(g).toBeCloseTo(
+				K.chestFxScorePerTier * math.log(1 + 2 * K.equipGradeCoef) / math.log(K.equipTierMult),
+				1e-9
+			)
+		end)
+		it(
+			"D-317 エンチャントの点は効果の種類×ランクの表。行の fxScore があればそれ",
+			function()
+				expect(ChestFx.enchantScore(nil, master)).toBe(0)
+				expect(ChestFx.enchantScore(modOf("statPct", 3), master)).toBe(K.chestFxEnchantScore.statPct[3])
+				expect(ChestFx.enchantScore(modOf("lifesteal", 3), master)).toBe(K.chestFxEnchantScore.lifesteal[3])
+				expect(
+					ChestFx.enchantScore(modOf("lifesteal", 3), master)
+						> ChestFx.enchantScore(modOf("statPct", 3), master)
+				).toBe(true)
+				local m2 = Fixtures.master(function(d)
+					d.Modifiers[1].fxScore = 99
+				end)
+				expect(ChestFx.enchantScore(m2.raw.Modifiers[1].id, m2)).toBe(99)
+			end
+		)
+		it(
+			"D-317 高ランクの吸収のエピックは、エンチャントなしのミシックより価値点が高い（Lv12）",
+			function()
+				local leech = { rarity = 4, grade = 0, itemLevel = 12, modifierId = modOf("lifesteal", 3) }
+				local plain = { rarity = 6, grade = 0, itemLevel = 12 }
+				expect(ChestFx.value(leech, master) > ChestFx.value(plain, master)).toBe(true)
+			end
+		)
+	end)
+
+	describe("D-317 門（使えるか）", function()
+		it(
+			"D-317 基準点は全パーティの今の装備の中央値。空いた枠・待機中の人は数えない",
+			function()
+				local s = Game.newState(master, 1, T0)
+				local base = ChestFx.baselines(s, master)
+				local vals = {}
+				for _, uid in s.parties[1].slots do
+					local adv = s.adventurers[uid]
+					if adv and adv.equipment.weapon then
+						table.insert(vals, ChestFx.value(s.equipment[adv.equipment.weapon], master))
+					end
+				end
+				table.sort(vals)
+				local n = #vals
+				local med = if n == 0
+					then 0
+					elseif n % 2 == 1 then vals[(n + 1) // 2]
+					else (vals[n // 2] + vals[n // 2 + 1]) / 2
+				expect(base.weapon).toBeCloseTo(med, 1e-9)
+				-- 誰も付けていない枠は 0
+				local empty = Game.newState(master, 1, T0)
+				for _, adv in empty.adventurers do
+					for slot, uid in adv.equipment do
+						empty.equipment[uid].equippedBy = nil
+						adv.equipment[slot] = nil
+					end
+				end
+				expect(ChestFx.baselines(empty, master).weapon).toBe(0)
+			end
+		)
+		it(
+			"D-317 新しく入った装備なしの人がいても、基準点を超えない品は門を通らない",
+			function()
+				local s = Game.newState(master, 1, T0)
+				equipAll(s, 3, 3) -- 全員がレア Lv3 の武器
+				local adv = leader(s)
+				local baseId = weaponOf(s, adv).baseId
+				-- 装備なしの人をパーティに入れる（その職業の人を複製して武器を外す）
+				local newcomer = table.clone(adv)
+				newcomer.uid = "adv_newcomer"
+				newcomer.equipment = {}
+				s.adventurers[newcomer.uid] = newcomer
+				local p = s.parties[1]
+				local placed = false
+				for i, uid in p.slots do
+					if uid == Party.EMPTY then
+						p.slots[i] = newcomer.uid
+						placed = true
+						break
+					end
+				end
+				if not placed then
+					p.slots[#p.slots] = newcomer.uid
+				end
+				local bl = ChestFx.baselines(s, master)
+				local weak = newItem(s, baseId, 2, 0, 3) -- 装備なしの人には強くなるが、基準点より下
+				expect(ChestFx.passes(s, weak, bl, master)).toBe(false)
+				local good = newItem(s, baseId, 4, 0, 3) -- 基準点より上
+				expect(ChestFx.passes(s, good, bl, master)).toBe(true)
+			end
+		)
+		it(
+			"D-317 基準点を超えても、付けられる人の今の装備より弱ければ門を通らない",
+			function()
+				local s = Game.newState(master, 1, T0)
+				equipAll(s, 2, 3)
+				local adv = leader(s)
+				local baseId = weaponOf(s, adv).baseId
+				-- 付けられる人全員の武器をとても強くし、ほかの人の分で基準点を下げたまま比べる
+				for _, uid in s.parties[1].slots do
+					local a = s.adventurers[uid]
+					if a and Inventory.canEquip(a.jobId, baseId, master) then
+						mustEquip(s, a, newItem(s, baseId, 6, 3, 12), master)
+					end
+				end
+				local bl = { weapon = 0, armor = 0, sub = 0 }
+				local item = newItem(s, baseId, 3, 0, 3)
+				expect(ChestFx.passes(s, item, bl, master)).toBe(false)
+			end
+		)
+	end)
+
+	describe("D-317 段（どれだけ嬉しいか）", function()
+		it(
+			"D-317 上位割合の線で段が決まり、基準点を少ししか上回らなければ中まで",
+			function()
+				local rates = K.chestFxLevelRates
+				local big = K.chestFxBigMinMargin + 1
+				expect(ChestFx.level(0.5, big, K)).toBe(ChestFx.SMALL)
+				expect(ChestFx.level(rates[1], big, K)).toBe(ChestFx.MEDIUM)
+				expect(ChestFx.level(rates[2], big, K)).toBe(ChestFx.BIG)
+				expect(ChestFx.level(rates[3], big, K)).toBe(ChestFx.MAX)
+				expect(ChestFx.level(rates[3], K.chestFxBigMinMargin - 0.1, K)).toBe(ChestFx.MEDIUM)
+				expect(ChestFx.maxLevel(K)).toBe(ChestFx.MAX)
+			end
+		)
+		it("D-317 上位割合は高い価値点ほど小さく、いちばん低い品は1", function()
+			local d = master.dungeons.dng_castle
+			local dist = ChestFx.distribution(d.chestRarityWeights, d.tier, master)
+			expect(dist[#dist].rate).toBeCloseTo(1, 1e-9)
+			for i = 2, #dist do
+				expect(dist[i].value < dist[i - 1].value).toBe(true)
+				expect(dist[i].rate > dist[i - 1].rate).toBe(true)
+			end
+			expect(ChestFx.tailRate(dist, dist[#dist].value - 1)).toBeCloseTo(1, 1e-9)
+			expect(ChestFx.tailRate(dist, dist[1].value)).toBeCloseTo(dist[1].rate, 1e-12)
+		end)
+	end)
+
+	describe("D-318 漏れ防止", function()
+		it("D-318 どの宝箱の山でも分布が組め、最大の段まで届く", function()
+			local s = Game.newState(master, 1, T0)
+			local keys = {}
+			for _, d in master.dungeonList do
+				table.insert(keys, d.id)
+				table.insert(keys, Chest.RARE_PREFIX .. d.id)
+			end
+			for key, row in master.specialChests do
+				if row.rarityTable then
+					table.insert(keys, key)
+				end
+			end
+			expect(#keys > 2 * #master.dungeonList).toBe(true)
+			for _, key in keys do
+				local src = Chest.pileSource(key, s, master)
+				expect(src ~= nil).toBe(true)
+				local dist = ChestFx.distribution((src :: any).rarityWeights, (src :: any).dungeon.tier, master)
+				expect(dist[#dist].rate).toBeCloseTo(1, 1e-9)
+				expect(dist[1].rate <= K.chestFxLevelRates[#K.chestFxLevelRates]).toBe(true)
+			end
+		end)
+		it("D-318 エンチャントの行を足すと、表を直さなくても分布に入る", function()
+			local m2 = Fixtures.master(function(d)
+				local row = table.clone(d.Modifiers[#d.Modifiers])
+				row.id = "mod_test_new"
+				row.family = "testfam"
+				row.tier = 3
+				row.effect = { kind = "lifesteal", value = 0.5 }
+				table.insert(d.Modifiers, row)
+			end)
+			local d = m2.dungeons.dng_castle
+			local before = ChestFx.distribution(d.chestRarityWeights, d.tier, master)
+			local after = ChestFx.distribution(d.chestRarityWeights, d.tier, m2)
+			expect(#after >= #before).toBe(true)
+			expect(table.find(m2.modifiersByTier[3], "mod_test_new") ~= nil).toBe(true)
+		end)
+		it(
+			"D-318 新しい効果の種類を足したのに点を決めていなければ検査で止まる",
+			function()
+				local d = Fixtures.clone(require("../src/data"))
+				d.Constants.chestFxEnchantScore.thorns = { 5, 15 } -- 高ランクの点がない
+				local found = false
+				for _, i in MasterData.validate(d) do
+					if i.level == "error" and string.find(i.message or "", "開封演出の点がない", 1, true) then
+						found = true
+					end
+				end
+				expect(found).toBe(true)
+			end
+		)
+	end)
+
+	describe("D-317 開封", function()
+		it(
+			"D-317 パーティがとても強い装備なら、普通の宝箱は演出なしの一覧だけ",
+			function()
+				local s = Game.newState(master, 3, T0)
+				s.settings.autoSell.enabled = false
+				s.stats.firstChestOpenedAt = T0 -- 初回の確定の装備を入れない
+				for _, uid in s.parties[1].slots do
+					local adv = s.adventurers[uid]
+					if adv then
+						for _, slot in Inventory.SLOTS do
+							local cur = if adv.equipment[slot] then s.equipment[adv.equipment[slot]] else nil
+							if cur then
+								mustEquip(s, adv, newItem(s, cur.baseId, 6, 3, 12, modOf("undying", 3)), master)
+							end
+						end
+					end
+				end
+				Chest.add(s, "dng_graveyard", 1, 30)
+				local r = Game.execute(s, { type = "OpenChests", pileKey = "dng_graveyard" }, ctx())
+				expect(r.ok).toBe(true)
+				expect(#r.events[1].special).toBe(0)
+				expect(#r.events[1].normal).toBe(30)
+			end
+		)
+		it(
+			"D-317 D-246 初めての開封の確定の装備は少なくとも小で見せる。fxUid は開けた品",
+			function()
+				for seed = 1, 10 do
+					local s = Game.newState(master, seed, T0)
+					Chest.add(s, "dng_graveyard", 1, 1)
+					local r = Game.execute(s, { type = "OpenChests", pileKey = "dng_graveyard", count = 1 }, ctx())
+					local res = r.events[1].special[1]
+					expect(res ~= nil).toBe(true)
+					expect(res.fxLevel >= ChestFx.SMALL).toBe(true)
+					expect(table.find(res.equipmentUids, res.fxUid) ~= nil).toBe(true)
+				end
+			end
+		)
+	end)
+
+	describe("D-321 演出の台本（正直さ D-141）", function()
+		it(
+			"D-321 D-141 確定演出は最大だけ、封印4つは大以上だけ、昇格は実際の格で止まり降格しない",
+			function()
+				local maxLevel = ChestFx.maxLevel(K)
+				local seenLock, seenFour = false, false
+				for level = 1, maxLevel do
+					for rank = 1, master.rarityCount do
+						for seed = 1, 60 do
+							local sc = ChestFx.script(
+								level,
+								rank,
+								seed % 4,
+								ChestFx.scriptRng(seed, level * 100 + rank),
+								master
+							)
+							assert(sc, "script")
+							expect(sc.level).toBe(level)
+							expect(sc.rank).toBe(rank)
+							expect(sc.climbFrom >= 1 and sc.climbFrom <= rank).toBe(true)
+							if sc.lock then
+								expect(level).toBe(maxLevel)
+								seenLock = true
+							end
+							if sc.seals >= 4 then
+								expect(level >= ChestFx.BIG).toBe(true)
+								seenFour = true
+							end
+							expect(sc.seals >= 1 and sc.seals <= 4).toBe(true)
+							expect(sc.holdFrom == sc.hold or sc.holdFrom == sc.hold - 1).toBe(true)
+							expect(sc.holdFrom >= 0).toBe(true)
+							expect(sc.chance).toBe(level >= ChestFx.BIG)
+						end
+					end
+				end
+				expect(seenLock).toBe(true)
+				expect(seenFour).toBe(true)
+				expect(ChestFx.script(0, 3, 0, ChestFx.scriptRng(1, 1), master)).toBe(nil)
+			end
+		)
+		it("D-321 D-141 確定演出・封印4つを下の段に置いた表は検査で止まる", function()
+			local d = Fixtures.clone(require("../src/data"))
+			d.ChestFxScripts.levels[3].lock = 0.1
+			d.ChestFxScripts.levels[2].seals = { { v = 4, weight = 1 } }
+			local paths = {}
+			for _, i in MasterData.validate(d) do
+				if i.level == "error" then
+					paths[i.path] = true
+				end
+			end
+			expect(paths["ChestFxScripts.levels[3].lock"]).toBe(true)
+			expect(paths["ChestFxScripts.levels[2].seals[1].v"]).toBe(true)
+		end)
+		it(
+			"D-321 開封の結果：演出つきの箱は段の合った台本を持ち、束には先読み・群予告が付く",
+			function()
+				local s = Game.newState(master, 5, T0)
+				s.settings.autoSell.enabled = false
+				Chest.add(s, "dng_castle", 4, 30)
+				local r = Game.execute(s, { type = "OpenChests", pileKey = "dng_castle" }, ctx())
+				local ev = r.events[1]
+				expect(type(ev.fxBatch)).toBe("table")
+				expect(type(ev.fxBatch.foreshadow)).toBe("boolean")
+				for _, x in ev.special do
+					expect(x.fxScript ~= nil).toBe(true)
+					expect(x.fxScript.level).toBe(x.fxLevel)
+					expect(x.fxScript.rank).toBe(s.equipment[x.fxUid].rarity)
+				end
+				for _, x in ev.normal do
+					expect(x.fxScript).toBe(nil)
+				end
+			end
+		)
+		it(
+			"D-321 台本の乱数は中身の抽選の並びを変えない（同じ seed なら台本があってもなくても同じ品）",
+			function()
+				local function openWith(m: any): { any }
+					local s = Game.newState(m, 9, T0)
+					s.settings.autoSell.enabled = false
+					Chest.add(s, "dng_castle", 3, 10)
+					local r = Game.execute(
+						s,
+						{ type = "OpenChests", pileKey = "dng_castle" },
+						{ now = T0, master = m, online = true }
+					)
+					local out = {}
+					for _, list in { r.events[1].normal, r.events[1].special } do
+						for _, x in list do
+							for _, uid in x.equipmentUids do
+								local e = s.equipment[uid]
+								table.insert(out, `{uid}:{e.baseId}:{e.rarity}:{e.grade}:{e.modifierId or "-"}`)
+							end
+						end
+					end
+					table.sort(out)
+					return out
+				end
+				-- 演出が出ない表（どの段も確率0・重みは同じ）と比べても、中身は同じ
+				local plain = Fixtures.master(function(d)
+					for _, row in d.ChestFxScripts.levels do
+						row.omen = 0
+						row.holdChange = 0
+					end
+				end)
+				expect(openWith(master)).toEqual(openWith(plain))
+			end
+		)
+	end)
+end

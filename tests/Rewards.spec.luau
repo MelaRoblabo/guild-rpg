@@ -233,22 +233,24 @@ return function(t)
 
 	describe("特別な宝箱（D-166, D-171, D-185）", function()
 		it(
-			"D-166 special:quest・login・playtime・raid の山を開けられる。演出は行の effectMinRarity 以上",
+			"D-166 D-317 special:quest・login・playtime・raid の山を開けられる。演出は表の線でなく門と段で決まる",
 			function()
 				for _, key in { "special:quest", "special:login", "special:playtime", "special:raid" } do
 					local s = newState()
 					s.settings.autoSell.enabled = false
-					local line = master.specialChests[key].effectMinRarity
-					Chest.add(s, key, line, 1)
-					Chest.add(s, key, line - 1, 1)
+					Chest.add(s, key, 3, 1)
+					Chest.add(s, key, 2, 1)
 					local r = exec(s, { type = "OpenChests", pileKey = key })
 					expect(r.ok).toBeTruthy()
 					local ev = r.events[1]
 					expect(ev.opened).toBe(2)
-					expect(#ev.special).toBe(1)
-					expect(ev.special[1].rank).toBe(line)
-					expect(#ev.normal).toBe(1)
-					expect(ev.normal[1].rank).toBe(line - 1)
+					expect(#ev.special + #ev.normal).toBe(2)
+					for _, x in ev.special do
+						expect(x.fxLevel >= 1).toBeTruthy()
+					end
+					for _, x in ev.normal do
+						expect(x.fxLevel).toBe(0)
+					end
 					expect(ev.remaining).toBe(0)
 				end
 			end
@@ -264,8 +266,8 @@ return function(t)
 					end
 					Chest.add(s, "special:quest", 1, 1)
 					local r = exec(s, { type = "OpenChests", pileKey = "special:quest" })
-					local uid = r.events[1].normal[1].equipmentUids[1]
-					return s.equipment[uid].itemLevel
+					local x = r.events[1].normal[1] or r.events[1].special[1]
+					return s.equipment[x.equipmentUids[1]].itemLevel
 				end
 				expect(openLevel({ "dng_graveyard" })).toBe(master.dungeons.dng_graveyard.tier)
 				expect(openLevel({ "dng_graveyard", "dng_ruins", "dng_tower" })).toBe(master.dungeons.dng_tower.tier)
@@ -281,66 +283,35 @@ return function(t)
 				exec(s, { type = "OpenChests", pileKey = "special:login", count = 1 })
 				s.clearedDungeons.dng_castle = true
 				local r = exec(s, { type = "OpenChests", pileKey = "special:login", count = 1 })
-				expect(s.equipment[r.events[1].normal[1].equipmentUids[1]].itemLevel).toBe(
-					master.dungeons.dng_castle.tier
-				)
+				local x = r.events[1].normal[1] or r.events[1].special[1]
+				expect(s.equipment[x.equipmentUids[1]].itemLevel).toBe(master.dungeons.dng_castle.tier)
 			end
 		)
 		it(
-			"D-171 D-185 レアダンジョンの山は相当するダンジョンの表と演出ライン rareChestEffectMinRarity で開ける",
+			"D-171 D-185 レアダンジョンの山は相当するダンジョンの表とアイテムレベルで開ける",
 			function()
-				local m = Fixtures.master(function(d)
-					for _, g in d.Dungeons do
-						if g.id == "dng_tower" then
-							g.rareChestEffectMinRarity = 2 -- アンコモン以上 28%（20〜30% の中）
-						end
-					end
-				end)
-				local s = newState(1, m)
+				local s = newState()
 				s.settings.autoSell.enabled = false
 				Chest.add(s, "special:rare:dng_tower", 2, 1)
 				Chest.add(s, "special:rare:dng_tower", 1, 1)
-				local r = exec(s, { type = "OpenChests", pileKey = "special:rare:dng_tower" }, T0, m)
+				local r = exec(s, { type = "OpenChests", pileKey = "special:rare:dng_tower" })
 				expect(r.ok).toBeTruthy()
 				local ev = r.events[1]
-				expect(#ev.special).toBe(1)
-				expect(ev.special[1].rank).toBe(2)
-				local uid = ev.special[1].equipmentUids[1]
-				expect(s.equipment[uid].itemLevel).toBe(m.dungeons.dng_tower.tier)
-				-- 演出ラインを持たないダンジョンの山は開けられない（D-188 で本番データは全ダンジョンが持つので、読み込んだ後に外す）
-				m.dungeons.dng_castle.rareChestEffectMinRarity = nil
-				Chest.add(s, "special:rare:dng_castle", 1, 1)
-				expect(exec(s, { type = "OpenChests", pileKey = "special:rare:dng_castle" }, T0, m).error).toBe(
-					"PILE_NOT_FOUND"
-				)
-				expect(exec(s, { type = "OpenChests", pileKey = "special:rare:dng_nope" }, T0, m).error).toBe(
-					"PILE_NOT_FOUND"
-				)
+				expect(ev.opened).toBe(2)
+				for _, list in { ev.normal, ev.special } do
+					for _, x in list do
+						for _, uid in x.equipmentUids do
+							expect(s.equipment[uid].itemLevel).toBe(master.dungeons.dng_tower.tier)
+						end
+					end
+				end
+				expect(exec(s, { type = "OpenChests", pileKey = "special:rare:dng_nope" }).error).toBe("PILE_NOT_FOUND")
 			end
 		)
 		it(
-			"D-166 演出率の検査は行ごとの基準（D-090 の 10〜15% は普通のダンジョンだけ）",
+			"D-171 レアダンジョンの行は表を持たない（相当するダンジョンの表を使う）",
 			function()
-				-- 本番の表は通る（レイドは 30% で 10〜15% の外だが、行の基準 20〜40% の中）
 				expect(errorsOf(function(_d) end)).toBe("")
-				local e = errorsOf(function(d)
-					for _, row in d.SpecialChests do
-						if row.id == "spc_quest" then
-							row.effectMinRarity = 4 -- エピック以上 5%（基準 15〜25% の外）
-						end
-					end
-				end)
-				expect(string.find(e, "SpecialChests[3].effectMinRarity", 1, true) ~= nil).toBeTruthy()
-				-- レアダンジョンの演出ラインは rareDungeonEffectRate（20〜30%）で検査する（D-171）
-				local e2 = errorsOf(function(d)
-					for _, g in d.Dungeons do
-						if g.id == "dng_castle" then
-							g.rareChestEffectMinRarity = 4 -- エピック以上 10%（D-188 の表 62/16/12/10）
-						end
-					end
-				end)
-				expect(string.find(e2, "rareChestEffectMinRarity", 1, true) ~= nil).toBeTruthy()
-				-- レアダンジョンの行は表を持たない
 				local e3 = errorsOf(function(d)
 					d.SpecialChests[1].rarityWeights = { 1 }
 				end)

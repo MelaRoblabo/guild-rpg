@@ -189,8 +189,26 @@ return {
 	equipLookNamedMinRarity = 4, -- エピック以上は銘入り
 	-- 宝箱の保管は上限なし（D-084。旧 chestStorageMax は廃止）
 	chestBatchOpen = 100, -- D-089：「まとめて開く」の個数（残りが少なければその数）
-	-- 開封演出が入る割合の基準（D-090）：各ダンジョンで chestEffectMinRarity 以上が出る確率をこの範囲に収める
-	chestEffectRate = { min = 0.10, max = 0.15 },
+	-- 開封演出の出し分け（D-317・D-318、06章 §25）。値はすべて仮
+	--   価値点 = chestFxScorePerTier × log(性能の倍率) / log(equipTierMult) + エンチャントの点
+	chestFxScorePerTier = 10, -- 強さの点：アイテムレベル1つ分（×equipTierMult）を何点にするか
+	-- エンチャントの点：効果の種類（Modifiers の effect.kind）× ランク（1〜3）。種類を足したら必ずここにも足す（無いと検査エラー：D-318）
+	-- Modifiers の行に fxScore を書けば、その行だけ上書きできる
+	chestFxEnchantScore = {
+		statPct = { 3, 10, 20 }, -- 能力
+		defPct = { 3, 10, 20 }, -- 防御
+		atkVsTagPct = { 3, 10, 20 }, -- 特効
+		healPct = { 3, 10, 20 }, -- 回復量
+		lifesteal = { 5, 15, 30 }, -- 吸収
+		doubleHit = { 5, 15, 30 }, -- 連撃
+		critMultAdd = { 5, 15, 30 }, -- 会心
+		aggroMult = { 5, 15, 30 }, -- 挑発・影
+		thorns = { 5, 15, 30 }, -- 反撃
+		undying = { 40, 40, 40 }, -- 不死（今は高ランクだけ）
+	},
+	-- 段の線：その山から出る品の中での上位割合。[1] 以下で中、[2] 以下で大、[3] 以下で最大。門を通ればほかは小
+	chestFxLevelRates = { 0.10, 0.02, 0.003 },
+	chestFxBigMinMargin = 10, -- 基準点をこの点数未満しか上回らない品は「中」まで
 
 	-- 留守番（D-161, D-172。06章 §13）
 	offlineTimeMult = 10, -- 留守番の探索1回の時間の倍率（効率10%）
@@ -208,9 +226,6 @@ return {
 		{ min = 9, max = 12 },
 	},
 	calendarSeed = 20260101, -- 日替わり・今週の訪問者・マップイベントの共通の乱数の元（全員共通。値は任意の固定値）
-
-	-- 特別な宝箱（D-166, D-171。06章 §19）
-	rareDungeonEffectRate = { min = 0.20, max = 0.30 }, -- レアダンジョンの山の演出率の基準（D-171）
 
 	-- マップイベント（D-152, D-179。06章 §12）。種類と出る場所は src/data/MapEvents.luau
 	mapEventIntervalSeconds = 300, -- 5分ごとに1つ

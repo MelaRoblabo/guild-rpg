@@ -375,19 +375,11 @@ return function(t)
 				end
 			end
 		end)
-		it(
-			"D-171 rareChestEffectMinRarity のないダンジョンのレアダンジョンの山は開けられない（今の作り）",
-			function()
-				-- D-188 で本番データは全ダンジョンが演出ラインを持つ。読み込んだ後に遺跡の演出ラインを外して確かめる
-				local m = Fixtures.master()
-				m.dungeons.dng_ruins.rareChestEffectMinRarity = nil
-				local s = newState(1, m)
-				Chest.add(s, "special:rare:dng_ruins", 1, 3)
-				expect(exec(s, { type = "OpenChests", pileKey = "special:rare:dng_ruins" }, T0, m).error).toBe(
-					"PILE_NOT_FOUND"
-				)
-			end
-		)
+		it("D-171 ないダンジョンのレアダンジョンの山は開けられない", function()
+			local s = newState(1)
+			Chest.add(s, "special:rare:dng_nowhere", 1, 3)
+			expect(exec(s, { type = "OpenChests", pileKey = "special:rare:dng_nowhere" }).error).toBe("PILE_NOT_FOUND")
+		end)
 	end)
 
 	describe("レイドボス（D-152, D-179, D-164）", function()
@@ -990,13 +982,7 @@ return function(t)
 		it(
 			"D-187 ② レアダンジョンの宝箱のアイテムレベルは相当ダンジョン（1段上）のもの",
 			function()
-				local m = Fixtures.master(function(d)
-					for _, g in d.Dungeons do
-						if g.id == "dng_tower" then
-							g.rareChestEffectMinRarity = 2
-						end
-					end
-				end)
+				local m = Fixtures.master()
 				local s = newState(1, m)
 				s.settings.autoSell.enabled = false
 				clearUpTo(s, 2) -- 一番深い踏破は罠の遺跡（tier 2）、相当ダンジョンは封印の塔（tier 3）

@@ -39,6 +39,22 @@ function Art.eventBackground(kind: string): string?
 	return if images.eventBackgrounds then images.eventBackgrounds[kind] else nil
 end
 
+-- 開封演出のエフェクトの絵（D-321）。上げていなければ Roblox の標準の絵で代わりに出す（代わりがないものは nil）
+local FX_FALLBACK: { [string]: string } = {
+	flare = "rbxasset://textures/particles/sparkles_main.dds",
+	sparkle = "rbxasset://textures/particles/sparkles_main.dds",
+	orb = "rbxasset://textures/particles/sparkles_main.dds",
+	feather = "rbxasset://textures/particles/sparkles_main.dds",
+	smoke = "rbxasset://textures/particles/smoke_main.dds",
+}
+function Art.fx(key: string): string?
+	local v = if images.fx then images.fx[key] else nil
+	if v and v ~= "" then
+		return v
+	end
+	return FX_FALLBACK[key]
+end
+
 function Art.npc(npcId: string): string?
 	return if images.npcs then images.npcs[npcId] else nil
 end

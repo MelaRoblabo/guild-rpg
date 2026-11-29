@@ -108,22 +108,20 @@ function Chest.baseDungeon(state: any, master: any): any
 	return Chest.deepestCleared(state, master) or master.dungeonList[1]
 end
 
--- 宝箱の山を開けるときの中身の表と演出ライン（D-089, D-166, D-171, D-185。06章 §19）。開けられない山なら nil
---   普通の山（dungeonId）           → そのダンジョン、演出ラインは chestEffectMinRarity
---   special:rare:<相当するダンジョン> → そのダンジョンの表、演出ラインは rareChestEffectMinRarity（無いダンジョンは開けられない）
---                                      アイテムレベルも相当するダンジョンのもの（D-187）
---   special:<種類>（SpecialChests）  → 中身は開けたときの基準のダンジョン（D-171, D-187）、演出ラインは行の effectMinRarity
-function Chest.pileSource(pileKey: string, state: any, master: any): { dungeon: any, effectMinRarity: number }?
+-- 宝箱の山を開けるときの中身の表（D-166, D-171, D-185。06章 §19）。開けられない山なら nil
+--   dungeon：中身（基本・素材・ゴールド）とアイテムレベルを決めるダンジョン
+--   rarityWeights：その山のレアリティの表（[ランク] = 重み）。開封演出の段（D-317：その山の中での上位割合）に使う
+--   普通の山（dungeonId）           → そのダンジョンと、その chestRarityWeights
+--   special:rare:<相当するダンジョン> → そのダンジョンと、その chestRarityWeights（アイテムレベルも相当するダンジョン：D-187）
+--   special:<種類>（SpecialChests）  → 開けたときの基準のダンジョン（D-171, D-187）と、行の rarityWeights
+function Chest.pileSource(pileKey: string, state: any, master: any): { dungeon: any, rarityWeights: { number } }?
 	if not Chest.isSpecialPile(pileKey) then
 		local d = master.dungeons[pileKey]
-		return if d then { dungeon = d, effectMinRarity = d.chestEffectMinRarity } else nil
+		return if d then { dungeon = d, rarityWeights = d.chestRarityWeights } else nil
 	end
 	if string.sub(pileKey, 1, #Chest.RARE_PREFIX) == Chest.RARE_PREFIX then
 		local d = master.dungeons[string.sub(pileKey, #Chest.RARE_PREFIX + 1)]
-		if d and d.rareChestEffectMinRarity then
-			return { dungeon = d, effectMinRarity = d.rareChestEffectMinRarity }
-		end
-		return nil
+		return if d then { dungeon = d, rarityWeights = d.chestRarityWeights } else nil
 	end
 	local row = master.specialChests[pileKey]
 	if row == nil or row.rarityTable == nil then
@@ -131,7 +129,7 @@ function Chest.pileSource(pileKey: string, state: any, master: any): { dungeon: 
 	end
 	return {
 		dungeon = Chest.baseDungeon(state, master),
-		effectMinRarity = row.effectMinRarity,
+		rarityWeights = row.rarityWeights,
 	}
 end
 

@@ -1,0 +1,1366 @@
+--!strict
+-- 開封演出の再生役（D-321）。地図のテーブルの端に舞台（台座・魔法陣・宝箱）を出し、core が選んだ台本（ChestFx.script）を
+-- 語彙の部品の順に再生する。カメラは FxCamera、光は FxLighting、エフェクトは FxVfx。
+--   作りの考え方（v2）：
+--   - 山を何度も作って最後に一番高い山（パレード）。1つの山＝溜め → 衝撃（画角の締め・揺れ・閃光・粒・輪）→ 余韻。
+--   - 層を重ねる：光（ライト・ブルーム）＋粒（火花・星・羽根）＋形（輪・魔法陣・光線・光の柱）＋画面（集中線・閃光）。
+--   - 期待の色は金の濃淡（D-321）。レアリティの色は昇格でだけ使い、実際の格より上は見せない（D-141）。
+--   - 今は仮の舞台（Part の宝箱）：本番のモデルができたら buildStage を差し替える。
+--   - 語彙の部品は FxDirector.elements に並べ、1つずつ差し替えられる（D-318）。
+--   - 速める（ctx.speed）・飛ばす（ctx.skipped）・短い版（ctx.full = false）・「点滅を減らす」（D-145）に従う。
+--   - 舞台はこの端末にだけ出す。片付けは release（明かす画面を閉じたとき）。
+--   ここの値は見た目の調整用（ゲームの数値ではない）。
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Art = require("../ui/Art")
+local ChestCommon = require("../screens/chest/ChestCommon")
+local Components = require("../ui/Components")
+local Create = require("../ui/Create")
+local FxCamera = require("./FxCamera")
+local FxLighting = require("./FxLighting")
+local FxVfx = require("./FxVfx")
+local Motion = require("../ui/Motion")
+local Session = require("../Session")
+local Tokens = require("../ui/Tokens")
+local Upgrades = require("./Upgrades")
+local Words = require("../ui/Words")
+local master = require("../Master")
+
+local C = Tokens.color
+local new = Create.new
+local tween = FxVfx.tween
+local part = FxVfx.part
+
+local FxDirector = {}
+
+local STAGE_OFFSET = 26 -- 地図の右端から外へ
+local GLOW = { -- 期待の光（金の濃淡：D-321。レアリティの色は使わない）
+	Color3.fromRGB(255, 252, 240), -- 1 白
+	Color3.fromRGB(255, 236, 180), -- 2 淡い金
+	Color3.fromRGB(255, 214, 110), -- 3 金
+	Color3.fromRGB(255, 186, 50), -- 4 強い金
+}
+local WHITE = Color3.new(1, 1, 1)
+local SEAL_BLUE = Color3.fromRGB(120, 200, 255)
+local STONE = Color3.fromRGB(150, 140, 120)
+local FRAME_COLOR = { bronze = C.bronze, silver = Color3.fromRGB(205, 212, 222), gold = C.rewardGlow }
+local TEMPO = { 0.55, 0.8, 1, 1.1 } -- 段ごとの間の長さの倍率
+local LID_OPEN = 118
+
+local function glow(level: number): Color3
+	return GLOW[math.clamp(level, 1, 4)]
+end
+
+export type Ctx = {
+	holder: Frame,
+	band: number,
+	res: any,
+	item: any?,
+	level: number,
+	full: boolean,
+	speed: () -> number,
+	skipped: () -> boolean,
+	alive: () -> boolean,
+}
+
+-- 宝箱の部品（root からの相対で置く。ふたは蝶番で回る）
+type ChestPart = { part: BasePart, rel: CFrame, lid: boolean }
+
+type Stage = {
+	folder: Folder,
+	origin: CFrame, -- 台座の上面の中心。-Z がカメラの側
+	root: CFrame, -- 宝箱の今の置き場（浮かせる・跳ねさせるときに動かす）
+	parts: { ChestPart },
+	hingeRel: CFrame, -- root からの蝶番
+	gapRel: CFrame, -- root からのふたの合わせ目の中央（光があふれる所）
+	lidAngle: number,
+	body: BasePart,
+	glow: PointLight, -- 宝箱の中の光
+	spot: SpotLight,
+	seals: { BasePart },
+	aura: ParticleEmitter, -- 期待の光の粒
+	circle: Part?, -- 魔法陣（回る）
+	circleSpeed: number,
+	rays: ImageLabel?, -- 宝箱の後ろの光の筋（回る）
+	vortex: ParticleEmitter?,
+	card: BasePart?,
+	cardBase: CFrame?,
+	cardSpin: number,
+	conns: { RBXScriptConnection },
+}
+
+local stage: Stage? = nil
+local generation = 0
+
+local function mapTop(): (Vector3, Vector3)
+	local map = Workspace:FindFirstChild("MAP")
+	if map and map:IsA("BasePart") then
+		return map.Position + Vector3.new(0, map.Size.Y / 2, 0), map.Size
+	end
+	return Vector3.new(0, 5, 0), Vector3.new(180, 1, 180)
+end
+
+function FxDirector.available(): boolean
+	return Workspace:FindFirstChild("MAP") ~= nil
+end
+
+-- 宝箱の部品を root・ふたの角度に合わせて置き直す
+local function pose(st: Stage)
+	local hinge = st.root * st.hingeRel
+	local lidCf = hinge * CFrame.Angles(math.rad(st.lidAngle), 0, 0)
+	for _, cp in st.parts do
+		if cp.lid then
+			cp.part.CFrame = lidCf * cp.rel
+		else
+			cp.part.CFrame = st.root * cp.rel
+		end
+	end
+end
+
+local function addPart(st: Stage, p: BasePart, lid: boolean)
+	local rel = if lid then (st.root * st.hingeRel):ToObjectSpace(p.CFrame) else st.root:ToObjectSpace(p.CFrame)
+	table.insert(st.parts, { part = p, rel = rel, lid = lid })
+end
+
+-- 仮の舞台
+local function buildStage(): Stage
+	local top, size = mapTop()
+	local origin = CFrame.new(top + Vector3.new(size.X / 2 + STAGE_OFFSET, 2.2, 0)) * CFrame.Angles(0, math.rad(90), 0)
+	local folder = Instance.new("Folder")
+	folder.Name = "ChestFxStage"
+	part(folder, {
+		Name = "Table",
+		Size = Vector3.new(40, 2, 40),
+		CFrame = origin * CFrame.new(0, -3.2, 0),
+		Color = Color3.fromRGB(70, 44, 28),
+		Material = Enum.Material.WoodPlanks,
+	})
+	-- 台座：2段の石と金の縁（形の情報量を足す）
+	part(folder, {
+		Name = "PedestalBase",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1.2, 11, 11),
+		CFrame = origin * CFrame.new(0, -1.6, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(78, 74, 70),
+		Material = Enum.Material.Basalt,
+	})
+	part(folder, {
+		Name = "Pedestal",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1.2, 9, 9),
+		CFrame = origin * CFrame.new(0, -0.6, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(112, 104, 96),
+		Material = Enum.Material.Marble,
+	})
+	part(folder, {
+		Name = "PedestalRim",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.13, 9.3, 9.3),
+		CFrame = origin * CFrame.new(0, -0.075, 0) * CFrame.Angles(0, 0, math.rad(90)), -- 上の面は台座の上の面より少し下（魔法陣を隠さない）
+		Color = Color3.fromRGB(196, 158, 80),
+		Material = Enum.Material.Metal,
+	})
+	local wood = Color3.fromRGB(110, 70, 38)
+	local metal = Color3.fromRGB(160, 136, 88)
+	local st: Stage = {
+		folder = folder,
+		origin = origin,
+		root = origin,
+		parts = {},
+		hingeRel = CFrame.new(0, 2.8, 1.7),
+		gapRel = CFrame.new(0, 2.9, -0.2),
+		lidAngle = 0,
+		body = nil :: any,
+		glow = nil :: any,
+		spot = nil :: any,
+		seals = {},
+		aura = nil :: any,
+		circle = nil,
+		circleSpeed = 20,
+		rays = nil,
+		vortex = nil,
+		card = nil,
+		cardBase = nil,
+		cardSpin = 0,
+		conns = {},
+	}
+	-- 宝箱：本番の模型（ReplicatedStorage.FxAssets.Chest：Body・Lid の MeshPart、Body の中に Hinge・Lock・Gap の目印）があればそれ、
+	-- なければ仮の箱（Part）。模型は底の中心が原点で、錠前が -Z（カメラの側）を向く
+	local assets = ReplicatedStorage:FindFirstChild("FxAssets")
+	local template = if assets then assets:FindFirstChild("Chest") else nil
+	if template and template:IsA("Model") and template:FindFirstChild("Body") and template:FindFirstChild("Lid") then
+		local chest = template:Clone()
+		chest:PivotTo(origin)
+		chest.Parent = folder
+		local body = chest:FindFirstChild("Body") :: BasePart
+		local lid = chest:FindFirstChild("Lid") :: BasePart
+		local hinge = body:FindFirstChild("Hinge") :: Attachment?
+		local lockAtt = body:FindFirstChild("Lock") :: Attachment?
+		local gap = body:FindFirstChild("Gap") :: Attachment?
+		if hinge then
+			st.hingeRel = CFrame.new(origin:PointToObjectSpace(hinge.WorldPosition))
+		end
+		if gap then
+			st.gapRel = CFrame.new(origin:PointToObjectSpace(gap.WorldPosition))
+		end
+		st.body = body
+		addPart(st, body, false)
+		addPart(st, lid, true)
+		-- 封印の石4つ：模型の Body の中の目印 Seal1〜4（Studio で合わせた位置と向き）。大きさは Body の SealSize。
+		-- 目印がなければ錠前のまわりに並べる
+		local lockPos = if lockAtt then origin:PointToObjectSpace(lockAtt.WorldPosition) else Vector3.new(0, 1.4, -1.8)
+		local lockCf = origin * CFrame.new(lockPos + Vector3.new(0, 0, -0.18))
+		local sealSize = body:GetAttribute("SealSize")
+		local fallback = {
+			Vector3.new(-0.62, 0.4, 0),
+			Vector3.new(0.62, 0.4, 0),
+			Vector3.new(-0.62, -0.4, 0),
+			Vector3.new(0.62, -0.4, 0),
+		}
+		for i = 1, 4 do
+			local att = body:FindFirstChild("Seal" .. i) :: Attachment?
+			local seal = part(chest, {
+				Name = "Seal" .. i,
+				Size = if typeof(sealSize) == "Vector3" then sealSize else Vector3.new(0.3, 0.3, 0.18),
+				CFrame = if att
+					then att.WorldCFrame
+					else lockCf * CFrame.new(fallback[i]) * CFrame.Angles(0, 0, math.rad(45)),
+				Color = SEAL_BLUE,
+				Material = Enum.Material.Neon,
+			})
+			addPart(st, seal, false)
+			table.insert(st.seals, seal)
+		end
+	else
+		local chest = Instance.new("Model")
+		chest.Name = "Chest"
+		chest.Parent = folder
+		local body = part(chest, {
+			Name = "Body",
+			Size = Vector3.new(5, 2.8, 3.4),
+			CFrame = origin * CFrame.new(0, 1.4, 0),
+			Color = wood,
+			Material = Enum.Material.WoodPlanks,
+		})
+		st.body = body
+		addPart(st, body, false)
+		for _, x in { -2.1, 2.1 } do
+			addPart(
+				st,
+				part(chest, {
+					Name = "Band",
+					Size = Vector3.new(0.35, 2.9, 3.5),
+					CFrame = body.CFrame * CFrame.new(x, 0, 0),
+					Color = metal,
+					Material = Enum.Material.Metal,
+				}),
+				false
+			)
+		end
+		addPart(
+			st,
+			part(chest, {
+				Name = "Lid",
+				Size = Vector3.new(5.1, 1.1, 3.5),
+				CFrame = origin * CFrame.new(0, 3.35, 0),
+				Color = wood,
+				Material = Enum.Material.WoodPlanks,
+			}),
+			true
+		)
+		addPart(
+			st,
+			part(chest, {
+				Name = "LidTrim",
+				Size = Vector3.new(5.2, 0.25, 3.6),
+				CFrame = origin * CFrame.new(0, 2.9, 0),
+				Color = metal,
+				Material = Enum.Material.Metal,
+			}),
+			true
+		)
+		local lock = part(chest, {
+			Name = "Lock",
+			Size = Vector3.new(0.9, 1.1, 0.4),
+			CFrame = origin * CFrame.new(0, 2.5, -1.85),
+			Color = Color3.fromRGB(210, 178, 92),
+			Material = Enum.Material.Metal,
+		})
+		addPart(st, lock, false)
+		for i, off in
+			{
+				Vector3.new(-1.1, 0.55, 0),
+				Vector3.new(1.1, 0.55, 0),
+				Vector3.new(-1.1, -0.55, 0),
+				Vector3.new(1.1, -0.55, 0),
+			}
+		do
+			local s = part(chest, {
+				Name = "Seal" .. i,
+				Size = Vector3.new(0.55, 0.55, 0.3),
+				CFrame = lock.CFrame * CFrame.new(off) * CFrame.Angles(0, 0, math.rad(45)),
+				Color = SEAL_BLUE,
+				Material = Enum.Material.Neon,
+			})
+			addPart(st, s, false)
+			table.insert(st.seals, s)
+		end
+	end
+	local g = Instance.new("PointLight")
+	g.Range = 16
+	g.Brightness = 0
+	g.Color = GLOW[3]
+	g.Shadows = false
+	local body = st.body
+	g.Parent = body
+	st.glow = g
+	local spotHolder = FxVfx.anchor(folder, origin * CFrame.new(0, 18, -4) * CFrame.Angles(math.rad(-70), 0, 0))
+	local spot = Instance.new("SpotLight")
+	spot.Face = Enum.NormalId.Front
+	spot.Angle = 38
+	spot.Range = 34
+	spot.Brightness = 0
+	spot.Color = Color3.fromRGB(255, 236, 200)
+	spot.Shadows = true
+	spot.Parent = spotHolder
+	st.spot = spot
+	st.aura = FxVfx.emitter(body, "sparkle", {
+		Lifetime = NumberRange.new(0.8, 1.4),
+		Speed = NumberRange.new(0.5, 1.5),
+		SpreadAngle = Vector2.new(180, 180),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) }),
+		Transparency = FxVfx.fade(),
+		Color = ColorSequence.new(GLOW[3]),
+	})
+	-- 魔法陣（台座の上で回る。絵がなければ光る円板）
+	local circle = FxVfx.floor(folder, origin * CFrame.new(0, 0.05, 0), "rune", GLOW[3], 8.6, 0.75) -- 台座（直径9）に収める
+	if circle == nil then
+		circle = part(folder, {
+			Name = "MagicCircle",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.05, 8.4, 8.4),
+			CFrame = origin * CFrame.new(0, 0.03, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = GLOW[3],
+			Material = Enum.Material.Neon,
+			Transparency = 0.85,
+		})
+	end
+	st.circle = circle
+	-- 画面の情報量：いつも漂う火の粉、上から差す光の筋、台座のまわりを回る光る石
+	FxVfx.ambient(folder, origin * CFrame.new(0, 5, 0), Color3.fromRGB(255, 200, 120))
+	for i = -1, 1 do
+		FxVfx.lightShaft(
+			folder,
+			origin:PointToWorldSpace(Vector3.new(i * 7, 26, 6)),
+			origin:PointToWorldSpace(Vector3.new(i * 2, 0, 0)),
+			6,
+			Color3.fromRGB(255, 226, 170)
+		)
+	end
+	local lanterns = {}
+	for i = 1, 4 do
+		local l = part(folder, {
+			Name = "Lantern" .. i,
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(0.45, 0.45, 0.45),
+			CFrame = origin,
+			Color = GLOW[2],
+			Material = Enum.Material.Neon,
+		})
+		local pl = Instance.new("PointLight")
+		pl.Range = 7
+		pl.Brightness = 1.2
+		pl.Color = GLOW[3]
+		pl.Parent = l
+		table.insert(lanterns, l)
+	end
+	pose(st)
+	folder.Parent = Workspace
+	-- 毎フレーム：魔法陣を回す・カードを回す・ピントを宝箱（カード）に合わせる
+	local angle = 0
+	table.insert(
+		st.conns,
+		RunService.RenderStepped:Connect(function(dt)
+			angle += math.rad(st.circleSpeed) * dt
+			local tt = os.clock()
+			for i, l in lanterns do
+				local a = tt * 0.6 + i * math.pi / 2
+				l.CFrame = origin * CFrame.new(math.cos(a) * 6.2, 1.5 + math.sin(tt * 1.7 + i) * 0.5, math.sin(a) * 6.2)
+			end
+			local c = st.circle
+			if c and c:FindFirstChildOfClass("Decal") then
+				c.CFrame = origin * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, angle, 0)
+			end
+			local card, base = st.card, st.cardBase
+			if card and base then
+				card.CFrame = base * CFrame.Angles(0, math.rad(st.cardSpin), 0)
+			end
+			local cam = Workspace.CurrentCamera
+			if cam then
+				local target = if card then card.Position else body.Position
+				local d = (cam.CFrame.Position - target).Magnitude
+				FxLighting.focus(d, math.max(5, d * 0.45))
+			end
+		end)
+	)
+	return st
+end
+
+local function setLid(st: Stage, angle: number, seconds: number, style: Enum.EasingStyle?)
+	local v = Instance.new("NumberValue")
+	v.Value = st.lidAngle
+	local conn = v.Changed:Connect(function(a)
+		st.lidAngle = a
+		pose(st)
+	end)
+	local t = TweenService:Create(
+		v,
+		TweenInfo.new(seconds, style or Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Value = angle }
+	)
+	t.Completed:Connect(function()
+		conn:Disconnect()
+		v:Destroy()
+	end)
+	t:Play()
+end
+
+-- 宝箱を動かす（浮かせる・跳ねる）。to は origin からの相対
+local function moveChest(st: Stage, to: CFrame, seconds: number, style: Enum.EasingStyle?)
+	local v = Instance.new("CFrameValue")
+	v.Value = st.root
+	local conn = v.Changed:Connect(function(cf)
+		st.root = cf
+		pose(st)
+	end)
+	local t = TweenService:Create(
+		v,
+		TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Value = st.origin * to }
+	)
+	t.Completed:Connect(function()
+		conn:Disconnect()
+		v:Destroy()
+	end)
+	t:Play()
+end
+
+-- カード（額縁の板に品の絵。縁はレアリティの色、背景はエンチャントの紫：D-316）
+local function makeCard(st: Stage, item: any?, rank: number): BasePart
+	local card = part(st.folder, {
+		Name = "Card",
+		Size = Vector3.new(3.2, 4.2, 0.15),
+		CFrame = st.origin * CFrame.new(0, 1.6, 0),
+		Color = Color3.fromRGB(40, 30, 22),
+		Material = Enum.Material.SmoothPlastic,
+	})
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.CanvasSize = Vector2.new(320, 420)
+	gui.LightInfluence = 0
+	gui.Brightness = 1.4
+	gui.Parent = card
+	local bg = new("Frame", {
+		Name = "Bg",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = C.ch13,
+		Visible = false,
+		Parent = gui,
+	}) :: Frame
+	Components.stroke(ChestCommon.rarityColor(rank), 12).Parent = bg
+	new("ImageLabel", {
+		Name = "Pic",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.52),
+		Size = UDim2.fromScale(0.72, 0.72),
+		BackgroundTransparency = 1,
+		Image = if item then Art.equip(item) or "" else "",
+		ScaleType = Enum.ScaleType.Fit,
+		ZIndex = 2,
+		Parent = bg,
+	})
+	-- 表の枠（白い絵をレアリティの色で塗る）
+	new("ImageLabel", {
+		Name = "Frame",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Image = Art.fx("cardframe") or "",
+		ImageColor3 = ChestCommon.rarityColor(rank),
+		ZIndex = 3,
+		Parent = bg,
+	})
+	-- 伏せた面（最後まで何が出たかは見せない）
+	local face = new("ImageLabel", {
+		Name = "Hidden",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(60, 42, 28),
+		Image = Art.fx("cardback") or "",
+		ScaleType = Enum.ScaleType.Stretch,
+		Parent = gui,
+	}) :: ImageLabel
+	Components.stroke(ChestCommon.rarityColor(rank), 12).Parent = face
+	-- 裏面（回るときに見える）
+	local back = Instance.new("SurfaceGui")
+	back.Face = Enum.NormalId.Back
+	back.CanvasSize = Vector2.new(320, 420)
+	back.LightInfluence = 0
+	back.Brightness = 1.2
+	back.Parent = card
+	local bb = new("ImageLabel", {
+		Name = "BackBg",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(60, 42, 28),
+		Image = Art.fx("cardback") or "",
+		ScaleType = Enum.ScaleType.Stretch,
+		Parent = back,
+	}) :: ImageLabel
+	Components.stroke(ChestCommon.rarityColor(rank), 12).Parent = bb
+	local light = Instance.new("PointLight")
+	light.Range = 12
+	light.Brightness = 2
+	light.Color = ChestCommon.rarityColor(rank)
+	light.Parent = card
+	st.card = card
+	st.cardBase = card.CFrame
+	st.cardSpin = 0
+	return card
+end
+
+-- カードの色を格に合わせる（縁・裏の縁・光）
+local function paintCard(card: BasePart, rank: number)
+	local col = ChestCommon.rarityColor(rank)
+	for _, g in card:GetDescendants() do
+		if g:IsA("UIStroke") then
+			g.Color = col
+		elseif g:IsA("ImageLabel") and g.Name == "Frame" then
+			g.ImageColor3 = col
+		end
+	end
+	local light = card:FindFirstChildOfClass("PointLight")
+	if light then
+		light.Color = col
+		light.Brightness = 2 + rank * 0.6
+	end
+end
+
+-- 伏せた面を開いて、品を見せる（最後の瞬間だけ）
+local function revealFace(card: BasePart)
+	local gui = card:FindFirstChildOfClass("SurfaceGui")
+	if gui == nil then
+		return
+	end
+	local bg = gui:FindFirstChild("Bg") :: GuiObject?
+	local hidden = gui:FindFirstChild("Hidden") :: GuiObject?
+	if bg then
+		bg.Visible = true
+	end
+	if hidden then
+		hidden.Visible = false
+	end
+end
+
+local function makeLabel(card: BasePart): TextLabel
+	local b = Instance.new("BillboardGui")
+	b.Name = "Label"
+	b.Size = UDim2.fromOffset(460, 80)
+	b.StudsOffsetWorldSpace = Vector3.new(0, 3.1, 0)
+	b.AlwaysOnTop = true
+	b.LightInfluence = 0
+	b.Parent = card
+	local t = Components.text({ text = "", size = 52, color = C.inkLight, font = Tokens.font.number })
+	t.AutomaticSize = Enum.AutomaticSize.None
+	t.Size = UDim2.fromScale(1, 1)
+	t.TextXAlignment = Enum.TextXAlignment.Center
+	t.TextStrokeTransparency = 0.3
+	t.Parent = b
+	return t
+end
+
+-- カードを turns 回転させる（seconds かけて）
+local function spinCard(st: Stage, seconds: number, turns: number, style: Enum.EasingStyle?)
+	local v = Instance.new("NumberValue")
+	v.Value = st.cardSpin % 360
+	local conn = v.Changed:Connect(function(a)
+		st.cardSpin = a
+	end)
+	local t = TweenService:Create(
+		v,
+		TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Value = 360 * turns }
+	)
+	t.Completed:Connect(function()
+		conn:Disconnect()
+		v:Destroy()
+		st.cardSpin = 0
+	end)
+	t:Play()
+end
+
+-- 再生の道具
+export type Player = {
+	st: Stage,
+	sc: any,
+	ctx: Ctx,
+	wait: (seconds: number) -> (),
+	tempo: number,
+	shot: (name: string, seconds: number, ease: string?) -> (),
+	impact: (power: number, color: Color3?) -> (), -- 衝撃（画角の締め・揺れ・集中線）
+}
+FxDirector.elements = {} :: { [string]: (p: Player) -> () }
+local E = FxDirector.elements
+
+-- ショット（origin の向き。-Z がカメラの側）
+local SHOTS: { [string]: { pos: Vector3, look: Vector3, fov: number } } = {
+	map = { pos = Vector3.new(0, 30, -40), look = Vector3.new(0, 2, 0), fov = 60 },
+	wide = { pos = Vector3.new(0, 7, -17), look = Vector3.new(0, 2, 0), fov = 55 },
+	front = { pos = Vector3.new(0, 4.5, -10), look = Vector3.new(0, 2.2, 0), fov = 50 },
+	low = { pos = Vector3.new(0, 1.2, -8.5), look = Vector3.new(0, 3.2, 0), fov = 58 },
+	lock = { pos = Vector3.new(0.6, 3, -5.2), look = Vector3.new(0, 2.5, -1.8), fov = 44 },
+	lid = { pos = Vector3.new(-2.5, 5.5, -5.5), look = Vector3.new(0, 3.2, 0), fov = 46 },
+	orbitL = { pos = Vector3.new(-9, 5, -9), look = Vector3.new(0, 2.2, 0), fov = 52 },
+	orbitR = { pos = Vector3.new(9, 6, -8), look = Vector3.new(0, 2.2, 0), fov = 52 },
+	high = { pos = Vector3.new(0, 18, -7), look = Vector3.new(0, 1, 0), fov = 62 },
+	float = { pos = Vector3.new(-3, 6, -9), look = Vector3.new(0, 4.5, 0), fov = 50 },
+	card = { pos = Vector3.new(0, 5.6, -7.5), look = Vector3.new(0, 5.4, 0), fov = 40 },
+	cardClose = { pos = Vector3.new(0.4, 5.5, -5.6), look = Vector3.new(0, 5.4, 0), fov = 36 },
+	cardOrbitL = { pos = Vector3.new(-5.5, 6.2, -5.5), look = Vector3.new(0, 5.4, 0), fov = 42 },
+	cardOrbitR = { pos = Vector3.new(5.5, 6.4, -5.5), look = Vector3.new(0, 5.4, 0), fov = 42 },
+}
+
+local function shotCFrame(st: Stage, name: string): (CFrame, number)
+	if name == "lock" and #st.seals > 0 then
+		-- 封印の石4つがすべて入るよう、石の真ん中を見て少し引く（宝箱の模型の大きさに合わせる）
+		local sum = Vector3.zero
+		for _, seal in st.seals do
+			sum += st.origin:PointToObjectSpace(seal.Position)
+		end
+		local c = sum / #st.seals
+		return CFrame.lookAt(
+			st.origin:PointToWorldSpace(c + Vector3.new(0.5, 0.9, -6.2)),
+			st.origin:PointToWorldSpace(c)
+		),
+			44
+	end
+	local s = SHOTS[name] or SHOTS.front
+	return CFrame.lookAt(st.origin:PointToWorldSpace(s.pos), st.origin:PointToWorldSpace(s.look)), s.fov
+end
+
+-- カードの前（カメラの側）に dist だけ出した、カメラを向く CFrame。カードと交わって切れ目が出ないように
+local function inFront(card: BasePart, dist: number): CFrame
+	local cam = Workspace.CurrentCamera
+	local toCam = if cam then (cam.CFrame.Position - card.Position).Unit else Vector3.new(0, 0, -1)
+	local pos = card.Position + toCam * dist
+	return CFrame.lookAt(pos, pos - toCam)
+end
+
+local function gapCFrame(st: Stage): CFrame
+	return st.root * st.gapRel
+end
+
+-- 確定演出（最大だけ）：止まる → 鼓動3回 → 光の柱が落ちる（地割れ・破片・羽根）
+E.lock = function(p)
+	local st = p.st
+	-- 「プツッ」：電源が落ちたように画面も部品も全部消える。「あれ？」と思う間を置く（効果音もここで全部止める）
+	local restore = FxVfx.powerOff()
+	FxLighting.scene("black", 0)
+	st.spot.Brightness = 0
+	st.circleSpeed = 0
+	st.aura.Enabled = false
+	p.wait(1.4)
+	restore()
+	for beat = 1, 3 do
+		FxCamera.punch(2 + beat)
+		FxCamera.shake(0.18 + 0.08 * beat)
+		st.glow.Brightness = 3 + beat * 2
+		local c = st.circle
+		local d = if c then c:FindFirstChildOfClass("Decal") else nil
+		if d then
+			d.Transparency = 0.1
+			tween(d, 0.4, { Transparency = 0.8 })
+		end
+		FxVfx.ringUp(st.folder, st.root * CFrame.new(0, 1.6, 0), glow(3), 3 + beat * 2, 0.4)
+		p.wait(0.5 - 0.08 * beat)
+		st.glow.Brightness = 0.5
+	end
+	local base = st.origin.Position
+	local pillar = FxVfx.pillar(st.folder, base + Vector3.new(0, 60, 0), 60, 7, Color3.fromRGB(255, 240, 200))
+	if pillar:IsA("BasePart") then
+		-- 空から落ちてくる（光の柱の根元を地面まで下げる）
+		tween(
+			pillar,
+			0.22,
+			{ CFrame = pillar.CFrame - Vector3.new(0, 60, 0) },
+			Enum.EasingStyle.Quad,
+			Enum.EasingDirection.In
+		)
+	end
+	p.wait(0.22)
+	p.impact(1, WHITE)
+	FxVfx.impactFrame()
+	FxVfx.impactBurst(st.folder, st.body, glow(4), 30, Vector3.new(0, 2, 0))
+	FxVfx.hitSparks(st.folder, st.origin * CFrame.new(0, 1, 0), glow(4), 80, 60)
+	FxVfx.screenFlash(p.ctx.holder, WHITE, 0.9)
+	FxVfx.shockwave(st.folder, st.origin * CFrame.new(0, 0.1, 0), glow(4), 22, 0.8)
+	FxVfx.floor(st.folder, st.origin * CFrame.new(0, 0.06, 0), "crack", glow(4), 14, 0)
+	FxVfx.debris(st.folder, base + Vector3.new(0, 0.5, 0), Color3.fromRGB(120, 112, 100), 28, 26)
+	FxVfx.burst(st.folder, st.origin * CFrame.new(0, 2, 0), glow(4), 90, 30, 0.8)
+	FxVfx.feathers(st.folder, st.origin * CFrame.new(0, 14, 0), glow(4), 60, 16)
+	local _, rays =
+		FxVfx.glow(st.folder, st.body, "rays", glow(4), 26, { spin = 25, grow = 0.5, alpha = 0.15, front = -5 })
+	st.rays = rays
+	FxLighting.scene("dark", 0.5)
+	st.spot.Brightness = 5
+	st.circleSpeed = 90
+	p.shot("high", 0.9, "inOut")
+	p.wait(1.1)
+end
+
+-- 予告：暗転と地鳴り。光の粒が宝箱に吸い込まれ始める
+E.omen = function(p)
+	local st = p.st
+	-- 暗転はプツッと切る（ゆっくり暗くしない）。一瞬だけ真っ黒になってから戻る
+	local restore = FxVfx.powerOff()
+	FxLighting.scene("dark", 0)
+	task.wait(0.22)
+	restore()
+	FxCamera.shake(0.3, 0.22)
+	st.spot.Brightness = 3.5
+	st.circleSpeed = 60
+	local smoke = FxVfx.emitter(st.body, "smoke", {
+		LightEmission = 0.2,
+		Color = ColorSequence.new(Color3.fromRGB(200, 180, 150)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 3.5) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(1, 1.6),
+		Speed = NumberRange.new(2, 4),
+		SpreadAngle = Vector2.new(180, 10),
+	})
+	smoke:Emit(FxVfx.count(14))
+	st.vortex = FxVfx.vortex(st.folder, st.root * CFrame.new(0, 2, 0), glow(p.sc.hold or 2), 7, 40)
+	p.shot("low", 0.9 * p.tempo, "inOut")
+	p.wait(1.0 * p.tempo)
+	FxCamera.shake(0, 0)
+end
+
+-- ステップアップ：封印の石が1つずつ割れる（割れるたびに光が白 → 金へ、衝撃が大きく）
+E.seals = function(p)
+	local st = p.st
+	p.shot("lock", 0.35 * p.tempo)
+	p.wait(0.35 * p.tempo)
+	for i = 1, p.sc.seals do
+		local s = st.seals[i]
+		local col = glow(i)
+		FxVfx.burst(st.folder, s.CFrame, col, 24 + 16 * i, 10 + 6 * i, 0.4)
+		FxVfx.glow(st.folder, s, "flare", col, 3 + 2 * i, { dur = 0.45, grow = 0.12 })
+		FxVfx.debris(st.folder, s.Position, SEAL_BLUE, 4 + i, 8)
+		FxVfx.hitSparks(st.folder, s.CFrame, col, 14 + 8 * i, 30)
+		FxVfx.impactBurst(st.folder, s, col, 2.5 + 1.2 * i)
+		if i == 4 then
+			FxVfx.impactFrame()
+		end
+		s.Transparency = 1
+		st.glow.Brightness = 1 + i * 1.5
+		st.glow.Color = col
+		p.impact(0.3 + 0.18 * i, if i == 4 then col else nil)
+		if i == 4 then
+			FxVfx.ringUp(st.folder, st.root * CFrame.new(0, 2.5, -1.9), col, 8, 0.5)
+			FxVfx.screenFlash(p.ctx.holder, col, 0.6)
+			FxLighting.flash(0.6)
+		end
+		p.wait((0.45 - 0.05 * i) * p.tempo)
+	end
+end
+
+-- 擬似連：箱が跳ね、ふたが弾けて光線が噴き出し、叩きつけるように閉じる。回数ごとに大きく、3回目のあとは箱が浮く
+E.falseStarts = function(p)
+	local st = p.st
+	local n = p.sc.falseStarts
+	for k = 1, n do
+		local col = glow(k + 1)
+		local up = 0.8 + 0.7 * k
+		p.shot(if k % 2 == 1 then "orbitL" else "orbitR", 0.3 * p.tempo)
+		-- 溜め：小刻みに震え、稲妻が走る
+		FxCamera.shake(0.12 + 0.05 * k)
+		for _ = 1, 1 + k do
+			local a = math.random() * math.pi * 2
+			FxVfx.lightning(
+				st.folder,
+				st.body.Position + Vector3.new(0, 0.8, 0),
+				st.body.Position + Vector3.new(math.cos(a) * 5, 1 + math.random() * 3, math.sin(a) * 5),
+				col,
+				0.35,
+				0.9
+			)
+		end
+		for _ = 1, 4 do
+			moveChest(
+				st,
+				CFrame.new((math.random() - 0.5) * 0.25, 0.05, 0)
+					* CFrame.Angles(0, 0, math.rad((math.random() - 0.5) * 6)),
+				0.05
+			)
+			task.wait(0.05)
+		end
+		-- 跳ねて、ふたが弾ける
+		moveChest(
+			st,
+			CFrame.new(0, up, 0) * CFrame.Angles(math.rad(-6), math.rad(8 * k), 0),
+			0.22,
+			Enum.EasingStyle.Back
+		)
+		setLid(st, 22 + 12 * k, 0.18, Enum.EasingStyle.Quad)
+		task.wait(0.12)
+		local stopRays = FxVfx.lidRays(st.folder, gapCFrame(st), col, 5 + 3 * k, 9 + 3 * k)
+		FxVfx.glow(
+			st.folder,
+			st.body,
+			"flare",
+			col,
+			8 + 4 * k,
+			{ dur = 0.5, grow = 0.1, offset = Vector3.new(0, 1.6, 0) }
+		)
+		FxVfx.burst(st.folder, gapCFrame(st), col, 30 + 20 * k, 14, 0.45)
+		FxVfx.hitSparks(st.folder, gapCFrame(st), col, 20 + 10 * k, 35)
+		FxVfx.impactBurst(st.folder, st.body, col, 6 + 2 * k, Vector3.new(0, 1.8, 0))
+		st.glow.Brightness = 6 + 3 * k
+		st.glow.Color = col
+		st.circleSpeed += 40
+		p.impact(0.35 + 0.12 * k, col)
+		p.wait(0.42 * p.tempo)
+		-- 叩きつけるように閉じる
+		stopRays()
+		setLid(st, 0, 0.1, Enum.EasingStyle.Quad)
+		moveChest(st, CFrame.new(), 0.14, Enum.EasingStyle.Quad)
+		task.wait(0.14)
+		FxCamera.shake(0.5 + 0.12 * k)
+		FxCamera.punch(4)
+		FxVfx.shockwave(st.folder, st.origin * CFrame.new(0, 0.08, 0), col, 8 + 3 * k, 0.5)
+		FxVfx.impactBurst(st.folder, st.body, WHITE, 5 + 2 * k, Vector3.new(0, -1, -1.5))
+		FxVfx.debris(st.folder, st.origin.Position + Vector3.new(0, 0.3, 0), STONE, 6 + 3 * k, 10)
+		st.glow.Brightness = 2
+		p.wait(0.3 * p.tempo)
+	end
+	if n >= 3 then
+		-- 3回目のあと：箱が浮いて回り、光をまとう
+		moveChest(st, CFrame.new(0, 2.4, 0) * CFrame.Angles(0, math.rad(180), 0), 0.9 * p.tempo, Enum.EasingStyle.Sine)
+		p.shot("float", 0.9 * p.tempo, "inOut")
+		st.aura.Rate = FxVfx.count(60)
+		st.aura.Enabled = true
+		p.wait(0.9 * p.tempo)
+		moveChest(st, CFrame.new(0, 2.4, 0), 0.25, Enum.EasingStyle.Sine)
+		p.wait(0.25)
+	end
+end
+
+-- カットイン：その品で強くなる冒険者の板が飛び込む（台詞なし。枠の色で信頼度）
+E.cutIn = function(p)
+	local view = Session.view
+	local item = p.ctx.item
+	local best = if view and item then Upgrades.forItem(view, item.uid, master, ChestCommon.deps)[1] else nil
+	local adv = if best and view then view.adventurers[best.advUid] else nil
+	if adv == nil then
+		return
+	end
+	local col = FRAME_COLOR[p.sc.cutIn] or C.bronze
+	local camCf = FxCamera.current()
+	local board = part(p.st.folder, {
+		Name = "CutIn",
+		Size = Vector3.new(4.6, 5.6, 0.1),
+		CFrame = camCf * CFrame.new(-10, 0, -8),
+		Color = col,
+		Material = Enum.Material.Neon,
+	})
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.CanvasSize = Vector2.new(300, 380)
+	gui.LightInfluence = 0
+	gui.Parent = board
+	local bust = ChestCommon.bust(Vector2.new(280, 360), adv.appearanceId)
+	bust.Position = UDim2.fromOffset(10, 10)
+	bust.Parent = gui
+	FxVfx.glow(p.st.folder, board, "rays", col, 12, { spin = 40, dur = 1.2, alpha = 0.3 })
+	tween(
+		board,
+		0.24,
+		{ CFrame = camCf * CFrame.new(-2.6, -0.3, -8) * CFrame.Angles(0, 0, math.rad(-6)) },
+		Enum.EasingStyle.Back
+	)
+	task.wait(0.2)
+	p.impact(0.35, col)
+	p.wait(0.95 * p.tempo)
+	tween(board, 0.18, { CFrame = camCf * CFrame.new(10, 0, -8) }, Enum.EasingStyle.Quad)
+	task.delay(0.22, function()
+		board:Destroy()
+	end)
+	p.wait(0.15)
+end
+
+-- チャンスボタン：箱が浮いて震え、光が吸い込まれる中で Open を押す（大以上）
+E.chance = function(p)
+	local st = p.st
+	p.shot("front", 0.4)
+	if st.root.Position.Y - st.origin.Position.Y < 1 then
+		moveChest(st, CFrame.new(0, 1.2, 0), 0.5, Enum.EasingStyle.Sine)
+	end
+	local vx = st.vortex
+	if vx then
+		vx.Rate = FxVfx.count(90)
+		vx.Enabled = true
+	else
+		st.vortex = FxVfx.vortex(st.folder, st.root * CFrame.new(0, 2, 0), glow(p.sc.hold or 3), 7, 60)
+	end
+	local pressed = false
+	local btn = Components.button({
+		kind = "gold",
+		width = 320,
+		icon = "@chest",
+		label = Words.open,
+		name = "FxOpen",
+		glyph = "A",
+		onClick = function()
+			pressed = true
+		end,
+	})
+	btn.AnchorPoint = Vector2.new(0.5, 1)
+	btn.Position = UDim2.new(0.5, 0, 1, -150)
+	btn.ZIndex = 25
+	btn.Parent = p.ctx.holder
+	Motion.pulse(btn)
+	local aura =
+		FxVfx.aura(st.folder, st.origin * CFrame.new(0, 0.5, 0), glow(p.sc.hold or 3), Vector3.new(6, 0.5, 4), 30)
+	local t0 = os.clock()
+	local nextArc = 0
+	while not pressed and not p.ctx.skipped() and p.ctx.alive() do
+		local k = math.min(1, (os.clock() - t0) / 3)
+		FxCamera.shake(0.03 + 0.04 * k)
+		st.glow.Brightness = 2 + 3 * k + math.sin(os.clock() * 12)
+		if os.clock() > nextArc then
+			nextArc = os.clock() + 0.25 - 0.15 * k
+			local a = math.random() * math.pi * 2
+			FxVfx.lightning(
+				st.folder,
+				st.body.Position + Vector3.new(0, 1, 0),
+				st.body.Position + Vector3.new(math.cos(a) * 4.5, math.random() * 3, math.sin(a) * 4.5),
+				glow(p.sc.hold or 3),
+				0.2,
+				0.8
+			)
+		end
+		task.wait(0.05)
+	end
+	aura.Enabled = false
+	btn:Destroy()
+	FxCamera.punch(6)
+end
+
+-- 開く：ふたが吹き飛ぶように開き、光線と光の筋があふれ、カードが回りながら飛び出す
+E.open = function(p)
+	local st, sc = p.st, p.sc
+	local col = glow(sc.level)
+	local vx = st.vortex
+	if vx then
+		vx.Enabled = false
+	end
+	p.shot("lid", 0.22 * p.tempo)
+	p.wait(0.15 * p.tempo)
+	setLid(st, LID_OPEN, 0.4, Enum.EasingStyle.Back)
+	task.wait(0.06)
+	local stopRays = FxVfx.lidRays(st.folder, gapCFrame(st), col, 6 + 3 * sc.level, 10 + 4 * sc.level)
+	task.delay(0.45, stopRays) -- カードが出る前に消す（光線がカードを突き抜けて見えないように）
+	FxVfx.impactFrame()
+	FxVfx.impactBurst(st.folder, st.body, col, 9 + 4 * sc.level, Vector3.new(0, 2, 0))
+	FxVfx.hitSparks(st.folder, gapCFrame(st), col, 30 + 15 * sc.level, 40)
+	if sc.level >= 2 then
+		FxVfx.aura(st.folder, st.origin * CFrame.new(0, 1, 0), col, Vector3.new(6, 0.5, 4), 20 + 10 * sc.level)
+	end
+	FxVfx.glow(
+		st.folder,
+		st.body,
+		"flare",
+		col,
+		10 + 5 * sc.level,
+		{ dur = 0.7, grow = 0.12, offset = Vector3.new(0, 2.2, 0) }
+	)
+	if st.rays == nil then
+		local _, rays = FxVfx.glow(
+			st.folder,
+			st.body,
+			"rays",
+			col,
+			10 + 5 * sc.level,
+			{ spin = 18, grow = 0.4, alpha = 0.25, offset = Vector3.new(0, 2.6, 1), front = -5 } -- カードより奥（交わって切れ目が出ないように）
+		)
+		st.rays = rays
+	end
+	FxVfx.burst(st.folder, gapCFrame(st), col, 40 + 30 * sc.level, 18 + 4 * sc.level, 0.55)
+	st.glow.Brightness = 10
+	FxLighting.scene("reveal", 0.3)
+	FxLighting.flash(0.4 + 0.15 * sc.level)
+	p.impact(0.35 + 0.15 * sc.level, col)
+	if sc.level >= 2 then
+		FxVfx.shockwave(st.folder, st.origin * CFrame.new(0, 0.08, 0), col, 10 + 5 * sc.level, 0.6)
+	end
+	if sc.level >= 3 then
+		FxVfx.ringUp(st.folder, st.root * CFrame.new(0, 3, 0), col, 10, 0.6)
+		FxVfx.debris(st.folder, st.origin.Position + Vector3.new(0, 0.4, 0), STONE, 14, 16)
+		FxVfx.screenFlash(p.ctx.holder, col, 0.5)
+	end
+	makeCard(st, p.ctx.item, sc.climbFrom)
+	st.cardBase = st.root * CFrame.new(0, 1.6, 0)
+	spinCard(st, 0.6 * p.tempo, 2, Enum.EasingStyle.Quad)
+	local v = Instance.new("CFrameValue")
+	v.Value = st.cardBase :: CFrame
+	local conn = v.Changed:Connect(function(cf)
+		st.cardBase = cf
+	end)
+	local t = TweenService:Create(
+		v,
+		TweenInfo.new(0.6 * p.tempo, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Value = st.origin * CFrame.new(0, 5.4, -0.5) }
+	)
+	t.Completed:Connect(function()
+		conn:Disconnect()
+		v:Destroy()
+	end)
+	t:Play()
+	if st.root.Position.Y - st.origin.Position.Y > 0.5 then
+		moveChest(st, CFrame.new(), 0.5, Enum.EasingStyle.Bounce)
+	end
+	p.shot("card", 0.6 * p.tempo)
+	p.wait(0.65 * p.tempo)
+end
+
+-- 昇格：カードが回るたびに格が1つ上がる（縁・光・札・光の筋の色が変わる）。最後の回転はゆっくり、止まったら大爆発
+-- D-141：climbFrom から実際の格まで。実際より上は見せない
+E.climb = function(p)
+	local st, sc = p.st, p.sc
+	local card = st.card
+	if card == nil then
+		return
+	end
+	local label = makeLabel(card)
+	local function show(rank: number)
+		local col = ChestCommon.rarityColor(rank)
+		label.Text = ChestCommon.rarityLabel(rank)
+		label.TextColor3 = col
+		paintCard(card, rank)
+		local rays = st.rays
+		if rays then
+			rays.ImageColor3 = col
+		end
+	end
+	show(sc.climbFrom)
+	p.wait(0.3 * p.tempo)
+	local steps = sc.rank - sc.climbFrom
+	for i = 1, steps do
+		local rank = sc.climbFrom + i
+		local last = i == steps
+		local spin = if last then 0.95 * p.tempo else 0.4 * p.tempo
+		spinCard(st, spin, if last then 2 else 1, if last then Enum.EasingStyle.Quint else Enum.EasingStyle.Quad)
+		if last then
+			p.shot("cardClose", spin, "inOut")
+		else
+			p.shot(if i % 2 == 1 then "cardOrbitL" else "cardOrbitR", spin, "out")
+		end
+		p.wait(spin * (if last then 0.82 else 0.55))
+		show(rank)
+		if last then
+			revealFace(card) -- 最後の回転で初めて品が見える（閃光で入れ替わりを隠す）
+			FxVfx.impactFrame()
+		end
+		local col = ChestCommon.rarityColor(rank)
+		FxVfx.hitSparks(st.folder, card.CFrame, col, if last then 60 else 24, if last then 50 else 30)
+		FxVfx.impactBurst(st.folder, card, col, if last then 16 else 8, nil, 1.5)
+		FxVfx.burst(
+			st.folder,
+			card.CFrame,
+			col,
+			(if last then 120 else 40) + 10 * rank,
+			if last then 30 else 16,
+			if last then 0.8 else 0.5
+		)
+		FxVfx.ringUp(st.folder, inFront(card, 1.2), col, if last then 14 else 6, if last then 0.7 else 0.4)
+		FxVfx.glow(
+			st.folder,
+			card,
+			"flare",
+			col,
+			if last then 22 else 9,
+			{ dur = if last then 0.9 else 0.35, grow = 0.1, front = 1.5 }
+		)
+		p.impact(if last then 0.85 else 0.35, col)
+		if last then
+			FxVfx.screenFlash(p.ctx.holder, col, 0.8)
+			FxLighting.flash(1)
+			FxVfx.shockwave(st.folder, st.origin * CFrame.new(0, 0.08, 0), col, 26, 0.8)
+			label.TextSize = 80
+			tween(label, 0.35, { TextSize = 52 }, Enum.EasingStyle.Back)
+			if sc.level >= 3 or rank >= 4 then
+				FxVfx.feathers(st.folder, st.origin * CFrame.new(0, 13, 0), col, 50 + 10 * sc.level, 14)
+			end
+		end
+		p.wait(if last then 0.5 else 0.15)
+	end
+	if steps == 0 then
+		-- 上がらない（小）：1回転して表を見せる
+		local spin = 0.45 * p.tempo
+		spinCard(st, spin, 1, Enum.EasingStyle.Quad)
+		p.wait(spin * 0.6)
+		revealFace(card)
+		local col = ChestCommon.rarityColor(sc.rank)
+		FxVfx.burst(st.folder, card.CFrame, col, 30, 12, 0.45)
+		FxVfx.hitSparks(st.folder, card.CFrame, col, 18, 25)
+		FxVfx.impactBurst(st.folder, card, col, 7, nil, 1.5)
+		p.impact(0.25, col)
+		p.wait(0.3)
+	end
+end
+
+-- エンチャント開眼：紫の粒が吸い込まれ → 弾けて背景が紫に染まる（高ランクは効果の語）
+E.enchant = function(p)
+	local st, sc = p.st, p.sc
+	local card = st.card
+	local item = p.ctx.item
+	if card == nil or sc.enchantTier <= 0 or item == nil then
+		return
+	end
+	local purple = if sc.enchantTier >= 3
+		then C.enchantHigh
+		elseif sc.enchantTier == 2 then C.enchantMid
+		else C.enchantLow
+	local bright = C.enchantHigh
+	local v = FxVfx.vortex(st.folder, card.CFrame, bright, 4, 30 * sc.enchantTier)
+	p.wait((0.25 + 0.15 * sc.enchantTier) * p.tempo)
+	v.Enabled = false
+	local gui = card:FindFirstChildOfClass("SurfaceGui")
+	local bg = if gui then gui:FindFirstChild("Bg") :: Frame? else nil
+	if bg then
+		tween(bg, 0.3, { BackgroundColor3 = ChestCommon.equipBg(item, C.ch13) })
+	end
+	FxVfx.burst(st.folder, card.CFrame, bright, 30 + 30 * sc.enchantTier, 14, 0.5)
+	FxVfx.ringUp(st.folder, inFront(card, 1.2), bright, 4 + 3 * sc.enchantTier, 0.5)
+	local aura = FxVfx.emitter(card, "sparkle", {
+		Rate = FxVfx.count(20 * sc.enchantTier),
+		Speed = NumberRange.new(1, 3),
+		Lifetime = NumberRange.new(0.8, 1.4),
+		SpreadAngle = Vector2.new(180, 180),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) }),
+		Transparency = FxVfx.fade(),
+		Color = ColorSequence.new(bright),
+	})
+	aura.Enabled = true
+	p.impact(0.2 + 0.15 * sc.enchantTier, purple)
+	if sc.enchantTier >= 3 then
+		FxVfx.screenFlash(p.ctx.holder, bright, 0.5)
+		local label = card:FindFirstChild("Label") :: BillboardGui?
+		local t = if label then label:FindFirstChildOfClass("TextLabel") else nil
+		local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
+		if t and mod then
+			t.Text = mod.descEn
+			t.TextColor3 = bright
+			t.TextSize = 72
+			tween(t, 0.3, { TextSize = 52 }, Enum.EasingStyle.Back)
+		end
+	end
+	p.wait(0.55 * p.tempo)
+end
+
+-- 余韻（大以上）：カードのまわりをゆっくり回り込み、光と羽根の中で見せる
+E.finale = function(p)
+	local st, sc = p.st, p.sc
+	if sc.level < 3 or st.card == nil then
+		return
+	end
+	local col = ChestCommon.rarityColor(sc.rank)
+	if sc.level >= 4 then
+		FxVfx.spinFloor(st.folder, st.origin * CFrame.new(0, 0.3, 0), "rune", col, 16, -30, 0.4)
+		FxVfx.spinFloor(st.folder, st.origin * CFrame.new(0, 8.5, 0), "rune", col, 7, 50, 0.3)
+		FxVfx.feathers(st.folder, st.origin * CFrame.new(0, 14, 0), col, 40, 18)
+	end
+	p.shot("cardOrbitR", 1.1 * p.tempo, "inOut")
+	p.wait(0.6 * p.tempo)
+	p.shot("card", 0.7 * p.tempo, "inOut")
+	p.wait(0.6 * p.tempo)
+end
+
+local function order(sc: any, full: boolean): { string }
+	local list = {}
+	if full then
+		if sc.lock then
+			table.insert(list, "lock")
+		end
+		if sc.omen then
+			table.insert(list, "omen")
+		end
+		table.insert(list, "seals")
+		if sc.falseStarts > 0 then
+			table.insert(list, "falseStarts")
+		end
+		if sc.cutIn ~= "none" then
+			table.insert(list, "cutIn")
+		end
+		if sc.chance then
+			table.insert(list, "chance")
+		end
+	end
+	table.insert(list, "open")
+	table.insert(list, "climb")
+	table.insert(list, "enchant")
+	if full then
+		table.insert(list, "finale")
+	end
+	return list
+end
+
+local function letterbox(holder: Frame)
+	for _, top in { true, false } do
+		local bar = new("Frame", {
+			Name = "Letterbox",
+			AnchorPoint = Vector2.new(0, if top then 0 else 1),
+			Position = UDim2.fromScale(0, if top then 0 else 1),
+			Size = UDim2.fromScale(1, 0),
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BorderSizePixel = 0,
+			ZIndex = 5,
+			Parent = holder,
+		})
+		tween(bar, 0.3, { Size = UDim2.fromScale(1, 0.12) })
+	end
+end
+
+local function cleanup(st: Stage)
+	for _, c in st.conns do
+		c:Disconnect()
+	end
+	st.folder:Destroy()
+end
+
+function FxDirector.play(ctx: Ctx, done: () -> ())
+	generation += 1
+	local sc = ctx.res.fxScript
+	if sc == nil then
+		sc = {
+			level = ctx.level,
+			rank = ctx.res.rank or 1,
+			climbFrom = ctx.res.rank or 1,
+			enchantTier = if ctx.item then ChestCommon.enchantTier(ctx.item) else 0,
+			omen = false,
+			seals = 1,
+			falseStarts = 0,
+			cutIn = "none",
+			chance = false,
+			lock = false,
+			hold = 0,
+			holdFrom = 0,
+		}
+	end
+	local old = stage
+	if old then
+		cleanup(old)
+	end
+	local st = buildStage()
+	stage = st
+	FxCamera.begin()
+	FxLighting.begin()
+	letterbox(ctx.holder)
+	local tempo = TEMPO[math.clamp(sc.level, 1, #TEMPO)]
+	local p: Player = {
+		st = st,
+		sc = sc,
+		ctx = ctx,
+		tempo = tempo,
+		wait = function(seconds: number)
+			if ctx.skipped() or not ctx.alive() then
+				return
+			end
+			task.wait(seconds / math.max(1, ctx.speed()))
+		end,
+		shot = function(name: string, seconds: number, ease: string?)
+			local cf, fov = shotCFrame(st, name)
+			if ctx.skipped() then
+				FxCamera.cut(cf, fov)
+			else
+				FxCamera.move(cf, seconds / math.max(1, ctx.speed()), ease or "out", fov)
+			end
+		end,
+		impact = function(power: number, color: Color3?)
+			if ctx.skipped() then
+				return
+			end
+			FxCamera.punch(3 + 7 * power)
+			FxCamera.shake(0.2 + 0.6 * power)
+			if power >= 0.5 then
+				FxVfx.speedLines(ctx.holder, color, 0.35 + 0.2 * power)
+			end
+		end,
+	}
+	-- 期待の光（保留の光）。保留変化なら一段下から上げる
+	local hold = sc.hold or 0
+	local from = sc.holdFrom or hold
+	if hold > 0 then
+		st.aura.Color = ColorSequence.new(glow(math.max(1, from)))
+		st.aura.Rate = FxVfx.count(8 * math.max(1, from))
+		st.aura.Enabled = true
+	end
+	st.spot.Brightness = 1.5
+	FxLighting.scene("dim", 0.4)
+	p.shot("wide", 0.8, "inOut")
+	p.wait(0.8)
+	if hold > 0 and from < hold and ctx.full then
+		-- 保留変化：光が一段上がる瞬間
+		st.aura.Color = ColorSequence.new(glow(hold))
+		st.aura.Rate = FxVfx.count(10 * hold)
+		FxVfx.burst(st.folder, st.root * CFrame.new(0, 1.6, 0), glow(hold), 40, 10, 0.5)
+		FxVfx.ringUp(st.folder, st.root * CFrame.new(0, 1.6, 0), glow(hold), 6, 0.4)
+		p.impact(0.3, glow(hold))
+		p.wait(0.35)
+	end
+	p.shot("front", 0.6 * tempo)
+	p.wait(0.4 * tempo)
+	for _, name in order(sc, ctx.full) do
+		if not ctx.alive() then
+			return
+		end
+		local fn = FxDirector.elements[name]
+		if fn then
+			fn(p)
+		end
+	end
+	if ctx.skipped() then
+		st.lidAngle = LID_OPEN
+		st.root = st.origin
+		pose(st)
+		local card = st.card or makeCard(st, ctx.item, sc.rank)
+		paintCard(card, sc.rank)
+		revealFace(card)
+		st.cardBase = st.origin * CFrame.new(0, 5.4, -0.5)
+		st.cardSpin = 0
+		local cf, fov = shotCFrame(st, "card")
+		FxCamera.cut(cf, fov)
+	end
+	if ctx.alive() then
+		done()
+	end
+end
+
+function FxDirector.release()
+	local gen = generation
+	task.delay(0.12, function()
+		if gen ~= generation then
+			return
+		end
+		local st = stage
+		stage = nil
+		if st then
+			cleanup(st)
+		end
+		FxCamera.finish(0.6)
+		FxLighting.finish(0.6)
+	end)
+end
+
+return FxDirector

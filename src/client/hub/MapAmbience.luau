@@ -75,6 +75,7 @@ local VIGNETTE = 0.55 -- 端の暗さ（0＝なし、1＝真っ黒）
 local VIGNETTE_WIDTH = 0.22 -- 暗くなり始める幅（画面に対する割合）
 
 local dof: DepthOfFieldEffect? = nil
+local paused = false -- 開封演出（D-321）が光とピントを使う間は、毎フレームの合わせ込みを止める
 local dustPart: Part? = nil
 
 local function effect<T>(className: string, name: string): T
@@ -259,6 +260,10 @@ local function makeDust(mapTopY: number)
 	dustPart = p
 end
 
+function MapAmbience.pause(on: boolean)
+	paused = on
+end
+
 function MapAmbience.mount(mapPart: BasePart?)
 	apply(Lighting, LIGHT)
 	apply(effect("ColorCorrectionEffect", "MapGrade"), GRADE)
@@ -276,6 +281,9 @@ function MapAmbience.mount(mapPart: BasePart?)
 	makeDust(topY)
 
 	RunService.RenderStepped:Connect(function()
+		if paused then
+			return
+		end
 		local cam = Workspace.CurrentCamera
 		local focus, dist = MapCamera.state()
 		local e = dof

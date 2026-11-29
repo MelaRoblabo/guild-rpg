@@ -222,10 +222,10 @@ return function(t)
 					local d = Data.Dungeons[i]
 					expect(d.id).toBe(tpl.id)
 					expect(d.rewardGoldBase).toBe(tpl.rewardGoldBase)
-					-- 宝箱の表と2本の演出ラインも写す（D-085, D-188）
+					-- 宝箱の表も写す（D-085, D-188）。演出ラインは D-317 で廃止したので、どちらにも無い
 					expect(d.chestRarityWeights).toEqual(tpl.chestRarityWeights)
-					expect(d.chestEffectMinRarity).toBe(tpl.chestEffectMinRarity)
-					expect(d.rareChestEffectMinRarity).toBe(tpl.rareChestEffectMinRarity)
+					expect(d.chestEffectMinRarity).toBe(nil)
+					expect(tpl.chestEffectMinRarity).toBe(nil)
 				end
 			end
 		)

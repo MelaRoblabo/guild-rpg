@@ -22,6 +22,7 @@ return {
 	Expansions = require("@self/Expansions"),
 	DailyTraits = require("@self/DailyTraits"),
 	SpecialChests = require("@self/SpecialChests"),
+	ChestFxScripts = require("@self/ChestFxScripts"), -- 開封演出の台本の信頼度の表（D-321）
 	Quests = require("@self/Quests"),
 	LoginBonus = require("@self/LoginBonus"),
 	PlaytimeRewards = require("@self/PlaytimeRewards"),

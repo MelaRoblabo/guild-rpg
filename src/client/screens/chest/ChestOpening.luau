@@ -6,7 +6,7 @@
 --   - 本番の演出（先読み・保留変化など）は M8-FX（D-140〜D-147）。ここは仮の短い動き。
 --   - 開けた品は受け皿の行き先へ飛ぶ：装備は To Warehouse、自動売却はコインになって Auto-sold、ゴールドは Gold（D-268 ③）。
 --     受け皿の数には語を付ける（D-264 ②）。自動売却が起きたら、この接続で一度だけ「Auto Sell is ON」の吹き出し。
---   - 終わったら、演出つきがあれば明かす画面（S-31c・d）、なければ一番良い箱の演出（ChestFeature：D-267）を通って結果へ。
+--   - 演出つき（D-317：門を通った品がある箱）がなければ、演出なしでそのまま結果へ（D-267 の「必ず1箱」はやめた）。
 
 local UserInputService = game:GetService("UserInputService")
 
@@ -49,14 +49,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if #batch.special > 0 then
 			api.replace("ChestReveal", { batch = batch, index = 1 })
 		else
-			-- 演出つきがなくても、一番良い箱を必ず1つ演出する（D-267 ①）
-			api.replace("ChestFeature", { batch = batch })
+			api.replace("ChestResults", { batch = batch }) -- 演出なしの一覧だけ（D-317）
 		end
 	end
 
 	-- 進んでいる間の × は薄く（介入しない。押すと最後まで飛ばす）
 	local close = Screen.closeTopRight(frame, function()
-		finish() -- 残りを飛ばしても、演出の1箱は見せる（D-267 ①）
+		finish() -- 残りを飛ばしても、演出つきの箱は見せる
 	end)
 	close.BackgroundTransparency = 0.5
 

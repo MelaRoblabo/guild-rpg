@@ -235,6 +235,27 @@ return {
 	},
 	-- マップイベントの中の背景（1024×512。レアダンジョンは相当するダンジョンの絵でなく専用の絵：D-304。
 	-- レイドボス・旅の商人は行き先の一覧と面の絵：D-309）
+	-- 開封演出のエフェクトの絵（D-321）。元の絵は assets/fx/fx_<鍵>.png（白と透明度だけ。色は演出の側で付ける）。
+	-- Studio に上げたら rbxassetid をここに書く。書いていない鍵は、Roblox の標準の絵で代わりに出すか、出さない
+	fx = {
+		flare = "rbxassetid://106657686986790", -- 星の光
+		ring = "rbxassetid://127428513791044", -- 衝撃波の輪
+		rays = "rbxassetid://102929691085498", -- 光の筋
+		rune = "rbxassetid://73151582452549", -- 魔法陣
+		feather = "rbxassetid://115987743375426", -- 羽根
+		speed = "rbxassetid://114935063294927", -- 集中線
+		smoke = "rbxassetid://79142159238711", -- 煙
+		beam = "rbxassetid://117833645058728", -- 光の柱・光線
+		crack = "rbxassetid://96350726260895", -- 地割れ
+		sparkle = "rbxassetid://83152281260298", -- 小さな星
+		orb = "rbxassetid://113999891686520", -- 光の玉
+		impact = "rbxassetid://131117414495478", -- 衝撃の閃き（格闘ゲーム風）
+		lightning = "rbxassetid://96387038521119", -- 稲妻（Beam）
+		streak = "rbxassetid://80288855476021", -- 火花の筋
+		wisp = "rbxassetid://137515044928044", -- 気の揺らぎ（立ちのぼる光）
+		cardback = "rbxassetid://138714891940748", -- カードの裏（色つき）
+		cardframe = "rbxassetid://83536451730712", -- カードの表の枠（白。レアリティの色で塗る）
+	},
 	eventBackgrounds = {
 		rareDungeon = "rbxassetid://125938020114153",
 		raid = "rbxassetid://74103593764431",
