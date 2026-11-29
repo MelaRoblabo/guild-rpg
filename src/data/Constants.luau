@@ -53,9 +53,10 @@ return {
 	-- M7b-6：自動プレイで最大の育成までの暦日数（D-161, D-199）に合わせ、全周回を1.10倍にした（docs/reports/M7b6_balance.md）
 	-- MB-5：D-280（留守番の経験値なし）の後、コア約30日・ヘビー約15日（D-291）に合わせて3周目以降を0.39倍にした
 	--   （1・2周目は最初の転生までの手応えのため据え置き。docs/reports/MB5_balance.md）
+	-- MB-6：D-319 の遊び方の型で、ライト約110日・コア約30日・ヘビー約10日（D-299・D-320）に合わせて3周目以降を0.28倍にした（docs/reports/MB6_balance.md）
 	expBase = 100,
 	expExponent = 1.5,
-	expCycleMult = { 1.63, 1.136, 0.638, 1.053, 1.56, 2.511, 4.235, 5.078, 6.692 },
+	expCycleMult = { 1.63, 1.136, 0.1786, 0.2948, 0.4368, 0.7031, 1.1858, 1.4218, 1.8738 },
 	levelCapInitial = 20, -- D-071
 	levelCapPerRebirth = 10,
 	levelCapMax = 100,
@@ -74,7 +75,7 @@ return {
 	rebirthBonusSkewPerRebirth = 0.116,
 	rebirthFreeRerolls = 3,
 	-- 転生費用（D-080）：[i] = 転生回数 i−1 → i の転生にかかるゴールド。RebirthStart で払う（仮）
-	rebirthCost = { 2000, 5000, 20000, 80000, 300000, 1000000, 3000000, 8000000 },
+	rebirthCost = { 1200, 3000, 12000, 48000, 180000, 600000, 1800000, 4800000 }, -- MB-6：0.6倍（D-319 の型でコアが転生の費用で止まるため）
 
 	-- トレーニング（D-076, D-077）
 	--   1回の費用 = floor(trainGoldCoef × Lv ^ trainGoldExponent)（Lv が上がるほど跳ね上がる）
@@ -120,7 +121,7 @@ return {
 	--                    × (1 + friendRewardBonusPerFriend × (min(友達の数, friendRewardMaxFriends) − 1)))
 	friendRewardIntervalSeconds = 600, -- 仮（M7b-6）。押したら次に押せるまでの秒（押さないとたまらない）
 	friendRewardMaxFriends = 3, -- 報酬が増えるのは3人分まで
-	friendRewardGoldMult = 7, -- M7b-6（配分 D-160 のフレンド約5%）。友達1人のときの係数（rewardGoldBase に掛ける）
+	friendRewardGoldMult = 5, -- MB-6（配分 D-160 のフレンド約5%。M7b-6 は 7）。友達1人のときの係数（rewardGoldBase に掛ける）
 	friendRewardBonusPerFriend = 0.25, -- 仮（M7b-6）。2人目から1人ごとに増える割合
 	friendRewardDailyCap = 12, -- 仮（M7b-6）。1日に押せる回数
 
@@ -167,15 +168,15 @@ return {
 	},
 	-- 自動売却が残すエンチャント装備のランクの下限（D-313 ③：中ランク以上を残す）
 	autoSellKeepEnchantMinTier = 2,
-	potionChanceRarePlus = 0.005, -- 仮。MB-5：指南書・手鏡・ロケットをコアで1日約20個に（D-298）
+	potionChanceRarePlus = 0.014, -- 仮。MB-5：指南書・手鏡・ロケットをコアで1日約20個に（D-298）。MB-6：D-319 の型で冒険の割合50%に（0.005 → 0.014）
 	potionKindWeights = {
 		{ id = "job_change", weight = 0.40 },
 		{ id = "appearance_change", weight = 0.30 },
 		{ id = "appearance_keep", weight = 0.30 },
 	},
 	itemEventWeights = {
-		{ id = "ticket", weight = 0.011 }, -- D-074 で約1/10、D-097 でさらに1/3（M6 テストプレイで余ったため）、MB-5 で冒険の配分を10%に（D-200）
-		{ id = "sellable", weight = 0.989 },
+		{ id = "ticket", weight = 0.02 }, -- D-074 で約1/10、D-097 でさらに1/3（M6 テストプレイで余ったため）、MB-5 で冒険の配分を10%に（D-200）。MB-6：D-319 の型で 0.011 → 0.02
+		{ id = "sellable", weight = 0.98 },
 	},
 	sellRarityMult = { 1, 1.5, 2.5, 4, 7, 12 }, -- 仮。レアリティの数だけ並べる（D-085）
 	sellGradeCoef = 0.5, -- 仮
@@ -236,7 +237,7 @@ return {
 	merchantDungeonCount = 2,
 	-- 品のレアリティの重み（D-204）：宝箱の表の重み × merchantRarityBias ^ (rank − 2)（コモンは除く：D-189）。
 	--   「誰かの今の装備より良い品」が約15%になるように自動プレイで合わせる（docs/reports/M7b6_balance.md）
-	merchantRarityBias = 12,
+	merchantRarityBias = 2, -- MB-6：D-319 の型で 12 だと約26%になった
 	merchantPriceMult = 10, -- 価格 = 売却価格 × この倍率 × グレード・修飾語の倍率（約10：D-152）。M7b-6 で見直し、据え置き（D-198）
 	merchantGradeCoef = 0.5, -- 仮（M7b-6）
 	merchantModifierCoef = { 0.1, 0.4, 1.0 }, -- エンチャントのランク（低・中・高）ごとの係数（D-313 ③）。仮

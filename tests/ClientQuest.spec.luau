@@ -21,11 +21,11 @@ return function(t)
 	end)
 
 	describe("D-233 ④ 行の報酬の札", function()
-		it("宝箱があれば宝箱の数（デイリーは60）", function()
+		it("宝箱があれば宝箱の数（マスターデータのデイリーの宝箱の数）", function()
 			local row = master.quests["qst_daily_expeditions"]
 			local r = QuestView.mainReward(row.rewards)
 			expect(r ~= nil and r.kind == "chest").toBe(true)
-			expect((r :: any).n).toBe(60)
+			expect((r :: any).n).toBe(row.rewards.chests[1].count)
 		end)
 	end)
 	describe("D-250 ⑦ 転生のクエストの鍵の行", function()

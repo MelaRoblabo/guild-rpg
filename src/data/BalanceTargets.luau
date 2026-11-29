@@ -29,12 +29,12 @@ return {
 		-- 進行速度
 		{
 			id = "bal_days_to_max_growth",
-			decision = "D-161・D-199・D-291・D-299",
+			decision = "D-161・D-199・D-291・D-299・D-320",
 			name = "最大の育成までの暦日数",
 			source = "autoplay",
 			metric = "daysToMaxGrowth",
 			judge = "near",
-			byProfile = { light = 110, core = 30, heavy = 15 }, -- ライトは D-299（D-280 の後の実測から）
+			byProfile = { light = 110, core = 30, heavy = 10 }, -- ライトは D-299（D-280 の後の実測から）、ヘビーは D-320（D-319 の型から）
 			tol = 0.10,
 			profiles = { "light", "core", "heavy" },
 		},

@@ -16,15 +16,15 @@ local QUEST_CHEST = "special:quest"
 
 -- デイリーのお題1つの報酬（M7b-6。ロケットは MB-5）
 local DAILY_REWARDS = {
-	goldMult = 30,
-	chests = { { pileKey = QUEST_CHEST, count = 60 } },
-	items = { itm_slot_ticket = 6, itm_potion_appearance_keep = 1 },
+	goldMult = 13, -- MB-6：D-319 の型で配分（D-160）に合わせた（30 → 13）
+	chests = { { pileKey = QUEST_CHEST, count = 27 } }, -- MB-6：60 → 27
+	items = { itm_slot_ticket = 8, itm_potion_appearance_keep = 1 }, -- MB-6：チケット 6 → 8
 }
 -- ウィークリーのお題1つの報酬（M7b-6。手鏡・ロケットは MB-5）
 local WEEKLY_REWARDS = {
-	goldMult = 120,
-	chests = { { pileKey = QUEST_CHEST, count = 350 } },
-	items = { itm_slot_ticket = 18, itm_potion_appearance_change = 1, itm_potion_appearance_keep = 1 },
+	goldMult = 54, -- MB-6：120 → 54
+	chests = { { pileKey = QUEST_CHEST, count = 160 } }, -- MB-6：350 → 160
+	items = { itm_slot_ticket = 24, itm_potion_appearance_change = 1, itm_potion_appearance_keep = 1 },
 }
 
 return {
