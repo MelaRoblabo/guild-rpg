@@ -6,7 +6,8 @@
 --   - 買った品は判子＋暗く。商人で買った装備は自動売却しない（D-152）。
 --   - D-274：買えるのはパーティが商人のところにいる間だけ。向かっている間は「Arrives in」と灰色の Buy（押すと理由）。
 --     着いたら左下に Leave（帰る）。帰り始めると商人は去り、面も閉じる。
---   - D-325：装備のあとに数量限定の品（チケット・手鏡・ロケット）のカードを並べる。帯は「Limited」、1枚を1回だけ買える。
+--   - D-325・D-328：装備のあとに数量限定の品（チケット）のカードを並べる。帯は「Limited」。在庫制で、残りの在庫（8 in stock）を出し、
+--     在庫があるかぎり1枚ずつ何度でも買える。在庫がなくなると「Sold out」の判子＋暗く。手鏡・ロケットは売らない（D-328）。
 
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Game = require("@game/ReplicatedStorage/Core/Game")
@@ -95,12 +96,23 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 		local arrived = here.phase == "here"
 		-- 装備のあとに数量限定の品（D-325）。並びの番号＝買うときの itemIndex（装備のあとに続く）
-		local items = table.clone(q.items)
+		-- idx＝買うときの itemIndex（装備は並びの番号、数量限定の品はクエリの itemIndex）
+		local items = {}
+		for i, it in q.items do
+			local row = table.clone(it)
+			row.idx = i
+			table.insert(items, row)
+		end
 		for _, sup in q.supplies or {} do
-			table.insert(
-				items,
-				{ supply = true, itemId = sup.itemId, count = sup.count, price = sup.price, bought = sup.bought }
-			)
+			table.insert(items, {
+				supply = true,
+				idx = sup.itemIndex,
+				itemId = sup.itemId,
+				count = sup.count,
+				price = sup.price,
+				stock = sup.stock,
+				bought = sup.bought, -- 売り切れ（D-328）
+			})
 		end
 		if items[pick] == nil or items[pick].bought then
 			pick = 1
@@ -227,6 +239,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			if not it.supply then
 				txt(3, WarehouseCommon.fullName(it), 21, C.inkDark, true)
 			end
+			if it.supply and not it.bought and it.stock then
+				-- 残りの在庫（D-328）
+				txt(4, string.format(Words.inStock, it.stock), 21, C.ch28)
+			end
 			local vals = if it.supply then {} else WarehouseCommon.values(it)
 			if vals[1] then
 				local p = WarehouseCommon.pill(vals[1].icon, vals[1].text, 23)
@@ -248,7 +264,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			price.Parent = card
 			if it.bought then
-				local stamp = Components.text({ text = "✓", size = 64, color = C.bronze, font = Tokens.font.number })
+				-- 装備は買った✓、数量限定の品は売り切れ（D-328）
+				local stamp = Components.text({
+					text = if it.supply then Words.soldOut else "✓",
+					size = if it.supply then 30 else 64,
+					color = C.bronze,
+					font = Tokens.font.number,
+				})
 				stamp.Name = "Stamp"
 				stamp.AnchorPoint = Vector2.new(0.5, 0.5)
 				stamp.Position = UDim2.fromScale(0.5, 0.45)
@@ -324,7 +346,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				end
 				busy = true
 				-- 返事を待つ間のエラーで busy が残ると買えなくなる。必ず戻す
-				pcall(Session.sendAndWait, { type = "BuyFromMerchant", eventSlot = slot, itemIndex = pick })
+				pcall(Session.sendAndWait, { type = "BuyFromMerchant", eventSlot = slot, itemIndex = (cur :: any).idx })
 				busy = false
 				render()
 				-- 品の取り直しは待たない（返事が遅れても画面と Leave を止めない）

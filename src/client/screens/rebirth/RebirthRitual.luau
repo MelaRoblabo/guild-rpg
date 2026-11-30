@@ -6,7 +6,10 @@
 --   - 右下：顔を残す（見た目維持ポーション。押すと入切、個数つき。0個は「+」で購入の導線、購入は M9。ユニークは出さない）と
 --     金の Rebirth（費用つき）。押すと RebirthStart を送り、転生の演出（RebirthTransform）へ。
 --   - 転生できないとき（探索中・上限レベル未満・ゴールド不足）は Rebirth を押せない色にし、左に理由の札を1つ。
+--   - ロケットが0個（D-331 ②）：顔を残すは押せない色（押すと理由の吹き出し）。その上の段に、無料の道（ウィークリーの進み
+--     「Weekly 2/4 ▶ ロケット」）と Robux の Buy を並べる（課金だけを見せない）。Robux の購入は M9 なので、今は押せない色。
 
+local Game = require("@game/ReplicatedStorage/Core/Game")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local HubState = require("../../hub/HubState")
@@ -292,17 +295,17 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local potions = (view.items and view.items.itm_potion_appearance_keep) or 0
 		local keepBtn: Frame
 		keepBtn = Components.button({
-			kind = "brown",
+			kind = if potions > 0 then "brown" else "disabled",
 			width = 280,
 			icon = RebirthCommon.icon.keep,
 			label = Words.keepFace,
-			cost = if potions > 0 then tostring(potions) else Components.icon.plus,
+			cost = if potions > 0 then tostring(potions) else nil,
 			costIcon = "",
 			name = "KeepFace",
 			glyph = "X",
+			reason = if potions > 0 then nil else Words.reason.noLocket, -- D-331 ②
 			onClick = function()
 				if potions <= 0 then
-					-- ポーションを買う（Roblox の購入画面を重ね、閉じるとこの画面に戻る：D-226 ④。購入処理は M9）
 					return
 				end
 				keepOn = not keepOn
@@ -313,6 +316,54 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		keepBtn:SetAttribute("On", false)
 		keepBtn.LayoutOrder = 1
 		keepBtn.Parent = actions
+		if potions <= 0 then
+			-- ロケットの入手先（D-331 ②）：ウィークリーの進み ▶ ロケット と、Robux の Buy
+			local weekly = Game.query.quests(view, master).weekly
+			local done = 0
+			for _, e in weekly.entries do
+				if e.done then
+					done += 1
+				end
+			end
+			local ways: Frame = new("Frame", {
+				Name = "LocketWays",
+				AnchorPoint = Vector2.new(1, 1),
+				Position = UDim2.new(1, -40, 1, -24 - 85 - 12),
+				Size = UDim2.fromOffset(0, 66),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundTransparency = 1,
+				ZIndex = 20,
+				[CHILDREN] = {
+					new("UIListLayout", {
+						FillDirection = Enum.FillDirection.Horizontal,
+						HorizontalAlignment = Enum.HorizontalAlignment.Right,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 12),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+				},
+				Parent = frame,
+			})
+			local free = Components.chip("✔", {
+				string.format("%s %d/%d", Words.weekly, done, #weekly.entries),
+				"▶",
+				RebirthCommon.icon.keep,
+			}, C.bronzeHi)
+			free.Name = "WeeklyLocket"
+			free.LayoutOrder = 1
+			free.Parent = ways
+			local robux = Components.button({
+				kind = "disabled",
+				width = 170,
+				height = 58,
+				icon = "R$",
+				label = Words.buy,
+				name = "BuyLocket",
+				reason = Words.reason.robuxSoon, -- 購入処理は M9
+			})
+			robux.LayoutOrder = 2
+			robux.Parent = ways
+		end
 	end
 
 	local busy = false

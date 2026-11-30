@@ -64,6 +64,9 @@ local chestNotice: Frame
 local chestButton: Frame
 local questButton: TextButton -- 誘導の最後の段で光らせる（D-246 ②）
 local questBadge: TextLabel -- 受け取れるクエストの数（D-286）
+local playChip: Frame? = nil -- プレイ時間の次の報酬と残り（D-331 ①）
+local playText: TextLabel? = nil
+local playSeen = { seconds = -1, at = 0 } -- 最後に届いたプレイ時間の秒と、その時刻（届く間を手元で数える）
 local hopHaul: (t: number) -> () -- 吹き出しの宝箱を跳ねさせる（下で定義）
 
 ---------------------------------------------------------------------------
@@ -120,6 +123,17 @@ local function openHaul(partyIndex: number)
 	end
 	if chests > 0 then
 		table.insert(tiles, { kind = "chest", n = chests })
+	end
+	-- 帰還で直接入ったアイテム（初回踏破の手鏡・ロケット、レアダンジョンの手鏡：D-329）。見せるだけ（もう手持ちに入っている）
+	local itemIds = {}
+	for id, n in h.items or {} do
+		if n > 0 then
+			table.insert(itemIds, id)
+		end
+	end
+	table.sort(itemIds)
+	for _, id in itemIds do
+		table.insert(tiles, { kind = "item", id = id, n = h.items[id] })
 	end
 	local function claim(): boolean
 		local ok, r = pcall(Session.sendAndWait, { type = "ClaimHaul", partyIndex = partyIndex })
@@ -581,6 +595,14 @@ local function buildEdges(parent: Frame)
 			Nav.open("Shop")
 		end
 	end)
+	-- プレイ時間の次の報酬と残り（D-331 ①）：右上の並びのすぐ下に、時計＋次の報酬の絵＋「in 15m」。全部受け取ったら出さない
+	local pc = Components.chip("@time", { "@chest", "" }, C.bronzeHi)
+	pc.Name = "PlaytimeNext"
+	pc.AnchorPoint = Vector2.new(1, 0)
+	pc.ZIndex = 20
+	pc.Visible = false
+	pc.Parent = parent
+	playChip = pc
 	-- 上の帯に合わせて大きさと位置を決める（D-308）。丸は Roblox の上の帯のボタンと同じ画面の大きさ（44px）、
 	-- 語は 13px。Canvas は UIScale で縮むので、画面の px を基準の単位に直して置く
 	local holders = { questHolder, friendHolder, gearHolder }
@@ -602,6 +624,7 @@ local function buildEdges(parent: Frame)
 		end
 		gold.Size = UDim2.fromOffset(0, btn)
 		topRight.Position = UDim2.new(1, -16 / scale, 0, centerY - btn / 2)
+		pc.Position = UDim2.new(1, -16 / scale, 0, centerY - btn / 2 + btn + labelH + 10 / scale)
 	end
 	placeTopRow()
 	Root.changed:connect(placeTopRow)
@@ -820,10 +843,67 @@ local function refreshGuide(view: any)
 	Guide.markOver(questButton, Guide.is("quests") and Nav.depth() == 0, 33, layer, 19)
 end
 
+-- 次の報酬の絵（D-331 ①）：アイテム（手鏡 → ロケット → チケット）→ 宝箱 → ゴールド
+local PLAY_ITEM_ICON = {
+	{ "itm_potion_appearance_change", "@look_change" },
+	{ "itm_potion_appearance_keep", "@look_keep" },
+	{ "itm_slot_ticket", I.ticket },
+}
+local function playtimeIcon(r: any): string
+	for _, pair in PLAY_ITEM_ICON do
+		if r.items and (r.items[pair[1]] or 0) > 0 then
+			return pair[2]
+		end
+	end
+	if r.chests then
+		return "@chest"
+	end
+	return I.coin
+end
+
+local function refreshPlaytime(view: any)
+	local chip = playChip
+	if chip == nil then
+		return
+	end
+	local q = Game.query.playtime(view, master)
+	if q.nextMinutes == nil or q.nextRewards == nil then
+		chip.Visible = false
+		return
+	end
+	-- プレイ時間はオンラインの間だけ進む。届いた秒から、次に届くまでを手元で数える
+	if q.seconds ~= playSeen.seconds then
+		playSeen.seconds = q.seconds
+		playSeen.at = os.clock()
+	end
+	local secs = math.min(q.seconds + (os.clock() - playSeen.at), q.capSeconds)
+	local left = math.max(0, math.ceil(q.nextMinutes * 60 - secs))
+	local when = if left >= 60 then string.format("%dm", math.ceil(left / 60)) else string.format("%ds", left)
+	local icon = playtimeIcon(q.nextRewards)
+	local key = icon .. when
+	if chip:GetAttribute("Key") ~= key then
+		chip:SetAttribute("Key", key)
+		local word = playText
+		if word == nil then
+			for _, d in chip:GetChildren() do
+				if d:IsA("TextLabel") and d.LayoutOrder ~= 1 and not string.match(d.Name, "^Icon_") then
+					word = d
+				end
+			end
+			playText = word
+		end
+		if word then
+			Components.setParts(word, { icon, string.format(Words.playtimeNext, when) })
+		end
+	end
+	chip.Visible = true
+end
+
 local function refreshMoving(view: any)
 	if view == nil then
 		return
 	end
+	refreshPlaytime(view)
 	World3D.refresh(view)
 	refreshGuide(view)
 	if levelUpBadge then

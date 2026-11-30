@@ -199,4 +199,14 @@ Words.reason.keepLocked = "Locked items stay" -- 保護中は売らない
 -- 獲得の画面（D-286・D-287）
 Words.title.rewards = "Rewards" -- クエストの報酬を受け取ったときの題
 
+-- 手鏡・ロケットの入手の導線（D-328・D-331）
+Words.soldOut = "Sold out" -- 商人のチケットの在庫がなくなった（D-328）
+Words.inStock = "%d in stock" -- 商人のチケットの残りの在庫（D-328）
+Words.playtimeNext = "in %s" -- メイン画面のプレイ時間：次の報酬まで「in 15m」（D-331 ①）
+Words.firstClear = "First clear" -- 未踏破のダンジョンの初回踏破の報酬（D-331 ③）
+Words.weekly = "Weekly" -- 転生でロケットがないとき：ウィークリーの進み（D-331 ②）
+Words.rareMirror = "May drop" -- レアダンジョンの札：手鏡が出ることがある（D-331 ④）
+Words.reason.noLocket = "No Locket. Clear all weekly quests or buy one" -- 顔を残すを押せない（D-331 ②）
+Words.reason.robuxSoon = "Robux shop opens soon" -- Robux の購入はまだ（M9）
+
 return Words

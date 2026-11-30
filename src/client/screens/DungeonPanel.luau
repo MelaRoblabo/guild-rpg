@@ -171,6 +171,46 @@ local function onArt(art: Frame, g: GuiObject)
 	g.Parent = art
 end
 
+-- 絵の左上の報酬の札（D-331 ③④）：見出し（First clear／May drop）の下に、アイテム名×数を1行ずつ
+local function rewardTag(title: string, items: { [string]: number }): Frame
+	local tag: Frame = new("Frame", {
+		Name = "RewardTag",
+		Size = UDim2.fromOffset(0, 0),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		BackgroundColor3 = C.ch10,
+		BackgroundTransparency = 0.1,
+		[CHILDREN] = {
+			Components.corner(10),
+			Components.stroke(C.ch16, 2),
+			Components.padding(6, 14, 8, 14),
+			new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
+		},
+	})
+	local head = Components.text({ text = title, size = 19, color = C.bronzeHi, font = Tokens.font.number })
+	head.LayoutOrder = 1
+	head.Parent = tag
+	local ids = {}
+	for id, n in items do
+		if n > 0 then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	for i, id in ids do
+		local def = master.items[id]
+		local name = if def then def.nameEn or def.name else id
+		local line = Components.text({
+			text = name .. " ×" .. items[id],
+			size = 21,
+			color = C.inkLight,
+			font = Tokens.font.number,
+		})
+		line.LayoutOrder = 1 + i
+		line.Parent = tag
+	end
+	return tag
+end
+
 -- 日替わりの特性の効果の語（D-307）。値は「×1.5」「+20%」「−30%」の形
 local function traitText(trait: any): string?
 	local fmt = Words.dailyTrait[trait.effect]
@@ -314,6 +354,25 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					end
 					onArt(art, chip)
 				end
+			end
+		end
+
+		-- 左上：手鏡・ロケットの入手先（D-331 ③④）。まだ踏破していないダンジョンは初回踏破の報酬、
+		-- レアダンジョンは今日まだ手鏡が出うるならそのしるし（締め切りの時計の下）
+		local view0 = Session.view
+		if view0 and rareSlot then
+			local rd = Game.query.rareDrop(view0, Session.now(), master)
+			if rd.left > 0 then
+				local tag = rewardTag(Words.rareMirror, { [rd.itemId] = 1 })
+				tag.Position = UDim2.fromOffset(8, 8 + Tokens.size.chipH + 6)
+				onArt(art, tag)
+			end
+		elseif view0 and not eventSlot then
+			local fc = Game.query.firstClearReward(view0, dungeonId, master)
+			if fc and fc.items then
+				local tag = rewardTag(Words.firstClear, fc.items)
+				tag.Position = UDim2.fromOffset(8, 8)
+				onArt(art, tag)
 			end
 		end
 
