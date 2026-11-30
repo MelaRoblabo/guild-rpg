@@ -156,6 +156,7 @@ local function openHaul(partyIndex: number)
 				local batch = ChestCommon.open(piles, false, counts)
 				if batch then
 					batch.first = first
+					batch.title = PartyIcon.name(Session.view, partyIndex) -- 結果の画面の題（D-339 ①）
 					api.replace("ChestOpening", { batch = batch })
 				else
 					api.close()

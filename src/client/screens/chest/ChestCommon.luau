@@ -14,6 +14,7 @@ local EquipmentLook = require("@game/ReplicatedStorage/Core/EquipmentLook")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local Portrait = require("../../ui/Portrait")
+local ResultSummary = require("../../chest/ResultSummary")
 local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
 local Upgrades = require("../../chest/Upgrades")
@@ -195,6 +196,8 @@ export type Batch = {
 	plan: { Upgrades.Upgrade }, -- 開けた直後に計算した「誰が強くなるか」（装備する前の比べる値で見せる）
 	upgradeItems: number, -- 誰かが強くなる品の数
 	first: boolean?, -- 初めての開封（演出はフル：D-267 ④）
+	summary: ResultSummary.Summary, -- 結果の画面の内訳（D-339）
+	title: string?, -- 結果の画面の題（パーティの持ち帰りは「<名前>'s Party」：D-339 ①）
 }
 
 -- 山ごとに OpenChests を送り、1つの束にまとめる。1つも開けられなければ nil
@@ -212,6 +215,7 @@ function ChestCommon.open(piles: { string }, all: boolean, counts: { [string]: n
 		stoppedBy = nil,
 		plan = {},
 		upgradeItems = 0,
+		summary = ResultSummary.new(),
 	}
 	for i, pileKey in piles do
 		local send = if i == #piles then Session.sendAndWait else Session.send
@@ -229,6 +233,7 @@ function ChestCommon.open(piles: { string }, all: boolean, counts: { [string]: n
 						for _, res in list do
 							batch.gold += (res.gold or 0) + (res.soldItemsGold or 0) + (res.autoSoldGold or 0)
 							batch.autoSold += if res.autoSold then #res.autoSold else 0
+							ResultSummary.add(batch.summary, res)
 							for _, uid in res.equipmentUids do
 								table.insert(batch.itemUids, uid)
 							end

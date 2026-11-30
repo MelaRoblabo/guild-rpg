@@ -257,4 +257,26 @@ Words.explore = {
 
 Words.levelUp = "Level Up!" -- 帰還のレベルアップの札の題（D-337）
 
+-- 宝箱の開封の結果の画面（D-339）
+Words.chestResult = {
+	allChests = "All Chests",
+	kindChests = "%s Chests", -- 特別な宝箱（Quest Chests など）
+	rareChests = "%s (Rare)", -- レアダンジョンの宝箱
+	opened = "×%d opened",
+	gold = "+%s Gold",
+	found = "Found %s",
+	materials = "Materials %s",
+	autoSoldGold = "Auto-sold %s",
+	soldNow = "Sold %s",
+	sold = "%d items sold",
+	oneSold = "%d item sold",
+	soldFor = "Auto-sold for %s Gold",
+	soldNote = "Auto-sold",
+	soldStamp = "SOLD",
+	toWarehouse = "+%d to Warehouse",
+	warehouseUse = "Warehouse %d / %d",
+	warehouseFull = "Warehouse full. Opening stopped",
+	items = "+%d Items",
+}
+
 return Words
