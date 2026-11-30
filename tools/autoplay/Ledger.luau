@@ -2,9 +2,11 @@
 -- 報酬の入手先の帳簿（docs/system/09_cli_sim_autoplay.md §3、D-160, D-161）
 -- advance のイベントと、方針が実行したコマンドの結果から、報酬を入手先ごとに数える。ゲームのルールは持たない。
 --   入手先：adventure（オンラインで出した探索）・offline（留守番の探索）・quest・login・playtime・friend・
---           mapevent（レアダンジョン・レイド・商人の数量限定の品：D-325）・referral（紹介）・merchant（商人で買った装備）
+--           mapevent（レアダンジョン・レイド・商人の数量限定の品：D-325・レアダンジョンのレアドロップ：D-329）・referral（紹介）・
+--           merchant（商人で買った装備）・firstclear（初回踏破の報酬：D-329）
 --   報酬  ：gold（入手先が直接くれたゴールド）・chests（宝箱の数）・tickets（ステータススロットチケット）・
 --           tools（指南書・手鏡・ロケット。D-255 で旧ポーションから名前が変わった。アイテムの kind は potion_* のまま）
+--           manuals・mirrors・lockets（tools のうち、指南書・手鏡・ロケットそれぞれ：D-330）
 --           chestGold（宝箱の中身から出たゴールド：中身のゴールド・素材の自動売却・装備の売却。宝箱の入手先に付ける）
 -- 普通のダンジョンの宝箱の山はオンラインと留守番の宝箱が混ざるので、中身は山に入った数の割合で按分する。
 
@@ -20,8 +22,9 @@ Ledger.SOURCES = {
 	"mapevent",
 	"referral",
 	"merchant",
+	"firstclear",
 }
-Ledger.RESOURCES = { "gold", "chestGold", "chests", "tickets", "tools" }
+Ledger.RESOURCES = { "gold", "chestGold", "chests", "tickets", "tools", "manuals", "mirrors", "lockets" }
 
 -- 配分の表（D-160）の列。key は目標の表（src/data/BalanceTargets.luau の columns）と同じ。
 -- 留守番の探索は「冒険」に数える（D-200）。「プレイ時間」の列はプレイ時間報酬だけ。
@@ -84,6 +87,11 @@ local function addItems(L: any, items: any, src: string | Weights)
 				add(L, "tickets", src, n)
 			elseif string.sub(row.kind, 1, 6) == "potion" then -- 指南書・手鏡・ロケット（D-255）
 				add(L, "tools", src, n)
+				local each = if row.kind == "potion_appearance_change"
+					then "mirrors"
+					elseif row.kind == "potion_appearance_keep" then "lockets"
+					else "manuals"
+				add(L, each, src, n) -- D-330
 			end
 		end
 	end
@@ -127,6 +135,10 @@ function Ledger.onAdvance(L: any, events: { any })
 			v.gold += ev.gold + (ev.itemsSoldGold or 0)
 			v.chests += ev.chests
 			v.returns += 1
+		elseif ev.type == "FirstClear" then
+			addItems(L, ev.items, "firstclear") -- 初回踏破の報酬（D-329）
+		elseif ev.type == "RareDrop" then
+			addItems(L, { [ev.itemId] = ev.count }, "mapevent") -- レアダンジョンのレアドロップ（D-329）
 		elseif ev.type == "RaidHit" then
 			local r = L.raids[ev.eventSlot] or { hp = ev.hp, hits = {}, defeated = false }
 			L.raids[ev.eventSlot] = r

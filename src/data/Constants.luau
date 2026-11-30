@@ -168,11 +168,9 @@ return {
 	},
 	-- 自動売却が残すエンチャント装備のランクの下限（D-313 ③：中ランク以上を残す）
 	autoSellKeepEnchantMinTier = 2,
-	potionChanceRarePlus = 0.014, -- 仮。MB-5：指南書・手鏡・ロケットをコアで1日約20個に（D-298）。MB-6：D-319 の型で冒険の割合50%に（0.005 → 0.014）
-	potionKindWeights = {
-		{ id = "job_change", weight = 0.40 },
-		{ id = "appearance_change", weight = 0.30 },
-		{ id = "appearance_keep", weight = 0.30 },
+	potionChanceRarePlus = 0.0056, -- 仮。MB-5：D-298。MB-6：0.014。D-330：宝箱からは指南書だけを出す（手鏡・ロケットの分を除き、指南書の数は保つ：0.014 × 0.4）
+	potionKindWeights = { -- D-330：手鏡・ロケットは宝箱から出さない（D-329）
+		{ id = "job_change", weight = 1 },
 	},
 	itemEventWeights = {
 		{ id = "ticket", weight = 0.02 }, -- D-074 で約1/10、D-097 でさらに1/3（M6 テストプレイで余ったため）、MB-5 で冒険の配分を10%に（D-200）。MB-6：D-319 の型で 0.011 → 0.02
@@ -238,6 +236,10 @@ return {
 	},
 	-- レアダンジョン（D-152, D-171, D-173）
 	rareDungeonChestMult = 1.8, -- 宝箱の数の倍率。1.5〜2 の範囲で仮（M7b-6）。MB-5 で宝箱の10倍（D-292）に合わせて1.8。端数は確率で切り上げ
+	-- レアダンジョンのレアドロップ（D-329）：踏破して帰ったとき chance で手鏡を1個。1日（Calendar の日）に dailyCap 個まで。確率は仮
+	rareDungeonMirror = { itemId = "itm_potion_appearance_change", chance = 0.03, dailyCap = 1 },
+	-- ダンジョンの初回踏破の報酬（D-329）：どのダンジョンでも同じ。受け取り箱を通さず、帰還のときに直接入る
+	firstClearRewards = { items = { itm_potion_appearance_change = 1, itm_potion_appearance_keep = 1 } },
 	-- レイドボス（D-152, D-179。06章 §12）。HP とダメージの式は仮（M7b-6 で決める）
 	--   HP     = floor(踏破済みの一番深いダンジョンの base.hp × raidHpMult × 一様乱数[raidHpSpread.min, max))（プレイヤーごと）
 	--   ダメージ = floor(パーティ全員の攻撃力（出発時の実効値）の合計 × raidDamagePerAtk)
@@ -258,13 +260,12 @@ return {
 	merchantModifierCoef = { 0.1, 0.4, 1.0 }, -- エンチャントのランク（低・中・高）ごとの係数（D-313 ③）。仮
 	-- 商人のところにとどまれる長さの上限（D-274）。Leave を押すかログアウトで帰り始める。押さないままでも、この秒数で帰り始める
 	merchantStayMaxSeconds = 1800,
-	-- 数量限定の品（D-325：ギルドLvの報酬だったチケット・手鏡・ロケット）。商人ごとに chance で並び、1行を1回だけ買える。
+	-- 数量限定の品（D-325・D-328）。商人ごとに chance で並び、在庫（stock）が残っているかぎり1回 count 個ずつ何度でも買える（D-328）。
+	--   手鏡・ロケットは売らない（D-329）。
 	--   価格 = floor(基準のダンジョンの rewardGoldBase × goldMult)（06章 §22 と同じ物差し）。値切り上手（D-314）も効く。
 	--   数・確率・価格は仮。配分（D-160）と Robux の販売（D-226 ④）に合わせてバランスの側で決める
 	merchantSupplies = {
-		{ itemId = "itm_slot_ticket", count = 1, chance = 1, goldMult = 10 },
-		{ itemId = "itm_potion_appearance_change", count = 1, chance = 0.25, goldMult = 15 },
-		{ itemId = "itm_potion_appearance_keep", count = 1, chance = 0.25, goldMult = 15 },
+		{ itemId = "itm_slot_ticket", count = 1, stock = 8, chance = 1, goldMult = 10 }, -- 在庫は仮（D-328）。コアのチケットの配分で旅の商人が約25%になる数（5で19%・7で23%・8で28%）
 	},
 
 	-- クエスト（D-153。06章 §15）。お題の候補と報酬は src/data/Quests.luau
@@ -279,7 +280,7 @@ return {
 	questWeeklyBonus = {
 		goldMult = 220,
 		chests = { { pileKey = "special:quest", count = 700 } },
-		items = { itm_slot_ticket = 46, itm_potion_appearance_change = 1, itm_potion_appearance_keep = 1 },
+		items = { itm_slot_ticket = 46, itm_potion_appearance_change = 1, itm_potion_appearance_keep = 1 }, -- 手鏡・ロケットは全部達成のボーナスで1個ずつ（D-329）
 	},
 
 	-- プレイ時間（D-154。06章 §20）。段階と報酬は src/data/PlaytimeRewards.luau

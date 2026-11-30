@@ -112,7 +112,7 @@ return function(t)
 			end
 		)
 		it(
-			"D-325 1行を1回だけ買える。アイテムが増え、ゴールドが減り、倉庫の枠は使わない",
+			"D-325 D-328 在庫が残っているかぎり何度でも買え、売り切れたら買えない。アイテムが増え、ゴールドが減り、倉庫の枠は使わない",
 			function()
 				local s = Game.newState(master, 1, T0)
 				s.gold = 10 ^ 9
@@ -120,23 +120,35 @@ return function(t)
 				local e = sendToMerchant(s, slot)
 				local goods = Merchant.offers(s, slot, master)
 				local i = supplyIndex(goods, "itm_slot_ticket") :: number
+				local sup = goods[i].supply
+				local times = sup.stock // sup.count
+				expect(times >= 2).toBe(true) -- 何度でも買える在庫（D-328）
 				local before = s.items.itm_slot_ticket or 0
-				local r = exec(s, { type = "BuyFromMerchant", eventSlot = slot, itemIndex = i }, e.arriveAt)
-				expect(r.ok).toBe(true)
-				expect(s.items.itm_slot_ticket).toBe(before + goods[i].supply.count)
-				expect(s.gold).toBe(10 ^ 9 - goods[i].price)
-				expect(r.events[1].itemId).toBe("itm_slot_ticket")
-				expect(exec(s, { type = "BuyFromMerchant", eventSlot = slot, itemIndex = i }, e.arriveAt + 1).error).toBe(
-					"ALREADY_BOUGHT"
-				)
-				local q = Game.query.merchant(s, slot, e.arriveAt + 1, master)
-				local shown = nil
-				for _, sup in q.supplies do
-					if sup.itemIndex == i then
-						shown = sup
+				local function shownRow(now: number): any
+					local q = Game.query.merchant(s, slot, now, master)
+					for _, row in q.supplies do
+						if row.itemIndex == i then
+							return row
+						end
 					end
+					return nil
 				end
-				expect(shown.bought).toBe(true)
+				expect(shownRow(e.arriveAt).stock).toBe(sup.stock)
+				for n = 1, times do
+					local r = exec(s, { type = "BuyFromMerchant", eventSlot = slot, itemIndex = i }, e.arriveAt + n)
+					expect(r.ok).toBe(true)
+					expect(r.events[1].itemId).toBe("itm_slot_ticket")
+					expect(s.items.itm_slot_ticket).toBe(before + sup.count * n)
+					expect(s.gold).toBe(10 ^ 9 - goods[i].price * n)
+					expect(shownRow(e.arriveAt + n).stock).toBe(sup.stock - sup.count * n)
+				end
+				expect(
+					exec(s, { type = "BuyFromMerchant", eventSlot = slot, itemIndex = i }, e.arriveAt + times + 1).error
+				).toBe("ALREADY_BOUGHT")
+				local shown = shownRow(e.arriveAt + times + 1)
+				expect(shown.stock).toBe(0)
+				expect(shown.bought).toBe(true) -- 売り切れ
+				local q = Game.query.merchant(s, slot, e.arriveAt + times + 1, master)
 				for _, it2 in q.items do
 					expect(it2.baseId ~= nil).toBe(true) -- items は装備だけ
 				end

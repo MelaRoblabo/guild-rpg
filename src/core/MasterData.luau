@@ -1224,6 +1224,9 @@ local function validateMerchantSupplies(c: Checker, d: any)
 			local q = `Constants.merchantSupplies[{i}]`
 			c:ref(q .. ".itemId", row.itemId, itemIds)
 			c:integer(q .. ".count", row.count, 1)
+			if c:integer(q .. ".stock", row.stock, 1) and type(row.count) == "number" and row.stock < row.count then
+				c:error(q .. ".stock", "在庫が1回の数より少ない（D-328）")
+			end
 			c:probability(q .. ".chance", row.chance)
 			c:number(q .. ".goldMult", row.goldMult, 0)
 		end
@@ -1479,6 +1482,15 @@ local function validateRewardSources(c: Checker, d: any)
 	end
 	validateRewards(c, "Constants.questDailyBonus", K.questDailyBonus, d)
 	validateRewards(c, "Constants.questWeeklyBonus", K.questWeeklyBonus, d)
+	validateRewards(c, "Constants.firstClearRewards", K.firstClearRewards, d) -- 初回踏破の報酬（D-329）
+	local rm = K.rareDungeonMirror -- レアダンジョンのレアドロップ（D-329）
+	if type(rm) ~= "table" then
+		c:error("Constants.rareDungeonMirror", "表がない")
+	else
+		c:ref("Constants.rareDungeonMirror.itemId", rm.itemId, idSet(d.Items))
+		c:probability("Constants.rareDungeonMirror.chance", rm.chance)
+		c:integer("Constants.rareDungeonMirror.dailyCap", rm.dailyCap, 0)
+	end
 
 	-- 紹介の報酬（D-157, D-180）：招待された側・招待した側
 	if type(K.referralRewards) ~= "table" then

@@ -1,7 +1,8 @@
 --!strict
 -- 旅の商人（D-152, D-167, D-179, D-187, D-189、docs/system/06_formulas.md §12）
 --   品ぞろえはプレイヤーごと：Rng.new(Rng.derive(state.seed, eventSlot)) から作る（rngCounter は進めない。保存しない）
---   品は装備（下記）と、数量限定の品（D-325：チケット・手鏡・ロケット。Constants.merchantSupplies。1行を1回だけ買える）。
+--   品は装備（下記）と、数量限定の品（D-325・D-328：チケット。Constants.merchantSupplies。在庫（stock）が残っているかぎり何度でも買える。
+--   手鏡・ロケットは売らない：D-329）。
 --   装備のアイテムレベル・レアリティは踏破済みの範囲まで：
 --     品ごとに、候補のダンジョン（踏破済みのうち深い方から merchantDungeonCount 個＝一番深いダンジョンとその1つ浅いダンジョン：D-202。
 --     まだどこも踏破していなければ古い墓地：D-187）から等確率で1つ選び、
@@ -264,7 +265,7 @@ local function supplies(state: any, slot: number, master: any, discount: number)
 	for _, row in master.K.merchantSupplies do
 		if rng:chance(row.chance) then
 			table.insert(out, {
-				supply = { itemId = row.itemId, count = row.count },
+				supply = { itemId = row.itemId, count = row.count, stock = row.stock },
 				price = math.floor(Formulas.rewardGold(base, row.goldMult, master.K) * (1 - discount)),
 			})
 		end
@@ -290,7 +291,7 @@ function Merchant.goods(state: any, slot: number, master: any): { any }
 	return out
 end
 
--- 買える品の並び（買うときの itemIndex）：装備（goods）のあとに数量限定の品 { supply = { itemId, count }, price }（D-325）
+-- 買える品の並び（買うときの itemIndex）：装備（goods）のあとに数量限定の品 { supply = { itemId, count, stock }, price }（D-325・D-328）
 function Merchant.offers(state: any, slot: number, master: any): { any }
 	local out = Merchant.goods(state, slot, master)
 	for _, g in supplies(state, slot, master, Merchant.discount(state, slot, master)) do
@@ -299,10 +300,24 @@ function Merchant.offers(state: any, slot: number, master: any): { any }
 	return out
 end
 
--- その時間帯の「買った」（パーティが向かっていなければ、何も買っていない）
-function Merchant.boughtFor(state: any, slot: number): { boolean }
+-- その時間帯の「買った」（パーティが向かっていなければ、何も買っていない）。
+--   装備の行は true、数量限定の品の行は買った回数（D-328）。D-325 の版で true が入っている品の行は売り切れとして扱う
+function Merchant.boughtFor(state: any, slot: number): { any }
 	local e = Merchant.expeditionFor(state, slot)
 	return (e and e.bought) or {}
+end
+
+-- 数量限定の品の行の、買った回数（D-328）。D-325 の版の true は在庫を全部買ったものとする
+function Merchant.boughtCount(g: any, b: any): number
+	if b == true then
+		return math.floor(g.supply.stock / g.supply.count)
+	end
+	return if type(b) == "number" then b else 0
+end
+
+-- 数量限定の品の行の、残りの在庫（個数。D-328）
+function Merchant.supplyLeft(g: any, b: any): number
+	return math.max(0, g.supply.stock - Merchant.boughtCount(g, b) * g.supply.count)
 end
 
 -- 買う（呼び出し側で、パーティが商人のところにいることを確かめておく）。エラーコードか、作った装備を返す
@@ -315,15 +330,19 @@ function Merchant.buy(state: any, slot: number, index: any, master: any): (strin
 	if type(index) ~= "number" or index ~= math.floor(index) or goods[index] == nil then
 		return "ITEM_NOT_FOUND", nil
 	end
-	if e.bought[index] then
+	local g = goods[index]
+	if g.supply then
+		if Merchant.supplyLeft(g, e.bought[index]) <= 0 then
+			return "ALREADY_BOUGHT", nil -- 売り切れ（D-328）
+		end
+	elseif e.bought[index] then
 		return "ALREADY_BOUGHT", nil
 	end
-	local g = goods[index]
 	if state.gold < g.price then
 		return "NOT_ENOUGH_GOLD", nil
 	end
-	if g.supply then -- 数量限定の品（D-325）：アイテムとして持つ（倉庫の枠は使わない）
-		e.bought[index] = true
+	if g.supply then -- 数量限定の品（D-325・D-328）：アイテムとして持つ（倉庫の枠は使わない）。1回で count 個、在庫が減る
+		e.bought[index] = Merchant.boughtCount(g, e.bought[index]) + 1
 		state.gold -= g.price
 		Inventory.gainItem(state, g.supply.itemId, g.supply.count, master)
 		return nil, { itemId = g.supply.itemId, count = g.supply.count, price = g.price }

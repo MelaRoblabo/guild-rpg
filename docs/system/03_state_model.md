@@ -46,7 +46,7 @@ export type Party = {
 	index: number,                    -- 1〜（解放済みパーティ枠）
 	slots: { string },                -- 隊列1〜4の冒険者 uid（D-035）。空き枠は ""（JSON/DataStore で穴あき配列にしないため）
 	autoRepeat: { dungeonId: string }?, -- 自動再派遣の設定
-	haul: { runs: number, gold: number, chests: { [string]: { [number]: number } }, dungeonId: string }?, -- 帰還の獲得（D-287・D-302）。オンライン中の帰還で積む。gold は入れ済みのゴールドの記録、chests は山ごと・ランクごとの宝箱そのもの（山には入れていない）。ClaimHaul で山へ移して消す。開けないまま次の冒険へ出たら宝箱は受け取り箱へ（source = "expedition"）。クライアントへは山ごとの数だけ送る（D-087）。version 15
+	haul: { runs: number, gold: number, chests: { [string]: { [number]: number } }, dungeonId: string }?, -- 帰還の獲得（D-287・D-302）。オンライン中の帰還で積む。gold は入れ済みのゴールドの記録、items は直接入れた手鏡・ロケット（初回踏破・レアドロップ：D-329）の記録、chests は山ごと・ランクごとの宝箱そのもの（山には入れていない）。ClaimHaul で山へ移して消す。開けないまま次の冒険へ出たら宝箱は受け取り箱へ（source = "expedition"）。クライアントへは山ごとの数だけ送る（D-087）。version 15
 	lastDungeonId: string?,           -- 最後の行き先（普通の派遣で出発したときに書く。マップイベントへの派遣は書かない）。「同じ所へ再出発」の行き先（D-228）。version 12
 }
 
@@ -64,7 +64,7 @@ export type Expedition = {
 	eventSlot: number?,               -- マップイベントへの派遣なら、そのイベントの時間帯の番号（D-152、06章 §12）
 	raidDamage: number?,              -- レイドへの派遣なら、出発時に計算したダメージ（到着時刻に入れる。D-152）
 	merchant: boolean?,               -- 旅の商人への派遣（D-274）。placeId（行き先の場所）・arriveAt（着く時刻）・leaveAt（帰り始めた時刻。まだなら nil）・
-	                                  --   dungeonIds（派遣したときの品の候補のダンジョン）・bought（買った品の番号）を持つ。log は floors なし、
+	                                  --   dungeonIds（派遣したときの品の候補のダンジョン）・bought（買った品の番号 → 装備は true、数量限定の品は買った回数：D-328）を持つ。log は floors なし、
 	                                  --   replaySeconds＝とどまる長さ（Leave までは merchantStayMaxSeconds、Leave で縮める）
 	arriveAt: number?,                -- レイドへの派遣なら、ボスに着く時刻（出発 + raidTravelSeconds。06章 §12）
 	raidArrived: boolean?,            -- レイドのダメージを入れ終わった
@@ -196,6 +196,7 @@ export type PlayerState = {
 	},                                -- 招待した側への報酬は「届け物」として別の保存場所に置き、次のログインで受け取り箱へ入れる（D-180。届け物そのものはこのセーブには書かない。詳細は M7b-5）
 	merchant: { eventSlot: number }?,  -- 最後にパーティを送った旅の商人の時間帯（D-274：同じ商人へ2組目を送らない）。買ったもの・候補のダンジョンは派遣の記録（expeditions[*].bought・dungeonIds）に持つ。旧版の bought・dungeonIds は読まない
 	                                  -- bought は品の数だけの配列（穴なし）。dungeonIds は最初に買ったときの候補のダンジョン（3分間のうちに踏破が進んでも品ぞろえを変えない：06章 §12）
+	rareDrop: { day: number, count: number }?,  -- レアダンジョンのレアドロップ（D-329）：その日（Calendar.dayIndex）に出た数。1日 rareDungeonMirror.dailyCap まで。version 20
 	raid: { eventSlot: number, hp: number, damage: number, defeated: boolean, parties: { number }, arrived: number }?,  -- 今のレイドボスの進み具合（D-152。自分専用）。version 10
 	                                  -- hp は最初に出発したときに決める。parties は出発したパーティ（1パーティ1回まで）、arrived は到着した数（宝箱の数に使う：D-179）
 	rareDungeonSlots: { [string]: number }?,  -- レアダンジョンに出発したパーティ（partyIndex → eventSlot。1パーティ1回まで：D-152）。version 10
@@ -298,6 +299,14 @@ D-152〜D-168 で足す状態は、まとめて1つの版にせず、**M7b の�
 | `restBonusSeconds` | 消す（休息ボーナスの廃止） | D-280 |
 
 新規のセーブは `restBonusSeconds` を持たない。
+
+### version 19 → 20（D-328・D-329）　`Migration.CURRENT = 20`
+
+| 項目 | 旧版からの変換 | 根拠 |
+| --- | --- | --- |
+| `items` | すでに踏破したダンジョン（`clearedDungeons`）1つにつき、初回踏破の報酬（`Constants.firstClearRewards`：手鏡・ロケット各1）を足す（仮） | D-329 |
+| `rareDrop` | nil（最初のレアドロップの判定で書く） | D-329 |
+| `expeditions[*].bought` | そのまま。数量限定の品の行の `true`（D-325 の版）は在庫を全部買ったものとして読む | D-328 |
 
 ### version 13 → 14 以降
 

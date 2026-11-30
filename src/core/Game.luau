@@ -62,6 +62,9 @@ local function newUid(state: any, prefix: string): string
 	return uid
 end
 
+-- レアダンジョンのレアドロップ（D-329）の乱数：探索の seed から Rng.derive(seed, この番号) で作る別の流れ
+local RARE_DROP_STREAM = 1
+
 -- 乱数を1本払い出す（08章 §2）
 local function takeRng(state: any): (Rng.Rng, number)
 	local seed = Rng.derive(state.seed, state.rngCounter)
@@ -253,6 +256,21 @@ local function addHaul(state: any, e: any, gold: number, chests: { any }, pileKe
 	p.haul = h
 end
 
+-- 帰還の獲得に、直接入れたアイテム（初回踏破・レアドロップの手鏡・ロケット：D-329）を見せるための記録として足す。
+-- アイテムは Inventory.gainItem で入れ済み。ClaimHaul・haulToInbox ではアイテムを動かさず、記録ごと消す
+local function addHaulItems(state: any, e: any, items: { [string]: number })
+	local p = state.parties[e.partyIndex]
+	if p == nil then
+		return
+	end
+	local h = p.haul or { runs = 0, gold = 0, chests = {}, dungeonId = e.dungeonId }
+	h.items = h.items or {}
+	for itemId, n in items do
+		h.items[itemId] = (h.items[itemId] or 0) + n
+	end
+	p.haul = h
+end
+
 -- 開けないまま次の冒険へ出たら、持っていた宝箱は受け取り箱へ（失わない：D-302）。記録は消す
 local function haulToInbox(state: any, partyIndex: number, now: number, master: any, events: { any })
 	local p = state.parties[partyIndex]
@@ -384,8 +402,38 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 	for _, lu in levelUps do
 		table.insert(events, { type = "LevelUp", at = e.returnAt, uid = lu.uid, level = lu.level })
 	end
+	-- レアダンジョンのレアドロップ（D-329）：帰還でまれに手鏡。1日（Calendar の日）に dailyCap 個まで。
+	--   探索の seed から別の乱数を作る（帰還の乱数の並びを変えない）
+	if e.eventSlot then
+		local rm = master.K.rareDungeonMirror
+		local day = Calendar.dayIndex(e.returnAt)
+		local rec = state.rareDrop
+		if rec == nil or rec.day ~= day then
+			rec = { day = day, count = 0 }
+			state.rareDrop = rec
+		end
+		if rec.count < rm.dailyCap and Rng.new(Rng.derive(e.seed, RARE_DROP_STREAM)):chance(rm.chance) then
+			rec.count += 1
+			Inventory.gainItem(state, rm.itemId, 1, master)
+			if online then
+				addHaulItems(state, e, { [rm.itemId] = 1 }) -- 帰還の獲得の画面に出す
+			end
+			table.insert(
+				events,
+				{ type = "RareDrop", at = e.returnAt, itemId = rm.itemId, count = 1, eventSlot = e.eventSlot }
+			)
+		end
+	end
 	if firstClear then
-		table.insert(events, { type = "FirstClear", at = e.returnAt, dungeonId = e.dungeonId })
+		-- 初回踏破の報酬（D-329）：手鏡・ロケット。受け取り箱を通さず、ここで直接入れる
+		local fcItems = master.K.firstClearRewards.items or {}
+		for itemId, n in fcItems do -- 乱数を使わないので順は問わない
+			Inventory.gainItem(state, itemId, n, master)
+		end
+		if online then
+			addHaulItems(state, e, fcItems) -- 帰還の獲得の画面に出す
+		end
+		table.insert(events, { type = "FirstClear", at = e.returnAt, dungeonId = e.dungeonId, items = fcItems })
 		-- ユニークキャラの初回踏破報酬（02章 §2、企画書§16.7）。所属枠を超えても加入する
 		for _, u in master.raw.Uniques do
 			if u.acquire == "firstClear:" .. e.dungeonId then
@@ -1834,6 +1882,7 @@ handlers.ClaimHaul = function(state, cmd, ctx)
 				gold = h.gold,
 				runs = h.runs,
 				chests = counts, -- 山ごとの数（ランクは出さない：D-087）
+				items = h.items, -- 直接入れたアイテムの記録（D-329。ここでは入れない）
 			},
 		},
 	}
@@ -2094,7 +2143,24 @@ function Game.query.playtime(state: any, master: any): any
 		capSeconds = master.K.playtimeDailyCapSeconds,
 		claimedSteps = P.claimedSteps,
 		nextMinutes = if nextStep then nextStep.minutes else nil,
+		nextRewards = if nextStep then nextStep.rewards else nil, -- 次の段の報酬（D-331 ①：あと何分で何がもらえるか）
 	}
+end
+
+-- そのダンジョンの初回踏破の報酬（D-329・D-331 ③）。踏破済みなら nil。{ items = { [itemId] = 数 } }
+function Game.query.firstClearReward(state: any, dungeonId: string, master: any): any?
+	if state.clearedDungeons[dungeonId] then
+		return nil
+	end
+	return master.K.firstClearRewards
+end
+
+-- レアダンジョンのレアドロップ（D-329・D-331 ④）：{ itemId, left（今日あと何個出うるか）, dailyCap }
+function Game.query.rareDrop(state: any, now: number, master: any): any
+	local rm = master.K.rareDungeonMirror
+	local rec = state.rareDrop
+	local used = if rec and rec.day == Calendar.dayIndex(now) then rec.count else 0
+	return { itemId = rm.itemId, left = math.max(0, rm.dailyCap - used), dailyCap = rm.dailyCap }
 end
 
 -- 休息ボーナスの残り秒（D-161）
@@ -2134,6 +2200,7 @@ function Game.query.mapEvent(now: number, master: any, state: any?): any
 end
 
 -- 旅の商人の品（D-152）。その時間帯のプレイヤーごとの品ぞろえと価格・買ったか
+--   supplies の行（D-325・D-328）：{ itemIndex, itemId, count, price, stock（残りの在庫）, stockMax, bought（売り切れ） }
 --   { eventSlot, open, items = { { baseId, rarity, grade, itemLevel, modifierId, modifierValue, price, bought } } }
 --   その時間帯が商人でなければ nil
 function Game.query.merchant(state: any, eventSlot: number, now: number, master: any): any
@@ -2151,7 +2218,9 @@ function Game.query.merchant(state: any, eventSlot: number, now: number, master:
 				itemId = g.supply.itemId,
 				count = g.supply.count,
 				price = g.price,
-				bought = bought[i] == true,
+				stock = Merchant.supplyLeft(g, bought[i]), -- 残りの在庫（D-328。画面に出す）
+				stockMax = g.supply.stock,
+				bought = Merchant.supplyLeft(g, bought[i]) <= 0, -- 売り切れ
 			})
 		else
 			local row = table.clone(g.item)

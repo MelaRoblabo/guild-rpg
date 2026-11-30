@@ -118,35 +118,47 @@ return {
 		},
 		{
 			id = "bal_share_tickets",
-			decision = "D-160・D-200・D-325",
+			decision = "D-160・D-200・D-325・D-328",
 			name = "入手先の配分：ステータススロットチケット",
 			source = "autoplay",
 			metric = "shareTickets",
 			judge = "share",
-			columns = { adventure = 10, quest = 45, login = 15, playtime = 5, mapevent = 25 }, -- ギルドLvの 25%（D-325 で廃止）は旅の商人へ移した。仮
+			columns = { adventure = 10, quest = 45, login = 15, playtime = 5, mapevent = 25 }, -- ギルドLvの 25%（D-325 で廃止）は旅の商人の在庫（D-328）へ移した。仮
 			tolPt = 5, -- 仮
 			profiles = { "core" },
 		},
+		-- 指南書・手鏡・ロケットはアイテムごとの1日あたりの数で見る（D-330。D-293・D-298 の3つまとめの割合と数は廃止）
 		{
-			id = "bal_share_tools",
-			decision = "D-160・D-178・D-255・D-293",
-			name = "入手先の配分：指南書・手鏡・ロケット",
+			id = "bal_manuals_per_day",
+			decision = "D-330",
+			name = "職業の指南書の1日あたりの数（宝箱のレアドロップだけ。今の水準）",
 			source = "autoplay",
-			metric = "shareTools",
-			judge = "share",
-			columns = { adventure = 50, quest = 20, login = 20, mapevent = 10 }, -- 旅の商人の数量限定の品（D-325）は mapevent に入る。割合は仮
-			tolPt = 5, -- 仮
-			profiles = { "core" },
-		},
-		{
-			id = "bal_tools_total",
-			decision = "D-298",
-			name = "指南書・手鏡・ロケットの1日あたりの数（コアで約20個）",
-			source = "autoplay",
-			metric = "toolsPerDay",
+			metric = "manualsPerDay",
 			judge = "near",
-			value = 20,
-			tol = 0.20, -- 仮（D-298 は「約20個」）
+			value = 5.7, -- 仮。D-330 の前と同じ確率（0.014 × 0.4）で出る指南書の数（コアの実測 5.68）
+			tol = 0.25, -- 仮
+			profiles = { "core" },
+		},
+		{
+			id = "bal_mirrors_per_day",
+			decision = "D-329・D-330",
+			name = "変身の手鏡の1日あたりの数（初回踏破・プレイ時間30分・ウィークリー・レアダンジョン）",
+			source = "autoplay",
+			metric = "mirrorsPerDay",
+			judge = "near",
+			value = 1.9, -- 仮。30日で初回踏破12・プレイ時間30・ウィークリー4・レアダンジョン約10
+			tol = 0.25, -- 仮
+			profiles = { "core" },
+		},
+		{
+			id = "bal_lockets_per_day",
+			decision = "D-329・D-330",
+			name = "形見のロケットの1日あたりの数（初回踏破・ウィークリー）",
+			source = "autoplay",
+			metric = "locketsPerDay",
+			judge = "near",
+			value = 0.55, -- 仮。30日で初回踏破12・ウィークリー4
+			tol = 0.25, -- 仮
 			profiles = { "core" },
 		},
 		{

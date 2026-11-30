@@ -8,7 +8,7 @@ local ExclusiveGift = require("./ExclusiveGift")
 
 local Migration = {}
 
-Migration.CURRENT = 19
+Migration.CURRENT = 20
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -271,6 +271,20 @@ local STEPS: { [number]: (any, any) -> () } = {
 			state.stats.ticketsFromGuild = nil
 		end
 		state.version = 19
+	end,
+	-- v19 → v20：初回踏破の報酬（D-329）。すでに踏破したダンジョンの分の手鏡・ロケットを配る（仮）
+	[19] = function(state, master)
+		assert(master, "version 19 → 20 の移行には master が要る")
+		local items = master.K.firstClearRewards.items or {}
+		state.items = state.items or {}
+		for dungeonId in state.clearedDungeons or {} do
+			if master.dungeons[dungeonId] then
+				for itemId, n in items do
+					state.items[itemId] = (state.items[itemId] or 0) + n
+				end
+			end
+		end
+		state.version = 20
 	end,
 }
 

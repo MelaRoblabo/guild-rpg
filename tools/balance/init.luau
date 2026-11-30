@@ -6,7 +6,7 @@
 --   lune run tools/balance                              全部（型 × seed は目標の表のとおり）
 --   lune run tools/balance -- --only sim                探索シミュレーターだけ（数十秒）
 --   lune run tools/balance -- --only autoplay --profiles core --seeds 2
---   lune run tools/balance -- --targets bal_days_to_max_growth,bal_share_tools
+--   lune run tools/balance -- --targets bal_days_to_max_growth,bal_share_tickets
 --   lune run tools/balance -- --set Constants.expCycleMult.5=4.2 --set Dungeons.dng_ruins.unlockGold=500
 --   lune run tools/balance -- --save-baseline           この結果を基準として保存（上書きがあるときは保存しない）
 --   lune run tools/balance -- --label "後半の新しさ案1"  体験スコア（D-301）を名前つきで履歴に残す（out/balance/history.html に折れ線）

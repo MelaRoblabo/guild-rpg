@@ -17,7 +17,7 @@ return {
 		rewards = {
 			goldMult = 12,
 			chests = { { pileKey = PLAYTIME_CHEST, count = 40 } },
-			items = { itm_slot_ticket = 1 },
+			items = { itm_slot_ticket = 1, itm_potion_appearance_change = 1 }, -- 手鏡は30分の段で1日1個（D-329）
 		},
 	},
 	{ minutes = 45, rewards = { goldMult = 12 } },

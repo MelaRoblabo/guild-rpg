@@ -91,6 +91,15 @@ local function total(r: any, resource: string): number
 	return n
 end
 
+-- 1日あたりの数。最大の育成に届いた日（届かなければ回した日数）で割る
+local function perDay(r: any, resource: string): number?
+	local days = if r.reachedAt then (r.reachedAt - r.firstLogin) / DAY else r.finishedDays
+	if days <= 0 then
+		return nil
+	end
+	return total(r, resource) / days
+end
+
 -- 指標の名前 → 計算。値が出せないときは nil
 Metrics.autoplay = {
 	daysToMaxGrowth = function(r: any): number?
@@ -136,6 +145,16 @@ Metrics.autoplay = {
 			return nil
 		end
 		return total(r, "tools") / days
+	end,
+	-- 1日あたりの指南書・手鏡・ロケットそれぞれの数（D-330）。数え方は toolsPerDay と同じ
+	manualsPerDay = function(r: any): number?
+		return perDay(r, "manuals")
+	end,
+	mirrorsPerDay = function(r: any): number?
+		return perDay(r, "mirrors")
+	end,
+	locketsPerDay = function(r: any): number?
+		return perDay(r, "lockets")
 	end,
 	friendGoldShare = function(r: any): number
 		return (Ledger.sharesByKey(r.ledger.totals, { "gold" })).friend

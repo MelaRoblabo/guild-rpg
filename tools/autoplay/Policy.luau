@@ -426,12 +426,17 @@ shopAt = function(state: any, ctx: Ctx, eventSlot: number)
 			end
 		end
 	end
-	-- 数量限定の品（D-325）：予算内なら買う
+	-- 数量限定の品（D-325・D-328）：在庫が残っていて予算内なら、1つずつ買い続ける
 	for _, sup in m.supplies or {} do
-		if not sup.bought then
+		for _ = 1, sup.stock do
 			local budget = (state.gold - rebirthReserve(state, master)) * behavior.merchantBudgetShare
-			if sup.price <= budget then
+			if sup.price > budget then
+				break
+			end
+			local r =
 				exec(state, { type = "BuyFromMerchant", eventSlot = cur.eventSlot, itemIndex = sup.itemIndex }, ctx)
+			if not r.ok then
+				break
 			end
 		end
 	end

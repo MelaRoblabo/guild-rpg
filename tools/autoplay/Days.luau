@@ -606,7 +606,9 @@ function Days.report(r: any, opts: any, elapsed: number): (string, string)
 		{ "ゴールド（宝箱込み）", { "gold", "chestGold" }, "gold" },
 		{ "宝箱", { "chests" }, "chests" },
 		{ "チケット", { "tickets" }, "tickets" },
-		{ "指南書・手鏡・ロケット", { "tools" }, "tools" },
+		{ "指南書", { "manuals" }, "manuals" }, -- D-330：アイテムごと
+		{ "手鏡", { "mirrors" }, "mirrors" },
+		{ "ロケット", { "lockets" }, "lockets" },
 	}
 	-- 目標は src/data/BalanceTargets.luau の配分の行（judge = "share"）から取る（MB）
 	local shareTargets = {}

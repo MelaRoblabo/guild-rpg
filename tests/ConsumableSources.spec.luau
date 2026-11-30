@@ -1,0 +1,297 @@
+--!strict
+-- 消費アイテムの入手先（D-328 商人のチケットの在庫、D-329 手鏡・ロケットの入手先、D-330 指南書は宝箱だけ）とセーブの移行（v19 → v20）
+local Calendar = require("../src/core/Calendar")
+local Chest = require("../src/core/Chest")
+local Game = require("../src/core/Game")
+local MapEvent = require("../src/core/MapEvent")
+local MasterData = require("../src/core/MasterData")
+local Merchant = require("../src/core/Merchant")
+local Migration = require("../src/core/Migration")
+local Rng = require("../src/core/Rng")
+local Data = require("../src/data")
+local Fixtures = require("./helpers/Fixtures")
+
+local T0 = 1767225600
+local MIRROR = "itm_potion_appearance_change"
+local LOCKET = "itm_potion_appearance_keep"
+
+return function(t)
+	local describe, it, expect = t.describe, t.it, t.expect
+	local master = Fixtures.master()
+	local K = master.K
+
+	local function ctx(now: number, m: any?): any
+		return { now = now, master = m or master, online = true }
+	end
+	local function hasMirrorOrLocket(items: any?): boolean
+		return items ~= nil and (items[MIRROR] ~= nil or items[LOCKET] ~= nil)
+	end
+	local function eventsOf(events: { any }, typ: string): { any }
+		local out = {}
+		for _, e in events do
+			if e.type == typ then
+				table.insert(out, e)
+			end
+		end
+		return out
+	end
+	-- 古い墓地へ出して、踏破で帰る seed の状態と帰還のイベントを返す
+	local function firstClearRun(m: any): (any, { any })
+		for seed = 1, 50 do
+			local s = Game.newState(m, seed, T0)
+			local r = Game.execute(s, { type = "Dispatch", partyIndex = 1, dungeonId = "dng_graveyard" }, ctx(T0, m))
+			assert(r.ok, r.error)
+			local e = Game.query.expeditionOf(s, 1)
+			if e.log.result == "clear" then
+				local events = Game.advance(s, ctx(e.returnAt, m))
+				return s, events
+			end
+		end
+		error("50 seed で踏破できなかった")
+	end
+
+	describe("D-328 旅の商人のチケットは在庫制", function()
+		it(
+			"D-328 D-329 商人で売るのはチケットだけ（手鏡・ロケットは売らない）。在庫は1回の数以上",
+			function()
+				for _, row in K.merchantSupplies do
+					expect(row.itemId ~= MIRROR and row.itemId ~= LOCKET).toBe(true)
+					expect(row.stock >= row.count).toBe(true)
+				end
+			end
+		)
+		it("D-328 在庫が1回の数より少ないとマスターデータの検証で止まる", function()
+			local d = Fixtures.clone(Data)
+			d.Constants.merchantSupplies[1].stock = 0
+			local found = false
+			for _, i in MasterData.validate(d) do
+				if i.level == "error" and string.find(i.path, "merchantSupplies", 1, true) then
+					found = true
+				end
+			end
+			expect(found).toBe(true)
+		end)
+		it("D-328 旧版（D-325）で true が入っている品の行は売り切れとして扱う", function()
+			local s = Game.newState(master, 1, T0)
+			s.gold = 10 ^ 9
+			local slot = MapEvent.slotOf(T0, K)
+			while MapEvent.eventAt(slot, master).kind ~= "merchant" do
+				slot += 1
+			end
+			local r = Game.execute(
+				s,
+				{ type = "DispatchEvent", partyIndex = 1, eventSlot = slot },
+				ctx(MapEvent.startOf(slot, K))
+			)
+			assert(r.ok, r.error)
+			local e = Merchant.expeditionFor(s, slot)
+			local goods = Merchant.offers(s, slot, master)
+			local idx = nil
+			for i, g in goods do
+				if g.supply then
+					idx = i
+				end
+			end
+			assert(idx, "数量限定の品がない")
+			e.bought[idx] = true
+			expect(Merchant.supplyLeft(goods[idx], e.bought[idx])).toBe(0)
+			expect(
+				Game.execute(s, { type = "BuyFromMerchant", eventSlot = slot, itemIndex = idx }, ctx(e.arriveAt)).error
+			).toBe("ALREADY_BOUGHT")
+		end)
+	end)
+
+	describe("D-329 手鏡・ロケットの入手先", function()
+		it(
+			"D-329 ダンジョンの初回踏破で手鏡・ロケットが1個ずつ入る（2回目の踏破では入らない）",
+			function()
+				local fc = K.firstClearRewards.items
+				expect(fc[MIRROR]).toBe(1)
+				expect(fc[LOCKET]).toBe(1)
+				local s, events = firstClearRun(master)
+				local ev = eventsOf(events, "FirstClear")[1]
+				expect(ev.dungeonId).toBe("dng_graveyard")
+				expect(ev.items[MIRROR]).toBe(1)
+				expect(s.items[MIRROR]).toBe(1)
+				expect(s.items[LOCKET]).toBe(1)
+				-- オンラインの帰還なら、帰還の獲得に見せるための記録が付く。開けても二重には入らない
+				expect(s.parties[1].haul.items[MIRROR]).toBe(1)
+				expect(s.parties[1].haul.items[LOCKET]).toBe(1)
+				local claimAt = ev.at
+				local claim = Game.execute(s, { type = "ClaimHaul", partyIndex = 1 }, ctx(claimAt))
+				expect(claim.ok).toBe(true)
+				expect(claim.events[1].items[MIRROR]).toBe(1)
+				expect(s.items[MIRROR]).toBe(1)
+				expect(s.items[LOCKET]).toBe(1)
+				-- 2回目の踏破：初回踏破の報酬は入らない
+				for _ = 1, 30 do
+					local now = s.lastSeenAt or T0
+					local q = Game.query.expeditionOf(s, 1)
+					if q then
+						now = q.returnAt
+						Game.advance(s, ctx(now))
+					end
+					local r =
+						Game.execute(s, { type = "Dispatch", partyIndex = 1, dungeonId = "dng_graveyard" }, ctx(now))
+					if not r.ok then
+						break
+					end
+					local e = Game.query.expeditionOf(s, 1)
+					local evs = Game.advance(s, ctx(e.returnAt))
+					expect(#eventsOf(evs, "FirstClear")).toBe(0)
+					if e.log.result == "clear" then
+						break
+					end
+				end
+				expect(s.items[MIRROR]).toBe(1)
+				expect(s.items[LOCKET]).toBe(1)
+			end
+		)
+		it(
+			"D-329 手鏡はプレイ時間報酬の30分の段で1個（ほかの段には手鏡・ロケットはない）",
+			function()
+				local mirrors = 0
+				for _, step in master.playtimeRewards do
+					local items = step.rewards.items or {}
+					if step.minutes == 30 then
+						expect(items[MIRROR]).toBe(1)
+					end
+					mirrors += items[MIRROR] or 0
+					expect(items[LOCKET]).toBe(nil)
+				end
+				expect(mirrors).toBe(1) -- 1日1個
+			end
+		)
+		it(
+			"D-329 手鏡・ロケットはウィークリーの全部達成のボーナスだけ（お題ごと・デイリー・ログインにはない）",
+			function()
+				expect(K.questWeeklyBonus.items[MIRROR]).toBe(1)
+				expect(K.questWeeklyBonus.items[LOCKET]).toBe(1)
+				expect(hasMirrorOrLocket(K.questDailyBonus.items)).toBe(false)
+				for _, q in master.raw.Quests do
+					expect(hasMirrorOrLocket(q.rewards.items)).toBe(false)
+				end
+				for _, day in master.raw.LoginBonus.days do
+					expect(hasMirrorOrLocket(day.items)).toBe(false)
+				end
+				expect(hasMirrorOrLocket(master.raw.LoginBonus.fallback.items)).toBe(false)
+			end
+		)
+		it("D-329 D-330 宝箱から手鏡・ロケットは出ない（指南書だけ）", function()
+			local d = master.dungeonList[#master.dungeonList]
+			local rng = Rng.new(7)
+			local manuals = 0
+			for _ = 1, 20000 do
+				local c = Chest.rollContents(master.rarityCount, d, rng, master)
+				for itemId, n in c.items do
+					expect(itemId ~= MIRROR and itemId ~= LOCKET).toBe(true)
+					if string.sub(itemId, 1, 15) == "itm_potion_job_" then
+						manuals += n
+					end
+				end
+			end
+			expect(manuals > 0).toBe(true)
+		end)
+		it("D-329 レアダンジョンからの帰還でまれに手鏡。1日 dailyCap 個まで", function()
+			-- 確率を1にして、上限だけを確かめる
+			local m = Fixtures.master(function(dd)
+				dd.Constants.rareDungeonMirror.chance = 1
+			end)
+			local cap = m.K.rareDungeonMirror.dailyCap
+			expect(cap >= 1).toBe(true)
+			local s = Game.newState(m, 1, T0)
+			local slot = MapEvent.slotOf(T0, m.K)
+			local drops = 0
+			local day = nil
+			local function countDrops(evs: { any })
+				for _, ev in eventsOf(evs, "RareDrop") do
+					if Calendar.dayIndex(ev.at) == day then
+						drops += 1
+					end
+				end
+			end
+			for _ = 1, 400 do
+				slot += 1
+				if MapEvent.eventAt(slot, m).kind == "rareDungeon" then
+					local at = MapEvent.startOf(slot, m.K)
+					day = day or Calendar.dayIndex(at)
+					if Calendar.dayIndex(at) ~= day then
+						break
+					end
+					local q = Game.query.expeditionOf(s, 1)
+					if q then
+						if q.returnAt > at then
+							continue
+						end
+						countDrops(Game.advance(s, ctx(q.returnAt, m)))
+					end
+					local r = Game.execute(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, ctx(at, m))
+					if r.ok then
+						local e = Game.query.expeditionOf(s, 1)
+						countDrops(Game.advance(s, ctx(e.returnAt, m)))
+					end
+				end
+			end
+			expect(drops).toBe(cap) -- その日の分は上限まで（2回以上帰っても増えない）
+		end)
+	end)
+
+	describe("D-329 帰還の獲得の記録（手鏡・ロケット）", function()
+		it(
+			"D-329 開けないまま次の冒険へ出たら、記録は受け取り箱へ移さず消す（アイテムは手持ちのまま）",
+			function()
+				local s, events = firstClearRun(master)
+				local now = eventsOf(events, "FirstClear")[1].at
+				expect(s.parties[1].haul.items[MIRROR]).toBe(1)
+				local inboxBefore = #s.inbox
+				local r = Game.execute(s, { type = "Dispatch", partyIndex = 1, dungeonId = "dng_graveyard" }, ctx(now))
+				expect(r.ok).toBe(true)
+				expect(s.parties[1].haul).toBe(nil)
+				for i = inboxBefore + 1, #s.inbox do
+					expect(hasMirrorOrLocket(s.inbox[i].rewards.items)).toBe(false)
+				end
+				expect(s.items[MIRROR]).toBe(1)
+				expect(s.items[LOCKET]).toBe(1)
+			end
+		)
+	end)
+
+	describe("D-331 入手の導線のクエリ", function()
+		it("D-331 ① プレイ時間のクエリは次の段の報酬も返す", function()
+			local s = Game.newState(master, 1, T0)
+			local q = Game.query.playtime(s, master)
+			expect(q.nextMinutes).toBe(master.playtimeRewards[1].minutes)
+			expect(q.nextRewards).toBe(master.playtimeRewards[1].rewards)
+		end)
+		it("D-331 ③ 初回踏破の報酬は踏破するまで返し、踏破したら nil", function()
+			local s = Game.newState(master, 1, T0)
+			expect(Game.query.firstClearReward(s, "dng_ruins", master)).toBe(K.firstClearRewards)
+			s.clearedDungeons.dng_ruins = true
+			expect(Game.query.firstClearReward(s, "dng_ruins", master)).toBe(nil)
+		end)
+		it(
+			"D-331 ④ レアドロップのクエリは今日あと何個出うるかを返す（日が変われば戻る）",
+			function()
+				local s = Game.newState(master, 1, T0)
+				local cap = K.rareDungeonMirror.dailyCap
+				expect(Game.query.rareDrop(s, T0, master).left).toBe(cap)
+				s.rareDrop = { day = Calendar.dayIndex(T0), count = cap }
+				expect(Game.query.rareDrop(s, T0, master).left).toBe(0)
+				expect(Game.query.rareDrop(s, Calendar.nextDayStart(T0), master).left).toBe(cap)
+			end
+		)
+	end)
+
+	describe("D-329 セーブの移行（v19 → v20）", function()
+		it("D-329 すでに踏破したダンジョン1つにつき、初回踏破の報酬を配る", function()
+			local s = Game.newState(master, 1, T0)
+			s.version = 19
+			s.clearedDungeons = { dng_graveyard = true, dng_ruins = true, dng_unknown = true }
+			s.items[MIRROR] = 2
+			Migration.migrate(s, master)
+			expect(s.version).toBe(Migration.CURRENT)
+			expect(s.items[MIRROR]).toBe(2 + 2) -- 知らないダンジョンの分は配らない
+			expect(s.items[LOCKET]).toBe(2)
+		end)
+	end)
+end
