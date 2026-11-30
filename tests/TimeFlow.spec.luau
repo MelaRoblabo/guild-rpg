@@ -620,6 +620,27 @@ return function(t)
 			end
 		)
 		it(
+			"D-337 帰還でレベルが上がった人ごとに LevelUp（上がる前のレベル from と上がった後の level）",
+			function()
+				local s = newState(5)
+				local adv = s.adventurers[s.parties[1].slots[1]]
+				adv.level, adv.levelCap, adv.exp = 1, 20, 0
+				exec(s, { type = "Dispatch", partyIndex = 1, dungeonId = "dng_graveyard" })
+				local e = onlyExpedition(s)
+				local events = Game.advance(s, ctx(e.returnAt))
+				local found = nil
+				for _, ev in events do
+					if ev.type == "LevelUp" and ev.uid == adv.uid then
+						found = ev
+					end
+				end
+				assert(found, "レベルが上がっていない")
+				expect(found.from).toBe(1)
+				expect(found.level).toBe(s.adventurers[adv.uid].level) -- advance の後の今の冒険者
+				expect(found.level > found.from).toBe(true)
+			end
+		)
+		it(
 			"D-280 オンライン中の帰還は経験値 × 個人の補正だけ（休息ボーナスはない）",
 			function()
 				local s, events, raw = playReturn()

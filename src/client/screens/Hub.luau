@@ -22,6 +22,7 @@ local World3D = require("../hub/World3D")
 local Nav = require("../ui/Nav")
 local Guide = require("../hub/Guide")
 local LevelUpMarks = require("../hub/LevelUpMarks")
+local LevelUpCelebration = require("../hub/LevelUpCelebration")
 local PickMode = require("../hub/PickMode")
 local LoginSequence = require("../hub/LoginSequence")
 local RebirthResume = require("../hub/RebirthResume")
@@ -984,6 +985,7 @@ function Hub.mount()
 	buildList(layer)
 	buildEdges(layer)
 	ReturnToast.mount() -- 帰還のトースト（11章 §5、M8-6）
+	LevelUpCelebration.mount() -- 帰還のレベルアップの演出（D-337）
 	LoginSequence.mount() -- ログイン時のまとめ・カットイン・カレンダー（D-132・D-208、M8-6）
 	RebirthResume.mount() -- 転生の続きが残っていれば知らせて転生の画面へ（D-323）
 	Guide.mount() -- 初回の誘導（D-244 ①）

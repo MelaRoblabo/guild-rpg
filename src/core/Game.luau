@@ -357,9 +357,10 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		local amount = if e.offline then nil else r.exp[uid]
 		local adv = state.adventurers[uid]
 		if amount and amount > 0 and adv then
+			local from = adv.level
 			local levels = Growth.addExp(adv, amount, rng, master, state.equipment, outerMult)
 			if #levels > 0 then
-				table.insert(levelUps, { uid = uid, level = adv.level })
+				table.insert(levelUps, { uid = uid, level = adv.level, from = from })
 			end
 		end
 	end
@@ -400,7 +401,8 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		pileKey = if e.chestPile then e.chestPile else nil,
 	})
 	for _, lu in levelUps do
-		table.insert(events, { type = "LevelUp", at = e.returnAt, uid = lu.uid, level = lu.level })
+		-- from は上がる前のレベル（帰還のレベルアップの演出で数え上げる：D-337）
+		table.insert(events, { type = "LevelUp", at = e.returnAt, uid = lu.uid, level = lu.level, from = lu.from })
 	end
 	-- レアダンジョンのレアドロップ（D-329）：帰還でまれに手鏡。1日（Calendar の日）に dailyCap 個まで。
 	--   探索の seed から別の乱数を作る（帰還の乱数の並びを変えない）

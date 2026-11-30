@@ -255,4 +255,6 @@ Words.explore = {
 	critical = "Critical!",
 }
 
+Words.levelUp = "Level Up!" -- 帰還のレベルアップの札の題（D-337）
+
 return Words
