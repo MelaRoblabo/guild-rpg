@@ -55,6 +55,12 @@ function Art.fx(key: string): string?
 	return FX_FALLBACK[key]
 end
 
+-- ハンコの絵（Images.stamps）。語（"Clear!"・"HIRED" など）の英字だけを小文字にしてキーにする。なければ nil
+function Art.stamp(word: string): string?
+	local key = string.lower((string.gsub(word, "[^%a]", "")))
+	return if images.stamps then images.stamps[key] else nil
+end
+
 -- 画面いっぱいの場面の背景（Images.scenes のキー。例 "guild_hall"）
 function Art.scene(key: string): string?
 	return if images.scenes then images.scenes[key] else nil

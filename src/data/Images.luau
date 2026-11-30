@@ -261,6 +261,17 @@ return {
 		raid = "rbxassetid://74103593764431",
 		merchant = "rbxassetid://113673682899427",
 	},
+	-- ハンコの絵（D-269。白1色の透過。ImageColor3 で塗る）。キーはハンコの語の英字だけを小文字にしたもの。splat は押したときに飛ぶインク
+	stamps = {
+		clear = "rbxassetid://76687591749546",
+		fail = "rbxassetid://76187107257610",
+		hired = "rbxassetid://81034600001120",
+		reborn = "rbxassetid://116518253733442",
+		unlocked = "rbxassetid://119069065409136",
+		great = "rbxassetid://130693072459690",
+		amazing = "rbxassetid://95653578378853",
+		splat = "rbxassetid://90061612931618",
+	},
 	-- 画面いっぱいの場面の背景（1024×576）。front は同じ絵の手前だけを切り抜いた透過の層（人物を奥に立たせる）
 	scenes = {
 		guild_hall = "rbxassetid://120343560929396", -- ギルドの受付（カウンター越し）

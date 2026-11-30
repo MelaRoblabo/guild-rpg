@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
+local Art = require("./Art")
 local Components = require("./Components")
 local Create = require("./Create")
 local Root = require("./Root")
@@ -299,10 +300,16 @@ function Motion.pulse(g: GuiObject): () -> ()
 	end
 end
 
--- ハンコ（Hired・Closed など）。parent の中央に押す
+-- ハンコ（Hired・Clear!・REBORN など：D-269）。parent の中央に押す。
+--   絵（Images.stamps：かすれのあるゴム印）があれば絵、なければ丸の枠と語。
+--   動き：影が縮みながら濃くなる → 上から振り下ろして叩きつける（少し潰れて戻る）→ 下の画面が揺れ、
+--   インクの粒が飛び、輪が広がる → インクが紙に染みて濃くなる。「動きを減らす」なら薄く出して濃くするだけ
+local STAMP_FALL = 0.2 -- 振り下ろす秒（画面の動きの値。ゲームの数値ではない）
+local STAMP_SOAK = 0.5 -- インクが染みる秒
 function Motion.stamp(parent: GuiObject, text: string, color: Color3?, size: number?): Frame
 	local sz = size or 320
 	local col = color or C.warn
+	local reduced = Motion.reduced()
 	local stamp: Frame = new("Frame", {
 		Name = "Stamp",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -311,26 +318,216 @@ function Motion.stamp(parent: GuiObject, text: string, color: Color3?, size: num
 		Rotation = -12,
 		BackgroundTransparency = 1,
 		ZIndex = 30,
-		[CHILDREN] = {
-			Components.corner(sz / 2),
-			Components.stroke(col, math.max(4, math.floor(sz / 32))),
-		},
 		Parent = parent,
 	})
-	local word = Components.text({
-		text = text,
-		size = math.clamp(math.floor(sz / 8), 21, 40),
-		color = col,
-		font = Tokens.font.display,
+	local image = Art.stamp(text)
+	local ink: GuiObject
+	if image then
+		local img: ImageLabel = new("ImageLabel", {
+			Name = "Ink",
+			Image = image,
+			ImageColor3 = col,
+			ImageTransparency = 1,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ScaleType = Enum.ScaleType.Fit,
+			ZIndex = 31,
+			Parent = stamp,
+		})
+		ink = img
+	else
+		-- 絵がない語：丸の枠と語（前の形）
+		local ring: Frame = new("Frame", {
+			Name = "Ink",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ZIndex = 31,
+			[CHILDREN] = {
+				Components.corner(sz / 2),
+				Components.stroke(col, math.max(4, math.floor(sz / 32))),
+			},
+			Parent = stamp,
+		})
+		local word = Components.text({
+			text = text,
+			size = math.clamp(math.floor(sz / 8), 21, 40),
+			color = col,
+			font = Tokens.font.display,
+		})
+		word.AutomaticSize = Enum.AutomaticSize.None
+		word.Size = UDim2.fromScale(1, 1)
+		word.ZIndex = 32
+		word.Parent = ring
+		ink = ring
+	end
+	local function setInk(t: number)
+		if ink:IsA("ImageLabel") then
+			ink.ImageTransparency = t
+		else
+			local st = ink:FindFirstChildOfClass("UIStroke")
+			if st then
+				st.Transparency = t
+			end
+			for _, d in ink:GetDescendants() do
+				if d:IsA("TextLabel") then
+					d.TextTransparency = t
+				end
+			end
+		end
+	end
+	local s = new("UIScale", { Scale = 1, Parent = stamp })
+	if reduced then
+		setInk(0.5)
+		task.delay(0.15, function()
+			if stamp.Parent then
+				setInk(0)
+			end
+		end)
+		return stamp
+	end
+	-- 振り下ろし始めは薄く、叩きつけるにつれて濃くなる（大きなハンコで画面を覆わない）
+	setInk(0.85)
+	if ink:IsA("ImageLabel") then
+		TweenService:Create(
+			ink,
+			TweenInfo.new(STAMP_FALL, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ ImageTransparency = 0.3 }
+		):Play()
+	else
+		setInk(0.35)
+	end
+	-- 影：押す場所に、振り下ろす間に縮みながら濃くなる
+	local shadow: Frame = new("Frame", {
+		Name = "Shadow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, sz * 0.04, 0.5, sz * 0.06),
+		Size = UDim2.fromOffset(sz * 1.5, sz * 1.5),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.95,
+		ZIndex = 29,
+		[CHILDREN] = { Components.corner(sz) },
+		Parent = parent,
 	})
-	word.AutomaticSize = Enum.AutomaticSize.None
-	word.Size = UDim2.fromScale(1, 1)
-	word.ZIndex = 31
-	word.Parent = stamp
-	local s = new("UIScale", { Scale = if Motion.reduced() then 1.3 else 2.2, Parent = stamp })
-	TweenService
-		:Create(s, TweenInfo.new(dur(Motion.T.stamp), Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
-		:Play()
+	TweenService:Create(
+		shadow,
+		TweenInfo.new(STAMP_FALL, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Size = UDim2.fromOffset(sz * 0.95, sz * 0.95), BackgroundTransparency = 0.6 }
+	):Play()
+	-- 振り下ろす：大きく・傾いて・薄い → 叩きつける
+	s.Scale = 2.4
+	stamp.Rotation = -26
+	local fall = TweenService:Create(
+		s,
+		TweenInfo.new(STAMP_FALL, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Scale = 0.9 }
+	)
+	TweenService:Create(stamp, TweenInfo.new(STAMP_FALL, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Rotation = -12,
+	}):Play()
+	fall.Completed:Once(function()
+		if stamp.Parent == nil then
+			shadow:Destroy()
+			return
+		end
+		-- 押した瞬間：少し潰れて戻る・影が消える・インクが濃くなる
+		TweenService:Create(s, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			:Play()
+		TweenService:Create(shadow, TweenInfo.new(0.15), { BackgroundTransparency = 1 }):Play()
+		task.delay(0.16, function()
+			shadow:Destroy()
+		end)
+		setInk(0.12)
+		task.delay(0.05, function()
+			if stamp.Parent == nil then
+				return
+			end
+			-- インクが紙に染みて濃くなる
+			local from = 0.12
+			local t0 = os.clock()
+			while stamp.Parent and os.clock() - t0 < STAMP_SOAK do
+				setInk(from * (1 - (os.clock() - t0) / STAMP_SOAK))
+				task.wait()
+			end
+			if stamp.Parent then
+				setInk(0)
+			end
+		end)
+		-- 下の画面が揺れる（parent を短く揺らして元の位置へ）
+		local home = parent.Position
+		task.spawn(function()
+			for _, o in { { 6, -4 }, { -5, 3 }, { 3, -2 }, { -1, 1 } } do
+				if parent.Parent == nil then
+					return
+				end
+				parent.Position = home + UDim2.fromOffset(o[1] * sz / 320, o[2] * sz / 320)
+				task.wait(0.03)
+			end
+			parent.Position = home
+		end)
+		-- 輪が広がって消える
+		local ring: Frame = new("Frame", {
+			Name = "Shock",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(sz * 0.9, sz * 0.9),
+			BackgroundTransparency = 1,
+			ZIndex = 29,
+			[CHILDREN] = { Components.corner(sz), Components.stroke(col, math.max(3, math.floor(sz / 40)), 0.2) },
+			Parent = parent,
+		})
+		local rs = ring:FindFirstChildOfClass("UIStroke") :: UIStroke
+		TweenService:Create(
+			ring,
+			TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Size = UDim2.fromOffset(sz * 1.45, sz * 1.45) }
+		):Play()
+		TweenService:Create(rs, TweenInfo.new(0.4), { Transparency = 1 }):Play()
+		task.delay(0.42, function()
+			ring:Destroy()
+		end)
+		-- インクの粒が縁から飛ぶ
+		local splat = Art.stamp("splat")
+		for i = 1, 7 do
+			local a = (i / 7) * math.pi * 2 + math.random() * 0.6
+			local d0 = sz * 0.42
+			local d1 = sz * (0.62 + math.random() * 0.18)
+			local ps = sz * (0.06 + math.random() * 0.05)
+			local dot: GuiObject
+			if splat then
+				dot = new("ImageLabel", {
+					Image = splat,
+					ImageColor3 = col,
+					BackgroundTransparency = 1,
+					Rotation = math.random(0, 359),
+				})
+			else
+				dot = new("Frame", {
+					BackgroundColor3 = col,
+					[CHILDREN] = { Components.corner(ps) },
+				})
+			end
+			dot.Name = "Splat"
+			dot.AnchorPoint = Vector2.new(0.5, 0.5)
+			dot.Position = UDim2.new(0.5, math.cos(a) * d0, 0.5, math.sin(a) * d0)
+			dot.Size = UDim2.fromOffset(ps, ps)
+			dot.ZIndex = 30
+			dot.Parent = parent
+			local info = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			TweenService:Create(dot, info, {
+				Position = UDim2.new(0.5, math.cos(a) * d1, 0.5, math.sin(a) * d1),
+				Size = UDim2.fromOffset(ps * 0.6, ps * 0.6),
+			}):Play()
+			TweenService:Create(
+				dot,
+				TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				if dot:IsA("ImageLabel") then { ImageTransparency = 1 } else { BackgroundTransparency = 1 }
+			):Play()
+			task.delay(0.37, function()
+				dot:Destroy()
+			end)
+		end
+	end)
+	fall:Play()
 	return stamp
 end
 
