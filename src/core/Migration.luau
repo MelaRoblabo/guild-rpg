@@ -8,7 +8,7 @@ local ExclusiveGift = require("./ExclusiveGift")
 
 local Migration = {}
 
-Migration.CURRENT = 17
+Migration.CURRENT = 18
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -253,6 +253,15 @@ local STEPS: { [number]: (any, any) -> () } = {
 	[16] = function(state)
 		state.rebirthAppearance = nil
 		state.version = 17
+	end,
+	-- v17 → v18：転生以外での見た目の変更をなくす（D-324）。途中の見た目変更は今の見た目のまま閉じ、使ったポーションを1個戻す
+	[17] = function(state)
+		if state.appearanceSession then
+			state.items = state.items or {}
+			state.items.itm_potion_appearance_change = (state.items.itm_potion_appearance_change or 0) + 1
+			state.appearanceSession = nil
+		end
+		state.version = 18
 	end,
 }
 

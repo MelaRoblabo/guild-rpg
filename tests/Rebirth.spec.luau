@@ -135,13 +135,6 @@ return function(t)
 				expect(s.adventurers[uid].appearanceId).toBe(now)
 			end
 		)
-		it("D-322 転生の途中の冒険者は見た目変更ポーションの画面を開けない", function()
-			local s, uid = atCap()
-			s.items.itm_potion_appearance_change = 1
-			exec(s, { type = "RebirthStart", adventurerUid = uid })
-			expect(exec(s, { type = "ChangeAppearance", adventurerUid = uid }).error).toBe("ADVENTURER_IN_REBIRTH")
-			expect(s.items.itm_potion_appearance_change).toBe(1)
-		end)
 		it(
 			"D-322 旧版の途中のセッション（段の印なし）は能力の段として続き、新しい見た目で確定する",
 			function()
@@ -163,7 +156,7 @@ return function(t)
 				s.version = 16
 				s.rebirthAppearance = { adventurerUid = uid, previousId = "x", currentId = now }
 				Migration.migrate(s, master)
-				expect(s.version).toBe(17)
+				expect(s.version).toBe(Migration.CURRENT)
 				expect(s.rebirthAppearance).toBe(nil)
 				expect(s.adventurers[uid].appearanceId).toBe(now)
 			end
@@ -387,36 +380,35 @@ return function(t)
 		end)
 	end)
 
-	describe("見た目変更ポーション（07章 §3、D-051）", function()
-		it("どちらを選んでも1個消費し、prev を選べば姿は変わらない", function()
-			local s = Game.newState(master, 1, T0)
-			local uid = s.parties[1].slots[1]
-			local adv = s.adventurers[uid]
-			local app = adv.appearanceId
-			s.items.itm_potion_appearance_change = 1
-			expect(exec(s, { type = "ChangeAppearance", adventurerUid = uid }).ok).toBeTruthy()
-			expect(s.items.itm_potion_appearance_change).toBe(0)
-			local newId = s.appearanceSession.currentId
-			expect(master.appearances[newId].gender).toBe(adv.gender)
-			expect(newId ~= app).toBeTruthy()
-			exec(s, { type = "ChangeAppearanceChoose", which = "previous" })
-			expect(adv.appearanceId).toBe(app)
-		end)
-		it("cur を選べば新しい姿になる", function()
-			local s = Game.newState(master, 1, T0)
-			local uid = s.parties[1].slots[1]
-			s.items.itm_potion_appearance_change = 1
-			exec(s, { type = "ChangeAppearance", adventurerUid = uid })
-			local newId = s.appearanceSession.currentId
-			exec(s, { type = "ChangeAppearanceChoose", which = "current" })
-			expect(s.adventurers[uid].appearanceId).toBe(newId)
-		end)
-		it("ユニークは見た目を変えられない", function()
-			local s = Game.newState(master, 1, T0)
-			local uid = s.parties[1].slots[1]
-			s.adventurers[uid].uniqueId = "uni_garrett"
-			s.items.itm_potion_appearance_change = 1
-			expect(exec(s, { type = "ChangeAppearance", adventurerUid = uid }).error).toBe("UNIQUE_CANNOT_CHANGE")
-		end)
+	describe("見た目の変更は転生だけ（D-324）", function()
+		it(
+			"D-324 転生以外で見た目を変える命令はなく、見た目変更ポーションも減らない",
+			function()
+				local s = Game.newState(master, 1, T0)
+				local uid = s.parties[1].slots[1]
+				local app = s.adventurers[uid].appearanceId
+				s.items.itm_potion_appearance_change = 1
+				expect(exec(s, { type = "ChangeAppearance", adventurerUid = uid }).error).toBe("UNKNOWN_COMMAND")
+				expect(exec(s, { type = "ChangeAppearanceChoose", which = "current" }).error).toBe("UNKNOWN_COMMAND")
+				expect(s.items.itm_potion_appearance_change).toBe(1)
+				expect(s.adventurers[uid].appearanceId).toBe(app)
+			end
+		)
+		it(
+			"D-324 v17→v18 の移行で、途中の見た目変更は今の見た目のまま閉じ、ポーションを1個戻す",
+			function()
+				local s = Game.newState(master, 1, T0)
+				local uid = s.parties[1].slots[1]
+				local app = s.adventurers[uid].appearanceId
+				s.version = 17
+				s.items.itm_potion_appearance_change = 0
+				s.appearanceSession = { adventurerUid = uid, previousId = app, currentId = "x" }
+				Migration.migrate(s, master)
+				expect(s.version).toBe(Migration.CURRENT)
+				expect(s.appearanceSession).toBe(nil)
+				expect(s.items.itm_potion_appearance_change).toBe(1)
+				expect(s.adventurers[uid].appearanceId).toBe(app)
+			end
+		)
 	end)
 end

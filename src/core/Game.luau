@@ -1093,22 +1093,6 @@ handlers.HireCancel = function(state, _cmd, ctx)
 	return { ok = true, events = { { type = "HireCanceled", at = ctx.now } } }
 end
 
-handlers.Rename = function(state, cmd, _ctx)
-	local adv = state.adventurers[cmd.adventurerUid]
-	if not adv then
-		return fail("ADVENTURER_NOT_FOUND")
-	end
-	if adv.uniqueId then
-		return fail("UNIQUE_CANNOT_RENAME")
-	end
-	local len = if type(cmd.name) == "string" then utf8.len(cmd.name) else nil
-	if not len or len < 1 or len > 12 then
-		return fail("INVALID_NAME")
-	end
-	adv.name = cmd.name
-	return { ok = true, events = {} }
-end
-
 -- 解雇（Q-020）：保護中・探索中は不可。装備は倉庫へ戻す
 handlers.Dismiss = function(state, cmd, ctx)
 	local adv = state.adventurers[cmd.adventurerUid]
@@ -1121,10 +1105,7 @@ handlers.Dismiss = function(state, cmd, ctx)
 	if Party.isAdventurerBusy(state, adv.uid) then
 		return fail("ADVENTURER_ON_EXPEDITION")
 	end
-	if
-		(state.rebirthSession and state.rebirthSession.adventurerUid == adv.uid)
-		or (state.appearanceSession and state.appearanceSession.adventurerUid == adv.uid)
-	then
+	if state.rebirthSession and state.rebirthSession.adventurerUid == adv.uid then
 		return fail("ADVENTURER_IN_SESSION")
 	end
 	local equipped = 0
@@ -1160,9 +1141,6 @@ handlers.RebirthStart = function(state, cmd, ctx)
 	end
 	if Party.isAdventurerBusy(state, adv.uid) then
 		return fail("ADVENTURER_ON_EXPEDITION")
-	end
-	if state.appearanceSession and state.appearanceSession.adventurerUid == adv.uid then
-		return fail("ADVENTURER_IN_SESSION")
 	end
 	local err = Rebirth.canRebirth(adv, master)
 	if err then
@@ -1387,57 +1365,6 @@ handlers.ChangeJob = function(state, cmd, ctx)
 		events = {
 			{ type = "JobChanged", at = ctx.now, uid = adv.uid, from = from, to = cmd.jobId, unequipped = slots },
 		},
-	}
-end
-
--- 見た目変更ポーション（07章 §3、D-051） ------------------------------------
-
-handlers.ChangeAppearance = function(state, cmd, ctx)
-	local master = ctx.master
-	local adv = state.adventurers[cmd.adventurerUid]
-	if not adv then
-		return fail("ADVENTURER_NOT_FOUND")
-	end
-	if adv.uniqueId then
-		return fail("UNIQUE_CANNOT_CHANGE")
-	end
-	if state.appearanceSession then
-		return fail("SESSION_EXISTS")
-	end
-	if state.rebirthSession and state.rebirthSession.adventurerUid == adv.uid then
-		return fail("ADVENTURER_IN_REBIRTH") -- D-322：転生の顔の段と取り合わない
-	end
-	if (state.items.itm_potion_appearance_change or 0) < 1 then
-		return fail("NO_POTION")
-	end
-	state.items.itm_potion_appearance_change -= 1 -- どちらを選んでも1個消費
-	local outfit = Appearance.outfitClassOf(adv.jobId, master)
-	local rolled = Appearance.roll(adv.gender, outfit, takeRng(state), master, adv.appearanceId)
-	state.appearanceSession =
-		{ adventurerUid = adv.uid, previousId = adv.appearanceId, currentId = rolled.appearanceId }
-	return {
-		ok = true,
-		events = { { type = "AppearanceRolled", at = ctx.now, uid = adv.uid, appearanceId = rolled.appearanceId } },
-	}
-end
-
-handlers.ChangeAppearanceChoose = function(state, cmd, ctx)
-	local a = state.appearanceSession
-	if not a then
-		return fail("NO_SESSION")
-	end
-	local id = if cmd.which == "previous" then a.previousId elseif cmd.which == "current" then a.currentId else nil
-	if not id then
-		return fail("INVALID_CHOICE")
-	end
-	local adv = state.adventurers[a.adventurerUid]
-	if adv then
-		adv.appearanceId = id
-	end
-	state.appearanceSession = nil
-	return {
-		ok = true,
-		events = { { type = "AppearanceChanged", at = ctx.now, uid = a.adventurerUid, appearanceId = id } },
 	}
 end
 

@@ -146,10 +146,6 @@ function DebugView.render(view: any, master: any, now: number): string
 		local r = view.rebirthSession
 		add(`── 転生中（{r.adventurerUid}）── 無料あと{r.freeRerollsLeft}回`)
 	end
-	if view.appearanceSession then
-		local s = view.appearanceSession
-		add(`── 見た目の選択中（{s.adventurerUid}）── 前 {s.previousId} ／ 新 {s.currentId}`)
-	end
 	return table.concat(lines, "\n")
 end
 

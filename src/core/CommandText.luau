@@ -25,15 +25,12 @@ CommandText.HELP = [[
   reroll                     ステータスを引き直す（無料回数→チケット）。今回の結果が「前回」になり、それより前は消える
   choose <prev|cur>          採用する結果を選んで雇用する
   cancel                     雇用をやめる（雇用費は戻らない）
-  rename <adv_uid> <名前>    名前を変える
   dismiss <adv_uid>          解雇する
   rebirth <adv_uid>          転生を始める（見た目は確定の後に選ぶ）
   rb-reroll                  転生スロットを引き直す（今回が「前回」になり、それより前は消える）
   rb-choose <prev|cur>       転生スロットの結果を確定する（新しい見た目を引く）
   rb-look <prev|cur>         転生の見た目を選ぶ（prev＝見た目維持ポーションで前の姿、cur＝新しい姿）
   jobchange <adv_uid> <job_id>   転職ポーションで転職する
-  looks <adv_uid>            見た目変更ポーションを使う
-  looks-choose <prev|cur>    見た目を選ぶ（prev＝今の姿、cur＝新しい姿）
   expand <exp_id>            拡張を買う（トレーニング場もここ）
   train <adv_uid> [回数|max] トレーニング（ゴールドで経験値。既定1回）
   autosell <on|off> [最大レアリティ] [keep|all]  自動売却（keep＝修飾語つきは残す）
@@ -109,8 +106,6 @@ function CommandText.fromTokens(tokens: { string }): any?
 		return { type = "HireCancel" }
 	elseif c == "repost" then
 		return { type = "HireRerollCandidates" } -- 求人票の引き直し（D-310）
-	elseif c == "rename" then
-		return { type = "Rename", adventurerUid = tokens[2], name = tokens[3] }
 	elseif c == "dismiss" then
 		return { type = "Dismiss", adventurerUid = tokens[2] }
 	elseif c == "rebirth" then
@@ -125,10 +120,6 @@ function CommandText.fromTokens(tokens: { string }): any?
 		return { type = "RebirthAppearanceReroll" } -- D-322
 	elseif c == "jobchange" then
 		return { type = "ChangeJob", adventurerUid = tokens[2], jobId = tokens[3] }
-	elseif c == "looks" then
-		return { type = "ChangeAppearance", adventurerUid = tokens[2] }
-	elseif c == "looks-choose" then
-		return { type = "ChangeAppearanceChoose", which = which(tokens[2]) }
 	elseif c == "expand" then
 		return { type = "BuyExpansion", expansionId = tokens[2] }
 	elseif c == "unlock" then

@@ -32,7 +32,6 @@ result  = { ok = false, error = "PARTY_BUSY" }      -- 失敗（state は不変�
 | M3 | `HireReroll` | — | 引き直し（無料回数→チケット）。今回の結果が「前回」になり、それより前の結果は消える | NO_TICKET | 02章, D-086 |
 | M3 | `HireChoose` | "previous" / "current" | 採用する結果を選んで雇用確定。職業の hireEquipment（コモン+0・アイテムレベル1の3点）を付けて来る（D-266） | — | 02章, D-266 |
 | M3 | `HireCancel` | — | 雇用を中止（雇用費は戻らない） | — | 02章 |
-| M3 | `Rename` | adventurerUid, name | 名前変更（ユニーク不可） | UNIQUE_CANNOT_RENAME | 02章 |
 | M3 | `Dismiss` | adventurerUid | 冒険者を解雇（保護中・探索中は不可） | ADVENTURER_LOCKED | Q-020 |
 | M4 | `RebirthStart` | adventurerUid, keepAppearance? | 転生費用を払って転生を開始。keepAppearance＝見た目維持ポーションを1個使って顔を残す（ユニークは使わない）。新しい顔・加算分・増えるギフトを引き、顔の段から始まる | LEVEL_NOT_AT_CAP, NOT_ENOUGH_GOLD, NO_POTION, ADVENTURER_IN_SESSION | 07章, D-080, D-322 |
 | M8 | `RebirthAppearanceReroll` | — | 顔の段で顔を引き直す（見た目変更ポーションを1個。今の顔を置き換え、前に引いた顔には戻せない） | NO_SESSION, NOT_APPEARANCE_STAGE, NO_POTION, UNIQUE_CANNOT_CHANGE | D-322 |
@@ -40,8 +39,6 @@ result  = { ok = false, error = "PARTY_BUSY" }      -- 失敗（state は不変�
 | M4 | `RebirthReroll` | — | 加算分の引き直し（HireReroll と同じく直前の結果だけ残す）。能力の段だけ | NO_TICKET, APPEARANCE_NOT_CHOSEN | 07章, D-086, D-322 |
 | M4 | `RebirthChoose` | "previous" / "current" | 結果を確定し、顔の段で決めた顔とギフトも一緒に入れる。能力の段だけ | APPEARANCE_NOT_CHOSEN | 07章, D-322 |
 | M4 | `ChangeJob` | adventurerUid, jobId | 転職ポーションを使う | NO_POTION, UNIQUE_JOB_RESTRICTED | 03章 |
-| M4 | `ChangeAppearance` | adventurerUid | 見た目変更ポーションで抽選（転生の途中の冒険者は不可） | NO_POTION, UNIQUE_CANNOT_CHANGE, ADVENTURER_IN_REBIRTH | 07章, D-322 |
-| M4 | `ChangeAppearanceChoose` | "previous" / "current" | 見た目を選ぶ（どちらでも1個消費） | — | 07章 |
 | M5 | `BuyExpansion` | expansionId | 拡張を購入（パーティ枠・雇用候補枠・所属枠・倉庫・トレーニング場） | NOT_ENOUGH_GOLD, GUILD_LEVEL_TOO_LOW, DUNGEON_NOT_CLEARED | 08章, D-075, D-077 |
 | M8 | `UnlockDungeon` | dungeonId | ゴールドでダンジョンを先に解放する（前のダンジョンが解放済みのとき。金額は unlockGold）。踏破での無料解放はそのまま | DUNGEON_NOT_FOUND, DUNGEON_ALREADY_UNLOCKED, DUNGEON_PREV_LOCKED, NOT_ENOUGH_GOLD | D-279 |
 | M5 | `SetAutoSell` | enabled, maxRarity, keepModified? | 自動売却の設定（初期値はオン：D-167） | — | 06章, D-167 |

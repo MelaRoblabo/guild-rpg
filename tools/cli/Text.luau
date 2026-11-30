@@ -51,7 +51,6 @@ local ERRORS = {
 	UNIQUE_FIXED_STATS = "特別な訪問者のステータスは固定です",
 	NO_TICKET = "ステータススロットチケットがありません",
 	INVALID_CHOICE = "prev か cur を指定してください",
-	UNIQUE_CANNOT_RENAME = "ユニークキャラの名前は変えられません",
 	INVALID_NAME = "名前は1〜12文字です",
 	ADVENTURER_LOCKED = "保護中の冒険者です",
 	LEVEL_NOT_AT_CAP = "レベル上限に達していません",
@@ -805,10 +804,6 @@ function Text.events(events: { any }, save: any, master: any): string
 				lines,
 				t .. `{advName(save, e.uid)} が{master.jobs[e.from].name}から{master.jobs[e.to].name}に転職した`
 			)
-		elseif e.type == "AppearanceRolled" then
-			table.insert(lines, t .. `新しい見た目：{e.appearanceId}（looks-choose prev|cur で選ぶ）`)
-		elseif e.type == "AppearanceChanged" then
-			table.insert(lines, t .. `{advName(save, e.uid)} の見た目：{e.appearanceId}`)
 		elseif e.type == "GuildLevelUp" then
 			local got = {}
 			for id, n in e.rewards do

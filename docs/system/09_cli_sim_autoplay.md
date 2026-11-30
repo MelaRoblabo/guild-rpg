@@ -41,8 +41,8 @@ lune run tools/cli -- --save out/save.json < tools/cli/scenarios/one_hour.txt   
 | `visitor` | 今週の訪問者と出現率（D-158） |
 | `sell <eq_uid>...` / `lock <uid>` | Sell / SetLock |
 | `hire` / `candidates` / `pick <n>` / `reroll` / `choose prev\|cur` / `cancel` | Hire 系（M3） |
-| `rename <uid> <名前>` / `dismiss <uid>` | Rename / Dismiss（M3） |
-| `rebirth <uid> [keep]` / `jobchange <uid> <job>` / `looks <uid>` | M4 |
+| `dismiss <uid>` | Dismiss（M3。名前の変更は D-324 で廃止） |
+| `rebirth <uid> [keep]` / `rb-relook` / `rb-look` / `jobchange <uid> <job>` | M4（見た目の変更は転生だけ：D-324） |
 | `expansions` / `expand <exp_id>` / `autosell <on\|off> [レアリティ] [keep\|all]` | M5 |
 | `train <uid> [回数\|max]` / `trainquote <uid> <Lv>` | Train（D-076）／見積もり |
 | `log` | 直近のイベントを表示 |

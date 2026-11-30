@@ -146,7 +146,7 @@ export type PlayerState = {
 	hireSession: HireSession?,
 	rebirthSession: RebirthSession?,
 	-- rebirthAppearance（D-230 の確定の後の見た目の選択）は D-322 で廃止。v16→v17 の移行で消す（新しい見た目のまま）
-	appearanceSession: { adventurerUid: string, previousId: string, currentId: string }?, -- 見た目変更ポーションの選択中
+	-- appearanceSession（見た目変更ポーションの選択中）は D-324 で廃止。v17→v18 の移行で消し、使ったポーションを1個戻す
 	settings: {
 		autoSell: { enabled: boolean, maxRarity: number, keepModified: boolean },
 		                              -- 新規の初期値は enabled = true・maxRarity = 2（コモン・アンコモン）・keepModified = true（D-167）

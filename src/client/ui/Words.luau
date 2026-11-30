@@ -39,8 +39,6 @@ local Words = {
 	-- 冒険者
 	adventurers = "Adventurers",
 	train = "Train",
-	rename = "Rename",
-	looks = "Looks",
 	jobChange = "Job",
 	dismiss = "Dismiss",
 	keepLook = "Keep Look",

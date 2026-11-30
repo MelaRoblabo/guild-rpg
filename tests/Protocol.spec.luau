@@ -53,7 +53,9 @@ return function(t)
 				{ type = "Dispatch", partyIndex = 1 }, -- 必須がない
 				{ type = "Dispatch", partyIndex = 1, dungeonId = "dng_graveyard", extra = true }, -- 知らない引数
 				{ type = "Unequip", adventurerUid = "adv_1", slot = "__index" }, -- 決まった値以外
-				{ type = "Rename", adventurerUid = "adv_1", name = string.rep("あ", 30) }, -- 長すぎる
+				{ type = "Dispatch", partyIndex = 1, dungeonId = string.rep("a", 200) }, -- 長すぎる
+				{ type = "Rename", adventurerUid = "adv_1", name = "x" }, -- 名前の変更はない（D-324）
+				{ type = "ChangeAppearance", adventurerUid = "adv_1" }, -- 転生以外の見た目の変更はない（D-324）
 				{ type = "Sell", equipmentUids = { a = "eq_1" } }, -- 配列でない
 				{ type = "SetLock", uid = "eq_1", locked = "yes" }, -- 真偽値でない
 				{ type = "OpenChests", dungeonId = "dng_ruins" }, -- 宝箱の山は pileKey（D-166）

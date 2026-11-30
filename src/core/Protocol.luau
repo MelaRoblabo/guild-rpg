@@ -53,7 +53,6 @@ Protocol.CLIENT_COMMANDS = {
 	HireChoose = { which = WHICH },
 	HireCancel = {},
 	HireRerollCandidates = {}, -- D-310
-	Rename = { adventurerUid = str(ID), name = str(64) },
 	Dismiss = { adventurerUid = str(ID) },
 	RebirthStart = { adventurerUid = str(ID), keepAppearance = bool(true) }, -- D-322：顔を残すか（見た目維持ポーション）
 	RebirthReroll = {},
@@ -61,8 +60,6 @@ Protocol.CLIENT_COMMANDS = {
 	RebirthAppearanceReroll = {}, -- D-322：顔の引き直し（見た目変更ポーション）
 	RebirthAppearanceChoose = {}, -- D-322：今の顔に決めて能力の段へ（前に引いた顔には戻せない）
 	ChangeJob = { adventurerUid = str(ID), jobId = str(ID) },
-	ChangeAppearance = { adventurerUid = str(ID) },
-	ChangeAppearanceChoose = { which = WHICH },
 	BuyExpansion = { expansionId = str(ID) },
 	UnlockDungeon = { dungeonId = str(ID) }, -- D-279。ゴールドでダンジョンを先に解放する
 	SetAutoSell = { enabled = bool(), maxRarity = int(1, 100, true), keepModified = bool(true) },

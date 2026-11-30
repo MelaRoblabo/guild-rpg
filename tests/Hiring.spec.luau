@@ -244,12 +244,6 @@ return function(t)
 			)
 			local uid = (r2.events :: any)[1].uid
 			expect(s.adventurers[uid].uniqueId).toBe(c.uniqueId)
-			local r3 = Game.execute(
-				s,
-				{ type = "Rename", adventurerUid = uid, name = "x" },
-				{ now = T0, master = m, online = true }
-			)
-			expect(r3.error).toBe("UNIQUE_CANNOT_RENAME")
 		end)
 		it("同じユニークは候補に重複して出ない", function()
 			local m = Fixtures.master(function(d)
@@ -327,17 +321,13 @@ return function(t)
 		end)
 	end)
 
-	describe("名前変更・解雇（02章、Q-020）", function()
-		it("名前は1〜12文字", function()
+	describe("解雇（Q-020）・名前の変更はない（D-324）", function()
+		it("D-324 名前の変更（Rename）はない", function()
 			local s = newState()
 			local uid = s.parties[1].slots[1]
-			expect(exec(s, { type = "Rename", adventurerUid = uid, name = "ロングネームの冒険者さん" }).ok).toBeTruthy()
-			expect(
-				exec(
-					s,
-					{ type = "Rename", adventurerUid = uid, name = "とても長すぎる名前の冒険者です" }
-				).error
-			).toBe("INVALID_NAME")
+			local before = s.adventurers[uid].name
+			expect(exec(s, { type = "Rename", adventurerUid = uid, name = "x" }).error).toBe("UNKNOWN_COMMAND")
+			expect(s.adventurers[uid].name).toBe(before)
 		end)
 		it("Q-020 解雇すると装備は倉庫へ戻り、パーティの枠が空く", function()
 			local s = newState()

@@ -3,11 +3,11 @@
 --   雇用 S-21c/d/e と同じ配置：左に肖像、右に能力の面（題の札＝名前）。
 --   - 能力の列（アイコン＋STR などの表記＋伸びやすさ▲＋棒＋数字）。攻撃に使う能力と HP は太い棒。上に XP の細い棒。
 --     下の暗いくぼみ＝攻撃力・物理防御・魔法防御。右の列＝装備3枠（押すと S-42。もっと良い品があれば緑の▲）とギフト（空きは点線）。
---   - 肖像の右上＝保護のピン（D-217）。肖像の下の段＝改名・見た目変更（個数）・転職ポーション（個数）・解雇。
+--   - 肖像の右上＝保護のピン（D-217）。肖像の下の段＝転職ポーション（個数）・解雇（改名・見た目変更は D-324 で廃止）。
 --   - メイン（金）＝トレーニング1回（費用つき）。押し続けると約0.5秒で連続に入り、ゴールド・上限・指を離すまで続く。
 --     Lv が上がっても止めない（D-231 ⑪・D-232 ⑦）。上限 Lv なら Rebirth（語あり）→ S-43a。
 --   - 探索中は装備・転職・解雇・メインを押せない色にし、メインの左に理由の札（パーティのリーダーの顔と状態：D-288）。
---   - 確認は解雇だけ（D-231 ①）。転職・見た目変更は押したらすぐ。
+--   - 確認は解雇だけ（D-231 ①）。転職は押したらすぐ。
 
 local AutoEquip = require("@game/ReplicatedStorage/Core/AutoEquip")
 local Game = require("@game/ReplicatedStorage/Core/Game")
@@ -89,7 +89,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		BackgroundTransparency = 1,
 		Parent = frame,
 	})
-	local overlay: "job" | "dismiss" | "rename" | nil = nil
+	local overlay: "job" | "dismiss" | nil = nil
 	local busy = false
 	local holding = false
 	local held = false
@@ -162,7 +162,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			ZIndex = 9,
 			[CHILDREN] = {
 				new("UIGridLayout", {
-					CellSize = UDim2.new(0.25, -6, 0, 66),
+					CellSize = UDim2.new(0.5, -4, 0, 66), -- 転職・解雇の2つ（改名・見た目変更は D-324 で廃止）
 					CellPadding = UDim2.fromOffset(8, 0),
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
@@ -212,33 +212,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				jobPotions += items[row.id] or 0
 			end
 		end
-		tool(1, "Rename", I.rename, Words.rename, nil, adv.uniqueId == nil, function()
-			overlay = "rename"
-			render()
-		end)
-		local looks = items.itm_potion_appearance_change or 0
-		local pending = view.appearanceSession and view.appearanceSession.adventurerUid == uid
-		tool(2, "LookChange", I.look, Words.looks, looks, adv.uniqueId == nil and (looks > 0 or pending), function()
-			-- 押したらすぐ1個使って抽選（確認なし：D-231 ①）→ S-44。選ぶ途中なら続き（D-131）
-			if busy then
-				return
-			end
-			if pending then
-				api.open("LookChange", { uid = uid })
-				return
-			end
-			local r = send({ type = "ChangeAppearance", adventurerUid = uid })
-			if r and r.ok then
-				api.open("LookChange", { uid = uid })
-			else
-				render()
-			end
-		end)
-		tool(3, "JobPotion", I.jobPotion, Words.jobChange, jobPotions, not exploring and jobPotions > 0, function()
+		tool(1, "JobPotion", I.jobPotion, Words.jobChange, jobPotions, not exploring and jobPotions > 0, function()
 			overlay = "job"
 			render()
 		end)
-		tool(4, "Dismiss", I.dismiss, Words.dismiss, nil, not exploring and not adv.locked, function()
+		tool(2, "Dismiss", I.dismiss, Words.dismiss, nil, not exploring and not adv.locked, function()
 			overlay = "dismiss"
 			render()
 		end)
@@ -788,49 +766,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			})
 			yes.LayoutOrder = 3
 			yes.Parent = sc
-		elseif overlay == "rename" then
-			local sc = sheet(body, "RenameSheet", UDim2.fromOffset(560, 240), function()
-				overlay = nil
-				render()
-			end)
-			new("UIListLayout", {
-				HorizontalAlignment = Enum.HorizontalAlignment.Center,
-				Padding = UDim.new(0, 14),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-				Parent = sc,
-			})
-			local box: TextBox = new("TextBox", {
-				Name = "NameBox",
-				LayoutOrder = 1,
-				Text = adv.name,
-				ClearTextOnFocus = false,
-				TextSize = 25,
-				FontFace = Tokens.font.display,
-				TextColor3 = C.inkLight,
-				Size = UDim2.new(1, 0, 0, 66),
-				BackgroundColor3 = C.ch13,
-				ZIndex = 33,
-				[CHILDREN] = { Components.corner(10) },
-				Parent = sc,
-			})
-			local ok = Components.button({
-				kind = "gold",
-				width = 200,
-				height = 66,
-				icon = "✓",
-				label = Words.ok,
-				name = "RenameOk",
-				glyph = "A",
-				onClick = function()
-					if not busy then
-						send({ type = "Rename", adventurerUid = uid, name = box.Text })
-						overlay = nil
-						render()
-					end
-				end,
-			})
-			ok.LayoutOrder = 2
-			ok.Parent = sc
 		end
 	end
 
