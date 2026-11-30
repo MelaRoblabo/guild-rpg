@@ -56,6 +56,36 @@ function Screen.backdrop(parent: Frame, key: string, dim: number?, z: number?): 
 	return img
 end
 
+-- 3D の舞台を透かして見せる画面（宝箱の演出・転生の演出）で、下に重なった画面（宝箱の一覧・冒険者の詳細など）と
+-- メインの帯を隠す。frame が画面に置かれてから隠す（build の中では親がまだない）。返した関数で元に戻す
+function Screen.hideBelow(frame: GuiObject): () -> ()
+	local hidden: { GuiObject } = {}
+	local done = false
+	task.defer(function()
+		local holder = frame.Parent
+		local canvas = holder and holder.Parent
+		if done or not (holder and canvas) then
+			return
+		end
+		for _, c in canvas:GetChildren() do
+			-- 吹き出し・飛ぶ物の層（Motion.layer）は残す（この画面の理由の吹き出しが見えなくなる）
+			if c ~= holder and c:IsA("GuiObject") and c.Visible and c.Name ~= "MotionLayer" then
+				c.Visible = false
+				table.insert(hidden, c)
+			end
+		end
+	end)
+	return function()
+		done = true
+		for _, c in hidden do
+			if c.Parent then
+				c.Visible = true
+			end
+		end
+		table.clear(hidden)
+	end
+end
+
 -- 右上の ×（画面いっぱいの画面は帯のすぐ下の右上：D-222）
 function Screen.closeTopRight(parent: Frame, onClick: () -> ()): TextButton
 	local close = Components.closeButton(onClick)

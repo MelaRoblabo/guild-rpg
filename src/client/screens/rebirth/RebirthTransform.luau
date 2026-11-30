@@ -105,7 +105,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local function finish()
 		api.replace("RebirthFace")
 	end
-	local hidden: { GuiObject } = {}
+	local showBelow: (() -> ())? = nil
 	if use3D then
 		-- 3D の舞台を透かして見せる（宝箱の明かす画面と同じ：D-321）
 		frame.BackgroundTransparency = 1
@@ -114,19 +114,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			g:Destroy()
 		end
 		-- 下に重なった画面（冒険者の詳細など）とメインの帯を隠す。閉じるときに戻す
-		task.defer(function()
-			local holder = frame.Parent
-			local canvas = holder and holder.Parent
-			if not (holder and canvas and alive) then
-				return
-			end
-			for _, c in canvas:GetChildren() do
-				if c ~= holder and c:IsA("GuiObject") and c.Visible then
-					c.Visible = false
-					table.insert(hidden, c)
-				end
-			end
-		end)
+		showBelow = Screen.hideBelow(frame)
 		task.spawn(RebirthStage.play, {
 			holder = frame,
 			from = from,
@@ -143,10 +131,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		locked = true,
 		destroy = function()
 			alive = false
-			for _, c in hidden do
-				if c.Parent then
-					c.Visible = true
-				end
+			if showBelow then
+				showBelow()
 			end
 			if use3D then
 				RebirthStage.release()

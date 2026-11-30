@@ -155,7 +155,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local alive = true
 	-- 3D の舞台で見せるときは背景を透かす（明かすときに暗い幕を少しかける：D-321）
 	local use3D = FxStages.uses3D()
+	local showBelow: (() -> ())? = nil
 	if use3D then
+		-- 下の宝箱の一覧・メインの帯が透けて演出の前に出ないように隠す（閉じるときに戻す）
+		showBelow = Screen.hideBelow(frame)
 		frame.BackgroundTransparency = 1
 		local g = frame:FindFirstChildOfClass("UIGradient")
 		if g then
@@ -408,6 +411,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		scrim = 1,
 		destroy = function()
 			alive = false
+			if showBelow then
+				showBelow()
+			end
 			FxStages.release()
 			holding = false
 			inputConn:Disconnect()
