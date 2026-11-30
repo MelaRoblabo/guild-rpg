@@ -556,7 +556,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			name: string,
 			picImage: string?,
 			picIcon: string?,
-			wide: boolean?
+			thumbs: number? -- 右に並べる小さな絵の数（文の幅をその手前までにする。0 か nil なら幅いっぱい）
 		): (Frame, TextLabel, TextLabel, Frame, Frame)
 			laneCount += 1
 			local f: Frame = new("Frame", {
@@ -585,7 +585,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				ic.Parent = pic
 			end
 			-- 見出しと内訳は、右の小さな絵の並びの手前まで（重ねない）
-			local stripW = if wide then 0 else (THUMBS * (THUMB + 4)) + 60
+			local n = math.min(thumbs or 0, THUMBS)
+			local stripW = if n <= 0 then 0 else n * (THUMB + 4) + (if (thumbs or 0) > THUMBS then 60 else 16)
 			local head = label("", T.body, C.inkDark, Tokens.font.display)
 			head.AutomaticSize = Enum.AutomaticSize.None
 			head.Position = UDim2.fromOffset(72, 4)
@@ -661,7 +662,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		-- 2. ゴールド
 		local total = ResultSummary.gold(sum)
 		if total > 0 then
-			local f, head, sub, strip, pic = lane("Gold", Art.reward("gold"), I.gold, true)
+			local f, head, sub, strip, pic = lane("Gold", Art.reward("gold"), I.gold, 0)
 			head.Text = string.format(W.gold, HubState.formatNumber(total))
 			head.TextColor3 = C.inkDark
 			local parts = {}
@@ -702,7 +703,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 		-- 3. 自動売却
 		if #sum.sold > 0 then
-			local f, head, sub, strip = lane("AutoSold", nil, I.recycle)
+			local f, head, sub, strip = lane("AutoSold", nil, I.recycle, #sum.sold)
 			head.Text = string.format(if #sum.sold == 1 then W.oneSold else W.sold, #sum.sold)
 			sub.Text = if sum.goldAuto > 0
 				then string.format(W.soldFor, HubState.formatNumber(sum.goldAuto))
@@ -735,7 +736,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		end
 		if #kept > 0 or batch.stoppedBy == "WAREHOUSE_FULL" then
-			local f, head, sub, strip, pic = lane("Warehouse", nil, I.warehouse)
+			local f, head, sub, strip, pic = lane("Warehouse", nil, I.warehouse, #kept)
 			head.Text = string.format(W.toWarehouse, #kept)
 			local used, cap = ChestCommon.warehouse(view)
 			if batch.stoppedBy == "WAREHOUSE_FULL" then
@@ -788,7 +789,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 		table.sort(ids)
 		if #ids > 0 then
-			local f, head, sub, strip = lane("Items", nil, I.ticket)
+			local f, head, sub, strip = lane("Items", nil, I.ticket, #ids)
 			local n = 0
 			for _, id in ids do
 				n += sum.kept[id]
