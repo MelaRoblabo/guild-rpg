@@ -20,7 +20,8 @@ export type Api = {
 	home: () -> (),
 }
 -- passThrough：画面の外（暗幕）を押しても下へ通す（3D マップのカメラを動かせるように：D-270）
-export type Built = { frame: GuiObject, scrim: number?, destroy: (() -> ())?, passThrough: boolean? }
+-- locked：B・Esc で閉じない（転生の途中：D-323。画面の中のボタンからは閉じられる）
+export type Built = { frame: GuiObject, scrim: number?, destroy: (() -> ())?, passThrough: boolean?, locked: boolean? }
 export type Builder = (params: any?, api: Api) -> Built
 
 local builders: { [string]: Builder } = {}
@@ -129,7 +130,10 @@ api = {
 
 ContextActionService:BindAction("GuildUIClose", function(_, state)
 	if state == Enum.UserInputState.Begin and stack:depth() > 0 then
-		Nav.close()
+		local top = layers[#layers]
+		if not (top and top.built.locked) then
+			Nav.close()
+		end
 		return Enum.ContextActionResult.Sink
 	end
 	return Enum.ContextActionResult.Pass

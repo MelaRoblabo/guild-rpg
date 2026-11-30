@@ -444,6 +444,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						task.delay(0.3, function()
 							World3D.focusParty(p) -- 出た馬車へカメラを寄せる
 						end)
+					elseif r and r.error == "ADVENTURER_IN_REBIRTH" then
+						Motion.alert(Words.reason.inRebirth) -- 黙って何も起きないのを防ぐ
 					else
 						render()
 					end

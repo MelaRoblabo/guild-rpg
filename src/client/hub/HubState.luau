@@ -74,6 +74,13 @@ function HubState.status(view: any, partyIndex: number): PartyStatus.Status
 	return PartyStatus.compute(e, Session.now(), Expedition.progressAt, maxHp, master.K.pinchHpRatio)
 end
 
+-- パーティに転生の途中の人がいるか（出発できない：Game.Dispatch の ADVENTURER_IN_REBIRTH）
+function HubState.inRebirth(view: any, partyIndex: number): boolean
+	local r = view and view.rebirthSession
+	local p = view and view.parties and view.parties[partyIndex]
+	return r ~= nil and p ~= nil and table.find(p.slots, r.adventurerUid) ~= nil
+end
+
 -- 残り時間の表示（分:秒。1時間以上は 時:分:秒）
 function HubState.clock(seconds: number): string
 	local s = math.max(0, math.ceil(seconds))

@@ -426,7 +426,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			menu.Parent = actions
 			Guide.mark(menu, #HubState.pendingNewcomers(view) > 0, 18) -- 帰還後の誘導：Edit Party（D-265 ②）
 			-- Go は行けるダンジョンの一覧の窓を開く（D-282。D-244 ② の「一番浅いダンジョンへ」と行き先の札は置き換え）
-			local canGo = HubState.firstUnlocked(view) ~= nil -- 解放済みのダンジョンがあるか
+			-- 転生の途中の人がいれば灰色にし、押すと理由（D-264 ②）
+			local inRebirth = HubState.inRebirth(view, partyIndex)
+			local canGo = HubState.firstUnlocked(view) ~= nil and not inRebirth -- 解放済みのダンジョンがあるか
 			local go = Components.button({
 				kind = if canGo then "gold" else "disabled",
 				width = 190,
@@ -434,6 +436,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = Words.go,
 				name = "Go",
 				glyph = "A",
+				reason = if inRebirth then Words.reason.inRebirth else nil,
 				onClick = function()
 					if canGo then
 						api.open("DungeonPick", { partyIndex = partyIndex }) -- 行き先の一覧（party/DungeonPick）

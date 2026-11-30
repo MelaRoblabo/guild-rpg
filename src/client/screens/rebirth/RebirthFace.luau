@@ -5,7 +5,7 @@
 --   - ギフトが増える回（D-024）は、枠の下に New Gift の帯（名前と効果の1行）。
 --   - 右下：New Face（見た目変更ポーション。個数つき、0個は「+」で購入の導線、購入は M9。ユニークは出さない）と
 --     金の Nice（この顔に決めて能力へ）。New Face は演出（RebirthTransform）からもう一度。
---   - 右上の × は決めるのをあとにする（セッションは残り、冒険者の詳細から続きを開ける：D-131）。
+--   - 右上の × は出さず、B・Esc でも閉じない（転生は完了まで抜けられない：D-323）。
 
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
@@ -69,7 +69,6 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	local view = Session.view
 	local r = view and view.rebirthSession
 	local frame = Screen.scene("RebirthFace")
-	Screen.closeTopRight(frame, api.close)
 	if not r or not r.appearance or r.stage ~= "appearance" then
 		task.defer(api.close)
 		return { frame = frame, scrim = 1 }
@@ -220,7 +219,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	})
 	nice.LayoutOrder = 2
 	nice.Parent = actions
-	return { frame = frame, scrim = 1 }
+	return { frame = frame, scrim = 1, locked = true }
 end
 
 Nav.register("RebirthFace", build)

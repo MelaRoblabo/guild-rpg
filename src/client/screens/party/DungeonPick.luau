@@ -24,6 +24,7 @@ local Hint = require("../../party/Hint")
 local HubState = require("../../hub/HubState")
 local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
+local Motion = require("../../ui/Motion")
 local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
@@ -263,6 +264,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						HubState.selected = partyIndex
 						HubState.following = true -- 出た馬車をカメラが追う
 						api.home()
+					elseif res and res.error == "ADVENTURER_IN_REBIRTH" then
+						Motion.alert(Words.reason.inRebirth) -- 黙って何も起きないのを防ぐ
 					else
 						lastKey = ""
 						render()

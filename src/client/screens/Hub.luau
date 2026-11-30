@@ -24,6 +24,7 @@ local Guide = require("../hub/Guide")
 local LevelUpMarks = require("../hub/LevelUpMarks")
 local PickMode = require("../hub/PickMode")
 local LoginSequence = require("../hub/LoginSequence")
+local RebirthResume = require("../hub/RebirthResume")
 local ReturnToast = require("../hub/ReturnToast")
 local Root = require("../ui/Root")
 local ChestCommon = require("./chest/ChestCommon")
@@ -904,6 +905,7 @@ function Hub.mount()
 	buildEdges(layer)
 	ReturnToast.mount() -- 帰還のトースト（11章 §5、M8-6）
 	LoginSequence.mount() -- ログイン時のまとめ・カットイン・カレンダー（D-132・D-208、M8-6）
+	RebirthResume.mount() -- 転生の続きが残っていれば知らせて転生の画面へ（D-323）
 	Guide.mount() -- 初回の誘導（D-244 ①）
 	Art.preloadChests() -- 開封の演出の箱の絵を先に読み込む（D-267）
 	Session.changed:connect(function(view)

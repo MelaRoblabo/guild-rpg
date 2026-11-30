@@ -104,6 +104,11 @@ local function queueCalendar(bonus: any)
 	runWhenFree(s)
 end
 
+-- ログインの流れを出し終えて、流れの画面もトーストも出ていないか（転生の続きを出す時機：D-323）
+function LoginSequence.idle(): boolean
+	return startDone and not inToasts and not (running and opened)
+end
+
 function LoginSequence.start(events: { any })
 	local view = Session.view
 	if view == nil then

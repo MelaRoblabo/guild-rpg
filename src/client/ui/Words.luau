@@ -102,6 +102,8 @@ Words.reason = {
 	equipOut = "Can't equip during an adventure", -- 冒険中の人には付けられない（宝箱の結果の Equip：D-264）
 	editOut = "Can't edit a party on an adventure", -- 冒険中は編成できない（パーティの面の Edit Party：D-265 ②）
 	prevLocked = "Unlock the previous dungeon first", -- D-279（前のダンジョンが未解放）
+	inRebirth = "Finish the rebirth first", -- 転生の途中の人がいるパーティは出発できない（D-323・D-264 ②）
+	continueRebirth = "Continue your rebirth", -- 続きが残っていたら知らせて転生の画面へ（D-323）
 }
 
 -- 画面のタイトル（1〜3語：D-264 ②）

@@ -3,7 +3,7 @@
 --   - 顔の引き直しのあとも、ここを通って新しい顔を見せる（params.from＝引き直す前の顔）。
 --   - 顔を残したとき・ユニークは顔は変わらず、光だけ。
 --   - 3D の地図があれば、宝箱と同じ台座の舞台で見せる（RebirthStage）。なければ 2D の仮の動き（光って替わる）。
---   - 触ると速まる。右上の × は出さない（演出の途中で閉じても、セッションは顔の段から続きを開ける：D-131）。
+--   - 触ると速まる。右上の × は出さず、B・Esc でも閉じない（転生は完了まで抜けられない：D-323）。
 
 local TweenService = game:GetService("TweenService")
 
@@ -140,6 +140,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	return {
 		frame = frame,
 		scrim = 1,
+		locked = true,
 		destroy = function()
 			alive = false
 			for _, c in hidden do

@@ -1,6 +1,6 @@
 --!strict
 -- S-43c 比較・引き直し（D-224・D-226 ②・D-322 ⑤）。雇用の S-21d と同じ形（5行＋Total）。
---   - 今回の値に、前回の位置の目盛りと加算分の ▲▼。前回の表は並べない。
+--   - 今回の値に、前回の位置の縦線。右の列は加算分だけ（「+12」：D-322 ⑤）。前回との差（▲▼）と前回の表は出さない。
 --   - 右下：Choose（水色）と Reroll（金）を同じ大きさで並べる。Reroll は無料の残り → スロットチケット → 0 なら「+」。
 --   - Cancel（面の下の中央）：今回を捨てて前回に戻す（D-086）。戻したあとの引き直しは止める（雇用と同じ。HireRevert の Q）。
 
@@ -29,7 +29,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		{ kind = if adv.uniqueId then "unique" else "general", appearanceId = RebirthCommon.face(r, adv) }
 	)
 	local panel = RebirthCommon.statPanel(frame, adv, r, bonus, prev, adv.rebirthCount + 1)
-	Screen.closeTopRight(frame, api.close)
+	-- 右上の × は出さない（転生は完了まで抜けられない：D-323）
 
 	if prev then
 		local cancel = Components.button({
@@ -122,7 +122,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	reroll.LayoutOrder = 2
 	reroll.Parent = actions
-	return { frame = frame, scrim = 1 }
+	return { frame = frame, scrim = 1, locked = true }
 end
 
 Nav.register("RebirthCompare", build)

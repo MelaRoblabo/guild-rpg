@@ -56,8 +56,15 @@ local function fromTo(icon: string, from: string, to: string): Frame
 	return chip
 end
 
--- 能力1つの下がり方（D-322 ②）。棒の長さ＝今の値。引き継ぐ分（茶）、下がる分（赤）、加算分で戻り得る幅（点線）
-local function dropRow(key: string, label: string, now: number, inherited: number, bonusMax: number): Frame
+-- 能力1つの下がり方（D-322 ②）。棒の長さ＝今の値（尺度 scale は5行で共通）。引き継ぐ分（茶）、下がる分（赤）、加算分で戻り得る幅
+local function dropRow(
+	key: string,
+	label: string,
+	now: number,
+	inherited: number,
+	bonusMax: number,
+	scale: number
+): Frame
 	local row: Frame = new("Frame", {
 		Name = "Drop_" .. key,
 		Size = UDim2.new(1, 0, 0, 46),
@@ -95,14 +102,14 @@ local function dropRow(key: string, label: string, now: number, inherited: numbe
 		[CHILDREN] = { Components.corner(Tokens.radius.radiusBar) },
 		Parent = row,
 	})
-	local scale = math.max(1, now)
 	local inhFrac = math.clamp(inherited / scale, 0, 1)
 	local maxFrac = math.clamp((inherited + bonusMax) / scale, 0, 1)
+	local nowFrac = math.clamp(now / scale, 0, 1)
 	-- 下がる分（今の値まで。赤く抜く）
 	new("Frame", {
 		Name = "Lost",
 		Position = UDim2.new(inhFrac, 0, 0, 2),
-		Size = UDim2.new(1 - inhFrac, -2, 1, -4),
+		Size = UDim2.new(nowFrac - inhFrac, -2, 1, -4),
 		BackgroundColor3 = C.warn,
 		BackgroundTransparency = 0.35,
 		[CHILDREN] = { Components.corner(6) },
@@ -219,8 +226,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		l.LayoutOrder = i
 		l.Parent = content
 	end
+	local scale = 1
+	for _, st in RebirthCommon.STATS do
+		scale = math.max(scale, adv.baseStats[st.key])
+	end
 	for i, st in RebirthCommon.STATS do
-		local r = dropRow(st.key, st.label, adv.baseStats[st.key], data.inherited[st.key], data.bonusMax[st.key])
+		local r = dropRow(st.key, st.label, adv.baseStats[st.key], data.inherited[st.key], data.bonusMax[st.key], scale)
 		r.LayoutOrder = 10 + i
 		r.Parent = content
 	end

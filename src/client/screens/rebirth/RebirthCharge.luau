@@ -37,14 +37,18 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		{ kind = if adv.uniqueId then "unique" else "general", appearanceId = RebirthCommon.face(r, adv) }
 	)
 	local panel = RebirthCommon.statPanel(frame, adv, r, r.currentBonus, nil, adv.rebirthCount + 1)
-	local close = Screen.closeTopRight(frame, api.close)
-	close.BackgroundTransparency = 0.5 -- 進行中は薄く（介入しない）
+	-- 右上の × は出さない（転生は完了まで抜けられない：D-323）
 
 	-- 加算分を空にしてから、決まる順に伸ばす
 	for key, row in panel.rows do
 		row.bonusFill:SetAttribute("Target", row.bonusFill.Size.X.Scale)
 		row.bonusFill.Size = UDim2.new(0, 0, 1, -4)
 		row.number.Text = tostring(r.inherited[key])
+		row.delta.Text = "" -- 加算分は決まったときに出す
+	end
+	local bonusSum = 0
+	if panel.totalDelta then
+		panel.totalDelta.Text = ""
 	end
 	local totalNow = RebirthCommon.total(r.inherited)
 	if panel.total then
@@ -81,10 +85,15 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			):Play()
 			task.wait(STEP / speed)
 			row.number.Text = tostring(r.inherited[key] + r.currentBonus[key])
+			row.delta.Text = RebirthCommon.plus(r.currentBonus[key])
 			if key ~= "hp" and panel.totalValue then
 				local from = totalNow
 				totalNow += r.currentBonus[key]
+				bonusSum += r.currentBonus[key]
 				Motion.countUp(panel.totalValue, from, totalNow)
+				if panel.totalDelta then
+					panel.totalDelta.Text = RebirthCommon.plus(bonusSum)
+				end
 			end
 			local q = RebirthCommon.quality(r.currentBonus[key], r.bonusMax[key])
 			if q then
@@ -111,6 +120,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	return {
 		frame = frame,
 		scrim = 1,
+		locked = true,
 		destroy = function()
 			alive = false
 		end,

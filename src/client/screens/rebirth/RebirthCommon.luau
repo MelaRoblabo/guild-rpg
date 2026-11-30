@@ -134,11 +134,17 @@ export type RowProps = {
 	inherited: number,
 	bonusMax: number,
 	bonus: number?, -- nil＝まだ決まっていない（S-43a）
-	prevBonus: number?, -- 前回の加算分（S-43c：目盛りと差）
+	prevBonus: number?, -- 前回の加算分（S-43c：棒の上の縦線）
 	big: boolean?,
+	scale: number?, -- 棒の満杯にあたる値（面の5行で共通）
 }
 
--- 能力の行（アイコン・表記・棒・差）
+-- 加算分の表記（D-322 ⑤）
+function RebirthCommon.plus(n: number): string
+	return "+" .. tostring(n)
+end
+
+-- 能力の行（アイコン・表記・棒・加算分）
 function RebirthCommon.row(p: RowProps): Row
 	local row: Frame = new("Frame", {
 		Name = "Stat_" .. p.stat,
@@ -180,7 +186,8 @@ function RebirthCommon.row(p: RowProps): Row
 		[CHILDREN] = { Components.corner(Tokens.radius.radiusBar) },
 		Parent = row,
 	})
-	local total = math.max(1, p.inherited + p.bonusMax)
+	-- 棒の尺度は面の5行で共通（値の大小と棒の長さをそろえる）。scale がなければこの行の上限
+	local total = math.max(1, p.scale or (p.inherited + p.bonusMax))
 	local inhFrac = p.inherited / total
 	-- 引き継ぐ分（くすんだ茶と ▼）
 	local inh: Frame = new("Frame", {
@@ -200,7 +207,7 @@ function RebirthCommon.row(p: RowProps): Row
 	new("Frame", {
 		Name = "Room",
 		Position = UDim2.new(inhFrac, 0, 0, 2),
-		Size = UDim2.new(1 - inhFrac, -2, 1, -4),
+		Size = UDim2.new(p.bonusMax / total, -2, 1, -4),
 		BackgroundTransparency = 1,
 		[CHILDREN] = { Components.corner(6), Components.stroke(C.bronzeHi, 2, 0.4) },
 		Parent = track,
@@ -238,14 +245,11 @@ function RebirthCommon.row(p: RowProps): Row
 	num.Size = UDim2.fromScale(1, 1)
 	num.ZIndex = 4
 	num.Parent = track
-	local d = if p.prevBonus and p.bonus then p.bonus - p.prevBonus else 0
+	-- 右の列は加算分だけ（「+12」。転生直後の半分の値から増えた分：D-322 ⑤）。前の結果との差は出さない（縦線だけ）
 	local delta = Components.text({
-		text = if d > 0
-			then Components.plain(Components.icon.up) .. d
-			elseif d < 0 then Components.plain(Components.icon.down) .. -d
-			else "",
+		text = if p.bonus then RebirthCommon.plus(p.bonus) else "",
 		size = Tokens.text.body,
-		color = if d >= 0 then C.up else C.warn,
+		color = C.up,
 		font = Tokens.font.number,
 		xAlign = Enum.TextXAlignment.Left,
 	})
@@ -263,6 +267,7 @@ export type Panel = {
 	rows: { [string]: Row },
 	total: Frame?, -- Total の行（D-322 ⑤）
 	totalValue: TextLabel?,
+	totalDelta: TextLabel?, -- Total の加算分の合計（「+13」）
 	footer: Frame,
 }
 
@@ -304,6 +309,10 @@ function RebirthCommon.statPanel(
 	tags.Parent = frame
 	local attack = HireCommon.attackStat(adv.jobId)
 	local rows: { [string]: Row } = {}
+	local scale = 1
+	for _, s in RebirthCommon.STATS do
+		scale = math.max(scale, data.inherited[s.key] + data.bonusMax[s.key])
+	end
 	for i, s in RebirthCommon.STATS do
 		local r = RebirthCommon.row({
 			stat = s.key,
@@ -313,6 +322,7 @@ function RebirthCommon.statPanel(
 			bonus = if bonus then bonus[s.key] else nil,
 			prevBonus = if prevBonus then prevBonus[s.key] else nil,
 			big = s.key == attack or s.key == "hp",
+			scale = scale,
 		})
 		r.frame.LayoutOrder = i
 		-- 雇用の面と同じ高さ（5行＋Total＋下の段：D-322 ⑤）
@@ -323,10 +333,13 @@ function RebirthCommon.statPanel(
 	local totalRow: Frame? = nil
 	if not noTotal then
 		local value = RebirthCommon.total(RebirthCommon.finalStats(data.inherited, bonus or data.inherited))
-		local prevValue = if prevBonus and bonus
-			then RebirthCommon.total(RebirthCommon.finalStats(data.inherited, prevBonus))
-			else nil
-		local tr = HireCommon.totalRow(if bonus then value else 0, prevValue)
+		-- 右の列は加算分の合計（「+13」：D-322 ⑤）。差の札を作らせてから文字を替える
+		local tr = HireCommon.totalRow(if bonus then value else 0, 0)
+		local d = tr:FindFirstChild("Delta", true) :: TextLabel?
+		if d then
+			d.Text = if bonus then RebirthCommon.plus(RebirthCommon.total(bonus)) else ""
+			d.TextColor3 = C.up
+		end
 		tr.LayoutOrder = 8
 		tr.Parent = content
 		HireCommon.paintTotal(
@@ -349,6 +362,7 @@ function RebirthCommon.statPanel(
 		rows = rows,
 		total = totalRow,
 		totalValue = if totalRow then totalRow:FindFirstChild("Value", true) :: TextLabel else nil,
+		totalDelta = if totalRow then totalRow:FindFirstChild("Delta", true) :: TextLabel else nil,
 		footer = footer,
 	}
 end
