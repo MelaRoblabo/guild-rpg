@@ -40,10 +40,9 @@
 | 見た目の職業区分 | outfitClass | phy / mag |
 | 攻略ヒント | dungeonHint | |
 | 種族タグ | raceTag | undead など |
-| ギルドレベル | guildLevel | |
 | 拡張 | expansion | |
 | トレーニング | training / Train | ゴールドで経験値を得る（D-076） |
-| トレーニング場 | trainingLevel / trainingFacility | 拡張の一つ（D-077） |
+| トレーニング場 | trainingLevel / trainingFacility | 拡張の一つ（D-077）。画面ではギルドの Training のページで上げる（D-326） |
 | まとめて開く | OpenChests / chestBatchOpen | 宝箱の山ごとに最大100個まとめて開ける（D-089, D-166） |
 | 開封演出 | effect / fxLevel / ChestFx | 門（基準点を上回り、誰かの今の装備より良い）を通った品が出た宝箱で入る演出。段（小・中・大・最大）はその山の中での上位割合（D-317） |
 | 価値点 | ChestFx.value | 開封演出の判定に使う品の点。強さの点（10点＝アイテムレベル1つ分）＋エンチャントの点（D-317） |
@@ -60,7 +59,7 @@
 | マップイベント | mapEvent | D-152 |
 | レアダンジョン | rareDungeon | D-152 |
 | レイドボス | raid | D-152 |
-| 旅の商人 | merchant | D-152 |
+| 旅の商人 | merchant | D-152。数量限定のチケット・手鏡・ロケットも売る（D-325） |
 | クエスト | quest | daily / weekly、D-153 |
 | プレイ時間報酬 | playtimeReward | D-154 |
 | ログインボーナス | loginBonus | D-155 |
@@ -76,4 +75,4 @@
 | 紹介の進み具合 | referralProgressCondition / referralProgressReached | 紹介の報酬を渡す条件（初転生。これまでに転生した回数の累計で数える。D-192, D-195） |
 | 留守の始まり | offlineStart | max(lastSavedAt, lastAdvancedAt)（D-193） |
 
-**使わない用語**：前衛・後衛・戦闘力・パーティ最大HP・前衛系・編成ボーナス・ダンジョン相性・ダンジョン補正・鍵付き宝箱・見た目図鑑・派遣費（D-163 で廃止）・休息ボーナス（D-280 で廃止）。
+**使わない用語**：前衛・後衛・戦闘力・パーティ最大HP・前衛系・編成ボーナス・ダンジョン相性・ダンジョン補正・鍵付き宝箱・見た目図鑑・派遣費（D-163 で廃止）・休息ボーナス（D-280 で廃止）・ギルドレベル／ギルド経験値（D-325 で廃止）。
