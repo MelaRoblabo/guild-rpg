@@ -42,6 +42,9 @@ local HERO_W = 420 -- T4 の主役の列（Guild UI layout）
 local SIDE_W = 320 -- 右の列（明日のカード・メインのボタン）
 local GAP = 24
 local FALLBACK_RANK = 3 -- fallback の宝箱の絵（レア：D-155。データの rank と同じ）
+local TRACK_H = 126 -- 7日の道の枠の高さ（大きいマス84の上下に余白を取る）
+local NODE_Y = 54 -- マスの中心の高さ（枠の上から。大きいマスの上に12の余白）
+local TMR_PIC_Y = 88 -- 明日のカードの絵の中心（札の下 50 と数の帯の上 126 の真ん中）
 
 -- 画面の動きの秒（ゲームの数値ではない）
 local TIME = {
@@ -450,7 +453,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	local track: CanvasGroup = new("CanvasGroup", {
 		Name = "Track",
 		Position = UDim2.fromOffset(0, 96),
-		Size = UDim2.new(1, 0, 0, 116),
+		Size = UDim2.new(1, 0, 0, TRACK_H),
 		BackgroundColor3 = C.ch13,
 		GroupTransparency = 1,
 		[CHILDREN] = { Components.corner(14), Components.stroke(C.ch16, 2) },
@@ -458,7 +461,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	})
 	local path: Frame = new("Frame", {
 		Name = "Path",
-		Position = UDim2.fromOffset(66, 39),
+		Position = UDim2.fromOffset(66, NODE_Y - 5),
 		Size = UDim2.new(1, -132, 0, 10),
 		BackgroundColor3 = C.barTrack,
 		[CHILDREN] = { Components.corner(5) },
@@ -485,7 +488,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		local node: Frame = new("Frame", {
 			Name = "Day" .. d,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(f, 66 - 132 * f, 0, 44),
+			Position = UDim2.new(f, 66 - 132 * f, 0, NODE_Y),
 			Size = UDim2.fromOffset(size, size),
 			BackgroundColor3 = if state == "today" then C.ch28 else C.ch16,
 			ZIndex = 2,
@@ -506,12 +509,12 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 			nodePics[d] = fc
 			local badge = label("@special", T.caption, C.inkDark, Tokens.font.number)
 			badge.AnchorPoint = Vector2.new(0.5, 0.5)
-			badge.Position = UDim2.new(1, -4, 0, 4)
+			badge.Position = UDim2.new(1, -14, 0, 16) -- 道の枠（CanvasGroup）で上が切れないよう内側に
 			badge.ZIndex = 5
 			new("Frame", {
 				Name = "Badge",
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(1, -4, 0, 4),
+				Position = UDim2.new(1, -14, 0, 16),
 				Size = UDim2.fromOffset(30, 30),
 				BackgroundColor3 = C.ctaGoldLow,
 				ZIndex = 4,
@@ -550,7 +553,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	end
 
 	-- 今日のカード（羊皮紙）
-	local cardsTop = 96 + 116 + 18
+	local cardsTop = 96 + TRACK_H + 14
 	local todayOuter, todayInner = card("Today", C.ch16, C.ch68, C.ch75)
 	todayOuter.Position = UDim2.fromOffset(0, cardsTop + 40)
 	todayOuter.Size = UDim2.new(1, -(SIDE_W + GAP), 1, -cardsTop)
@@ -673,7 +676,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	local tmrOuter, tmrInner = card("Tomorrow", C.ch16, C.ch10, nil)
 	tmrOuter.AnchorPoint = Vector2.new(1, 0)
 	tmrOuter.Position = UDim2.new(1, 40, 0, cardsTop)
-	tmrOuter.Size = UDim2.fromOffset(SIDE_W, 252)
+	tmrOuter.Size = UDim2.fromOffset(SIDE_W, 246) -- 下の Claim と 12 以上あける（Guild UI の余白）
 	tmrOuter.Parent = right
 	local clockLabel: TextLabel? = nil
 	if today < DAYS then
@@ -700,15 +703,15 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 			Parent = tmrInner,
 		})
 		if today + 1 == DAYS and uniqueImg and unique then
-			local fc = face(uniqueImg, 84, C.ctaGoldLow)
-			fc.Position = UDim2.fromScale(0.5, 0.38)
+			local fc = face(uniqueImg, 72, C.ctaGoldLow)
+			fc.Position = UDim2.new(0.5, 0, 0, TMR_PIC_Y)
 			fc.Parent = tmrInner
 			label(string.format(W.joinsTomorrow, unique.nameEn or unique.name), T.label, C.numHi, Tokens.font.number).Parent =
 				well
 		else
 			local l = mainLine(today + 1)
-			local pic = image(pictureOf(l), 92)
-			pic.Position = UDim2.fromScale(0.5, 0.38)
+			local pic = image(pictureOf(l), 80)
+			pic.Position = UDim2.new(0.5, 0, 0, TMR_PIC_Y)
 			pic.Parent = tmrInner
 			if l then
 				if l.kind == "gold" then
