@@ -257,6 +257,8 @@ function ChestCommon.open(piles: { string }, all: boolean, counts: { [string]: n
 	end
 	-- 複数の山を開けたときも、演出つきは段の低い順・同じ段は珍しくない順（D-317。core と同じ並べ方）
 	table.sort(batch.special, ChestFx.revealOrder)
+	-- 山をまたいでも、レア演出は全体で最大 chestFxMaxReveal 回（D-340）
+	ChestFx.capReveal(batch.special, batch.normal, master.K.chestFxMaxReveal)
 	-- 最後の山の結果の後で、届いた状態から計算する（sendAndWait で状態が届いている）
 	local view = Session.view
 	batch.plan = Upgrades.plan(view, batch.itemUids, master, ChestCommon.deps)

@@ -413,4 +413,49 @@ return function(t)
 			end
 		)
 	end)
+
+	describe("D-340 レア演出は1回の開封で最大5回", function()
+		local function res(order: number, level: number, rate: number): any
+			return { order = order, fxLevel = level, fxRate = rate, effect = true, fxScript = {} }
+		end
+		it(
+			"D-340 一番派手な5つを残して低い順に開け、弱いほうは演出なしの一覧へ（開けた順に並べ直す）",
+			function()
+				local special = {
+					res(1, 1, 0.09),
+					res(2, 1, 0.05),
+					res(3, 2, 0.015),
+					res(4, 1, 0.08),
+					res(5, 3, 0.002),
+					res(6, 2, 0.01),
+					res(7, 1, 0.07),
+				}
+				table.sort(special, ChestFx.revealOrder)
+				local normal = { { order = 8, effect = false } }
+				ChestFx.capReveal(special, normal, 5)
+				expect(#special).toBe(5)
+				local orders = {}
+				for _, r in special do
+					table.insert(orders, r.order)
+				end
+				-- 段の低い順・同じ段は珍しくない順。一番弱い2つ（段1の 0.09・0.08）は外れる
+				expect(orders).toEqual({ 7, 2, 3, 6, 5 })
+				expect(#normal).toBe(3)
+				expect(normal[1].order).toBe(1)
+				expect(normal[2].order).toBe(4)
+				expect(normal[3].order).toBe(8)
+				expect(normal[1].effect).toBe(false)
+				expect(normal[1].fxScript).toBe(nil)
+				expect(normal[1].fxLevel).toBe(0)
+			end
+		)
+		it("D-340 5つ以下ならそのまま。上限はマスターデータ（chestFxMaxReveal）", function()
+			local special = { res(1, 1, 0.1), res(2, 2, 0.01) }
+			local normal = {}
+			ChestFx.capReveal(special, normal, K.chestFxMaxReveal)
+			expect(#special).toBe(2)
+			expect(#normal).toBe(0)
+			expect(K.chestFxMaxReveal).toBe(5)
+		end)
+	end)
 end

@@ -894,6 +894,8 @@ handlers.OpenChests = function(state, cmd, ctx)
 	end
 	-- 表示の順（D-089・D-317）：演出なしをまとめて一覧 → 演出ありを段の低い順、同じ段は珍しくない順に1つずつ（最後が一番派手）
 	table.sort(special, ChestFx.revealOrder)
+	-- レア演出は最大 chestFxMaxReveal 回（D-340）：一番派手なものから数えて残し、低い順に開ける
+	ChestFx.capReveal(special, normal, master.K.chestFxMaxReveal)
 	-- 束ごとの語彙（先読み・群予告：D-321）
 	local topLevel = 0
 	for _, r in special do

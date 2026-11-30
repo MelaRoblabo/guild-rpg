@@ -270,6 +270,25 @@ function ChestFx.revealOrder(x: any, y: any): boolean
 	return (x.order or 0) < (y.order or 0)
 end
 
+-- レア演出は1回の開封で最大 max 回（D-340）。special は revealOrder で並べ済み（最後が一番派手）。
+-- 一番派手な max 個を残して低い順に開け、それより前（弱いほう）は演出なしの一覧（normal）へ回す（effect を外し、段は 0）
+function ChestFx.capReveal(special: { any }, normal: { any }, max: number)
+	local extra = #special - max
+	if extra <= 0 then
+		return
+	end
+	for _ = 1, extra do
+		local r = table.remove(special, 1)
+		r.effect = false
+		r.fxLevel = 0 -- 演出なしの一覧は段を持たない（D-317 の決まりのまま）
+		r.fxScript = nil
+		table.insert(normal, r)
+	end
+	table.sort(normal, function(a, b)
+		return (a.order or 0) < (b.order or 0)
+	end)
+end
+
 -- 演出の台本（D-321）。段・実際のレアリティ・エンチャントのランクから、信頼度の表（ChestFxScripts）で語彙の組み合わせを選ぶ
 --   正直さ（D-141）：確定演出は最大だけ、封印4つは大以上だけ、昇格は実際の格で止まる（climbFrom ≤ rank）、降格しない
 export type Script = {

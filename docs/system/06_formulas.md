@@ -417,6 +417,8 @@ rng = Rng.new(Rng.derive(calendarSeed, weekIndex))           -- 全員共通。�
               価値点(x) − 基準点 < chestFxBigMinMargin なら 2（中）まで
 1箱の段     = その箱の装備（自動売却した品を除く）のうち、門を通った品の段の最大。同じ段なら p の小さい品（fxUid）
               初めての開封の確定の装備（D-246 ①）は少なくとも 1（小）
+見せる数     = 演出ありを revealOrder（段の低い順・同じ段は珍しくない順）に並べ、最後の chestFxMaxReveal 個だけ演出で開ける（D-340）。
+              それより前は演出なしの一覧へ（effect = false・段 0）。山をまたいだ All も全体で chestFxMaxReveal 個
 ```
 
 - 基準点と分布は開封のコマンドの最初に1回だけ出し、開けている途中で付け替えても変えない。

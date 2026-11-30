@@ -199,6 +199,7 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 		c:error(p .. ".chestFxScorePerTier", "0より大きいことが必要")
 	end
 	c:number(p .. ".chestFxBigMinMargin", k.chestFxBigMinMargin, 0)
+	c:integer(p .. ".chestFxMaxReveal", k.chestFxMaxReveal, 1) -- レア演出の最大の数（D-340）
 	if c:array(p .. ".chestFxLevelRates", k.chestFxLevelRates) then
 		local prev = 1
 		for i, r in k.chestFxLevelRates do

@@ -107,6 +107,7 @@
 | `chestFxEnchantScore` | エンチャントの点（効果の種類×ランク）。能力・防御・特効・回復 3/10/20、吸収・連撃・会心・挑発と影・反撃 5/15/30、不死 40（仮） | D-317, D-318 |
 | `chestFxLevelRates` | `{ 0.10, 0.02, 0.003 }`（段の線：その山の中での上位割合。中・大・最大。仮） | D-317 |
 | `chestFxBigMinMargin` | 10（基準点をこの点数未満しか上回らない品は「中」まで。仮） | D-317 |
+| `chestFxMaxReveal` | 5（1回の開封でレア演出を見せる最大の数。一番派手な5つを低い順に。山をまたいだ All でも全体で5つ。残りは演出なしの一覧へ） | D-340 |
 | `offlineTimeMult` | 10（留守番の探索1回の時間の倍率） | D-161 |
 | `offlineMaxSeconds` | 21600（1回の留守で6時間まで。拡張しない） | D-161 |
 | （休息ボーナス） | なし（旧 `restBonusRate`・`restBonusMaxSeconds`・`restBonusExpMult` は廃止） | D-280 |
