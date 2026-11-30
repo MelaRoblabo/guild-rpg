@@ -55,6 +55,11 @@ function Art.fx(key: string): string?
 	return FX_FALLBACK[key]
 end
 
+-- 画面いっぱいの場面の背景（Images.scenes のキー。例 "guild_hall"）
+function Art.scene(key: string): string?
+	return if images.scenes then images.scenes[key] else nil
+end
+
 function Art.npc(npcId: string): string?
 	return if images.npcs then images.npcs[npcId] else nil
 end

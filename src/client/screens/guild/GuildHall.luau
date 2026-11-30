@@ -29,6 +29,10 @@ local C = Tokens.color
 local new = Create.new
 local CHILDREN = Create.Children
 
+-- 受付嬢と台詞の高さ（帯の下端から。台詞は受付嬢の胸、カウンターのすぐ上）
+local LADY_Y = 30
+local TIP_Y = 440
+
 local function count(t: any): number
 	local n = 0
 	for _ in t or {} do
@@ -187,13 +191,17 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	Screen.closeTopRight(frame, api.close)
 	local detachGold = GoldBand.attach(frame) -- D-327
 
+	-- 画面いっぱいの背景：ギルドの受付（カウンター越し）。受付嬢は奥の絵と手前のカウンターの間に立つ
+	Screen.backdrop(frame, "guild_hall")
+	Screen.backdrop(frame, "guild_hall_front", nil, 3)
+
 	-- 左：受付嬢（押せない飾り。明るさを1段落とす）
 	local lady: Frame = new("Frame", {
 		Name = "Receptionist",
-		Position = UDim2.fromOffset(40, band + 130),
+		Position = UDim2.fromOffset(40, band + LADY_Y),
 		Size = UDim2.fromOffset(520, 560),
 		BackgroundTransparency = 1,
-		ZIndex = 3,
+		ZIndex = 2,
 		Parent = frame,
 	})
 	local ph = Components.text({ text = "Receptionist (placeholder)", size = 21, color = C.ch28 })
@@ -223,7 +231,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		local f = facts(v, now)
 		local bubble = Components.speechBubble(HallInfo.tip(f, now), 540)
 		bubble.Name = "Tip"
-		bubble.Position = UDim2.fromOffset(40, band + 92)
+		bubble.Position = UDim2.fromOffset(40, band + TIP_Y)
 		bubble.ZIndex = 7
 		bubble.Parent = body
 		-- 右：3つの導線を縦に

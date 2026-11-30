@@ -100,6 +100,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	end
 	local band = Root.bandBottom()
 	local frame = HireCommon.scene("HireDesk")
+	Screen.backdrop(frame, "guild_hall", 0.55) -- 背景の絵の上に暗い膜（札を読みやすく）
 	local detachGold = GoldBand.attach(frame) -- D-327
 	local body: Frame = new("Frame", {
 		Name = "Body",

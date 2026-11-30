@@ -35,10 +35,12 @@ local ICON = {
 	trainingLevel = "@train",
 }
 local SUMMARY_W = 320
+local DIM = 0.55 -- 背景の絵の上の暗い膜（札を読みやすく）
 
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local band = Root.bandBottom()
 	local frame = Screen.scene("Expand")
+	Screen.backdrop(frame, "guild_hall", DIM)
 	Screen.title(frame, "🔨", Words.upgrades)
 	local detachGold = GoldBand.attach(frame) -- D-327
 	local body: Frame = new("Frame", {

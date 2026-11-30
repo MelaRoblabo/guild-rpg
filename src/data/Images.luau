@@ -261,6 +261,11 @@ return {
 		raid = "rbxassetid://74103593764431",
 		merchant = "rbxassetid://113673682899427",
 	},
+	-- 画面いっぱいの場面の背景（1024×576）。front は同じ絵の手前だけを切り抜いた透過の層（人物を奥に立たせる）
+	scenes = {
+		guild_hall = "rbxassetid://120343560929396", -- ギルドの受付（カウンター越し）
+		guild_hall_front = "rbxassetid://86158320573689", -- 受付のカウンター（手前の層）
+	},
 	-- NPC（受付嬢・旅の商人。680×800 透過）
 	npcs = {
 		npc_receptionist = "rbxassetid://95271683081881",

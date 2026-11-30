@@ -31,6 +31,7 @@ local new = Create.new
 local CHILDREN = Create.Children
 
 -- 長押しの時間（冒険者の詳細と同じ仮の値。D-232 ⑦：値は M8-FX でマスターデータへ移す）
+local DIM = 0.55 -- 背景の絵の上の暗い膜（札を読みやすく）
 local HOLD_START = 0.5
 local HOLD_STEP = 0.15
 
@@ -77,6 +78,7 @@ end
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local band = Root.bandBottom()
 	local frame = Screen.scene("GuildTraining")
+	Screen.backdrop(frame, "guild_hall", DIM)
 	Screen.title(frame, "@train", Words.training)
 	local detachGold = GoldBand.attach(frame) -- D-327
 	local body: Frame = new("Frame", {

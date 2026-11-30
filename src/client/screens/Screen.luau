@@ -3,6 +3,7 @@
 --   - 場面（仮の絵）、帯のすぐ下の右上の ×（D-222）、右下のボタンの並び（D-219 ③）。
 --   - 左上の画面のタイトル（D-264 ②）と、金のメインの左の Back（ギルドの3ページ：D-326 ⑤）。
 
+local Art = require("../ui/Art")
 local Components = require("../ui/Components")
 local Words = require("../ui/Words")
 local Create = require("../ui/Create")
@@ -23,6 +24,36 @@ function Screen.scene(name: string): Frame
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		[CHILDREN] = { Components.gradient(C.ch17, C.ch05) },
 	})
+end
+
+-- 画面いっぱいの背景の絵（Images.scenes のキー）。一番奥（ZIndex 0）に切り抜いて敷く。
+-- dim を渡すと、上に暗い膜を重ねる（文字や札の多いページで、絵が前に出ないように）
+function Screen.backdrop(parent: Frame, key: string, dim: number?, z: number?): ImageLabel?
+	local image = Art.scene(key)
+	if image == nil then
+		return nil
+	end
+	local img: ImageLabel = new("ImageLabel", {
+		Name = "Backdrop_" .. key,
+		Image = image,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ScaleType = Enum.ScaleType.Crop,
+		ZIndex = z or 0,
+		Parent = parent,
+	})
+	if dim and dim > 0 then
+		new("Frame", {
+			Name = "Dim",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = C.ch05,
+			BackgroundTransparency = 1 - dim,
+			BorderSizePixel = 0,
+			ZIndex = img.ZIndex,
+			Parent = img,
+		})
+	end
+	return img
 end
 
 -- 右上の ×（画面いっぱいの画面は帯のすぐ下の右上：D-222）
