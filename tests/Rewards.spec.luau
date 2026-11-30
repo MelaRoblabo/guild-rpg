@@ -62,6 +62,13 @@ return function(t)
 	-- ログイン用のユニーク（acquire = "login"）を足したマスターデータ。中身は未決（Q-025）なのでテストだけで作る
 	local function masterWithLoginUniques(n: number): any
 		return Fixtures.master(function(d)
+			-- 本番のログイン用のユニーク（D-334）は外し、テスト用だけにする
+			for i = #d.Uniques, 1, -1 do
+				if d.Uniques[i].acquire == "login" then
+					d.Images.uniques[d.Uniques[i].appearanceId] = nil
+					table.remove(d.Uniques, i)
+				end
+			end
 			for i = 1, n do
 				table.insert(d.Uniques, {
 					id = `uni_test_login_{i}`,
@@ -651,10 +658,16 @@ return function(t)
 		it(
 			"D-155 D-332 7日目はログイン用のユニーク（loginOrder の一番小さい1人だけ）。いなければレアな宝箱＋チケット",
 			function()
-				-- 本番データにはログイン用のユニークがいない → fallback
-				local s = newState()
+				-- 本番データの7日目は Verdant Sylwen（D-334）
+				local s0 = newState()
+				s0.login.day = 7
+				Game.advance(s0, ctx(T0))
+				expect(s0.inbox[#s0.inbox].rewards.uniqueId).toBe("uni_sylwen")
+				-- ログイン用のユニークがいなければ fallback
+				local m0 = masterWithLoginUniques(0)
+				local s = newState(1, m0)
 				s.login.day = 7
-				Game.advance(s, ctx(T0))
+				Game.advance(s, ctx(T0, true, m0))
 				local entry = s.inbox[#s.inbox]
 				expect(entry.rewards.uniqueId).toBe(nil)
 				expect(entry.rewards.items).toEqual(master.loginBonus.fallback.items)

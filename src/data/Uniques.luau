@@ -4,7 +4,8 @@
 -- acquire: "visitor"＝雇用候補に「特別な訪問者」として出る（Constants.specialVisitorChance）
 --          "firstClear:<dungeonId>"＝そのダンジョンの初回踏破報酬（M5 で実装）
 -- jobChange: "line"＝同じ系統内のみ転職可 / "none"＝転職不可（固有職業）
--- 試作用の3体（仮）
+-- 試作用の3体（仮）と、ログインボーナス7日目の1人（D-332・D-334）
+-- acquire = "login" は loginOrder を持つ（配るのは loginOrder の一番小さい1人だけ：D-332）
 
 return {
 	{
@@ -38,6 +39,20 @@ return {
 		baseStats = { str = 24, mag = 6, agi = 12, dex = 12, hp = 74 },
 		giftIds = { "gift_sturdy" }, -- D-314：退魔の才は廃止して頑健へ
 		acquire = "firstClear:dng_castle",
+		jobChange = "none",
+	},
+	-- ログインボーナス7日目のユニーク（D-332・D-334）。毎回カレンダーで見せて目標にさせる。
+	-- 見た目と職業を重視し、強さは雇用の新人の平均より少し上（D-165）：ナイトに効く STR・HP が平均（各20.5・HP50）より上
+	{
+		id = "uni_sylwen",
+		name = "Verdant Sylwen",
+		gender = "f",
+		appearanceId = "uni_sylwen",
+		jobId = "job_knight",
+		baseStats = { str = 24, mag = 10, agi = 18, dex = 14, hp = 70 },
+		giftIds = { "gift_laststand" },
+		acquire = "login",
+		loginOrder = 1,
 		jobChange = "none",
 	},
 }
