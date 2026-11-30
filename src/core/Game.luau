@@ -2122,13 +2122,13 @@ function Game.query.quests(state: any, master: any): any
 	return out
 end
 
--- ログインボーナスのカレンダー（D-155）。day は次に受け取る位置、uniqueId はこの周の7日目のユニーク（いなければ nil）
+-- ログインボーナスのカレンダー（D-155・D-332）。day は次に受け取る位置、uniqueId は7日目のユニーク（いない・終わった後は nil）
 function Game.query.loginCalendar(state: any, now: number, master: any): any
 	local L = state.login
-	local u = Login.uniqueFor(state, L.cycle, master)
+	local u = Login.uniqueFor(state, master)
 	return {
 		day = L.day,
-		cycle = L.cycle,
+		finished = Login.finished(state), -- 7日目まで受け取り終えた（D-332）
 		receivedToday = L.lastDayIndex >= Calendar.dayIndex(now),
 		uniqueId = if u then u.id else nil,
 	}

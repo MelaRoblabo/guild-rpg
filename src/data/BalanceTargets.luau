@@ -96,34 +96,34 @@ return {
 		-- 報酬の入手先の配分（コアで合わせる：D-200）
 		{
 			id = "bal_share_gold",
-			decision = "D-160・D-200・D-205",
+			decision = "D-160・D-200・D-205・D-333",
 			name = "入手先の配分：ゴールド（直接）",
 			source = "autoplay",
 			metric = "shareGold",
 			judge = "share",
-			columns = { adventure = 65, quest = 10, login = 5, playtime = 10, mapevent = 5 },
+			columns = { adventure = 70, quest = 10, login = 0, playtime = 10, mapevent = 5 }, -- ログインの 5%（D-332 で最初の7日だけ）は冒険へ（D-333）
 			tolPt = 5, -- 仮（判定の幅は決定なし）
 			profiles = { "core" },
 		},
 		{
 			id = "bal_share_chests",
-			decision = "D-160・D-200",
+			decision = "D-160・D-200・D-333",
 			name = "入手先の配分：宝箱",
 			source = "autoplay",
 			metric = "shareChests",
 			judge = "share",
-			columns = { adventure = 70, quest = 10, login = 5, playtime = 5, mapevent = 10 },
+			columns = { adventure = 75, quest = 10, login = 0, playtime = 5, mapevent = 10 }, -- ログインの 5%（D-332）は冒険へ（D-333）
 			tolPt = 5, -- 仮
 			profiles = { "core" },
 		},
 		{
 			id = "bal_share_tickets",
-			decision = "D-160・D-200・D-325・D-328",
+			decision = "D-160・D-200・D-325・D-328・D-333",
 			name = "入手先の配分：ステータススロットチケット",
 			source = "autoplay",
 			metric = "shareTickets",
 			judge = "share",
-			columns = { adventure = 10, quest = 45, login = 15, playtime = 5, mapevent = 25 }, -- ギルドLvの 25%（D-325 で廃止）は旅の商人の在庫（D-328）へ移した。仮
+			columns = { adventure = 10, quest = 57, login = 3, playtime = 5, mapevent = 25 }, -- ギルドLvの 25%（D-325 で廃止）は旅の商人の在庫（D-328）へ、ログインの 12pt（D-332 で最初の7日だけ）はデイリーへ（D-333）。仮
 			tolPt = 5, -- 仮
 			profiles = { "core" },
 		},

@@ -253,7 +253,11 @@ end
 function Text.calendar(save: any, master: any): string
 	local s = save.state
 	local L = Game.query.loginCalendar(s, save.clock, master)
-	local lines = { `【ログインボーナス】{L.cycle}周目` }
+	local lines = {
+		if L.finished
+			then "【ログインボーナス】受け取り済み（最初の7日だけ）"
+			else "【ログインボーナス】",
+	}
 	for day = 1, 7 do
 		local mark = if day < L.day then "済" elseif day == L.day then "次" else "  "
 		local reward = if day < 7
@@ -857,7 +861,7 @@ function Text.events(events: { any }, save: any, master: any): string
 			table.insert(
 				lines,
 				t
-					.. `ログインボーナス {e.day}日目（{e.cycle}周目）{if e.uniqueId
+					.. `ログインボーナス {e.day}日目{if e.uniqueId
 						then "：★仲間が受け取り箱に届いた"
 						else ""}（受け取り箱へ）`
 			)

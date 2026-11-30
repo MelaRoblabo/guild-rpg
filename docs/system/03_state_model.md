@@ -171,10 +171,10 @@ export type PlayerState = {
 		daily: { dayIndex: number, entries: { QuestEntry }, bonusDone: boolean },
 		weekly: { weekIndex: number, entries: { QuestEntry }, bonusDone: boolean },
 	},                                -- 入れ替えるまでは dayIndex / weekIndex = -1、entries = 空
-	login: {                          -- ログインボーナス（D-155）。version 8
+	login: {                          -- ログインボーナス（D-155・D-332）。version 8
 		lastDayIndex: number,         -- 最後に進めた日の番号（同じ日に二度進めない）
 		day: number,                  -- 次に受け取るカレンダーの位置 1〜7（受け取ったら1つ進める。途切れても戻らない）
-		cycle: number,                -- 何周目か（1〜）。7日目のユニークを選ぶのに使う（7日目を受け取ったら +1）
+		cycle: number,                -- 1 = 受け取り中、2 = 7日目まで受け取り終えた（最初の7日だけ：D-332。後は進めない。D-332 の前のセーブで 2 以上も終わり）
 	},
 	playtime: {                       -- 今日のプレイ時間（D-154）。version 8
 		dayIndex: number,             -- 日の区切りで 0 に戻す（ログアウトでは戻さない）

@@ -46,7 +46,7 @@ function Notify.usualTimeOfDay(state: any): number?
 	return sorted[math.floor((#sorted + 1) / 2)]
 end
 
--- ログインボーナスの2日目を受け取ったか（login.day は次に受け取る位置。2周目以降も受け取り済み）
+-- ログインボーナスの2日目を受け取ったか（login.day は次に受け取る位置。7日目まで受け取り終えた後（cycle > 1）も受け取り済み）
 local function loginDay2Received(state: any): boolean
 	local L = state.login
 	return L ~= nil and (L.cycle > 1 or L.day > 2)

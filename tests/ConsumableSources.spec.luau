@@ -163,7 +163,7 @@ return function(t)
 			end
 		)
 		it(
-			"D-329 手鏡・ロケットはウィークリーの全部達成のボーナスだけ（お題ごと・デイリー・ログインにはない）",
+			"D-329 D-332 クエストではウィークリーの全部達成のボーナスだけ（お題ごと・デイリーにはない）。ログインボーナスは最初の7日に手鏡2・ロケット1",
 			function()
 				expect(K.questWeeklyBonus.items[MIRROR]).toBe(1)
 				expect(K.questWeeklyBonus.items[LOCKET]).toBe(1)
@@ -171,9 +171,13 @@ return function(t)
 				for _, q in master.raw.Quests do
 					expect(hasMirrorOrLocket(q.rewards.items)).toBe(false)
 				end
+				local mirrors, lockets = 0, 0
 				for _, day in master.raw.LoginBonus.days do
-					expect(hasMirrorOrLocket(day.items)).toBe(false)
+					mirrors += (day.items or {})[MIRROR] or 0
+					lockets += (day.items or {})[LOCKET] or 0
 				end
+				expect(mirrors).toBe(2)
+				expect(lockets).toBe(1)
 				expect(hasMirrorOrLocket(master.raw.LoginBonus.fallback.items)).toBe(false)
 			end
 		)

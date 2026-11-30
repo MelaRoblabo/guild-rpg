@@ -1198,6 +1198,13 @@ local function validateHiringData(c: Checker, d: any)
 					if loginOrders[u.loginOrder] then
 						c:error(p .. ".loginOrder", `loginOrder が重複: {u.loginOrder}`)
 					end
+					if next(loginOrders) ~= nil then
+						-- ログインボーナスは最初の7日だけなので、配るのは loginOrder の一番小さい1人だけ（D-332）
+						c:warn(
+							p .. ".loginOrder",
+							"ログイン用のユニークは1人だけ配る（D-332）。2人目から後は配られない"
+						)
+					end
 					loginOrders[u.loginOrder] = true
 				end
 			elseif u.acquire ~= "visitor" then

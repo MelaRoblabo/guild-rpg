@@ -627,24 +627,31 @@ return function(t)
 			expect(s.login.lastDayIndex).toBe(-1)
 			expect(#s.inbox).toBe(0)
 		end)
-		it("D-155 途切れても戻らない。7日目の次は1日目・次の周", function()
-			local s = newState()
-			local days = {}
-			local now = T0
-			for _ = 1, 8 do
-				for _, e in eventsOf(Game.advance(s, ctx(now)), "LoginBonus") do
-					table.insert(days, e.day)
-				end
-				now += 3 * DAY -- 2日空けても戻らない
-			end
-			expect(days).toEqual({ 1, 2, 3, 4, 5, 6, 7, 1 })
-			expect(s.login.cycle).toBe(2)
-			expect(s.login.day).toBe(2)
-		end)
 		it(
-			"D-155 7日目はログイン用のユニーク（loginOrder の順に1周1人）。いなければレアな宝箱＋チケット",
+			"D-155 D-332 途切れても戻らない。最初の7日だけで、7日目を受け取ったら後は進めない",
 			function()
-				-- 本番データにはログイン用のユニークがいない（中身は未決：Q-025）→ fallback
+				local s = newState()
+				local days = {}
+				local now = T0
+				for _ = 1, 8 do
+					for _, e in eventsOf(Game.advance(s, ctx(now)), "LoginBonus") do
+						table.insert(days, e.day)
+					end
+					now += 3 * DAY -- 2日空けても戻らない
+				end
+				expect(days).toEqual({ 1, 2, 3, 4, 5, 6, 7 })
+				local inbox = #s.inbox
+				expect(#eventsOf(Game.advance(s, ctx(now + DAY)), "LoginBonus")).toBe(0)
+				expect(#s.inbox).toBe(inbox)
+				local cal = Game.query.loginCalendar(s, now + DAY, master)
+				expect(cal.finished).toBe(true)
+				expect(cal.uniqueId).toBe(nil)
+			end
+		)
+		it(
+			"D-155 D-332 7日目はログイン用のユニーク（loginOrder の一番小さい1人だけ）。いなければレアな宝箱＋チケット",
+			function()
+				-- 本番データにはログイン用のユニークがいない → fallback
 				local s = newState()
 				s.login.day = 7
 				Game.advance(s, ctx(T0))
@@ -655,7 +662,7 @@ return function(t)
 				expect(fb.pileKey).toBe("special:login")
 				expect(fb.rank).toBe(3) -- レアな宝箱（D-155）
 				expect(entry.rewards.chests).toEqual({ { pileKey = "special:login", rank = 3, count = fb.count } })
-				-- ログイン用のユニークが2人いれば、1周目は1人目、2周目は2人目、3周目は一巡した後なので fallback
+				-- ログイン用のユニークが2人いても、配るのは1人目だけ。7日目より後はもう配らない（D-332）
 				local m = masterWithLoginUniques(2)
 				local s2 = newState(1, m)
 				local got = {}
@@ -668,7 +675,7 @@ return function(t)
 					end
 					now += DAY
 				end
-				expect(got).toEqual({ "uni_test_login_1", "uni_test_login_2", "fallback" })
+				expect(got).toEqual({ "uni_test_login_1" })
 			end
 		)
 		it(
@@ -680,7 +687,7 @@ return function(t)
 				Game.advance(s, ctx(T0, true, m))
 				expect(s.inbox[#s.inbox].rewards.uniqueId).toBe("uni_test_login_1")
 				expect(rosterCount(s)).toBe(4) -- まだ加入していない
-				-- 次の周（2周目）のユニークはいない（一巡した後）ので、カレンダーに出すユニークもない
+				-- 7日目を受け取ったら終わり（D-332）なので、カレンダーに出すユニークもない
 				expect(Game.query.loginCalendar(s, T0, m).uniqueId).toBe(nil)
 				exec(s, { type = "ClaimInbox" }, T0, m)
 				expect(Inbox.hasUnique(s, "uni_test_login_1")).toBe(true)
@@ -700,6 +707,49 @@ return function(t)
 				Game.advance(s2, ctx(T0, true, m))
 				expect(s2.inbox[#s2.inbox].rewards.uniqueId).toBe(nil)
 				expect(s2.inbox[#s2.inbox].rewards.items).toEqual(m.loginBonus.fallback.items)
+			end
+		)
+		it("D-332 1〜6日目は1日に1種類で、宝箱は入れない。ゴールドは2日に分ける", function()
+			local goldDays = 0
+			for _, r in master.loginBonus.days do
+				local kinds = 0
+				if r.goldMult then
+					kinds += 1
+					goldDays += 1
+				end
+				expect(r.chests).toBe(nil)
+				for _ in r.items or {} do
+					kinds += 1
+				end
+				expect(kinds).toBe(1)
+			end
+			expect(goldDays).toBe(2)
+		end)
+		it(
+			"D-332 ログイン用のユニークが2人いるとマスターデータの検証で警告する",
+			function()
+				local d = Fixtures.clone(Data)
+				for i = 1, 2 do
+					table.insert(d.Uniques, {
+						id = `uni_test_login_{i}`,
+						name = `Login {i}`,
+						gender = "f",
+						appearanceId = `uni_test_login_{i}`,
+						jobId = "job_mage",
+						baseStats = { str = 6, mag = 20, agi = 14, dex = 14, hp = 50 },
+						giftIds = { "gift_lucky" },
+						acquire = "login",
+						loginOrder = i,
+						jobChange = "line",
+					})
+				end
+				local warned = false
+				for _, i in MasterData.validate(d) do
+					if i.level == "warning" and string.find(i.path, "loginOrder", 1, true) then
+						warned = true
+					end
+				end
+				expect(warned).toBe(true)
 			end
 		)
 		it("D-155 ログイン用のユニークは雇用（特別な訪問者）に出さない", function()

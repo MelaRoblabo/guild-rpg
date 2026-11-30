@@ -191,8 +191,8 @@ return function(t)
 				expect(exec(s, { type = "MarkNotifyPrompt", stage = "loginDay2" }).ok).toBeTruthy()
 				expect(s.settings.notifyPrompt).toEqual({ firstReturn = true, loginDay2 = true })
 				expect(Notify.promptDue(s)).toBe(nil)
-				-- 2周目以降も出さない
-				s.login.cycle = 3
+				-- 7日目まで受け取り終えた後も出さない
+				s.login.cycle = 2
 				expect(Notify.promptDue(s)).toBe(nil)
 			end
 		)

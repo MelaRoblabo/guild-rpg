@@ -18,7 +18,7 @@ local QUEST_CHEST = "special:quest"
 local DAILY_REWARDS = {
 	goldMult = 13, -- MB-6：D-319 の型で配分（D-160）に合わせた（30 → 13）
 	chests = { { pileKey = QUEST_CHEST, count = 27 } }, -- MB-6：60 → 27
-	items = { itm_slot_ticket = 8 }, -- MB-6：チケット 6 → 8。ロケットは外した（D-329）
+	items = { itm_slot_ticket = 11 }, -- MB-6：チケット 6 → 8。ロケットは外した（D-329）。D-333：ログインボーナスを最初の7日だけにした分を移した（8 → 11）
 }
 -- ウィークリーのお題1つの報酬（M7b-6）
 local WEEKLY_REWARDS = {

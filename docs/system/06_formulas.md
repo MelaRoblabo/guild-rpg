@@ -316,12 +316,13 @@ rng = Rng.new(Rng.derive(calendarSeed, weekIndex))           -- 全員共通。�
 
 クエスト・ログインボーナス・プレイ時間の宝箱も特別な宝箱（D-171）。
 
-## 20. プレイ時間・ログインボーナス・フレンドボタン・紹介（D-154, D-155, D-157, D-190, D-192, D-195）
+## 20. プレイ時間・ログインボーナス・フレンドボタン・紹介（D-154, D-155, D-332, D-157, D-190, D-192, D-195）
 
 ```
 プレイ時間  ：playtime.seconds = min(seconds + オンラインの経過秒, playtimeDailyCapSeconds)。PlaytimeRewards の minutes × 60 に届いた段階の報酬を受け取り箱へ
-ログイン    ：login.lastDayIndex < dayIndex なら、day の報酬を受け取り箱へ入れてから1日進める（途切れても戻らない）。day = 7 の次は day = 1・cycle + 1
-              7日目：master の loginOrder 順のログイン用ユニークの cycle 番目。いない・持っている（受け取り箱に届いている）なら fallback
+ログイン    ：login.cycle = 1 かつ login.lastDayIndex < dayIndex なら、day の報酬を受け取り箱へ入れてから1日進める（途切れても戻らない）
+              7日目を受け取ったら cycle = 2（終わり）。最初の7日だけで、それより後は進めない（D-332）
+              7日目：master の loginOrder の一番小さいログイン用ユニーク（1人だけ：D-332）。いない・持っている（受け取り箱に届いている）なら fallback
 プレイ時間の足し方：オンラインの advance ごとに 経過秒 = ctx.now − 前回の advance の時刻（ログイン時の留守の計算で前回の時刻は ctx.now になるので、ログイン直後の最初の advance は 0）
               日が変わっていたら seconds・claimedSteps を 0 に戻し、足すのは今日の区切り（Calendar.dayStart）より後の分だけ
 フレンド    ：ctx.now ≥ friend.nextAt のとき押せる。報酬は人数 min(friendCount, friendRewardMaxFriends) で少し増える。押したら nextAt = ctx.now + friendRewardIntervalSeconds（押さないとたまらない）

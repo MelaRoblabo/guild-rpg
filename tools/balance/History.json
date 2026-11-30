@@ -299,7 +299,7 @@
           },
           "se": {
             "categories": {
-              "flow": 9.051801944968341,
+              "flow": 9.05180194496834,
               "habit": 3.3069661271298267,
               "hook": 3.333333333333337,
               "novelty": 4.810079134903111,
@@ -346,13 +346,13 @@
               "return": 0,
               "rhythm": 0
             },
-            "total": 1.1274579581789155
+            "total": 1.1274579581789157
           },
           "total": 78.80801464192118
         },
         "light": {
           "categories": {
-            "flow": 10.733024739235923,
+            "flow": 10.733024739235924,
             "habit": 4.616956645838643,
             "hook": 100,
             "novelty": 18.7587566757689,
@@ -388,6 +388,137 @@
             "total": 1.854656194870422
           },
           "total": 59.84153853740626
+        }
+      },
+      "seeds": 5,
+      "sets": {}
+    },
+    {
+      "balance": {
+        "fail": 1,
+        "pass": 25,
+        "warn": 1
+      },
+      "commit": "5591daf+",
+      "date": "2026-11-30 17:03",
+      "label": "D-332・D-333 ログインボーナスを最初の7日だけ",
+      "scores": {
+        "core": {
+          "categories": {
+            "flow": 62.41337004009815,
+            "habit": 47.68146906856584,
+            "hook": 81.11111111111113,
+            "novelty": 26.260162757486807,
+            "payoff": 100,
+            "return": 100,
+            "rhythm": 100
+          },
+          "items": {
+            "bigPerSessionLate": 100,
+            "dailyQuestsPerDay": 47.68146906856584,
+            "firstChestSec": 58.333333333333336,
+            "firstSessionBig": 85.00000000000001,
+            "firstUpgradeSec": 100,
+            "flatDaysLongest": 50,
+            "flatDaysShare": 74.8267400801963,
+            "loginPayoffShare": 100,
+            "longestGapMedianSec": 100,
+            "noveltyDroughtShare": 35.020325514973614,
+            "noveltyLateHalf": 17.5,
+            "rewardGapP90Sec": 100,
+            "sessionsWithBigShare": 100
+          },
+          "se": {
+            "categories": {
+              "flow": 3.685073430701477,
+              "habit": 3.4382079979463804,
+              "hook": 3.333333333333337,
+              "novelty": 4.793535158897328,
+              "payoff": 0,
+              "return": 0,
+              "rhythm": 0
+            },
+            "total": 1.2844147128114087
+          },
+          "total": 73.92373042532313
+        },
+        "heavy": {
+          "categories": {
+            "flow": 100,
+            "habit": 51.742424242424235,
+            "hook": 78.83333333333333,
+            "novelty": 24.80195334673702,
+            "payoff": 100,
+            "return": 100,
+            "rhythm": 99.79166666666666
+          },
+          "items": {
+            "bigPerSessionLate": 100,
+            "dailyQuestsPerDay": 51.742424242424235,
+            "firstChestSec": 51.5,
+            "firstSessionBig": 85.00000000000001,
+            "firstUpgradeSec": 100,
+            "flatDaysLongest": 100,
+            "flatDaysShare": 100,
+            "loginPayoffShare": 100,
+            "longestGapMedianSec": 100,
+            "noveltyDroughtShare": 17.103906693474038,
+            "noveltyLateHalf": 32.5,
+            "rewardGapP90Sec": 99.58333333333331,
+            "sessionsWithBigShare": 100
+          },
+          "se": {
+            "categories": {
+              "flow": 0.47619047619047594,
+              "habit": 4.004846696382319,
+              "hook": 3.3129003368612384,
+              "novelty": 2.422842907720549,
+              "payoff": 1.1111111111111085,
+              "return": 0,
+              "rhythm": 0.2500000000000002
+            },
+            "total": 0.9468095920103008
+          },
+          "total": 79.3099110841659
+        },
+        "light": {
+          "categories": {
+            "flow": 10.102862654586795,
+            "habit": 5.12700747528333,
+            "hook": 100,
+            "novelty": 11.853715552553076,
+            "payoff": 82.31462503014225,
+            "return": 100,
+            "rhythm": 100
+          },
+          "items": {
+            "bigPerSessionLate": 71.94924041475764,
+            "dailyQuestsPerDay": 5.12700747528333,
+            "firstChestSec": 100,
+            "firstSessionBig": 100,
+            "firstUpgradeSec": 100,
+            "flatDaysLongest": 0,
+            "flatDaysShare": 20.20572530917359,
+            "loginPayoffShare": 100,
+            "longestGapMedianSec": 100,
+            "noveltyDroughtShare": 11.207431105106153,
+            "noveltyLateHalf": 12.5,
+            "rewardGapP90Sec": 100,
+            "sessionsWithBigShare": 92.68000964552688
+          },
+          "se": {
+            "categories": {
+              "flow": 1.2943086668447807,
+              "habit": 1.8561120886618243,
+              "hook": 0,
+              "novelty": 3.776267005078141,
+              "payoff": 4.322818657902269,
+              "return": 0,
+              "rhythm": 0
+            },
+            "total": 1.059164725591002
+          },
+          "total": 58.485458673223626
         }
       },
       "seeds": 5,
