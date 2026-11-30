@@ -525,6 +525,8 @@ local function edgeButton(icon: string, word: string, uiKey: string?): TextButto
 	})
 end
 
+local TOP_ROW_DROP = 8 -- 右上の列を帯の真ん中から下げる画面の px（見せ方の値）
+
 local function buildEdges(parent: Frame)
 	-- 右上（D-308）：Quests・Friends・Settings と所持ゴールドを、Roblox の上の帯（左の Roblox のボタン・Admin の ⚙）と
 	-- 同じ高さの1列に並べる。ボタンはアイコンだけの丸で、下に小さく語。ゴールドは常に出す（D-225 ④）
@@ -612,7 +614,8 @@ local function buildEdges(parent: Frame)
 		local inset = GuiService.TopbarInset
 		local barH = if inset.Height > 0 then inset.Height else 58
 		local btn = 44 / scale
-		local centerY = (inset.Min.Y + barH / 2) / scale
+		-- 帯の真ん中より少し下げる（クエストの札が画面の上の端からはみ出さないように）
+		local centerY = (inset.Min.Y + barH / 2 + TOP_ROW_DROP) / scale
 		local labelH = 16 / scale
 		for _, h in holders do
 			local circle = h:FindFirstChild("Circle") :: TextButton
@@ -624,6 +627,17 @@ local function buildEdges(parent: Frame)
 			h.Size = UDim2.fromOffset(btn + 6 / scale, btn + labelH)
 		end
 		gold.Size = UDim2.fromOffset(0, btn)
+		-- 受け取れるクエストがあるときの印：数字を入れない小さな丸を、ボタンの右上の縁に触れるように置く（D-338）
+		if questBadge then
+			local badge = questBadge :: TextLabel
+			local bs = 14 / scale
+			badge.Size = UDim2.fromOffset(bs, bs)
+			badge.Position = UDim2.fromOffset(btn * 0.86, btn * 0.14)
+			local corner = badge:FindFirstChildOfClass("UICorner")
+			if corner then
+				corner.CornerRadius = UDim.new(0.5, 0)
+			end
+		end
 		topRight.Position = UDim2.new(1, -16 / scale, 0, centerY - btn / 2)
 		pc.Position = UDim2.new(1, -16 / scale, 0, centerY - btn / 2 + btn + labelH + 10 / scale)
 	end
@@ -761,7 +775,7 @@ local function refreshStatic(view: any)
 			Motion.bump(questBadge)
 		end
 		questBadge.Visible = claimable > 0
-		questBadge.Text = tostring(claimable)
+		questBadge.Text = "" -- 数字は入れない小さな印（D-338）
 	end
 	local total = 0
 	for _, c in view.chests or {} do
