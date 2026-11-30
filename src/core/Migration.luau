@@ -8,7 +8,7 @@ local ExclusiveGift = require("./ExclusiveGift")
 
 local Migration = {}
 
-Migration.CURRENT = 18
+Migration.CURRENT = 19
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -262,6 +262,15 @@ local STEPS: { [number]: (any, any) -> () } = {
 			state.appearanceSession = nil
 		end
 		state.version = 18
+	end,
+	-- v18 → v19：ギルドレベルをなくす（D-325）。ギルドLv・ギルド経験値と、その集計を消す。買った拡張はそのまま
+	[18] = function(state)
+		state.guild = nil
+		if state.stats then
+			state.stats.guildExpTotal = nil
+			state.stats.ticketsFromGuild = nil
+		end
+		state.version = 19
 	end,
 }
 

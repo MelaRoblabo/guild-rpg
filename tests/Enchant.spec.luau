@@ -208,7 +208,7 @@ return function(t)
 							dungeon = d,
 							rng = rng,
 							K = K,
-							rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0, guildExp = 0 },
+							rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0 },
 							giftTriggers = {},
 						}
 						sum += Events.secureChest(ctx)[1]

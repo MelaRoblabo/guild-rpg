@@ -1,7 +1,8 @@
 --!strict
 -- 旅の商人（D-152, D-167, D-179, D-187, D-189、docs/system/06_formulas.md §12）
 --   品ぞろえはプレイヤーごと：Rng.new(Rng.derive(state.seed, eventSlot)) から作る（rngCounter は進めない。保存しない）
---   品は装備だけ（チケットなど量を管理している品は売らない）。アイテムレベル・レアリティは踏破済みの範囲まで：
+--   品は装備（下記）と、数量限定の品（D-325：チケット・手鏡・ロケット。Constants.merchantSupplies。1行を1回だけ買える）。
+--   装備のアイテムレベル・レアリティは踏破済みの範囲まで：
 --     品ごとに、候補のダンジョン（踏破済みのうち深い方から merchantDungeonCount 個＝一番深いダンジョンとその1つ浅いダンジョン：D-202。
 --     まだどこも踏破していなければ古い墓地：D-187）から等確率で1つ選び、
 --     そのダンジョンの宝箱のレアリティの表からコモンを除き上位を重くした表（Merchant.rarityTable。コモンしかない表ならコモン：D-189, D-204）で
@@ -17,6 +18,7 @@
 -- 状態を持たない（関数の集合）。
 
 local Chest = require("./Chest")
+local Formulas = require("./Formulas")
 local Inventory = require("./Inventory")
 local MapEvent = require("./MapEvent")
 local Rng = require("./Rng")
@@ -92,7 +94,7 @@ function Merchant.planExpedition(
 			replaySeconds = stay, -- とどまっている長さ（Leave で縮める）
 			totalSeconds = travel * 2 + stay,
 			floors = {},
-			rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0, guildExp = 0 },
+			rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0 },
 		},
 		eventSlot = slot,
 		merchant = true,
@@ -253,7 +255,24 @@ function Merchant.rarityTable(dungeon: any, K: any): { any }
 	return if #out > 0 then out else dungeon.chestRarityTable
 end
 
--- 品ぞろえ：{ { item = 装備の中身（baseId・rarity・grade・itemLevel・modifierId）, price, dungeonId } }
+-- 数量限定の品（D-325）：merchantSupplies の行ごとに chance で並べる。装備とは別の乱数（装備の品ぞろえを変えない）。
+-- 価格 = floor(基準のダンジョンの rewardGoldBase × goldMult × (1 − 値切り上手))
+local function supplies(state: any, slot: number, master: any, discount: number): { any }
+	local rng = Rng.new(Rng.derive(Rng.derive(state.seed, slot), 1))
+	local base = Chest.baseDungeon(state, master)
+	local out = {}
+	for _, row in master.K.merchantSupplies do
+		if rng:chance(row.chance) then
+			table.insert(out, {
+				supply = { itemId = row.itemId, count = row.count },
+				price = math.floor(Formulas.rewardGold(base, row.goldMult, master.K) * (1 - discount)),
+			})
+		end
+	end
+	return out
+end
+
+-- 装備の品ぞろえ：{ { item = 装備の中身（baseId・rarity・grade・itemLevel・modifierId）, price, dungeonId } }
 -- 乱数の消費順：品の数 → 品ごとに（ダンジョン → レアリティ → 装備の抽選）
 function Merchant.goods(state: any, slot: number, master: any): { any }
 	local K = master.K
@@ -271,6 +290,15 @@ function Merchant.goods(state: any, slot: number, master: any): { any }
 	return out
 end
 
+-- 買える品の並び（買うときの itemIndex）：装備（goods）のあとに数量限定の品 { supply = { itemId, count }, price }（D-325）
+function Merchant.offers(state: any, slot: number, master: any): { any }
+	local out = Merchant.goods(state, slot, master)
+	for _, g in supplies(state, slot, master, Merchant.discount(state, slot, master)) do
+		table.insert(out, g)
+	end
+	return out
+end
+
 -- その時間帯の「買った」（パーティが向かっていなければ、何も買っていない）
 function Merchant.boughtFor(state: any, slot: number): { boolean }
 	local e = Merchant.expeditionFor(state, slot)
@@ -283,7 +311,7 @@ function Merchant.buy(state: any, slot: number, index: any, master: any): (strin
 	if e == nil then
 		return "MERCHANT_NO_PARTY", nil
 	end
-	local goods = Merchant.goods(state, slot, master)
+	local goods = Merchant.offers(state, slot, master)
 	if type(index) ~= "number" or index ~= math.floor(index) or goods[index] == nil then
 		return "ITEM_NOT_FOUND", nil
 	end
@@ -293,6 +321,12 @@ function Merchant.buy(state: any, slot: number, index: any, master: any): (strin
 	local g = goods[index]
 	if state.gold < g.price then
 		return "NOT_ENOUGH_GOLD", nil
+	end
+	if g.supply then -- 数量限定の品（D-325）：アイテムとして持つ（倉庫の枠は使わない）
+		e.bought[index] = true
+		state.gold -= g.price
+		Inventory.gainItem(state, g.supply.itemId, g.supply.count, master)
+		return nil, { itemId = g.supply.itemId, count = g.supply.count, price = g.price }
 	end
 	if Inventory.warehouseFree(state) < 1 then
 		return "WAREHOUSE_FULL", nil

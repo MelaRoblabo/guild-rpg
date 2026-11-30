@@ -1,8 +1,10 @@
 --!strict
--- 画面いっぱいの画面で共有する骨組み（雇用・宝箱・転生）。
+-- 画面いっぱいの画面で共有する骨組み（雇用・宝箱・転生・ギルド）。
 --   - 場面（仮の絵）、帯のすぐ下の右上の ×（D-222）、右下のボタンの並び（D-219 ③）。
+--   - 左上の画面のタイトル（D-264 ②）と、金のメインの左の Back（ギルドの3ページ：D-326 ⑤）。
 
 local Components = require("../ui/Components")
+local Words = require("../ui/Words")
 local Create = require("../ui/Create")
 local Root = require("../ui/Root")
 local Tokens = require("../ui/Tokens")
@@ -30,6 +32,62 @@ function Screen.closeTopRight(parent: Frame, onClick: () -> ()): TextButton
 	close.Position = UDim2.new(1, -40, 0, Root.bandBottom() + 12)
 	close.Parent = parent
 	return close
+end
+
+-- 左上の画面のタイトル（アイコンの丸＋1〜3語：D-264 ②）。帯のすぐ下
+function Screen.title(parent: Frame, icon: string, word: string): Frame
+	local holder: Frame = new("Frame", {
+		Name = "Title",
+		Position = UDim2.fromOffset(40, Root.bandBottom() + 16),
+		Size = UDim2.fromOffset(0, 58),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		ZIndex = 12,
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 12),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = parent,
+	})
+	local disc: Frame = new("Frame", {
+		Name = "Icon",
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(52, 52),
+		BackgroundColor3 = C.ch17,
+		ZIndex = 12,
+		[CHILDREN] = { Components.corner(26), Components.stroke(C.bronze, 2) },
+		Parent = holder,
+	})
+	local i = Components.text({ text = icon, size = 28, color = C.bronzeHi, font = Tokens.font.number })
+	i.AutomaticSize = Enum.AutomaticSize.None
+	i.Size = UDim2.fromScale(1, 1)
+	i.ZIndex = 13
+	i.Parent = disc
+	local t = Components.text({ text = word, size = 32, color = C.inkLight, font = Tokens.font.display })
+	t.LayoutOrder = 2
+	t.ZIndex = 12
+	t.Parent = holder
+	return holder
+end
+
+-- 金のメインのすぐ左の Back（茶のサブ。ゲームパッド B：D-326 ⑤）。actionRow に LayoutOrder 1 で入れる
+function Screen.backButton(row: Frame, onClick: () -> ()): Frame
+	local b = Components.button({
+		kind = "brown",
+		width = 160,
+		icon = "⬅",
+		label = Words.back,
+		name = "Back",
+		glyph = "B",
+		onClick = onClick,
+	})
+	b.LayoutOrder = 1
+	b.Parent = row
+	return b
 end
 
 -- 右下の並び（右から順に置く。LayoutOrder の大きいものほど右）

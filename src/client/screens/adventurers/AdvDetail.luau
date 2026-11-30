@@ -4,7 +4,8 @@
 --   - 能力の列（アイコン＋STR などの表記＋伸びやすさ▲＋棒＋数字）。攻撃に使う能力と HP は太い棒。上に XP の細い棒。
 --     下の暗いくぼみ＝攻撃力・物理防御・魔法防御。右の列＝装備3枠（押すと S-42。もっと良い品があれば緑の▲）とギフト（空きは点線）。
 --   - 肖像の右上＝保護のピン（D-217）。肖像の下の段＝転職ポーション（個数）・解雇（改名・見た目変更は D-324 で廃止）。
---   - メイン（金）＝トレーニング1回（費用つき）。押し続けると約0.5秒で連続に入り、ゴールド・上限・指を離すまで続く。
+--   - メイン（金）＝トレーニング1回（費用つき。Training のページ S-23 への近道：D-326 ③）。押し続けると約0.5秒で連続に入り、
+--     ゴールド・上限・指を離すまで続く。押せないときは理由を1行（Training のページと同じ語）。
 --     Lv が上がっても止めない（D-231 ⑪・D-232 ⑦）。上限 Lv なら Rebirth（語あり）→ S-43a。
 --   - 探索中は装備・転職・解雇・メインを押せない色にし、メインの左に理由の札（パーティのリーダーの顔と状態：D-288）。
 --   - 確認は解雇だけ（D-231 ①）。転職は押したらすぐ。
@@ -584,7 +585,19 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			})
 		else
 			local cost = Training.sessionCost(adv.level, master.K)
-			local can = not exploring and adv.level < Training.levelCap(adv, view, master) and view.gold >= cost
+			local cap = Training.levelCap(adv, view, master)
+			local can = not exploring and adv.level < cap and view.gold >= cost
+			-- 押せない理由（Training のページと同じ語：D-326 ③・D-264 ②）
+			local why = if exploring
+				then Words.reason.trainAway
+				elseif adv.level >= cap then string.format(
+					if adv.levelCap <= Training.facility(view, master).levelCap
+						then Words.reason.trainCap
+						else Words.reason.trainMax,
+					cap
+				)
+				elseif view.gold < cost then Words.reason.notEnoughGold
+				else nil
 			local main = Components.button({
 				kind = if can then "gold" else "disabled",
 				width = 320,
@@ -593,6 +606,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				cost = HubState.formatNumber(cost),
 				name = "Train",
 				glyph = "A",
+				reason = why,
 				onClick = function()
 					if held then
 						held = false -- 長押しのあとの指離れは1回に数えない

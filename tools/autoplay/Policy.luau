@@ -338,11 +338,7 @@ local function rebirthReserve(state: any, master: any): number
 	local sum = 0
 	for _, id in { "exp_party" } do
 		local step = Game.nextExpansionStep(state, id, master)
-		if
-			step
-			and state.guild.level >= step.guildLevel
-			and (step.requiresClear == nil or state.clearedDungeons[step.requiresClear])
-		then
+		if step and (step.requiresClear == nil or state.clearedDungeons[step.requiresClear]) then
 			sum += step.gold
 		end
 	end
@@ -427,6 +423,15 @@ shopAt = function(state: any, ctx: Ctx, eventSlot: number)
 					merchantStats.bought += 1
 					merchantStats.spent += item.price
 				end
+			end
+		end
+	end
+	-- 数量限定の品（D-325）：予算内なら買う
+	for _, sup in m.supplies or {} do
+		if not sup.bought then
+			local budget = (state.gold - rebirthReserve(state, master)) * behavior.merchantBudgetShare
+			if sup.price <= budget then
+				exec(state, { type = "BuyFromMerchant", eventSlot = cur.eventSlot, itemIndex = sup.itemIndex }, ctx)
 			end
 		end
 	end

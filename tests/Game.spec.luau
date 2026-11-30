@@ -128,7 +128,7 @@ return function(t)
 				expect(e.log.result).toBe("clear")
 				Game.advance(s, ctx(e.returnAt))
 				expect(s.unlockedDungeons.dng_ruins).toBe(true)
-				expect(s.stats.guildExpTotal).toBe(e.log.rewards.guildExp + master.K.guildExpFirstClear)
+				expect(s.clearedDungeons.dng_graveyard).toBe(true)
 			end
 		)
 	end)

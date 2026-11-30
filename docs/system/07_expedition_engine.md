@@ -80,7 +80,6 @@ ExpeditionLog = {
 		gold: number,
 		chests: { { rank: number } },        -- 中身は開封時に抽選（D-015）
 		items: { [itemId]: number },
-		guildExp: number,
 	},
 	totalSeconds: number,
 	dailyTraitId: string?,          -- 当てた日替わりの特性（D-156）

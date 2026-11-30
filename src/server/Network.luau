@@ -39,7 +39,7 @@ function Network.start(sessions: any)
 
 	-- 他のプレイヤーの馬車（11章 §6.1）。公開情報が前に送ったものと変わったときだけ、本人以外の全員へ送る
 	local function shareWorld(session: any, force: boolean?)
-		local info = World.publicInfo(session.state, session.userId, os.time())
+		local info = World.publicInfo(session.state, session.userId, os.time(), sessions.master)
 		if not force and World.same(session.lastWorld, info) then
 			return
 		end
@@ -111,7 +111,10 @@ function Network.start(sessions: any)
 		local others = {}
 		for _, other in sessions.sessions do
 			if other ~= session then
-				table.insert(others, other.lastWorld or World.publicInfo(other.state, other.userId, os.time()))
+				table.insert(
+					others,
+					other.lastWorld or World.publicInfo(other.state, other.userId, os.time(), sessions.master)
+				)
 			end
 		end
 		if #others > 0 then
@@ -173,7 +176,9 @@ function Network.start(sessions: any)
 		if command.type == "Inspect" then
 			local target = Players:GetPlayerByUserId(command.userId)
 			local other = if target then sessions:get(target) else nil
-			local detail = if other then World.inspect(other.state, command.partyIndex, os.time()) else nil
+			local detail = if other
+				then World.inspect(other.state, command.partyIndex, os.time(), sessions.master)
+				else nil
 			if detail == nil then
 				return { ok = false, error = "NOT_FOUND" }
 			end

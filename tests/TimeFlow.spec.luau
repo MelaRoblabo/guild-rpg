@@ -484,7 +484,6 @@ return function(t)
 			expect(ev.result).toBe("retreat")
 			expect(ev.chests).toBe(0)
 			expect(ev.gold).toBe(0)
-			expect(ev.guildExp).toBe(0)
 			expect(s.gold).toBe(gold0)
 			expect(s.adventurers[adv.uid].exp).toBe(exp0)
 			expect(s.adventurers[adv.uid].level).toBe(level0)
@@ -518,7 +517,6 @@ return function(t)
 				expect(ev.reachedFloor).toBe(k)
 				expect(ev.gold).toBe(gold)
 				expect(ev.chests).toBe(chests)
-				expect(ev.guildExp).toBe(k * K.guildExpPerFloor)
 				expect(s.chests.dng_graveyard ~= nil or chests == 0).toBeTruthy()
 				local total = 0
 				for _, n in s.chests.dng_graveyard or {} do
@@ -616,7 +614,6 @@ return function(t)
 				expect(returned.type).toBe("ExpeditionReturned")
 				expect(returned.offline).toBe(true)
 				expect(gold).toBe(returned.gold)
-				expect(returned.guildExp > 0).toBe(true)
 				for _, ev in events do
 					expect(ev.type == "LevelUp").toBe(false)
 				end

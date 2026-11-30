@@ -1,11 +1,14 @@
 --!strict
 -- 他のプレイヤーに見せる公開情報（D-027・D-108・D-121・D-151、11章（システム）§6）。状態を持たない（関数の集合）。
 --   World.publicInfo：馬車の位置を描くための1人分（WorldChanged で送る）。探索中のパーティだけ。
---     { userId, guildLevel, parties = { { index, dungeonId, departAt, travelSeconds, totalSeconds } } }
+--     { userId, deepestDungeonId?, parties = { { index, dungeonId, departAt, travelSeconds, totalSeconds } } }
+--     deepestDungeonId：踏破した一番深いダンジョン（まだなければ nil）。ギルドLvの代わり（D-325）
 --     位置はクライアントが出発時刻と時間から求める（D-026）。探索ログ・宝箱・HP などは含めない。
---   World.inspect：馬車を触ったときの詳細（Inspect の返事）。そのパーティのメンバーの name・jobId・level・appearanceId とギルドLv。
+--   World.inspect：馬車を触ったときの詳細（Inspect の返事）。そのパーティのメンバーの name・jobId・level・appearanceId と踏破した一番深いダンジョン（D-325）。
 --     探索中でなければ nil（NOT_FOUND）。
 --   World.same：前に送った公開情報と同じか（変わったときだけ送る）。
+
+local Chest = require("./Chest")
 
 local World = {}
 
@@ -17,7 +20,12 @@ export type PublicParty = {
 	totalSeconds: number,
 }
 
-export type PublicInfo = { userId: number, guildLevel: number, parties: { PublicParty } }
+export type PublicInfo = { userId: number, deepestDungeonId: string?, parties: { PublicParty } }
+
+local function deepestId(state: any, master: any): string?
+	local d = Chest.deepestCleared(state, master)
+	return if d then d.id else nil
+end
 
 local function exploring(state: any, partyIndex: number, now: number): any?
 	for _, e in state.expeditions or {} do
@@ -28,7 +36,7 @@ local function exploring(state: any, partyIndex: number, now: number): any?
 	return nil
 end
 
-function World.publicInfo(state: any, userId: number, now: number): PublicInfo
+function World.publicInfo(state: any, userId: number, now: number, master: any): PublicInfo
 	local parties: { PublicParty } = {}
 	for _, party in state.parties or {} do
 		local e = exploring(state, party.index, now)
@@ -45,14 +53,14 @@ function World.publicInfo(state: any, userId: number, now: number): PublicInfo
 	table.sort(parties, function(a, b)
 		return a.index < b.index
 	end)
-	return { userId = userId, guildLevel = state.guild.level, parties = parties }
+	return { userId = userId, deepestDungeonId = deepestId(state, master), parties = parties }
 end
 
 function World.same(a: PublicInfo?, b: PublicInfo?): boolean
 	if a == nil or b == nil then
 		return a == b
 	end
-	if a.guildLevel ~= b.guildLevel or #a.parties ~= #b.parties then
+	if a.deepestDungeonId ~= b.deepestDungeonId or #a.parties ~= #b.parties then
 		return false
 	end
 	for i, p in a.parties do
@@ -70,7 +78,7 @@ function World.same(a: PublicInfo?, b: PublicInfo?): boolean
 	return true
 end
 
-function World.inspect(state: any, partyIndex: number, now: number): any?
+function World.inspect(state: any, partyIndex: number, now: number, master: any): any?
 	local e = exploring(state, partyIndex, now)
 	if e == nil then
 		return nil
@@ -84,7 +92,7 @@ function World.inspect(state: any, partyIndex: number, now: number): any?
 		end
 	end
 	return {
-		guildLevel = state.guild.level,
+		deepestDungeonId = deepestId(state, master),
 		partyIndex = partyIndex,
 		dungeonId = e.dungeonId,
 		departAt = e.departAt,

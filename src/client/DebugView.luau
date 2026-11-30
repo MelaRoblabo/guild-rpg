@@ -43,11 +43,7 @@ function DebugView.render(view: any, master: any, now: number): string
 		table.insert(lines, s)
 	end
 
-	local g = view.guild
-	local nextExp = master.raw.GuildLevels.levels[g.level]
-	add(
-		`所持金 {view.gold}G ／ ギルドLv{g.level}（{g.exp}/{if nextExp then nextExp.expToNext else "-"}） ／ チケット {view.items.itm_slot_ticket or 0}枚`
-	)
+	add(`所持金 {view.gold}G ／ チケット {view.items.itm_slot_ticket or 0}枚`)
 
 	-- パーティと探索
 	for i, p in view.parties do

@@ -169,7 +169,7 @@ local function mount3D()
 		end,
 		onGuild = function()
 			World3D.focusGuild()
-			Nav.open("HireDesk") -- ギルド（S-20＝受付の広間：D-122・D-231 ③）
+			Nav.open("GuildHall") -- ギルド（S-20＝分かれ道：D-122・D-326）
 		end,
 		onParty = openParty,
 		-- レイドボス（D-275）・レアダンジョンの水晶の祠（D-304）：出発できる間は出発の面
@@ -673,7 +673,7 @@ local function buildEdges(parent: Frame)
 		if i == 1 then
 			-- ギルド（S-20 は M8-6）。それまでは雇用の受付（S-21a）を直接開く
 			b.Activated:Connect(function()
-				Nav.open("HireDesk")
+				Nav.open("GuildHall") -- S-20 分かれ道（D-326）
 			end)
 		end
 		if i == 3 then
@@ -949,6 +949,8 @@ require("./adventurers/AdvDetail")
 require("./adventurers/EquipSelect")
 require("./party/PartyMenu")
 require("./guild/Expand")
+require("./guild/GuildHall")
+require("./guild/GuildTraining")
 require("./guild/Settings")
 require("./guild/Shop")
 require("./event/Quests")

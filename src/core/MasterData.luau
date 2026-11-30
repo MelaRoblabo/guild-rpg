@@ -454,11 +454,6 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:integer(p .. ".questDailyCount", k.questDailyCount, 1)
 	c:integer(p .. ".questWeeklyCount", k.questWeeklyCount, 1)
 	c:integer(p .. ".playtimeDailyCapSeconds", k.playtimeDailyCapSeconds, 1)
-
-	-- ギルド
-	c:integer(p .. ".guildExpPerFloor", k.guildExpPerFloor, 0)
-	c:integer(p .. ".guildExpClearBonus", k.guildExpClearBonus, 0)
-	c:integer(p .. ".guildExpFirstClear", k.guildExpFirstClear, 0)
 end
 
 local STAT_SET = { str = true, mag = true, agi = true, dex = true, hp = true }
@@ -1217,25 +1212,20 @@ local function validateHiringData(c: Checker, d: any)
 	end
 end
 
-local function validateGuildLevels(c: Checker, d: any)
-	local G = d.GuildLevels
-	if type(G) ~= "table" then
-		c:error("GuildLevels", "テーブルが必要")
+-- 旅の商人の数量限定の品（D-325）
+local function validateMerchantSupplies(c: Checker, d: any)
+	local k = d.Constants
+	if type(k) ~= "table" then
 		return
 	end
-	c:integer("GuildLevels.maxLevel", G.maxLevel, 1)
-	local itemIds = idSet(d.Items)
-	if c:array("GuildLevels.levels", G.levels, G.maxLevel) then
-		for i, row in G.levels do
-			local p = `GuildLevels.levels[{i}]`
-			if row.level ~= i then
-				c:error(p .. ".level", "level は 1 からの連番")
-			end
-			c:integer(p .. ".expToNext", row.expToNext, if i < G.maxLevel then 1 else 0)
-			for itemId, n in row.rewards or {} do
-				c:ref(p .. ".rewards", itemId, itemIds)
-				c:integer(`{p}.rewards.{itemId}`, n, 1)
-			end
+	if c:array("Constants.merchantSupplies", k.merchantSupplies) then
+		local itemIds = idSet(d.Items)
+		for i, row in k.merchantSupplies do
+			local q = `Constants.merchantSupplies[{i}]`
+			c:ref(q .. ".itemId", row.itemId, itemIds)
+			c:integer(q .. ".count", row.count, 1)
+			c:probability(q .. ".chance", row.chance)
+			c:number(q .. ".goldMult", row.goldMult, 0)
 		end
 	end
 end
@@ -1273,11 +1263,12 @@ local function validateExpansions(c: Checker, d: any)
 				if maxValue and type(s.value) == "number" and s.value > maxValue then
 					c:error(q .. ".value", `{maxValue} 以下が必要`)
 				end
-				c:integer(q .. ".guildLevel", s.guildLevel, 1)
 				c:integer(q .. ".gold", s.gold, 0)
-				if s.requiresClear ~= nil then
-					c:ref(q .. ".requiresClear", s.requiresClear, idSet(d.Dungeons))
+				-- 解放の条件はダンジョンの初回踏破（D-325。ギルドLvは廃止）
+				if s.guildLevel ~= nil then
+					c:error(q .. ".guildLevel", "ギルドLvは廃止（D-325）。requiresClear を使う")
 				end
+				c:ref(q .. ".requiresClear", s.requiresClear, idSet(d.Dungeons))
 			end
 		end
 	end
@@ -1584,7 +1575,7 @@ local BALANCE_SOURCES = { autoplay = true, sim = true }
 local BALANCE_JUDGES = { near = true, atLeast = true, atMost = true, share = true, baseline = true }
 local BALANCE_PROFILES = { light = true, core = true, heavy = true }
 local BALANCE_COLUMNS =
-	{ adventure = true, quest = true, login = true, playtime = true, friend = true, mapevent = true, guild = true }
+	{ adventure = true, quest = true, login = true, playtime = true, friend = true, mapevent = true }
 
 local function validateBalanceTargets(c: Checker, d: any)
 	local bt = d.BalanceTargets
@@ -1859,8 +1850,8 @@ function MasterData.validate(data: any): { Issue }
 	validateContent(c, data)
 	validateLootAndStarter(c, data)
 	validateHiringData(c, data)
-	validateGuildLevels(c, data)
 	validateExpansions(c, data)
+	validateMerchantSupplies(c, data)
 	validateDailyTraits(c, data)
 	validateSpecialChests(c, data)
 	validateChestFxScripts(c, data)

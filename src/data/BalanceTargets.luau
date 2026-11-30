@@ -19,7 +19,7 @@
 --   profiles : 測る型（"light"・"core"・"heavy"）。autoplay だけ
 --   friends  : 友達の数（ctx.friendCount）。省略すると 0
 --
--- 配分の列：adventure（冒険。留守番を含む：D-200）・quest・login・playtime・friend・mapevent・guild
+-- 配分の列：adventure（冒険。留守番を含む：D-200）・quest・login・playtime・friend・mapevent（商人の数量限定の品を含む：D-325）
 
 return {
 	-- 判定に使う seed の数（D-291：5つの seed の平均）
@@ -118,12 +118,12 @@ return {
 		},
 		{
 			id = "bal_share_tickets",
-			decision = "D-160・D-200",
+			decision = "D-160・D-200・D-325",
 			name = "入手先の配分：ステータススロットチケット",
 			source = "autoplay",
 			metric = "shareTickets",
 			judge = "share",
-			columns = { adventure = 10, quest = 45, login = 15, playtime = 5, guild = 25 },
+			columns = { adventure = 10, quest = 45, login = 15, playtime = 5, mapevent = 25 }, -- ギルドLvの 25%（D-325 で廃止）は旅の商人へ移した。仮
 			tolPt = 5, -- 仮
 			profiles = { "core" },
 		},
@@ -134,7 +134,7 @@ return {
 			source = "autoplay",
 			metric = "shareTools",
 			judge = "share",
-			columns = { adventure = 50, quest = 20, login = 20, mapevent = 10 }, -- ギルドLvの分（D-178）は判定しない
+			columns = { adventure = 50, quest = 20, login = 20, mapevent = 10 }, -- 旅の商人の数量限定の品（D-325）は mapevent に入る。割合は仮
 			tolPt = 5, -- 仮
 			profiles = { "core" },
 		},

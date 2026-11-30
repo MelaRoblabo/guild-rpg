@@ -65,7 +65,6 @@ local ERRORS = {
 	UNIQUE_CANNOT_CHANGE = "ユニークキャラの見た目は変えられません",
 	EXPANSION_NOT_FOUND = "その拡張はありません",
 	EXPANSION_MAXED = "これ以上拡張できません",
-	GUILD_LEVEL_TOO_LOW = "ギルドレベルが足りません",
 	DUNGEON_NOT_CLEARED = "必要なダンジョンをまだ踏破していません",
 	INVALID_RARITY = "レアリティは1〜5です",
 	TRAINING_CAP = "トレーニングで上げられる上限です（トレーニング場の改修か、ダンジョンで育ててください）",
@@ -360,6 +359,13 @@ function Text.merchant(save: any, master: any): string
 			`  {i}. {equipName(it, master)} {it.price}G{if it.bought then " ［購入済み］" else ""}`
 		)
 	end
+	for _, sup in m.supplies or {} do -- 数量限定の品（D-325）
+		local done = if sup.bought then " ［購入済み］" else ""
+		table.insert(
+			lines,
+			`  {sup.itemIndex}. {master.items[sup.itemId].name}×{sup.count}（数量限定） {sup.price}G{done}`
+		)
+	end
 	return table.concat(lines, "\n")
 end
 
@@ -391,7 +397,7 @@ end
 function Text.status(save: any, master: any): string
 	local s = save.state
 	local lines = {
-		`【{Text.clock(save)}】 所持金 {s.gold}G ／ ギルドLv{s.guild.level}（次まで {s.guild.exp}/{master.raw.GuildLevels.levels[s.guild.level].expToNext}） ／ チケット {s.items.itm_slot_ticket or 0}枚`,
+		`【{Text.clock(save)}】 所持金 {s.gold}G ／ チケット {s.items.itm_slot_ticket or 0}枚`,
 	}
 	for i, p in s.parties do
 		local names = {}
@@ -697,12 +703,19 @@ function Text.events(events: { any }, save: any, master: any): string
 		elseif e.type == "MerchantReturned" then
 			table.insert(lines, t .. `パーティ{e.partyIndex}が旅の商人から帰還`)
 		elseif e.type == "MerchantBought" then
-			local eq = save.state.equipment[e.equipmentUid]
-			table.insert(
-				lines,
-				t
-					.. `旅の商人から買った：{e.equipmentUid} {if eq then equipName(eq, master) else ""}（{e.price}G）`
-			)
+			if e.itemId then -- 数量限定の品（D-325）
+				table.insert(
+					lines,
+					t .. `旅の商人から買った：{master.items[e.itemId].name}×{e.count}（{e.price}G）`
+				)
+			else
+				local eq = save.state.equipment[e.equipmentUid]
+				table.insert(
+					lines,
+					t
+						.. `旅の商人から買った：{e.equipmentUid} {if eq then equipName(eq, master) else ""}（{e.price}G）`
+				)
+			end
 		elseif e.type == "LevelUp" then
 			table.insert(lines, t .. `{advName(save, e.uid)} が Lv{e.level} に上がった`)
 		elseif e.type == "FirstClear" then
@@ -803,19 +816,6 @@ function Text.events(events: { any }, save: any, master: any): string
 			table.insert(
 				lines,
 				t .. `{advName(save, e.uid)} が{master.jobs[e.from].name}から{master.jobs[e.to].name}に転職した`
-			)
-		elseif e.type == "GuildLevelUp" then
-			local got = {}
-			for id, n in e.rewards do
-				table.insert(got, `{master.items[id].name}×{n}`)
-			end
-			table.sort(got)
-			table.insert(
-				lines,
-				t
-					.. `ギルドが Lv{e.level} に上がった！ 報酬：{if #got > 0
-						then table.concat(got, "、")
-						else "なし"}`
 			)
 		elseif e.type == "Expanded" then
 			table.insert(
@@ -1076,7 +1076,6 @@ function Text.view(save: any, master: any): any
 	return {
 		elapsedSeconds = save.clock - START_CLOCK,
 		gold = s.gold,
-		guildExp = s.guild.exp,
 		parties = parties,
 		unopenedChests = Game.query.chestsByPile(s, master),
 		inboxCount = #Game.query.inbox(s), -- 受け取り箱の件数（D-164）

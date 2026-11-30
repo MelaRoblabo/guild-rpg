@@ -1,24 +1,27 @@
 --!strict
--- S-20 ギルド＝受付の広間（D-231 ③。S-21a 受付をまとめた）。下メニューのギルドから開く。
---   - 受付嬢のバストアップと吹き出し、壁に今週の訪問者のポスター（D-158・D-226）。
---   - 主役は右下の金のベル（雇用費つき）。在籍がいっぱいなら押せず、警告の札（押すと在籍の拡張へ：D-232 ③）。
---   - 左の壁にギルドの旗：ギルドの印＋Lv＋経験値の棒（数字なし：D-218 ③）＋次の Lv の報酬。上限 Lv は棒を満たし、報酬を消し、Lv を金の光に（D-232 ②）。
---   - 旗の下に拡張の入口（茶・ハンマー）。買える拡張があるときだけ NEW（§5.1）。押すと S-22。
---   - ベルの角に雇用の印（無料の引き直しの数、新しいパーティ枠＝空のパーティがあるとき光る：D-232 ①）。
+-- S-21 Hire（D-326 ②。ガチャのページの形）。ギルドの分かれ道（S-20）から開く。問い＝「雇う？」
+--   - 今週の訪問者（D-158・D-170）の専用の絵を画面いっぱいに出し、絵の左に用意した表示枠に情報を出す：
+--     This Week's Visitor・名前・職業・ギフト（押すと効き目：D-315）・「▲ 3% each (usually 0.5%)」（候補1人ごとの出やすさ。
+--     % の例外：D-326 ⑥）・残り日数・Odds（確率の表）。持っていれば「Already in your guild」。
+--     専用の横長の絵ができるまでは、ユニークのバストアップを大きく出す（仮）。
+--   - 画面下は共通の帯：Members（在籍の数。常に出す：D-326 ⑥）・Pick 1 of N（候補の数）・Free rerolls（面接の無料の引き直し）、
+--     右に茶の Back と金の Hire（ベル＋雇用費）。× と左上の戻るは置かない（D-326 ⑤）。ゴールドは帯の右端（D-327）。
+--   - Hire は押せない色でも押せて、理由を1行（Not enough gold／Roster is full. Upgrade it first：D-264 ②）。
+--   - Hire の左上の角＝新しいパーティ枠（空のパーティ）があるときだけ光る印（D-232 ①）。
 --   途中の雇用があれば、開いたときにその続き（求人票・引き直し）へ進む（D-131）。
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
-local Guild = require("@game/ReplicatedStorage/Core/Guild")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
-local Art = require("../../ui/Art")
-local ExpandInfo = require("../../guild/ExpandInfo")
+local GoldBand = require("../../ui/GoldBand")
 local HireCommon = require("./HireCommon")
 local HubState = require("../../hub/HubState")
+local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
 local Portrait = require("../../ui/Portrait")
 local Root = require("../../ui/Root")
+local Screen = require("../Screen")
 local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
@@ -28,12 +31,59 @@ local C = Tokens.color
 local new = Create.new
 local CHILDREN = Create.Children
 
-local function rosterCount(view: any): number
+local STRIP_H = 124 -- 画面下の共通の帯の高さ
+
+local function count(t: any): number
 	local n = 0
-	for _ in view.adventurers or {} do
+	for _ in t or {} do
 		n += 1
 	end
 	return n
+end
+
+-- 0.03 → "3"、0.005 → "0.5"
+local function pct(p: number): string
+	local s = string.format("%.2f", p * 100)
+	s = string.gsub(s, "0+$", "")
+	s = string.gsub(s, "%.$", "")
+	return s
+end
+
+local function chipRow(parent: GuiObject, order: number): Frame
+	return new("Frame", {
+		Name = "Row" .. order,
+		LayoutOrder = order,
+		Size = UDim2.fromOffset(0, 52),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		ZIndex = 6,
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 10),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = parent,
+	})
+end
+
+-- 語つきの札（意味が1つに決まらない数字には語：D-264）。label は薄い色、value は白
+local function labeled(parent: GuiObject, order: number, icon: string, label: string?, value: string, warn: boolean?)
+	local chip =
+		Components.chip(icon, if label then { label, value } else value, if warn then C.warnDark else C.bronzeHi)
+	chip.LayoutOrder = order
+	chip.ZIndex = 9
+	chip.Parent = parent
+	if warn then
+		for _, d in chip:GetDescendants() do
+			if d:IsA("TextLabel") then
+				d.TextColor3 = C.warnDark
+			end
+		end
+	end
+	return chip
 end
 
 local function build(_params: any?, api: Nav.Api): Nav.Built
@@ -50,288 +100,277 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	end
 	local band = Root.bandBottom()
 	local frame = HireCommon.scene("HireDesk")
-
-	-- 壁のポスター（今週の訪問者：D-158・D-226 ①）
-	local visitor = view and Game.query.weeklyVisitor(view, Session.now(), master)
-	if visitor and visitor.uniqueId then
-		local poster: TextButton = new("TextButton", {
-			Name = "VisitorPoster",
-			Text = "",
-			AutoButtonColor = false,
-			Position = UDim2.fromOffset(836, band + 170), -- 右後ろの壁（S-20 の見本）
-			Size = UDim2.fromOffset(180, 224),
-			Rotation = 2,
-			BackgroundColor3 = C.ch68,
-			ZIndex = 2,
-			[CHILDREN] = {
-				Components.corner(6),
-				Components.stroke(C.ch16, 3),
-				Components.padding(12, 12, 12, 12),
-				new("UIListLayout", {
-					Padding = UDim.new(0, 8),
-					HorizontalAlignment = Enum.HorizontalAlignment.Center,
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-			},
-			Parent = frame,
-		})
-		local face: Frame = new("Frame", {
-			LayoutOrder = 1,
-			Size = UDim2.fromOffset(110, 110),
-			BackgroundColor3 = C.ch45,
-			ZIndex = 3,
-			[CHILDREN] = { Components.corner(8), Components.stroke(C.rewardGlow, 3) },
-			Parent = poster,
-		})
-		local star = Components.text({ text = "★", size = 40, color = C.rewardGlow, font = Tokens.font.number })
-		star.AutomaticSize = Enum.AutomaticSize.None
-		star.Size = UDim2.fromScale(1, 1)
-		star.ZIndex = 4
-		star.Parent = face
-		-- 来訪中のユニークのバストアップ（画像があれば仮の★を隠す）
-		local u = master.uniques[visitor.uniqueId]
-		if u and Portrait.fill(face, u.appearanceId) then
-			star.Visible = false
-		end
-		local days = math.max(0, math.ceil((visitor.nextWeekAt - Session.now()) / 86400))
-		local d = Components.chip("@time", tostring(days), C.inkLight)
-		d.LayoutOrder = 2
-		d.ZIndex = 3
-		d.Parent = poster
-		if visitor.owned then
-			local check = Components.text({ text = "✓", size = 30, color = C.okGreen, font = Tokens.font.number })
-			check.Position = UDim2.new(1, -30, 0, -6)
-			check.ZIndex = 5
-			check.Parent = poster
-		end
-	end
-
-	-- 受付嬢（仮：バストアップの代わりの枠）
-	local lady, ladyContent = Components.panel({
-		size = UDim2.fromOffset(360, 420),
-		position = UDim2.fromOffset(260, band + 80), -- 左の壁の旗を避ける（S-20）
-		dark = true,
-	})
-	lady.Parent = frame
-	local ph = Components.text({ text = "Receptionist (placeholder)", size = 21, color = C.inkLight })
-	ph.AutomaticSize = Enum.AutomaticSize.None
-	ph.Size = UDim2.fromScale(1, 1)
-	ph.Parent = ladyContent
-	if Art.put(ladyContent, Art.npc("npc_receptionist")) then
-		ph.Visible = false
-	end
-	-- カウンター
-	new("Frame", {
-		Name = "Counter",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, 0, 0, 150),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		ZIndex = 3,
-		[CHILDREN] = { Components.gradient(C.ch28, C.ch16) },
+	local detachGold = GoldBand.attach(frame) -- D-327
+	local body: Frame = new("Frame", {
+		Name = "Body",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
 		Parent = frame,
 	})
+	local oddsOpen = false
 
-	local full = view ~= nil and rosterCount(view) >= view.expansions.rosterSize
-	local line = if full then "Our roster is full." else "Hire a new adventurer?"
-	local bubble = Components.speechBubble(line, 340)
-	bubble.Position = UDim2.fromOffset(500, band + 330)
-	bubble.ZIndex = 4
-	bubble.Parent = frame
+	local render: () -> ()
+	render = function()
+		body:ClearAllChildren()
+		local v = Session.view
+		if v == nil then
+			return
+		end
+		local now = Session.now()
+		local K = master.K
+		local visitor = Game.query.weeklyVisitor(v, now, master)
+		local u = if visitor and visitor.uniqueId then master.uniques[visitor.uniqueId] else nil
 
-	HireCommon.closeTopRight(frame, api.close)
-
-	-- 左の壁：ギルドの旗（D-074・D-232 ②）
-	if view then
-		local lv = view.guild.level
-		local maxed = lv >= Guild.maxLevel(master)
-		local need = Guild.expToNext(lv, master)
-		local banner: TextButton = new("TextButton", {
-			Name = "GuildBanner",
-			Text = "",
-			AutoButtonColor = false,
-			Position = UDim2.fromOffset(28, band + 22),
-			Size = UDim2.fromOffset(200, 276),
-			BackgroundColor3 = C.ch68,
-			ZIndex = 5,
+		-- ピックアップの絵（画面いっぱい。専用の絵ができるまではバストアップを右に大きく：仮）
+		local art: Frame = new("Frame", {
+			Name = "PickupArt",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -40, 1, -STRIP_H + 20),
+			Size = UDim2.fromOffset(620, 640),
+			BackgroundTransparency = 1,
+			ZIndex = 2,
+			Parent = body,
+		})
+		if u then
+			Portrait.fill(art, u.appearanceId)
+		end
+		-- 絵の左の表示枠：文字が読めるように左を暗くする（絵の側で暗くしておく前提の仮）
+		new("Frame", {
+			Name = "InfoShade",
+			Size = UDim2.new(0, 720, 1, 0),
+			BackgroundColor3 = C.ch05,
+			BackgroundTransparency = 0,
+			ZIndex = 3,
 			[CHILDREN] = {
-				Components.stroke(C.bronze, 4),
-				Components.padding(14, 12, 30, 12),
+				new("UIGradient", {
+					Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.15),
+						NumberSequenceKeypoint.new(0.7, 0.4),
+						NumberSequenceKeypoint.new(1, 1),
+					}),
+				}),
+			},
+			Parent = body,
+		})
+		Screen.title(body, Components.icon.bell, Words.hire)
+
+		local info: Frame = new("Frame", {
+			Name = "Info",
+			Position = UDim2.fromOffset(40, band + 100),
+			Size = UDim2.fromOffset(640, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			ZIndex = 6,
+			[CHILDREN] = {
+				new("UIListLayout", { Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
+			},
+			Parent = body,
+		})
+		if u and visitor then
+			local ribbon = Components.chip("@special", Words.thisWeek, C.rewardGlow)
+			ribbon.LayoutOrder = 1
+			ribbon.ZIndex = 7
+			ribbon.Parent = info
+			local name = Components.text({ text = u.name, size = 50, color = C.inkWhite, font = Tokens.font.display })
+			name.LayoutOrder = 2
+			name.ZIndex = 7
+			name.Parent = info
+			-- 職業とギフト（ギフトは押すと効き目：D-315）
+			local row = chipRow(info, 3)
+			local job = master.jobs[u.jobId]
+			local jobChip = Components.chip(
+				if HireCommon.attackStat(u.jobId) == "mag" then "@job_magic" else "@job_physical",
+				if job then job.nameEn else u.jobId,
+				C.bronzeHi
+			)
+			jobChip.LayoutOrder = 1
+			jobChip.ZIndex = 8
+			jobChip.Parent = row
+			for i, g in u.giftIds or {} do
+				local gift = master.gifts[g]
+				local tap: TextButton = new("TextButton", {
+					Name = "Gift_" .. g,
+					LayoutOrder = 1 + i,
+					Text = "",
+					AutoButtonColor = false,
+					BackgroundTransparency = 1,
+					Size = UDim2.fromOffset(0, 46),
+					AutomaticSize = Enum.AutomaticSize.X,
+					ZIndex = 8,
+					Parent = row,
+				})
+				local gc = Components.chip("✚", if gift then gift.nameEn else g, C.okGreen)
+				gc.ZIndex = 9
+				gc.Parent = tap
+				tap.Activated:Connect(function()
+					if gift and gift.descEn then
+						Motion.reason(tap, gift.descEn)
+					end
+				end)
+			end
+			-- 出やすさと残り日数
+			local row2 = chipRow(info, 4)
+			if visitor.owned then
+				labeled(row2, 1, Components.icon.check, nil, Words.inYourGuild)
+			else
+				labeled(
+					row2,
+					1,
+					"@up",
+					nil,
+					string.format(Words.chanceEach, pct(visitor.chance))
+						.. " "
+						.. string.format(Words.usually, pct(K.specialVisitorChance))
+				)
+			end
+			local days = math.max(1, math.ceil((visitor.nextWeekAt - now) / 86400))
+			labeled(row2, 2, "@time", nil, if days <= 1 then Words.oneDayLeft else string.format(Words.daysLeft, days))
+			-- Odds（確率の表）
+			local odds = Components.button({
+				kind = "brown",
+				width = 150,
+				height = 66,
+				icon = "@unknown",
+				label = Words.odds,
+				name = "Odds",
+				glyph = "Y",
+				onClick = function()
+					oddsOpen = not oddsOpen
+					render()
+				end,
+			})
+			odds.LayoutOrder = 5
+			odds.Parent = info
+			if oddsOpen then
+				local panel, content = Components.panel({
+					size = UDim2.fromOffset(520, 200),
+					position = UDim2.fromOffset(700, band + 120),
+				})
+				panel.Name = "OddsTable"
+				panel.ZIndex = 20
+				panel.Parent = body
+				new(
+					"UIListLayout",
+					{ Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = content }
+				)
+				local lines = {
+					{ u.name, if visitor.owned then "0%" else pct(visitor.chance) .. "%" },
+					{ "Other special visitors", pct(K.specialVisitorChance) .. "%" },
+				}
+				for i, l in lines do
+					local t = Components.text({
+						text = l[1] .. "  " .. l[2],
+						size = 23,
+						color = C.inkDark,
+						font = Tokens.font.bodyStrong,
+					})
+					t.LayoutOrder = i
+					t.Parent = content
+				end
+				local note = Components.text({
+					text = "Per posting. Others are regular adventurers.",
+					size = 21,
+					color = C.ch28,
+					font = Tokens.font.bodyStrong,
+				})
+				note.LayoutOrder = 9
+				note.Parent = content
+			end
+		end
+
+		-- 画面下の共通の帯（いまの情報）
+		new("Frame", {
+			Name = "Strip",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.new(1, 0, 0, STRIP_H),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			ZIndex = 8,
+			[CHILDREN] = { Components.gradient(C.ch28, C.ch16), Components.stroke(C.ch28, 3) },
+			Parent = body,
+		})
+		local members = count(v.adventurers)
+		local roster = v.expansions.rosterSize
+		local full = members >= roster
+		local strip: Frame = new("Frame", {
+			Name = "StripInfo",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 40, 1, -32),
+			Size = UDim2.fromOffset(0, 60),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			ZIndex = 9,
+			[CHILDREN] = {
 				new("UIListLayout", {
-					HorizontalAlignment = Enum.HorizontalAlignment.Center,
-					Padding = UDim.new(0, 8),
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 12),
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 			},
-			Parent = frame,
+			Parent = body,
 		})
-		local mark = Components.text({ text = "@guild", size = 25, color = C.bronzeHi, font = Tokens.font.number })
-		mark.LayoutOrder = 1
-		mark.ZIndex = 6
-		mark.Parent = banner
-		local lvPill = Components.chip("Lv", tostring(lv), if maxed then C.rewardGlow else C.lvOrange)
-		lvPill.LayoutOrder = 2
-		lvPill.ZIndex = 6
-		lvPill.Parent = banner
-		if maxed then
-			Components.stroke(C.rewardGlow, 3).Parent = lvPill
-		end
-		local track: Frame = new("Frame", {
-			Name = "Exp",
-			LayoutOrder = 3,
-			Size = UDim2.fromOffset(164, 24),
-			BackgroundColor3 = C.barTrack,
-			ZIndex = 6,
-			[CHILDREN] = { Components.corner(8) },
-			Parent = banner,
+		labeled(strip, 1, "@roster", Words.members, members .. " / " .. roster, full)
+		labeled(strip, 2, "📜", Words.pickOneOf, tostring(v.expansions.candidateSlots))
+		labeled(strip, 3, Components.icon.reroll, Words.freeRerolls, tostring(K.hireFreeRerolls))
+
+		-- 右下：Back（茶）と Hire（金）
+		local actions = HireCommon.actionRow(body)
+		local cost = K.hireCost
+		local canPay = v.gold >= cost
+		local call = Components.button({
+			kind = if full or not canPay then "disabled" else "gold",
+			width = 300,
+			icon = Components.icon.bell,
+			label = Words.hire,
+			name = "Call",
+			cost = HubState.formatNumber(cost),
+			glyph = "A",
+			reason = if full then Words.reason.rosterFull elseif not canPay then Words.reason.notEnoughGold else nil,
+			onClick = function()
+				local r = Session.sendAndWait({ type = "HireStart" })
+				if r and r.ok then
+					api.replace("HirePostings")
+				end
+			end,
 		})
-		new("Frame", {
-			Name = "Fill",
-			Position = UDim2.fromOffset(3, 3),
-			Size = UDim2.new(if maxed or need == nil then 1 else math.clamp(view.guild.exp / need, 0, 1), -6, 1, -6),
-			BackgroundColor3 = C.barFill,
-			ZIndex = 7,
-			[CHILDREN] = { Components.corner(6) },
-			Parent = track,
-		})
-		local nextLv = master.raw.GuildLevels.levels[lv + 1]
-		if not maxed and nextLv then
-			local rewards: Frame = new("Frame", {
-				Name = "NextReward",
-				LayoutOrder = 4,
-				Size = UDim2.fromOffset(176, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-				ZIndex = 6,
-				[CHILDREN] = {
-					new("UIListLayout", {
-						FillDirection = Enum.FillDirection.Horizontal,
-						HorizontalAlignment = Enum.HorizontalAlignment.Center,
-						Wraps = true,
-						Padding = UDim.new(0, 6),
-						SortOrder = Enum.SortOrder.LayoutOrder,
-					}),
-				},
-				Parent = banner,
-			})
-			-- 次の Lv で貰える物だと分かるように頭に「▶ Lv N」（持っている数と取り違えない：D-251 ③）
-			local head = Components.text({
-				text = "▶ Lv " .. (lv + 1),
-				size = 21,
-				color = C.inkDark,
-				font = Tokens.font.number,
-			})
-			head.Name = "NextLv"
-			head.LayoutOrder = 0
-			head.ZIndex = 7
-			head.Parent = rewards
-			for itemId, n in nextLv.rewards do
-				local def = master.items[itemId]
-				local icon = if def and def.kind == "ticket" then Components.icon.ticket else "◈"
-				local chip = Components.chip(icon, "×" .. n, C.bronzeHi)
-				chip.LayoutOrder = 1
-				chip.ZIndex = 7
-				chip.Parent = rewards
+		call.LayoutOrder = 2
+		call.Parent = actions
+		Screen.backButton(actions, api.close)
+		-- 新しいパーティ枠（空のパーティ）があるときだけ、Hire の左上の角に光る印（D-232 ①）
+		local emptyParty = false
+		for _, p in v.parties or {} do
+			if Party.isEmpty(p) then
+				emptyParty = true
 			end
 		end
-		-- 旗の下：拡張の入口（D-232 ③）。買える拡張があるときだけ NEW
-		local expand: TextButton = new("TextButton", {
-			Name = "Expand",
-			Text = "🔨 " .. Words.expand, -- 語を添える（D-245）
-			TextSize = 21,
-			FontFace = Tokens.font.display,
-			TextColor3 = C.inkLight,
-			AutoButtonColor = false,
-			Position = UDim2.fromOffset(60, band + 314),
-			Size = UDim2.fromOffset(150, 66),
-			BackgroundColor3 = C.secondary,
-			ZIndex = 6,
-			[CHILDREN] = { Components.corner(18), Components.stroke(C.secondaryRim, 3) },
-			Parent = frame,
-		})
-		expand.Activated:Connect(function()
-			api.open("Expand")
-		end)
-		if ExpandInfo.anyBuyable(view, master) then
-			new("TextLabel", {
-				Name = "New",
-				Text = "NEW",
+		if emptyParty and not full then
+			local mark: TextLabel = new("TextLabel", {
+				Name = "HireMark",
+				Text = "",
 				TextSize = 21,
 				FontFace = Tokens.font.number,
 				TextColor3 = C.inkDark,
-				BackgroundColor3 = C.okGreen,
-				Position = UDim2.new(1, -28, 0, -14),
-				Size = UDim2.fromOffset(60, 32),
-				ZIndex = 7,
-				[CHILDREN] = { Components.corner(16) },
-				Parent = expand,
+				BackgroundColor3 = C.rewardGlow,
+				Position = UDim2.fromOffset(-12, -12),
+				Size = UDim2.fromOffset(64, 32),
+				ZIndex = 5,
+				[CHILDREN] = { Components.corner(16), Components.stroke(C.bronze, 2) },
+				Parent = call,
 			})
+			Components.setParts(mark, { Components.icon.party, "✚" })
 		end
 	end
-
-	local actions = HireCommon.actionRow(frame)
-	local cost = master.K.hireCost
-	local canPay = view ~= nil and view.gold >= cost
-	if full then
-		-- 満員の札（数字の「20/20」は出さない：D-218 ③）。押すと在籍の拡張へ（D-232 ③）
-		local warn: TextButton = new("TextButton", {
-			Name = "RosterFull",
-			LayoutOrder = 1,
-			Text = "♟ " .. Words.full,
-			TextSize = 21,
-			FontFace = Tokens.font.display,
-			TextColor3 = C.warnDark,
-			AutoButtonColor = false,
-			Size = UDim2.fromOffset(130, 66),
-			BackgroundColor3 = C.ch10,
-			[CHILDREN] = { Components.corner(33), Components.stroke(C.warnDark, 2) },
-			Parent = actions,
-		})
-		warn.Activated:Connect(function()
-			api.open("Expand", { kind = "rosterSize" })
-		end)
-	end
-	local call = Components.button({
-		kind = if full or not canPay then "disabled" else "gold",
-		width = 260,
-		icon = Components.icon.bell,
-		label = Words.hire,
-		name = "Call",
-		cost = HubState.formatNumber(cost),
-		glyph = "A",
-		onClick = function()
-			local r = Session.sendAndWait({ type = "HireStart" })
-			if r and r.ok then
-				api.replace("HirePostings")
-			end
+	render()
+	local conn = Session.changed:connect(render)
+	return {
+		frame = frame,
+		scrim = 1,
+		destroy = function()
+			conn.disconnect()
+			detachGold()
 		end,
-	})
-	call.LayoutOrder = 2
-	call.Parent = actions
-	-- ベルの角の雇用の印（D-232 ①）：新しいパーティ枠（空のパーティ）があるときだけ光る
-	local emptyParty = false
-	for _, p in (view and view.parties) or {} do
-		if Party.isEmpty(p) then
-			emptyParty = true
-		end
-	end
-	local mark: TextLabel = new("TextLabel", {
-		Name = "HireMark",
-		Text = "",
-		TextSize = 21,
-		FontFace = Tokens.font.number,
-		TextColor3 = if emptyParty then C.inkDark else C.inkLight,
-		BackgroundColor3 = if emptyParty then C.rewardGlow else C.ch13,
-		Position = UDim2.fromOffset(-12, -12),
-		Size = UDim2.fromOffset(64, 32),
-		ZIndex = 5,
-		[CHILDREN] = { Components.corner(16), Components.stroke(C.bronze, 2) },
-		Parent = call,
-	})
-	-- 無料の引き直しの数は受付では出さず、引き直しの画面（Reroll のボタン）で出す（D-269 ①）
-	mark.Visible = emptyParty
-	Components.setParts(mark, { Components.icon.party, "✚" })
-	return { frame = frame, scrim = 1 }
+	}
 end
 
 Nav.register("HireDesk", build)

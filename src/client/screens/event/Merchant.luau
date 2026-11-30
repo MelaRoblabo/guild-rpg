@@ -6,6 +6,7 @@
 --   - 買った品は判子＋暗く。商人で買った装備は自動売却しない（D-152）。
 --   - D-274：買えるのはパーティが商人のところにいる間だけ。向かっている間は「Arrives in」と灰色の Buy（押すと理由）。
 --     着いたら左下に Leave（帰る）。帰り始めると商人は去り、面も閉じる。
+--   - D-325：装備のあとに数量限定の品（チケット・手鏡・ロケット）のカードを並べる。帯は「Limited」、1枚を1回だけ買える。
 
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Game = require("@game/ReplicatedStorage/Core/Game")
@@ -26,6 +27,12 @@ local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
 
 local C = Tokens.color
+-- 数量限定の品のアイコン（D-325）
+local SUPPLY_ICON = {
+	itm_slot_ticket = Components.icon.ticket,
+	itm_potion_appearance_change = "@look_change",
+	itm_potion_appearance_keep = "@look_keep",
+}
 local new = Create.new
 local CHILDREN = Create.Children
 
@@ -87,7 +94,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			return
 		end
 		local arrived = here.phase == "here"
-		local items = q.items
+		-- 装備のあとに数量限定の品（D-325）。並びの番号＝買うときの itemIndex（装備のあとに続く）
+		local items = table.clone(q.items)
+		for _, sup in q.supplies or {} do
+			table.insert(
+				items,
+				{ supply = true, itemId = sup.itemId, count = sup.count, price = sup.price, bought = sup.bought }
+			)
+		end
 		if items[pick] == nil or items[pick].bought then
 			pick = 1
 			for i, it in items do
@@ -151,7 +165,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		for i, it in items do
 			local sel = i == pick
-			local base = master.equipmentBases[it.baseId]
+			local base = if it.supply then nil else master.equipmentBases[it.baseId]
 			local card: TextButton = new("TextButton", {
 				Name = "Good" .. i,
 				LayoutOrder = i,
@@ -163,7 +177,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				[CHILDREN] = {
 					Components.corner(10),
 					Components.stroke(
-						if sel then C.selAmber else ChestCommon.rarityColor(it.rarity),
+						if sel then C.selAmber elseif it.supply then C.bronze else ChestCommon.rarityColor(it.rarity),
 						if sel then 4 else 3
 					),
 					Components.padding(12, 10, 10, 10),
@@ -192,23 +206,34 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				l.TextTransparency = if it.bought then 0.55 else 0
 				l.Parent = card
 			end
-			txt(1, ChestCommon.rarityLabel(it.rarity), 21, ChestCommon.rarityColor(it.rarity)) -- 形＋名前（D-288）
+			if it.supply then
+				-- 数量限定の品（D-325）：帯は Limited、アイテムのアイコンと名前×数
+				local def = master.items[it.itemId]
+				txt(1, Words.limited, 21, C.bronze)
+				txt(2, SUPPLY_ICON[it.itemId] or Components.icon.ticket, 44, C.inkDark)
+				txt(3, (if def then def.nameEn or def.name else it.itemId) .. " ×" .. it.count, 21, C.inkDark, true)
+			else
+				txt(1, ChestCommon.rarityLabel(it.rarity), 21, ChestCommon.rarityColor(it.rarity)) -- 形＋名前（D-288）
+			end
 			-- 装備の絵（見た目の段：D-254）。絵がなければ枠のアイコン
-			local art = Art.icon(Art.equip(it), 88, 2)
+			-- 数量限定の品は上で描いたので飛ばす
+			local art = if it.supply then nil else Art.icon(Art.equip(it), 88, 2)
 			if art then
 				art.ImageTransparency = if it.bought then 0.55 else 0
 				art.Parent = card
-			else
+			elseif not it.supply then
 				txt(2, WarehouseCommon.icon[if base then base.slot else "weapon"] or "?", 44, C.inkDark)
 			end
-			txt(3, WarehouseCommon.fullName(it), 21, C.inkDark, true)
-			local vals = WarehouseCommon.values(it)
+			if not it.supply then
+				txt(3, WarehouseCommon.fullName(it), 21, C.inkDark, true)
+			end
+			local vals = if it.supply then {} else WarehouseCommon.values(it)
 			if vals[1] then
 				local p = WarehouseCommon.pill(vals[1].icon, vals[1].text, 23)
 				p.LayoutOrder = 4
 				p.Parent = card
 			end
-			local best = if it.bought then nil else MerchantView.best(view, it, master, deps)
+			local best = if it.bought or it.supply then nil else MerchantView.best(view, it, master, deps)
 			if best then
 				txt(5, if best.ratio then string.format("▲×%.2f", best.ratio) else "▲" .. best.delta, 25, C.up)
 			end
@@ -275,7 +300,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			timer.Position = UDim2.fromScale(0, 0.5)
 			timer.Parent = foot
 		end
-		local full = Inventory.warehouseFree(view) < 1
+		local full = Inventory.warehouseFree(view) < 1 and not (cur and cur.supply) -- 数量限定の品は倉庫の枠を使わない
 		local can = arrived and cur ~= nil and not cur.bought and not full and not poor
 		if arrived and (full or poor) then
 			local why =

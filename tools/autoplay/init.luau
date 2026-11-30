@@ -93,7 +93,13 @@ local function snapshotHour(h: number)
 	table.insert(hourly, {
 		hour = h,
 		gold = state.gold,
-		guildLevel = state.guild.level,
+		cleared = (function()
+			local n = 0
+			for _ in state.clearedDungeons do
+				n += 1
+			end
+			return n
+		end)(), -- 踏破したダンジョンの数（ギルドLvは D-325 で廃止）
 		parties = state.expansions.partySlots,
 		roster = (function()
 			local n = 0
@@ -196,7 +202,7 @@ local lines = {
 	"",
 	"## 1時間ごと",
 	"",
-	"| 時間 | ギルドLv | パーティ | 所属 | 帰還回数 | 帰還間隔(秒) | 所持金 | 売却益(累計) | チケット | 転生(累計) | 最も育った | 最も遅れた | 最深の踏破 |",
+	"| 時間 | 踏破数 | パーティ | 所属 | 帰還回数 | 帰還間隔(秒) | 所持金 | 売却益(累計) | チケット | 転生(累計) | 最も育った | 最も遅れた | 最深の踏破 |",
 	"| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
 }
 local function short(n: number): string
@@ -239,7 +245,7 @@ for _, h in hourly do
 		string.format(
 			"| %d | %d | %d | %d | %d | %.0f | %d | %d | %d | %d | %s | %s | %s |",
 			h.hour,
-			h.guildLevel,
+			h.cleared,
 			h.parties,
 			h.roster,
 			h.returns,

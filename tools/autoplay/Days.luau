@@ -343,7 +343,13 @@ function Days.run(opts: any, master: any): any
 			income = income,
 			goldDirect = sum("gold"),
 			spent = income - (state.gold - prevGold),
-			guildLevel = state.guild.level,
+			cleared = (function()
+				local n = 0
+				for _ in state.clearedDungeons do
+					n += 1
+				end
+				return n
+			end)(), -- 踏破したダンジョンの数（ギルドLvは D-325 で廃止）
 			parties = state.expansions.partySlots,
 			roster = count(state.adventurers),
 			minReb = if minReb == math.huge then 0 else minReb,
@@ -678,7 +684,7 @@ function Days.report(r: any, opts: any, elapsed: number): (string, string)
 	table.insert(lines, "")
 	table.insert(
 		lines,
-		"| 日 | ギルドLv | パーティ | 所属 | 最も育った | 最も遅れた | 最深の踏破 | 宝箱(入手) | 未開封 | チケット | レア/レイド(累計) | 商人(累計) | クエスト日/週 | 転生(累計) |"
+		"| 日 | 踏破数 | パーティ | 所属 | 最も育った | 最も遅れた | 最深の踏破 | 宝箱(入手) | 未開封 | チケット | レア/レイド(累計) | 商人(累計) | クエスト日/週 | 転生(累計) |"
 	)
 	table.insert(lines, "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
 	for _, d in r.dayRows do
@@ -687,7 +693,7 @@ function Days.report(r: any, opts: any, elapsed: number): (string, string)
 			string.format(
 				"| %d | %d | %d | %d | %s | %s | %s | %.0f | %d | %d | %d/%d | %d | %d/%d | %d |",
 				d.day,
-				d.guildLevel,
+				d.cleared,
 				d.parties,
 				d.roster,
 				d.best,
@@ -727,7 +733,7 @@ function Days.report(r: any, opts: any, elapsed: number): (string, string)
 		"income",
 		"goldDirect",
 		"spent",
-		"guildLevel",
+		"cleared",
 		"parties",
 		"roster",
 		"minReb",

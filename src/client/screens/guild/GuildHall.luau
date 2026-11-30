@@ -1,0 +1,290 @@
+--!strict
+-- S-20 Guild＝分かれ道（D-326 ①）。下メニューのギルド・マップのギルドから開く。問い＝「今日はギルドで何をする？」
+--   - 左＝受付嬢のバストアップと台詞の TIPS（1行・12語まで）。いまの状態で1つ選ぶ：
+--     新しいパーティ枠（空のパーティ）→ 満員 → 買える拡張 → 回り持ち（今週の訪問者・練習場の上限・拡張の解き方）。
+--   - 右＝Hire・Training・Upgrades を縦に同じ大きさで並べる（どれも金にしない。重みは同じ）。
+--     札＝アイコン・語・説明1行・いまの状態の札・▶。Hire＝在籍の数と訪問者の残り日数（新しいパーティ枠があれば札が光る）、
+--     Training＝Max Lv、Upgrades＝買える数（あれば NEW）。
+--   - 右上＝ゴールド（帯の右端：D-327）と × （ギルドを閉じる。× はこのページだけ：D-326 ①）。
+--   - 途中の雇用があれば、開いたときに Hire へ進み、そこから続き（求人票・引き直し）へ（D-131・D-232 ①）。
+
+local Game = require("@game/ReplicatedStorage/Core/Game")
+local Party = require("@game/ReplicatedStorage/Core/Party")
+local Training = require("@game/ReplicatedStorage/Core/Training")
+local Art = require("../../ui/Art")
+local Components = require("../../ui/Components")
+local Create = require("../../ui/Create")
+local ExpandInfo = require("../../guild/ExpandInfo")
+local GoldBand = require("../../ui/GoldBand")
+local HallInfo = require("../../guild/HallInfo")
+local Nav = require("../../ui/Nav")
+local Root = require("../../ui/Root")
+local Screen = require("../Screen")
+local Session = require("../../Session")
+local Tokens = require("../../ui/Tokens")
+local Words = require("../../ui/Words")
+local master = require("../../Master")
+
+local C = Tokens.color
+local new = Create.new
+local CHILDREN = Create.Children
+
+local function count(t: any): number
+	local n = 0
+	for _ in t or {} do
+		n += 1
+	end
+	return n
+end
+
+-- core から事実を集める（見せ方は guild/HallInfo の純粋な関数）
+local function facts(view: any, now: number): HallInfo.Facts
+	local emptyParty = false
+	for _, p in view.parties or {} do
+		if Party.isEmpty(p) then
+			emptyParty = true
+		end
+	end
+	local visitor = Game.query.weeklyVisitor(view, now, master)
+	local u = if visitor and visitor.uniqueId then master.uniques[visitor.uniqueId] else nil
+	return {
+		emptyParty = emptyParty,
+		members = count(view.adventurers),
+		rosterSize = view.expansions.rosterSize,
+		buyable = ExpandInfo.buyableCount(view, master, ExpandInfo.UPGRADE_KINDS),
+		visitorName = if u and not visitor.owned then u.name else nil,
+		visitorDaysLeft = if u then math.max(1, math.ceil((visitor.nextWeekAt - now) / 86400)) else nil,
+		trainingCap = Training.facility(view, master).levelCap,
+	}
+end
+
+local function card(parent: Frame, order: number, o: any): TextButton
+	local b: TextButton = new("TextButton", {
+		Name = o.name,
+		LayoutOrder = order,
+		Text = "",
+		AutoButtonColor = false,
+		Size = UDim2.new(1, 0, 0, 132),
+		BackgroundColor3 = C.ch75,
+		ZIndex = 6,
+		[CHILDREN] = {
+			Components.corner(14),
+			Components.stroke(if o.glow then C.rewardGlow else C.bronze, if o.glow then 4 else 3),
+			Components.padding(0, 22, 0, 12),
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 18),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = parent,
+	})
+	-- 絵の枠（仮：アイコン。分かれ道の3つの絵はアセット制作リストへ：D-326 ⑦）
+	local art: Frame = new("Frame", {
+		Name = "Art",
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(104, 104),
+		BackgroundColor3 = C.ch16,
+		ZIndex = 7,
+		[CHILDREN] = { Components.corner(10), Components.stroke(C.ch28, 2) },
+		Parent = b,
+	})
+	local icon = Components.text({ text = o.icon, size = 52, color = C.bronzeHi, font = Tokens.font.number })
+	icon.AutomaticSize = Enum.AutomaticSize.None
+	icon.Size = UDim2.fromScale(1, 1)
+	icon.ZIndex = 8
+	icon.Parent = art
+	local col: Frame = new("Frame", {
+		Name = "Text",
+		LayoutOrder = 2,
+		Size = UDim2.new(1, -190, 1, -20),
+		BackgroundTransparency = 1,
+		ZIndex = 7,
+		[CHILDREN] = {
+			new("UIListLayout", {
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 4),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = b,
+	})
+	local title = Components.text({ text = o.title, size = 30, color = C.inkDark, font = Tokens.font.display })
+	title.LayoutOrder = 1
+	title.ZIndex = 8
+	title.Parent = col
+	local desc = Components.text({ text = o.desc, size = 21, color = C.ch28, font = Tokens.font.bodyStrong })
+	desc.LayoutOrder = 2
+	desc.ZIndex = 8
+	desc.Parent = col
+	if #o.chips > 0 then
+		local chips: Frame = new("Frame", {
+			Name = "Status",
+			LayoutOrder = 3,
+			Size = UDim2.fromOffset(0, 42),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			ZIndex = 8,
+			[CHILDREN] = {
+				new("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					Padding = UDim.new(0, 8),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+			},
+			Parent = col,
+		})
+		for i, c in o.chips do
+			local chip = Components.chip(c.icon, c.text, if c.warn then C.warnDark else C.bronzeHi)
+			chip.LayoutOrder = i
+			chip.ZIndex = 9
+			chip.Parent = chips
+			if c.warn then
+				for _, d in chip:GetDescendants() do
+					if d:IsA("TextLabel") then
+						d.TextColor3 = C.warnDark
+					end
+				end
+			end
+		end
+	end
+	local arrow = Components.text({ text = "▶", size = 25, color = C.ch28, font = Tokens.font.number })
+	arrow.LayoutOrder = 3
+	arrow.ZIndex = 8
+	arrow.Parent = b
+	if o.isNew then
+		new("TextLabel", {
+			Name = "New",
+			Text = "NEW",
+			TextSize = 21,
+			FontFace = Tokens.font.number,
+			TextColor3 = C.inkDark,
+			BackgroundColor3 = C.okGreen,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 34, 0, -16),
+			Size = UDim2.fromOffset(64, 32),
+			ZIndex = 10,
+			[CHILDREN] = { Components.corner(16), Components.stroke(C.ch16, 2) },
+			Parent = b,
+		})
+	end
+	b.Activated:Connect(o.onClick)
+	return b
+end
+
+local function build(_params: any?, api: Nav.Api): Nav.Built
+	local view = Session.view
+	-- 途中の雇用があれば Hire へ進み、そこから続きへ（D-131）
+	if view and view.hireSession then
+		task.defer(function()
+			api.open("HireDesk")
+		end)
+	end
+	local band = Root.bandBottom()
+	local frame = Screen.scene("GuildHall")
+	Screen.title(frame, "@guild", Words.guild)
+	Screen.closeTopRight(frame, api.close)
+	local detachGold = GoldBand.attach(frame) -- D-327
+
+	-- 左：受付嬢（押せない飾り。明るさを1段落とす）
+	local lady: Frame = new("Frame", {
+		Name = "Receptionist",
+		Position = UDim2.fromOffset(40, band + 130),
+		Size = UDim2.fromOffset(520, 560),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+		Parent = frame,
+	})
+	local ph = Components.text({ text = "Receptionist (placeholder)", size = 21, color = C.ch28 })
+	ph.AutomaticSize = Enum.AutomaticSize.None
+	ph.Size = UDim2.fromScale(1, 1)
+	ph.Parent = lady
+	if Art.put(lady, Art.npc("npc_receptionist")) then
+		ph.Visible = false
+	end
+
+	local body: Frame = new("Frame", {
+		Name = "Body",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 4,
+		Parent = frame,
+	})
+
+	local function render()
+		body:ClearAllChildren()
+		local v = Session.view
+		if v == nil then
+			return
+		end
+		local now = Session.now()
+		-- 台詞の TIPS（受付嬢の頭の上）
+		local f = facts(v, now)
+		local bubble = Components.speechBubble(HallInfo.tip(f, now), 540)
+		bubble.Name = "Tip"
+		bubble.Position = UDim2.fromOffset(40, band + 92)
+		bubble.ZIndex = 7
+		bubble.Parent = body
+		-- 右：3つの導線を縦に
+		local list: Frame = new("Frame", {
+			Name = "Paths",
+			Position = UDim2.fromOffset(640, band + 100),
+			Size = UDim2.fromOffset(600, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			ZIndex = 6,
+			[CHILDREN] = {
+				new("UIListLayout", { Padding = UDim.new(0, 18), SortOrder = Enum.SortOrder.LayoutOrder }),
+			},
+			Parent = body,
+		})
+		local st = HallInfo.status(f)
+		card(list, 1, {
+			name = "Hire",
+			icon = Components.icon.bell,
+			title = Words.hire,
+			desc = Words.guildDesc.hire,
+			chips = st.hire,
+			glow = f.emptyParty,
+			onClick = function()
+				api.open("HireDesk")
+			end,
+		})
+		card(list, 2, {
+			name = "Training",
+			icon = "@train",
+			title = Words.training,
+			desc = Words.guildDesc.training,
+			chips = st.training,
+			onClick = function()
+				api.open("GuildTraining")
+			end,
+		})
+		card(list, 3, {
+			name = "Upgrades",
+			icon = "🔨",
+			title = Words.upgrades,
+			desc = Words.guildDesc.upgrades,
+			chips = st.upgrades,
+			isNew = st.upgradesNew,
+			onClick = function()
+				api.open("Expand")
+			end,
+		})
+	end
+	render()
+	local conn = Session.changed:connect(render)
+	return {
+		frame = frame,
+		scrim = 1,
+		destroy = function()
+			conn.disconnect()
+			detachGold()
+		end,
+	}
+end
+
+Nav.register("GuildHall", build)
+
+return {}

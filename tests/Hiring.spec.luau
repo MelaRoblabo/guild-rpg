@@ -97,9 +97,11 @@ return function(t)
 			end
 			expect(r.hp).toBeBetween(K.hireStatRange.hp.min, K.hireStatRange.hp.max)
 		end)
-		it("D-081 ステータスの範囲はギルドレベルに関係なく一定", function()
+		it("D-081 ステータスの範囲はギルドの成長に関係なく一定", function()
 			local s = started()
-			s.guild.level = 100
+			for _, d in master.dungeonList do
+				s.clearedDungeons[d.id] = true
+			end
 			local rng = Rng.new(3)
 			local maxStr = 0
 			for _ = 1, 2000 do

@@ -163,9 +163,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		name.Name = "PlayerName"
 		name.LayoutOrder = 2
 		name.Parent = top
-		if detail then
-			local lv = Components.chip(Components.icon.home, "Lv " .. detail.guildLevel, C.bronzeHi)
-			lv.Name = "GuildLevel"
+		-- ギルドLvの代わりに、踏破した一番深いダンジョン（D-325 ④）
+		local deepest = if detail and detail.deepestDungeonId then master.dungeons[detail.deepestDungeonId] else nil
+		if deepest then
+			local lv = Components.chip(Components.icon.check, { "Cleared", deepest.nameEn }, C.okGreen)
+			lv.Name = "Deepest"
 			lv.LayoutOrder = 3
 			lv.Parent = top
 		end

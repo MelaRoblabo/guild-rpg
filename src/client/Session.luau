@@ -21,7 +21,7 @@ Session.seq = 0
 Session.changed = Signal.new() :: Signal.Signal<any>
 Session.events = Signal.new() :: Signal.Signal<string, { any }>
 Session.notice = Signal.new() :: Signal.Signal<string>
--- 他のプレイヤーの公開情報（WorldChanged：11章 §6.1、D-121）。userId → { userId, guildLevel, parties }。
+-- 他のプレイヤーの公開情報（WorldChanged：11章 §6.1、D-121）。userId → { userId, deepestDungeonId?, parties }（D-325）。
 -- 連番はなく、届いたものをそのまま上書きする（届かなくても自分のゲームには影響しない）
 Session.world = {} :: { [number]: any }
 -- ログイン（reason "load"）で届いた出来事。画面が待ち受けを始める前に届いても、あとから読めるように覚えておく（S-01）

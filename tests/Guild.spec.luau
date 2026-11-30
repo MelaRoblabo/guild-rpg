@@ -1,7 +1,6 @@
 --!strict
 local Chest = require("../src/core/Chest")
 local Game = require("../src/core/Game")
-local Guild = require("../src/core/Guild")
 local Inventory = require("../src/core/Inventory")
 local ListPrefs = require("../src/core/ListPrefs")
 local Fixtures = require("./helpers/Fixtures")
@@ -19,36 +18,6 @@ return function(t)
 		return Game.execute(s, cmd, ctx())
 	end
 
-	describe("ギルドレベル（D-074）", function()
-		it("D-074 経験値が貯まるとレベルが上がり、報酬のチケットがもらえる", function()
-			local s = Game.newState(master, 1, T0)
-			local need = Guild.expToNext(1, master)
-			local reward = master.raw.GuildLevels.levels[2].rewards.itm_slot_ticket
-			local events = {}
-			Guild.addExp(s, need, master, events, T0)
-			expect(s.guild.level).toBe(2)
-			expect(s.items.itm_slot_ticket).toBe(reward)
-			expect(events[1].type).toBe("GuildLevelUp")
-		end)
-		it("D-074 10の倍数のレベルでポーションももらえる", function()
-			local s = Game.newState(master, 1, T0)
-			local total = 0
-			for lv = 1, 9 do
-				total += Guild.expToNext(lv, master)
-			end
-			Guild.addExp(s, total, master, {}, T0)
-			expect(s.guild.level).toBe(10)
-			expect(s.items.itm_potion_appearance_change).toBe(1)
-			expect(s.items.itm_potion_appearance_keep).toBe(1)
-		end)
-		it("最大レベルで止まる", function()
-			local s = Game.newState(master, 1, T0)
-			Guild.addExp(s, 10 ^ 12, master, {}, T0)
-			expect(s.guild.level).toBe(Guild.maxLevel(master))
-			expect(s.guild.exp).toBe(0)
-		end)
-	end)
-
 	describe("拡張（08章 §4、D-075）", function()
 		it(
 			"D-075 パーティ枠はダンジョンの踏破とゴールドが必要。買うとパーティが増える",
@@ -62,14 +31,31 @@ return function(t)
 				expect(s.parties[2].slots).toEqual({ "", "", "", "" })
 			end
 		)
-		it("ギルドレベルが足りなければ買えない", function()
-			local s = Game.newState(master, 1, T0)
-			s.gold = 10 ^ 9
-			expect(exec(s, { type = "BuyExpansion", expansionId = "exp_candidate" }).error).toBe("GUILD_LEVEL_TOO_LOW")
+		it(
+			"D-325 パーティ枠以外の拡張も、条件はダンジョンの初回踏破（ギルドLvは廃止）",
+			function()
+				local s = Game.newState(master, 1, T0)
+				s.gold = 10 ^ 9
+				local step = master.expansions.exp_candidate.steps[1]
+				expect(exec(s, { type = "BuyExpansion", expansionId = "exp_candidate" }).error).toBe(
+					"DUNGEON_NOT_CLEARED"
+				)
+				s.clearedDungeons[step.requiresClear] = true
+				expect(exec(s, { type = "BuyExpansion", expansionId = "exp_candidate" }).ok).toBeTruthy()
+				expect(s.expansions.candidateSlots).toBe(step.value)
+			end
+		)
+		it("D-325 拡張の全段に初回踏破の条件があり、ギルドLvの条件はない", function()
+			for _, e in master.raw.Expansions do
+				for _, st in e.steps do
+					expect(master.dungeons[st.requiresClear] ~= nil).toBeTruthy()
+					expect((st :: any).guildLevel).toBe(nil)
+				end
+			end
 		end)
 		it("ゴールドが足りなければ買えず、買えば減る", function()
 			local s = Game.newState(master, 1, T0)
-			s.guild.level = 100
+			s.clearedDungeons[master.expansions.exp_warehouse.steps[1].requiresClear] = true
 			s.gold = 0
 			expect(exec(s, { type = "BuyExpansion", expansionId = "exp_warehouse" }).error).toBe("NOT_ENOUGH_GOLD")
 			local step = master.expansions.exp_warehouse.steps[1]
@@ -80,7 +66,9 @@ return function(t)
 		end)
 		it("最後まで買うと EXPANSION_MAXED", function()
 			local s = Game.newState(master, 1, T0)
-			s.guild.level = 100
+			for _, d in master.dungeonList do
+				s.clearedDungeons[d.id] = true
+			end
 			s.gold = 10 ^ 12
 			for _ in master.expansions.exp_candidate.steps do
 				expect(exec(s, { type = "BuyExpansion", expansionId = "exp_candidate" }).ok).toBeTruthy()
@@ -215,7 +203,7 @@ return function(t)
 				memberUids = {},
 				log = {
 					result = "clear",
-					rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 13, guildExp = 0 },
+					rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 13 },
 				},
 			}
 			for _, e in Game.advance(s, ctx(T0 + 10)) do

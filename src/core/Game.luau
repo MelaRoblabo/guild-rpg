@@ -15,7 +15,6 @@ local Expedition = require("./Expedition")
 local Formulas = require("./Formulas")
 local Friend = require("./Friend")
 local Growth = require("./Growth")
-local Guild = require("./Guild")
 local Appearance = require("./Appearance")
 local Hiring = require("./Hiring")
 local Inbox = require("./Inbox")
@@ -95,7 +94,6 @@ function Game.newState(master: any, seed: number, now: number): any
 		rngCounter = 0,
 		nextUid = 1,
 		gold = S.gold,
-		guild = { level = 1, exp = 0 },
 		expansions = table.clone(S.expansions),
 		adventurers = {},
 		parties = {},
@@ -313,7 +311,6 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		})
 		return
 	end
-	local K = master.K
 	local log = e.log
 	local r = log.rewards
 	local rng = takeRng(state)
@@ -349,15 +346,12 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		end
 	end
 
-	-- ギルド経験値と初回踏破（Q-017）
-	local guildExp = r.guildExp
+	-- 初回踏破（Q-017。ギルド経験値は D-325 で廃止。初回踏破で拡張が開く）
 	local firstClear = false
 	if log.result == "clear" and not state.clearedDungeons[e.dungeonId] then
 		firstClear = true
 		state.clearedDungeons[e.dungeonId] = true
-		guildExp += K.guildExpFirstClear
 	end
-	Guild.addExp(state, guildExp, master, events, e.returnAt)
 
 	if online then
 		addHaul(state, e, r.gold + itemsSoldGold, r.chests, pileKey)
@@ -381,7 +375,6 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		gold = r.gold,
 		items = r.items,
 		itemsSoldGold = itemsSoldGold,
-		guildExp = guildExp,
 		offline = e.offline,
 		interrupted = e.interrupted, -- 途中ログインで戻った（D-186）
 		dailyTraitId = e.dailyTraitId,
@@ -1438,9 +1431,6 @@ handlers.BuyExpansion = function(state, cmd, ctx)
 	if not step then
 		return fail("EXPANSION_MAXED")
 	end
-	if state.guild.level < step.guildLevel then
-		return fail("GUILD_LEVEL_TOO_LOW")
-	end
 	if step.requiresClear and not state.clearedDungeons[step.requiresClear] then
 		return fail("DUNGEON_NOT_CLEARED")
 	end
@@ -1703,7 +1693,7 @@ handlers.DispatchEvent = function(state, cmd, ctx)
 				replaySeconds = 0,
 				totalSeconds = travel * 2,
 				floors = {},
-				rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0, guildExp = 0 },
+				rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0 },
 			},
 			eventSlot = slot,
 			raidDamage = damage,
@@ -1756,7 +1746,9 @@ handlers.BuyFromMerchant = function(state, cmd, ctx)
 				at = ctx.now,
 				eventSlot = cmd.eventSlot,
 				itemIndex = cmd.itemIndex,
-				equipmentUid = r.equipment.uid,
+				equipmentUid = if r.equipment then r.equipment.uid else nil,
+				itemId = r.itemId, -- 数量限定の品（D-325）
+				count = r.count,
 				price = r.price,
 			},
 		},
@@ -2150,12 +2142,23 @@ function Game.query.merchant(state: any, eventSlot: number, now: number, master:
 		return nil
 	end
 	local bought = Merchant.boughtFor(state, eventSlot)
-	local items = {}
-	for i, g in Merchant.goods(state, eventSlot, master) do
-		local row = table.clone(g.item)
-		row.price = g.price
-		row.bought = bought[i] == true
-		table.insert(items, row)
+	-- items：装備（添字＝買うときの itemIndex）。supplies：数量限定の品（D-325。装備のあとに並ぶ。itemIndex で買う）
+	local items, supplyRows = {}, {}
+	for i, g in Merchant.offers(state, eventSlot, master) do
+		if g.supply then
+			table.insert(supplyRows, {
+				itemIndex = i,
+				itemId = g.supply.itemId,
+				count = g.supply.count,
+				price = g.price,
+				bought = bought[i] == true,
+			})
+		else
+			local row = table.clone(g.item)
+			row.price = g.price
+			row.bought = bought[i] == true
+			table.insert(items, row)
+		end
 	end
 	-- open：買える（パーティが商人のところにいる：D-274）。partyIndex・arriveAt：向かった・とどまっているパーティ
 	local e = Merchant.expeditionFor(state, eventSlot)
@@ -2166,6 +2169,7 @@ function Game.query.merchant(state: any, eventSlot: number, now: number, master:
 		arriveAt = if e then e.arriveAt else nil,
 		travelSeconds = Merchant.travelSeconds(ev.placeId, master),
 		items = items,
+		supplies = supplyRows,
 	}
 end
 

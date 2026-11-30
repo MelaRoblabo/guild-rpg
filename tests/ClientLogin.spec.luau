@@ -97,27 +97,17 @@ return function(t)
 			end
 		)
 		it(
-			"カットインは最大1回：ダンジョンの解放を先に、なければギルドLv（報酬は合わせる）。D-281 ギルドLv だけではまとめを出さない",
+			"D-325 カットインはダンジョンの解放だけ（最後に解放したもの）。ギルドLvのカットインはない",
 			function()
 				local s = Game.newState(master, 1, T0)
-				local a = LoginFlow.summarize({
-					{ type = "GuildLevelUp", level = 5, rewards = { itm_slot_ticket = 3 } },
-					{ type = "GuildLevelUp", level = 6, rewards = { itm_slot_ticket = 3 } },
-				}, s, T0, master)
-				expect(a.show).toBe(false)
-				expect(a.guildLevel).toBe(6)
-				local c = a.cutIn :: any
-				expect(c.kind).toBe("guild")
-				expect(c.level).toBe(6)
-				expect(c.rewards.itm_slot_ticket).toBe(6)
 				local b = LoginFlow.summarize({
-					{ type = "GuildLevelUp", level = 5, rewards = {} },
 					{ type = "DungeonUnlocked", dungeonId = "dng_a" },
 					{ type = "DungeonUnlocked", dungeonId = "dng_b" },
 				}, s, T0, master)
 				local d = b.cutIn :: any
 				expect(d.kind).toBe("dungeon")
 				expect(d.dungeonId).toBe("dng_b")
+				expect(b.show).toBe(false)
 			end
 		)
 		it(

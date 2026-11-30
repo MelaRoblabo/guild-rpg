@@ -2,7 +2,7 @@
 -- 報酬の入手先の帳簿（docs/system/09_cli_sim_autoplay.md §3、D-160, D-161）
 -- advance のイベントと、方針が実行したコマンドの結果から、報酬を入手先ごとに数える。ゲームのルールは持たない。
 --   入手先：adventure（オンラインで出した探索）・offline（留守番の探索）・quest・login・playtime・friend・
---           mapevent（レアダンジョン・レイド）・guild（ギルドレベル）・referral（紹介）・merchant（商人で買った装備）
+--           mapevent（レアダンジョン・レイド・商人の数量限定の品：D-325）・referral（紹介）・merchant（商人で買った装備）
 --   報酬  ：gold（入手先が直接くれたゴールド）・chests（宝箱の数）・tickets（ステータススロットチケット）・
 --           tools（指南書・手鏡・ロケット。D-255 で旧ポーションから名前が変わった。アイテムの kind は potion_* のまま）
 --           chestGold（宝箱の中身から出たゴールド：中身のゴールド・素材の自動売却・装備の売却。宝箱の入手先に付ける）
@@ -18,7 +18,6 @@ Ledger.SOURCES = {
 	"playtime",
 	"friend",
 	"mapevent",
-	"guild",
 	"referral",
 	"merchant",
 }
@@ -34,7 +33,6 @@ Ledger.COLUMNS = {
 	{ key = "playtime", name = "プレイ時間", sources = { "playtime" } },
 	{ key = "friend", name = "フレンド", sources = { "friend" } },
 	{ key = "mapevent", name = "マップイベント", sources = { "mapevent" } },
-	{ key = "guild", name = "ギルドレベル", sources = { "guild" } },
 }
 
 local INBOX_SOURCE =
@@ -129,8 +127,6 @@ function Ledger.onAdvance(L: any, events: { any })
 			v.gold += ev.gold + (ev.itemsSoldGold or 0)
 			v.chests += ev.chests
 			v.returns += 1
-		elseif ev.type == "GuildLevelUp" then
-			addItems(L, ev.rewards, "guild")
 		elseif ev.type == "RaidHit" then
 			local r = L.raids[ev.eventSlot] or { hp = ev.hp, hits = {}, defeated = false }
 			L.raids[ev.eventSlot] = r
@@ -192,7 +188,11 @@ function Ledger.onCommand(L: any, _state: any, cmd: any, result: any, extra: any
 				L.equipSource[uid] = nil
 			end
 		elseif ev.type == "MerchantBought" then
-			L.equipSource[ev.equipmentUid] = "merchant"
+			if ev.equipmentUid then
+				L.equipSource[ev.equipmentUid] = "merchant"
+			elseif ev.itemId then
+				addItems(L, { [ev.itemId] = ev.count }, "mapevent") -- 数量限定の品（D-325）は「マップイベント」の列
+			end
 		end
 	end
 end

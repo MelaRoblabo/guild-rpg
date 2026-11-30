@@ -258,6 +258,14 @@ return {
 	merchantModifierCoef = { 0.1, 0.4, 1.0 }, -- エンチャントのランク（低・中・高）ごとの係数（D-313 ③）。仮
 	-- 商人のところにとどまれる長さの上限（D-274）。Leave を押すかログアウトで帰り始める。押さないままでも、この秒数で帰り始める
 	merchantStayMaxSeconds = 1800,
+	-- 数量限定の品（D-325：ギルドLvの報酬だったチケット・手鏡・ロケット）。商人ごとに chance で並び、1行を1回だけ買える。
+	--   価格 = floor(基準のダンジョンの rewardGoldBase × goldMult)（06章 §22 と同じ物差し）。値切り上手（D-314）も効く。
+	--   数・確率・価格は仮。配分（D-160）と Robux の販売（D-226 ④）に合わせてバランスの側で決める
+	merchantSupplies = {
+		{ itemId = "itm_slot_ticket", count = 1, chance = 1, goldMult = 10 },
+		{ itemId = "itm_potion_appearance_change", count = 1, chance = 0.25, goldMult = 15 },
+		{ itemId = "itm_potion_appearance_keep", count = 1, chance = 0.25, goldMult = 15 },
+	},
 
 	-- クエスト（D-153。06章 §15）。お題の候補と報酬は src/data/Quests.luau
 	questDailyCount = 3,
@@ -277,11 +285,6 @@ return {
 	-- プレイ時間（D-154。06章 §20）。段階と報酬は src/data/PlaytimeRewards.luau
 	playtimeDailyCapSeconds = 7200, -- 1日2時間まで
 
-	-- ギルド（Q-017）
-	guildExpPerFloor = 1,
-	guildExpClearBonus = 5,
-	guildExpFirstClear = 50,
-	-- ギルドレベルの必要経験値と報酬は src/data/GuildLevels.luau（tools/sim/progression が生成：D-074）
 	-- 設定の音量の段（0〜volumeSteps。S-61、D-237 ③）
 	volumeSteps = 10,
 	-- 画面の演出の秒数（D-238 ③。見るための値で、ゲームの結果は変えない）

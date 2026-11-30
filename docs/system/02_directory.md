@@ -29,7 +29,7 @@ guild-rpg/
 │  │  ├─ Appearance.luau     見た目・名前の抽選
 │  │  ├─ Chest.luau          宝箱の中身抽選・開封
 │  │  ├─ Inventory.luau      倉庫・アイテム・装備の付け外し・売却
-│  │  ├─ Guild.luau          ギルドレベル・拡張・ダンジョン解放
+│  │  ├─ （Guild.luau は D-325 で廃止。拡張は Game の BuyExpansion）
 │  │  ├─ MapEvent.luau       マップイベントの時間帯・レアダンジョンの行き先（D-152）
 │  │  ├─ Merchant.luau       旅の商人の品ぞろえ・価格・購入（D-152）
 │  │  ├─ Raid.luau           レイドボスの HP・ダメージ・到着（D-152, D-179）

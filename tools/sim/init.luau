@@ -347,7 +347,7 @@ local function showLog(dungeonId: string, presetName: string, seed: number)
 	print(
 		`\n結果: {log.result}{if log.retreatReason then "（" .. log.retreatReason .. "）" else ""} 所要 {log.totalSeconds} 秒`
 	)
-	print(`報酬: 宝箱 {#log.rewards.chests} 個、{log.rewards.gold}G、ギルド経験値 {log.rewards.guildExp}`)
+	print(`報酬: 宝箱 {#log.rewards.chests} 個、{log.rewards.gold}G`)
 end
 
 -- 実行 -----------------------------------------------------------------

@@ -18,7 +18,6 @@ return {
 	Appearances = require("@self/Appearances"),
 	Names = require("@self/Names"),
 	Uniques = require("@self/Uniques"),
-	GuildLevels = require("@self/GuildLevels"),
 	Expansions = require("@self/Expansions"),
 	DailyTraits = require("@self/DailyTraits"),
 	SpecialChests = require("@self/SpecialChests"),

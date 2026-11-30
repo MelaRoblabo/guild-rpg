@@ -114,7 +114,7 @@ function Expedition.simulate(input: Input, master: any): Log
 	-- 専用ギフトのパーティ全体の効果（D-174、06章 §21）：移動は片道秒に掛ける。同じ効果は重ねない
 	local party = ExclusiveGift.partyEffects(input.members, master)
 	local travel, travelGiftId = Formulas.travelSeconds(input.members, dungeon, K, travelMult * party.travelMult)
-	local rewards: Events.Rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0, guildExp = 0 }
+	local rewards: Events.Rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0 }
 	-- 目利き（D-314）：パーティで一番大きい値だけ（重ならない）。帰還で素材を売るときに掛ける
 	for _, snap in input.members do
 		rewards.materialSell = math.max(rewards.materialSell or 0, snap.materialSell or 0)
@@ -307,10 +307,6 @@ function Expedition.simulate(input: Input, master: any): Log
 	if chestMult and chestMult > 1 then
 		eventChests, eventChestSources = multiplyChests(chestMult)
 	end
-	-- ギルド経験値（Q-017）。初回踏破のボーナスは状態に依存するため M2 で加算する
-	rewards.guildExp = rewards.floorsCleared * K.guildExpPerFloor
-		+ (if result == "clear" then K.guildExpClearBonus else 0)
-
 	local replay = offset - travel
 	-- 留守番（D-161、07章 §4b）：時間だけを倍率で伸ばす（戦闘・イベント・報酬は同じ）
 	local timeMult = input.timeMult or 1
@@ -353,7 +349,7 @@ end
 -- D-186：途中ログイン。出発から elapsed 秒の時点までに終わったフロアの報酬だけを持ち帰る（その時点で撤退したのと同じ）
 -- 全フロアが終わっていれば（帰りの移動中・帰還済み）ログのとおり全部。踏破していなければ踏破の報酬（確定宝箱など）は出さない
 -- 戻り値：{ result, retreatReason, reachedFloor, floorsCleared, rewards, interrupted }
-function Expedition.rewardsAt(log: Log, elapsed: number, K: any): any
+function Expedition.rewardsAt(log: Log, elapsed: number, _K: any): any
 	local done = 0
 	for _, f in log.floors do
 		if f.startOffset + f.duration <= elapsed then
@@ -417,7 +413,6 @@ function Expedition.rewardsAt(log: Log, elapsed: number, K: any): any
 			chests = chests,
 			items = items,
 			floorsCleared = done,
-			guildExp = done * K.guildExpPerFloor, -- 撤退と同じ（踏破のボーナスなし）
 		},
 		interrupted = true,
 	}

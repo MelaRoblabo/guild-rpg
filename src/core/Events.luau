@@ -14,7 +14,6 @@ export type Rewards = {
 	chests: { { rank: number } },
 	items: { [string]: number },
 	floorsCleared: number,
-	guildExp: number,
 	materialSell: number?, -- 目利き（D-314）：素材の売却額の上乗せ
 }
 

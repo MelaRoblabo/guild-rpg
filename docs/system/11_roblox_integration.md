@@ -277,7 +277,7 @@ patch = {
 ### 6.1 馬車の位置：`WorldChanged`
 
 - 自分の状態通知（`StateChanged`、連番つきの差分）とは混ぜない。届かなくても自分のゲームには影響しないので、連番は付けず、届いたものをそのまま上書きする。
-- 送る中身（プレイヤー1人分の公開情報）：`{ userId, guildLevel, parties = { { index, dungeonId, departAt, travelSeconds, totalSeconds } } }`。パーティは探索中のものだけ。位置はクライアントが出発時刻と時間から求める（D-026）。
+- 送る中身（プレイヤー1人分の公開情報）：`{ userId, deepestDungeonId?, parties = { { index, dungeonId, departAt, travelSeconds, totalSeconds } } }`。パーティは探索中のものだけ。位置はクライアントが出発時刻と時間から求める（D-026）。
 - 送るとき：
   - 参加したプレイヤーへ、他の全員分をまとめて1回。
   - 誰かが出発・帰還したとき（オフライン分の帰還を含む）、そのプレイヤー分を全員へ。
@@ -288,7 +288,7 @@ patch = {
 
 ### 6.2 タップしたときの詳細：`Inspect` コマンド
 
-- `Command` で `{ type = "Inspect", userId, partyIndex }` を送ると、そのパーティのメンバーの `name`・`jobId`・`level`・`appearanceId` とギルドLvを返す。状態は変えない（`Game.execute` を通さない読み取り専用）。回数制限（§4.4）の対象にする。
+- `Command` で `{ type = "Inspect", userId, partyIndex }` を送ると、そのパーティのメンバーの `name`・`jobId`・`level`・`appearanceId` と踏破した一番深いダンジョン（`deepestDungeonId`。D-325）を返す。状態は変えない（`Game.execute` を通さない読み取り専用）。回数制限（§4.4）の対象にする。
 - 相手が同じサーバーにいない、パーティが探索中でない場合は `NOT_FOUND`。
 - プレイヤー名とアバターアイコンは、クライアントが Roblox の API（`Players:GetNameFromUserIdAsync`・`Players:GetUserThumbnailAsync`）で取る。サーバーからは送らない。
 - 返す中身を作る処理は `src/core` に置き、Lune でテストする（隠す情報を含めない）。→ `World.inspect`。形の検証は `Protocol.READ_COMMANDS`（Game のコマンドの表 `CLIENT_COMMANDS` とは分ける）。

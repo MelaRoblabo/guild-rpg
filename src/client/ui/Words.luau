@@ -122,11 +122,50 @@ Words.slotWidth = { weapon = 160, armor = 140, sub = 190, items = 130 }
 Words.title.welcomeBack = "Welcome Back"
 Words.gold = "Gold"
 
--- 拡張（S-22）の押せない理由（D-264 ②。%d＝ギルドLv、%s＝ダンジョン名）
-Words.reason.expandNeedLevel = "Reach Guild Lv %d first"
+-- 拡張（S-22 Upgrades）の押せない理由（D-264 ②。%s＝ダンジョン名。ギルドLvは D-325 で廃止）
 Words.reason.expandNeedClear = "Clear %s first"
-Words.reason.expandNeedBoth = "Reach Guild Lv %d and clear %s"
-Words.reason.fullyExpanded = "Fully expanded"
+Words.reason.fullyExpanded = "Fully upgraded"
+
+-- ギルド（D-326）：分かれ道（S-20）と Hire・Training・Upgrades のページ
+Words.upgrades = "Upgrades"
+Words.upgrade = "Upgrade"
+Words.training = "Training"
+Words.guildDesc = { -- 分かれ道の札の説明（1行・12語まで）
+	hire = "Find new adventurers",
+	training = "Level up with gold",
+	upgrades = "Grow your guild",
+}
+Words.guildTip = { -- 受付嬢の台詞の TIPS（1行・12語まで。%s＝名前など）
+	slot = "Your new party needs members. Hire someone!",
+	full = "Our roster is full. Upgrades can make room.",
+	ready = "An upgrade is ready. Check Upgrades!",
+	visitor = "%s joins more often this week.",
+	training = "Gold can level up anyone, up to Max Lv %d.",
+	upgrades = "First clears of dungeons unlock new upgrades.",
+}
+Words.ready = "%d ready" -- Upgrades の札：買える拡張の数
+Words.maxLv = "Max Lv" -- 練習場で上げられる上限
+Words.xpEach = "XP each" -- 練習場の1回の経験値
+Words.upTo = "up to %d" -- 選んだ人がトレーニングで上がれる Lv
+Words.nextLv = "Next Lv" -- 次の Lv までの棒
+Words.away = "Away" -- 冒険中
+Words.max = "Max"
+Words.holdToRepeat = "Hold to repeat"
+Words.trainingGrounds = "Training Grounds"
+Words.thisWeek = "This Week's Visitor"
+Words.chanceEach = "%s%% each" -- 訪問者の候補1人ごとの出やすさ（D-326 ⑥）
+Words.usually = "(usually %s%%)"
+Words.daysLeft = "%d days left"
+Words.oneDayLeft = "1 day left"
+Words.inYourGuild = "Already in your guild"
+Words.members = "Members"
+Words.pickOneOf = "Pick 1 of"
+Words.freeRerolls = "Free rerolls"
+Words.limited = "Limited" -- 旅の商人の数量限定の品（D-325）
+Words.reason.rosterFull = "Roster is full. Upgrade it first"
+Words.reason.trainAway = "On an adventure. Train after return"
+Words.reason.trainMax = "Max Lv %d. Upgrade Training Grounds"
+Words.reason.trainCap = "Max Lv %d. Rebirth to go higher"
 
 -- 雇用の画面（D-283）
 Words.back = "Back" -- 採用の後にギルド（受付の広間）へ戻る

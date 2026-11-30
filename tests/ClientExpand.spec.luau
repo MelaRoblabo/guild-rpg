@@ -31,7 +31,7 @@ return function(t)
 		it("条件とお金が足りれば買える。買える行があれば NEW", function()
 			local s = Game.newState(master, 1, T0)
 			local roster = rowOf(ExpandInfo.rows(s, master), "rosterSize")
-			s.guild.level = roster.step.guildLevel
+			s.clearedDungeons[roster.step.requiresClear] = true -- D-325：条件は初回踏破だけ
 			s.gold = roster.step.gold
 			roster = rowOf(ExpandInfo.rows(s, master), "rosterSize")
 			expect(roster.canBuy).toBe(true)
@@ -44,5 +44,29 @@ return function(t)
 			expect(r.ok).toBe(true)
 			expect(rowOf(ExpandInfo.rows(s, master), "rosterSize").bought).toBe(roster.bought + 1)
 		end)
+		it("D-325 理由はダンジョンの名前で出す（ギルドLvの理由はない）", function()
+			local s = Game.newState(master, 1, T0)
+			s.gold = 10 ^ 9
+			local row = rowOf(ExpandInfo.rows(s, master), "candidateSlots")
+			local d = master.dungeons[row.needClear]
+			expect(ExpandInfo.blockReason(row, master)).toBe(string.format("Clear %s first", d.nameEn))
+		end)
+		it(
+			"D-326 ④ Upgrades のページはトレーニング場を除く4行、数えるのもその4行",
+			function()
+				local s = Game.newState(master, 1, T0)
+				local rows = ExpandInfo.rows(s, master, ExpandInfo.UPGRADE_KINDS)
+				expect(#rows).toBe(4)
+				for _, r in rows do
+					expect(r.kind ~= "trainingLevel").toBe(true)
+				end
+				s.gold = 10 ^ 9
+				for _, d in master.dungeonList do
+					s.clearedDungeons[d.id] = true
+				end
+				expect(ExpandInfo.buyableCount(s, master, ExpandInfo.UPGRADE_KINDS)).toBe(4)
+				expect(ExpandInfo.buyableCount(s, master)).toBe(5)
+			end
+		)
 	end)
 end

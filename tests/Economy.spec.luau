@@ -72,7 +72,7 @@ return function(t)
 			expect(K.trainingFacility[2].expPerSession > K.trainingFacility[1].expPerSession).toBeTruthy()
 			local s = newState()
 			s.gold = 10 ^ 9
-			s.guild.level = 100
+			s.clearedDungeons[master.expansions.exp_training.steps[1].requiresClear] = true -- D-325
 			expect(exec(s, { type = "BuyExpansion", expansionId = "exp_training" }).ok).toBeTruthy()
 			expect(Training.facility(s, master).expPerSession).toBe(K.trainingFacility[2].expPerSession)
 		end)

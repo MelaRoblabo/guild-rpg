@@ -21,9 +21,7 @@ export type InboxLine = { kind: "gold" | "chest" | "item" | "unique", id: string
 
 export type ReturnGroup = { partyIndex: number, events: { any } }
 
-export type CutIn =
-	{ kind: "dungeon", dungeonId: string }
-	| { kind: "guild", level: number, rewards: { [string]: number } }
+export type CutIn = { kind: "dungeon", dungeonId: string } -- ギルドLvのカットインは D-325 で廃止
 
 export type Summary = {
 	show: boolean,
@@ -33,7 +31,6 @@ export type Summary = {
 	inbox: { InboxLine },
 	inboxCount: number,
 	returned: { ReturnGroup },
-	guildLevel: number?,
 	unlocked: { string },
 	cutIn: CutIn?,
 	loginBonus: any?,
@@ -105,8 +102,6 @@ function LoginFlow.summarize(events: { any }, view: any, _now: number, _master: 
 	local byParty: { [number]: { any } } = {}
 	local gold, chests, unknownChests = 0, 0, 0
 	local byRank: { [number]: number } = {}
-	local guildLevel: number? = nil
-	local guildRewards: { [string]: number } = {}
 	local unlocked: { string } = {}
 	local loginBonus = nil
 	local inboxUids: { string } = {}
@@ -124,11 +119,6 @@ function LoginFlow.summarize(events: { any }, view: any, _now: number, _master: 
 				ranked += c
 			end
 			unknownChests += math.max(0, n - ranked)
-		elseif e.type == "GuildLevelUp" then
-			guildLevel = math.max(guildLevel or 0, e.level)
-			for id, n in e.rewards or {} do
-				guildRewards[id] = (guildRewards[id] or 0) + n
-			end
 		elseif e.type == "DungeonUnlocked" then
 			table.insert(unlocked, e.dungeonId)
 		elseif e.type == "LoginBonus" then
@@ -158,8 +148,6 @@ function LoginFlow.summarize(events: { any }, view: any, _now: number, _master: 
 	local cutIn: CutIn? = nil
 	if #unlocked > 0 then
 		cutIn = { kind = "dungeon", dungeonId = unlocked[#unlocked] }
-	elseif guildLevel then
-		cutIn = { kind = "guild", level = guildLevel, rewards = guildRewards }
 	end
 	return {
 		show = gold > 0 or chests > 0 or #inboxUids > 0,
@@ -169,7 +157,6 @@ function LoginFlow.summarize(events: { any }, view: any, _now: number, _master: 
 		inbox = inboxLines(entries),
 		inboxCount = #inboxUids,
 		returned = returned,
-		guildLevel = guildLevel,
 		unlocked = unlocked,
 		cutIn = cutIn,
 		loginBonus = loginBonus,

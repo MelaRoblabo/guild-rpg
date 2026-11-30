@@ -97,9 +97,9 @@ return function(t)
 			end
 			error("撤退かつ宝箱ありのログが見つからない")
 		end)
-		it("Q-017 ギルド経験値＝攻略フロア数＋踏破ボーナス", function()
+		it("D-325 探索の報酬にギルド経験値はない", function()
 			local log = run(1, 30)
-			expect(log.rewards.guildExp).toBe(7 * K.guildExpPerFloor + K.guildExpClearBonus)
+			expect((log.rewards :: any).guildExp).toBe(nil)
 		end)
 	end)
 
@@ -135,7 +135,7 @@ return function(t)
 				dungeon = master.dungeons[dungeonId or "dng_ruins"],
 				rng = Rng.new(seed or 1),
 				K = K,
-				rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0, guildExp = 0 },
+				rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0 },
 				giftTriggers = {},
 			}
 		end

@@ -1,15 +1,18 @@
 --!strict
--- S-22 拡張（D-071・D-209・D-218 ④・D-231 ①⑤・D-237 ①）。入口は受付の広間の壁（S-20）と満員の札。
---   - 左＝暗い木の一覧5行：アイコン＋短い語（Party slots など）＋段階の点（●●○：買った段／全段）＋右に状態の札。
---     状態の札：買える＝費用／ギルドLv が足りない＝鍵＋Lv／踏破が要る＝鍵＋ダンジョンの番号／お金が足りない＝費用が警告の色。
---     条件もお金も足りないときは両方を並べる（D-237 ①）。鍵は「まだ解放していない」だけの意味（D-209）。
---   - 右＝羊皮紙の要約：今の値（暗い凹み）と次の段の増え方（▲＋数）。トレーニング場は上げられる Lv と1回の XP の2行。
---   - 右下の金＝買う（ハンマー＋費用。確認なし：D-231 ①）。条件を満たさないときは押せない色。
---     押せない色でも押せて、押すとボタンの上に理由の吹き出しを2秒（Reach Guild Lv 5 first など：D-264 ②）。
+-- S-22 Upgrades（拡張。D-071・D-209・D-218 ④・D-231 ①⑤・D-237 ①・D-325・D-326 ④）。入口はギルドの分かれ道（S-20）と、
+-- Hire の満員の理由。問い＝「何を伸ばす？」
+--   - 左上＝タイトル（Upgrades）。右上＝ゴールド（帯の右端：D-327）。× と左上の戻るは置かない（D-326 ⑤）。
+--   - 左＝暗い木の一覧4行（パーティ枠・候補・在籍・倉庫。トレーニング場は Training のページ：D-326 ③）：
+--     アイコン＋短い語＋段階の点（●●○）＋右に状態の札。状態の札：買える＝費用／踏破が要る＝鍵＋「Clear」＋ダンジョンの名前
+--     （D-325 ⑤：ローマ数字にしない）／お金が足りない＝費用が警告の色。条件もお金も足りないときは両方（D-237 ①）。
+--   - 右＝羊皮紙の要約：今の値と次の段の増え方（▲＋数）。
+--   - 右下＝金の Upgrade（ハンマー＋費用。確認なし：D-231 ①）と、その左に茶の Back（D-326 ⑤）。
+--     押せない色でも押せて、押すとボタンの上に理由の吹き出しを2秒（Clear Sunken Temple first など：D-264 ②）。
 
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local ExpandInfo = require("../../guild/ExpandInfo")
+local GoldBand = require("../../ui/GoldBand")
 local HubState = require("../../hub/HubState")
 local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
@@ -31,13 +34,13 @@ local ICON = {
 	warehouseSize = "@warehouse",
 	trainingLevel = "@train",
 }
-local ROMAN = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII" }
 local SUMMARY_W = 320
 
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local band = Root.bandBottom()
 	local frame = Screen.scene("Expand")
-	Screen.closeTopRight(frame, api.close)
+	Screen.title(frame, "🔨", Words.upgrades)
+	local detachGold = GoldBand.attach(frame) -- D-327
 	local body: Frame = new("Frame", {
 		Name = "Body",
 		Size = UDim2.fromScale(1, 1),
@@ -46,7 +49,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	local select = (params and (params :: any).kind) or "partySlots"
 	local busy = false
-	local spent: number? = nil -- 買った直後の減った額（右上の札）
 	local render: () -> ()
 
 	render = function()
@@ -55,24 +57,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if view == nil then
 			return
 		end
-		local rows = ExpandInfo.rows(view, master)
-		-- 買った直後だけ右上にゴールドの札と減った額
-		if spent then
-			local g = Components.chip(Components.icon.coin, HubState.formatNumber(view.gold))
-			g.AnchorPoint = Vector2.new(1, 0)
-			g.Position = UDim2.new(1, -120, 0, band + 19)
-			g.Parent = body
-			local m = Components.text({
-				text = "−" .. HubState.formatNumber(spent),
-				size = 25,
-				color = C.numHi,
-				font = Tokens.font.number,
-				stroke = true,
-			})
-			m.AnchorPoint = Vector2.new(1, 0)
-			m.Position = UDim2.new(1, -136, 0, band + 76)
-			m.Parent = body
-		end
+		local rows = ExpandInfo.rows(view, master, ExpandInfo.UPGRADE_KINDS)
 		local left, list = Components.panel({
 			size = UDim2.new(1, -(40 + 24 + SUMMARY_W + 40), 0, 402),
 			position = UDim2.fromOffset(40, band + 98),
@@ -122,34 +107,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			txt(3, dots, 21, C.bronzeHi)
 			-- 状態の札（条件もお金も足りないときは両方：D-237 ①）
 			if r.step then
-				if r.needLevel then
-					local p = WarehouseCommon.pill("@locked", { "@guild", Words.guild, "Lv " .. r.needLevel }, 21) -- ⌂ だけでは何の Lv か分からないので語（D-288）
-					p.LayoutOrder = 4
-					p.Parent = b
-				end
 				if r.needClear then
-					-- 条件のダンジョン：鍵＋マップと同じ丸の小さな絵（ローマ数字）＋「Clear」（D-269 ②。赤い門の記号では分からなかった）
+					-- 条件のダンジョン：鍵＋「Clear」＋ダンジョンの名前（D-325 ⑤：ローマ数字では分からない）
 					local d = master.dungeons[r.needClear]
-					local p = WarehouseCommon.pill("@locked", "Clear", 21)
+					local p = WarehouseCommon.pill("@locked", { "Clear", if d then d.nameEn else r.needClear }, 21)
 					p.LayoutOrder = 5
 					p.Parent = b
-					local disc: Frame = new("Frame", {
-						Name = "Dungeon",
-						LayoutOrder = 3,
-						Size = UDim2.fromOffset(30, 30),
-						BackgroundColor3 = C.ch16,
-						[CHILDREN] = { Components.corner(15), Components.stroke(C.bronze, 2) },
-						Parent = p,
-					})
-					local num = Components.text({
-						text = if d then ROMAN[d.tier] or tostring(d.tier) else "?",
-						size = 21,
-						color = C.inkLight,
-						font = Tokens.font.display,
-					})
-					num.AutomaticSize = Enum.AutomaticSize.None
-					num.Size = UDim2.fromScale(1, 1)
-					num.Parent = disc
 				end
 				local cost = WarehouseCommon.pill(
 					Components.icon.coin,
@@ -246,34 +209,25 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			kind = if cur and cur.canBuy then "gold" else "disabled",
 			width = 320,
 			icon = "🔨",
-			label = Words.expand,
+			label = Words.upgrade,
 			cost = if cur and cur.step then HubState.formatNumber(cur.step.gold) else nil,
 			name = "Buy",
 			glyph = "A",
-			-- 灰色でも押せて、何をすれば押せるかを1行・2秒（ギルドLv・踏破・お金：D-264 ②）
+			-- 灰色でも押せて、何をすれば押せるかを1行・2秒（踏破・お金：D-264 ②）
 			reason = if cur and not cur.canBuy then ExpandInfo.blockReason(cur, master) else nil,
 			onClick = function()
 				if busy or not (cur and cur.canBuy) then
 					return
 				end
 				busy = true
-				local gold = cur.step.gold
-				local r = Session.sendAndWait({ type = "BuyExpansion", expansionId = cur.id })
+				Session.sendAndWait({ type = "BuyExpansion", expansionId = cur.id })
 				busy = false
-				if r and r.ok then
-					spent = gold
-					task.delay(2.5, function()
-						spent = nil
-						if body.Parent then
-							render()
-						end
-					end)
-				end
 				render()
 			end,
 		})
 		buy.LayoutOrder = 2
 		buy.Parent = actions
+		Screen.backButton(actions, api.close) -- D-326 ⑤
 	end
 
 	render()
@@ -287,6 +241,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		scrim = 1,
 		destroy = function()
 			conn.disconnect()
+			detachGold()
 		end,
 	}
 end

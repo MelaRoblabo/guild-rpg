@@ -130,7 +130,7 @@ export type PlayerState = {
 	rngCounter: number,               -- 乱数を使うたびに進める（08章）
 	nextUid: number,
 	gold: number,
-	guild: { level: number, exp: number },
+	-- guild（ギルドLv・経験値）は D-325 で廃止（セーブ v19 で消す）
 	expansions: {
 		partySlots: number, candidateSlots: number, rosterSize: number, warehouseSize: number,
 		trainingLevel: number, -- トレーニング場のレベル（D-077、初期1）

@@ -25,9 +25,9 @@ return function(t)
 	describe("D-121 WorldChanged の公開情報（World.publicInfo）", function()
 		it("探索中のパーティだけを、位置を求める時刻と時間だけで返す", function()
 			local s = dispatched()
-			local info = World.publicInfo(s, 42, T0 + 1)
+			local info = World.publicInfo(s, 42, T0 + 1, master)
 			expect(info.userId).toBe(42)
-			expect(info.guildLevel).toBe(s.guild.level)
+			expect(info.deepestDungeonId).toBe(nil) -- D-325：ギルドLvの代わりに踏破した一番深いダンジョン（まだない）
 			expect(#info.parties).toBe(1)
 			local p = info.parties[1] :: any
 			expect(p.index).toBe(1)
@@ -43,16 +43,16 @@ return function(t)
 		end)
 		it("帰る時刻を過ぎたパーティ・待機のパーティは入れない", function()
 			local s = dispatched()
-			local total = (World.publicInfo(s, 1, T0).parties[1] :: any).totalSeconds
-			expect(#World.publicInfo(s, 1, T0 + total).parties).toBe(0)
-			expect(#World.publicInfo(Game.newState(master, 1, T0), 1, T0).parties).toBe(0)
+			local total = (World.publicInfo(s, 1, T0, master).parties[1] :: any).totalSeconds
+			expect(#World.publicInfo(s, 1, T0 + total, master).parties).toBe(0)
+			expect(#World.publicInfo(Game.newState(master, 1, T0), 1, T0, master).parties).toBe(0)
 		end)
 		it("変わったときだけ送る（World.same）", function()
 			local s = dispatched()
-			local a = World.publicInfo(s, 1, T0)
-			local b = World.publicInfo(s, 1, T0 + 5)
+			local a = World.publicInfo(s, 1, T0, master)
+			local b = World.publicInfo(s, 1, T0 + 5, master)
 			expect(World.same(a, b)).toBe(true)
-			local c = World.publicInfo(Game.newState(master, 1, T0), 1, T0)
+			local c = World.publicInfo(Game.newState(master, 1, T0), 1, T0, master)
 			expect(World.same(a, c)).toBe(false)
 			expect(World.same(nil, nil)).toBe(true)
 			expect(World.same(a, nil)).toBe(false)
@@ -60,23 +60,26 @@ return function(t)
 	end)
 
 	describe("D-108 Inspect の詳細（World.inspect）", function()
-		it("メンバーの name・jobId・level・appearanceId とギルドLvだけを返す", function()
-			local s = dispatched()
-			local d = World.inspect(s, 1, T0 + 1) :: any
-			expect(d ~= nil).toBe(true)
-			expect(d.guildLevel).toBe(s.guild.level)
-			expect(d.dungeonId).toBe("dng_graveyard")
-			expect(#d.members > 0).toBe(true)
-			for _, m in d.members do
-				local n = 0
-				for _ in m do
-					n += 1
+		it(
+			"D-325 メンバーの name・jobId・level・appearanceId と踏破した一番深いダンジョンだけを返す",
+			function()
+				local s = dispatched()
+				local d = World.inspect(s, 1, T0 + 1, master) :: any
+				expect(d ~= nil).toBe(true)
+				expect(d.deepestDungeonId).toBe(nil)
+				expect(d.dungeonId).toBe("dng_graveyard")
+				expect(#d.members > 0).toBe(true)
+				for _, m in d.members do
+					local n = 0
+					for _ in m do
+						n += 1
+					end
+					expect(n).toBe(4)
+					expect(type(m.name)).toBe("string")
+					expect(type(m.level)).toBe("number")
 				end
-				expect(n).toBe(4)
-				expect(type(m.name)).toBe("string")
-				expect(type(m.level)).toBe("number")
 			end
-		end)
+		)
 		it(
 			"Inspect の形：Studio のテストのプレイヤー（番号がマイナス）も受け付け、パーティの番号がなければ断る",
 			function()
