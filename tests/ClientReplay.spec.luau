@@ -80,4 +80,73 @@ return function(t)
 			expect(Replay.at(e.log, slots, maxHp, e.returnAt + 1, K).phase).toBe("returned")
 		end)
 	end)
+
+	describe("D-336 テキストのログ（Replay.battleLines・eventLines）", function()
+		local W = {
+			hits = "%s hits %s for %d",
+			crit = "Critical! %s hits %s for %d",
+			again = "%s strikes again for %d",
+			heals = "%s heals %s for %d",
+			monsterHits = "%s hits %s for %d",
+			chest = "Found a treasure chest!",
+			item = "Found an item!",
+			trap = "Trap! %s takes %d",
+			trapAll = "A trap went off!",
+			fountain = "Healing spring! %s +%d",
+			fountainNone = "Found a healing spring",
+			nothing = "Nothing here",
+		}
+		local names = { "Aldo", "Lyra", "Bran" }
+		local slots = { 1, 2, 4 } -- メンバー順の隊列番号（3 は空き）
+		local function st(o: any): any
+			local s = { phase = "floor", floors = 5, actions = {}, deltas = {}, hp = {}, chests = 0, remaining = 0 }
+			for k, v in o do
+				s[k] = v
+			end
+			return s
+		end
+		it(
+			"D-336 戦闘：攻撃・会心・2回攻撃・回復（隊列番号から名前）→ 敵の攻撃の順",
+			function()
+				local lines = Replay.battleLines(
+					st({
+						actions = {
+							{ kind = "attack", slot = 1, amount = 12 },
+							{ kind = "attack", slot = 4, amount = 30, crit = true },
+							{ kind = "attack", slot = 4, amount = 9, double = true },
+							{ kind = "heal", slot = 2, target = 1, amount = 7 },
+						},
+						hit = { index = 2, amount = 5 },
+					}),
+					names,
+					slots,
+					"Skeleton",
+					W
+				)
+				expect(lines).toEqual({
+					"Aldo hits Skeleton for 12",
+					"Critical! Bran hits Skeleton for 30",
+					"Bran strikes again for 9",
+					"Lyra heals Aldo for 7",
+					"Skeleton hits Lyra for 5",
+				})
+			end
+		)
+		it("D-336 イベント：宝箱・道具・罠（人ごと）・泉（人ごと）・何もない", function()
+			expect(Replay.eventLines(st({ event = "chest" }), names, W)).toEqual({ "Found a treasure chest!" })
+			expect(Replay.eventLines(st({ event = "item" }), names, W)).toEqual({ "Found an item!" })
+			expect(Replay.eventLines(st({ event = "trap", deltas = { { index = 3, amount = -8 } } }), names, W)).toEqual({
+				"Trap! Bran takes 8",
+			})
+			expect(Replay.eventLines(st({ event = "trap" }), names, W)).toEqual({ "A trap went off!" })
+			expect(
+				Replay.eventLines(
+					st({ event = "fountain", deltas = { { index = 1, amount = 4 }, { index = 2, amount = 6 } } }),
+					names,
+					W
+				)
+			).toEqual({ "Healing spring! Aldo +4", "Healing spring! Lyra +6" })
+			expect(Replay.eventLines(st({ event = "none" }), names, W)).toEqual({ "Nothing here" })
+		end)
+	end)
 end

@@ -590,7 +590,7 @@ function EventWorld.refresh(view: any)
 				setChip(chip, "@time", text, color)
 			else
 				icon.Visible = true
-				PartyIcon.set(icon, view, p.partyIndex, if p.phase == "coming" then "moving" else "exploring")
+				PartyIcon.set(icon, view, p.partyIndex, if p.phase == "coming" then "moving" else "shopping")
 				if p.phase == "coming" then
 					setChip(chip, "@time", Words.arrivesIn .. " " .. clock(p.arriveIn or 0))
 				else

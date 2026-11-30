@@ -703,12 +703,14 @@ export type SwitchProps = {
 	label: string,
 	name: string?,
 	onClick: (() -> ())?,
+	height: number?, -- 見た目の高さ（小さいスイッチ：D-336）。押せる範囲は tapMin のまま（D-210）
 }
 
 -- オン／オフのスイッチ（形で分かる：D-269 ②）。茶のボタンの中に語と、つまみが左右に動く溝。
 -- オンは溝が緑でつまみが右、オフは暗い溝でつまみが左
 function Components.switchButton(p: SwitchProps): Frame
-	local h = Tokens.size.tapMin
+	local h = p.height or Tokens.size.tapMin
+	local k = h / Tokens.size.tapMin -- 溝とつまみの縮め方
 	local holder: Frame = new("Frame", {
 		Name = p.name or "Switch",
 		BackgroundTransparency = 1,
@@ -742,20 +744,20 @@ function Components.switchButton(p: SwitchProps): Frame
 		Name = "Track",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -16, 0.5, 0),
-		Size = UDim2.fromOffset(56, 30),
+		Size = UDim2.fromOffset(math.floor(56 * k), math.floor(30 * k)),
 		BackgroundColor3 = if p.on then C.okGreen else C.ch13,
 		ZIndex = 3,
-		[CHILDREN] = { Components.corner(15), Components.stroke(C.ch16, 2) },
+		[CHILDREN] = { Components.corner(15 * k), Components.stroke(C.ch16, 2) },
 		Parent = face,
 	})
 	new("Frame", {
 		Name = "Knob",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(if p.on then 1 else 0, if p.on then -15 else 15, 0.5, 0),
-		Size = UDim2.fromOffset(24, 24),
+		Position = UDim2.new(if p.on then 1 else 0, if p.on then -15 * k else 15 * k, 0.5, 0),
+		Size = UDim2.fromOffset(math.floor(24 * k), math.floor(24 * k)),
 		BackgroundColor3 = C.inkWhite,
 		ZIndex = 4,
-		[CHILDREN] = { Components.corner(12) },
+		[CHILDREN] = { Components.corner(12 * k) },
 		Parent = track,
 	})
 	face.MouseButton1Down:Connect(function()
@@ -768,6 +770,22 @@ function Components.switchButton(p: SwitchProps): Frame
 	face.MouseLeave:Connect(up)
 	if p.onClick then
 		face.Activated:Connect(p.onClick)
+	end
+	if h < Tokens.size.tapMin then
+		-- 見た目は小さくても、押せる範囲は tapMin の高さ（D-210）
+		local hit: TextButton = new("TextButton", {
+			Name = "Hit",
+			Text = "",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromScale(0, 0.5),
+			Size = UDim2.new(1, 0, 0, Tokens.size.tapMin),
+			ZIndex = 6,
+			Parent = holder,
+		})
+		if p.onClick then
+			hit.Activated:Connect(p.onClick)
+		end
 	end
 	return holder
 end

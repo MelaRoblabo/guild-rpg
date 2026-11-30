@@ -103,9 +103,25 @@ function PartyIcon.set(f: Frame, view: any, partyIndex: number, state: string?)
 	end
 end
 
+-- 一覧・マップの状態から印の状態へ：商人のところにいる間は買い物（D-336 ⑩）
+function PartyIcon.stateOf(s: any): string?
+	if s == nil then
+		return nil
+	end
+	if s.state == "exploring" and s.merchant then
+		return "shopping"
+	end
+	return s.state
+end
+
 -- 状態の印の動き
 local function animate(badge: TextLabel, state: string, t: number)
-	if state == "waiting" then
+	if state == "shopping" then
+		-- 買い物：カートが小さく弾む（D-336 ⑩）
+		badge.Text = "🛒"
+		badge.Rotation = math.sin(t * 5) * 6
+		badge.TextTransparency = 0
+	elseif state == "waiting" then
 		-- Zzz の後ろの「.」が 0→3 と増えて戻る
 		local n = math.floor(t * 2.5) % 4
 		badge.Text = "Zzz" .. string.rep(".", n)

@@ -135,4 +135,82 @@ function Replay.at(log: any, memberSlots: { number }, maxHp: { number }, now: nu
 	return s
 end
 
+-- テキストのログ（D-336 ⑤）。語の型は Words.explore（呼び出し側が渡す。Lune でテストするため）
+export type LogWords = {
+	hits: string,
+	crit: string,
+	again: string,
+	heals: string,
+	monsterHits: string,
+	chest: string,
+	item: string,
+	trap: string,
+	trapAll: string,
+	fountain: string,
+	fountainNone: string,
+	nothing: string,
+}
+
+-- 戦闘の1ターンの行：メンバーの行動（攻撃・会心・2回攻撃・回復）→ 敵の攻撃。names はメンバー順の名前
+function Replay.battleLines(
+	st: State,
+	names: { string },
+	memberSlots: { number },
+	monsterName: string,
+	w: LogWords
+): { string }
+	local out = {}
+	for _, a in st.actions do
+		local who = names[indexOfSlot(memberSlots, a.slot) or 0] or "?"
+		if a.kind == "attack" then
+			if a.double then
+				table.insert(out, string.format(w.again, who, a.amount))
+			elseif a.crit then
+				table.insert(out, string.format(w.crit, who, monsterName, a.amount))
+			else
+				table.insert(out, string.format(w.hits, who, monsterName, a.amount))
+			end
+		elseif a.kind == "heal" then
+			local to = names[indexOfSlot(memberSlots, a.target) or 0] or who
+			table.insert(out, string.format(w.heals, who, to, a.amount))
+		end
+	end
+	if st.hit and st.hit.amount > 0 then
+		table.insert(out, string.format(w.monsterHits, monsterName, names[st.hit.index] or "?", st.hit.amount))
+	end
+	return out
+end
+
+-- イベントのフロアの行：宝箱・道具・罠（受けたダメージを人ごと）・泉（回復を人ごと）・何もない
+function Replay.eventLines(st: State, names: { string }, w: LogWords): { string }
+	local out = {}
+	local e = st.event
+	if e == "chest" then
+		table.insert(out, w.chest)
+	elseif e == "item" then
+		table.insert(out, w.item)
+	elseif e == "trap" then
+		for _, d in st.deltas do
+			if d.amount < 0 then
+				table.insert(out, string.format(w.trap, names[d.index] or "?", -d.amount))
+			end
+		end
+		if #out == 0 then
+			table.insert(out, w.trapAll)
+		end
+	elseif e == "fountain" then
+		for _, d in st.deltas do
+			if d.amount > 0 then
+				table.insert(out, string.format(w.fountain, names[d.index] or "?", d.amount))
+			end
+		end
+		if #out == 0 then
+			table.insert(out, w.fountainNone)
+		end
+	else
+		table.insert(out, w.nothing)
+	end
+	return out
+end
+
 return Replay

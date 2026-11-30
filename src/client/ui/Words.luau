@@ -234,4 +234,25 @@ Words.login = {
 }
 Words.reason.rosterFullInbox = "Roster full. %s waits in your Inbox" -- 7日目に所属枠がいっぱい（D-176・D-335）
 
+-- ダンジョンの中の探索の面（D-336）：テキストのログ
+Words.explore = {
+	appears = "%s appears!",
+	hits = "%s hits %s for %d",
+	crit = "Critical! %s hits %s for %d",
+	again = "%s strikes again for %d",
+	heals = "%s heals %s for %d",
+	monsterHits = "%s hits %s for %d",
+	defeated = "%s is defeated!",
+	down = "%s is down!",
+	chest = "Found a treasure chest!",
+	item = "Found an item!",
+	trap = "Trap! %s takes %d",
+	trapAll = "A trap went off!",
+	fountain = "Healing spring! %s +%d",
+	fountainNone = "Found a healing spring",
+	nothing = "Nothing here",
+	floor = "Floor %d",
+	critical = "Critical!",
+}
+
 return Words

@@ -925,7 +925,7 @@ local function refreshMoving(view: any)
 		local i = party.index
 		local s = HubState.status(view, i)
 		local r = rowFor(i)
-		PartyIcon.set(r.icon, view, i, s.state)
+		PartyIcon.set(r.icon, view, i, PartyIcon.stateOf(s))
 		local leaderName = PartyIcon.name(view, i)
 		r.name.Text = (string.gsub(leaderName, "'s Party$", ""))
 		r.pinch.Visible = s.pinch

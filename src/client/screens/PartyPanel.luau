@@ -3,17 +3,14 @@
 --   - 羊皮紙の面、題の札＝パーティの番号、× は面の右上の角、後ろの暗幕は 50%（D-225 ③）。
 --   - 待機：Go（金。行けるダンジョンの一覧の窓 party/DungeonPick を開く：D-282）と Edit Party（茶。S-12）。探索中：フロアの進みと自動再派遣のスイッチだけ（D-214 ⑥）。
 --   - 移動中・帰還中：残り時間。メンバーの HP は探索中だけ（戦闘不能は暗くする：D-214 ⑤）。
---   - S-11 探索ウィンドウ（D-213 ⑦・D-236）：出発してから帰るまで、面の上に一枚絵の枠（高さ160）を出す。
---     戦闘はモンスター（仮の名前）と HP の棒、与えたダメージは出た瞬間だけ白い数字（クリティカルは大きく黄色）、回復は緑。
---     イベントはイベントの絵と HP の増減の数字。右上に確保した宝箱、下の端にフロアの印。帰り道は馬車・残り時間・持ち帰る宝箱。
+--   - ダンジョンの中（フロアにいる間）は、幅の広い探索の面（party/ExploreView：D-336）に切り替える。
+--     マップ上（行き・帰り・商人・待機）はこの小さな面で、一枚絵の枠は出さない（D-336 ⑧）。顔は大きく（⑨）。
+--     行き先の下に帰るまでの残り（商人は着くまで・Shopping）。
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Party = require("@game/ReplicatedStorage/Core/Party")
-local Chest = require("@game/ReplicatedStorage/Core/Chest")
-local TweenService = game:GetService("TweenService")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
-local Art = require("../ui/Art")
 local PartyIcon = require("../ui/PartyIcon")
 local Portrait = require("../ui/Portrait")
 local World3D = require("../hub/World3D")
@@ -22,6 +19,7 @@ local LevelUpMarks = require("../hub/LevelUpMarks")
 local Nav = require("../ui/Nav")
 local Replay = require("../party/Replay")
 require("./party/DungeonPick") -- 行き先の一覧の窓を登録する（D-282）
+local ExploreView = require("./party/ExploreView")
 local Root = require("../ui/Root")
 local Session = require("../Session")
 local Tokens = require("../ui/Tokens")
@@ -35,9 +33,6 @@ local CHILDREN = Create.Children
 
 local PANEL_W = 420
 local PANEL_H = 470
-local PANEL_H_EXPLORE = 554 -- 探索ウィンドウ（一枚絵の枠つき）
-local SCENE_H = 160
-local EVENT_GLYPH = { chest = "@chest", item = "@ticket", trap = "⚠", fountain = "@stat_hp", none = "…" }
 
 local function clock(seconds: number): string
 	local s = math.max(0, math.floor(seconds))
@@ -54,7 +49,7 @@ local function memberRow(
 ): Frame
 	local row: Frame = new("Frame", {
 		Name = "Member",
-		Size = UDim2.new(1, 0, 0, if compact then 46 else 56), -- 探索中は一枚絵の枠のぶん低く
+		Size = UDim2.new(1, 0, 0, if compact then 60 else 64), -- 顔を大きく（D-336 ⑨）
 		BackgroundColor3 = C.ch75,
 		[CHILDREN] = {
 			Components.corner(6),
@@ -72,9 +67,9 @@ local function memberRow(
 	local face: Frame = new("Frame", {
 		Name = "Face",
 		LayoutOrder = 1,
-		Size = UDim2.fromOffset(40, 40),
+		Size = UDim2.fromOffset(52, 52),
 		BackgroundColor3 = if down then C.ch45 else C.ch50,
-		[CHILDREN] = { Components.corner(8), Components.stroke(C.ch16, 2) },
+		[CHILDREN] = { Components.corner(10), Components.stroke(C.ch16, 2) },
 		Parent = row,
 	})
 	Portrait.fill(face, adv.appearanceId, down)
@@ -218,16 +213,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	close.Position = UDim2.fromOffset(196 + PANEL_W - 12, band + 40 + 12)
 	close.Parent = frame
 
-	-- S-11 の一枚絵の枠（出発してから帰るまで）
-	local scene: Frame = new("Frame", {
-		Name = "Scene",
-		Size = UDim2.new(1, 0, 0, SCENE_H),
-		BackgroundColor3 = C.ch13,
-		Visible = false,
-		ClipsDescendants = true,
-		[CHILDREN] = { Components.corner(8), Components.stroke(C.ch16, 2) },
-		Parent = content,
-	})
 	local body: Frame = new("Frame", {
 		Name = "Body",
 		Size = UDim2.fromScale(1, 1),
@@ -281,7 +266,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			.. ":"
 			.. tostring(Party.leader(view, partyIndex))
 		-- 題の札とアイコン（リーダーが変わったら）
-		PartyIcon.set(titleIcon, view, partyIndex, s.state)
+		PartyIcon.set(titleIcon, view, partyIndex, PartyIcon.stateOf(s))
 		local plaque = panel:FindFirstChild("TitlePlaque", true)
 		if plaque then
 			for _, d in plaque:GetDescendants() do
@@ -298,10 +283,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			key ..= ":" .. rp.phase .. ":" .. table.concat(rp.hp, ",") .. ":" .. tostring(rp.turn) .. ":" .. #rp.deltas
 		end
 		local exploring = s.state ~= "waiting"
-		scene.Visible = exploring
-		body.Position = UDim2.fromOffset(0, if exploring then SCENE_H + 10 else 0)
-		body.Size = UDim2.new(1, 0, 1, if exploring then -(SCENE_H + 10) else 0)
-		panel.Size = UDim2.fromOffset(PANEL_W, if exploring then PANEL_H_EXPLORE else PANEL_H)
 		if key == lastKey then
 			return
 		end
@@ -337,6 +318,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			})
 			line.LayoutOrder = 0
 			line.Parent = body
+			-- 帰るまでの残り（商人は着くまで・とどまっている間は Shopping）。数字は 0.25 秒ごとに更新
+			local clockLine = Components.text({ text = "", size = 21, color = C.inkMid, font = Tokens.font.number })
+			clockLine.Name = "Clock"
+			clockLine.LayoutOrder = 1
+			clockLine.Parent = body
 		end
 		local maxHp = {}
 		local ok, snaps = pcall(function()
@@ -451,7 +437,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local on = party.autoRepeat ~= nil
 			local toggle = Components.switchButton({
 				on = on,
-				width = 214,
+				width = 186,
+				height = 48, -- 小さく（D-336 ⑥⑪）
 				label = Words.autoRepeat,
 				name = "Repeat",
 				onClick = function()
@@ -467,7 +454,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			-- 冒険中は編成できない。灰色の Edit Party を押すと理由を出す（D-265 ②）
 			local menu = Components.button({
 				kind = "disabled",
-				width = 160,
+				width = 154, -- 面の幅に収める（D-336 ⑪）
 				height = 66,
 				icon = "@party",
 				label = Words.editParty,
@@ -479,224 +466,80 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 	end
 
-	-- 一枚絵の枠の中身（再生に合わせて 0.25 秒ごと）
-	local slotsOf: { [string]: { slots: { number }, maxHp: { number } } } = {}
-	local lastTurn = ""
-	local function popup(text: string, size: number, color: Color3)
-		local t = Components.text({ text = text, size = size, color = color, font = Tokens.font.number, stroke = true })
-		t.Name = "Popup"
-		t.AnchorPoint = Vector2.new(0.5, 0.5)
-		-- 敵の名前の上から、上へ浮かんで消える（D-249 ③）
-		t.Position = UDim2.fromScale(0.5, 0.3)
-		t.ZIndex = 10
-		t.Parent = scene
-		TweenService:Create(t, TweenInfo.new(0.8), { Position = UDim2.fromScale(0.5, 0.16), TextTransparency = 1 })
-			:Play()
-		task.delay(0.85, function()
-			t:Destroy()
-		end)
+	-- 再生（0.25 秒ごと）：メンバーの HP と、ダンジョンの中なら探索の面（D-336）
+	local infoOf: { [string]: ExploreView.Info } = {}
+	local explore: any = nil
+	local function setSmallVisible(v: boolean)
+		panel.Visible = v
+		close.Visible = v
+		titleIcon.Visible = v
 	end
 	local function drawScene(view: any)
 		local e = Game.query.expeditionOf(view, partyIndex)
-		if e == nil or e.log == nil then
-			replay = nil
-			return
-		end
-		local info = slotsOf[e.uid]
-		if info == nil then
-			local slots, mh = {}, {}
-			local snaps = Game.query.partySnapshots(view, partyIndex, master)
-			for i, uid in e.memberUids do
-				local _, slot = Party.find(view, uid)
-				slots[i] = slot or i
-				mh[i] = if snaps[i] then snaps[i].maxHp else 1
+		local st: Replay.State? = nil
+		local info: ExploreView.Info? = nil
+		if e and e.log then
+			info = infoOf[e.uid]
+			if info == nil then
+				local slots, mh, names = {}, {}, {}
+				local snaps = Game.query.partySnapshots(view, partyIndex, master)
+				for i, uid in e.memberUids do
+					local _, slot = Party.find(view, uid)
+					slots[i] = slot or i
+					mh[i] = if snaps[i] then snaps[i].maxHp else 1
+					local adv = view.adventurers[uid]
+					names[i] = if adv then adv.name else "?"
+				end
+				info = { slots = slots, maxHp = mh, names = names, uids = table.clone(e.memberUids) }
+				infoOf[e.uid] = info
 			end
-			info = { slots = slots, maxHp = mh }
-			slotsOf[e.uid] = info
+			st = Replay.at(
+				e.log,
+				(info :: ExploreView.Info).slots,
+				(info :: ExploreView.Info).maxHp,
+				Session.now(),
+				master.K
+			)
 		end
-		local st = Replay.at(e.log, info.slots, info.maxHp, Session.now(), master.K)
 		replay = st
-		for _, c in scene:GetChildren() do
-			if
-				c.Name ~= "Popup"
-				and c.Name ~= "Bg"
-				and c.Name ~= "Monster"
-				and not c:IsA("UICorner")
-				and not c:IsA("UIStroke")
-			then
-				c:Destroy()
-			end
+		-- 行き先の下の時計
+		local clockLine = body:FindFirstChild("Clock") :: TextLabel?
+		if clockLine then
+			local s = HubState.status(view, partyIndex)
+			clockLine.Text = if e
+					and e.merchant
+					and Session.now() < (e.arriveAt or 0)
+				then Words.arrivesIn .. " " .. clock(e.arriveAt - Session.now())
+				elseif e and e.merchant and st and st.phase ~= "inbound" then Words.shopping
+				else "Back in " .. HubState.clock(s.remaining or 0)
 		end
-		-- ダンジョンの中だけ、そのダンジョンの背景（15章 §9。文字が読めるよう少し沈める）。
-		--   レアダンジョン（宝箱の山が special:rare:）は専用の背景（D-304）
-		if not (st.phase == "floor" and st.kind == "battle") then
-			local m = scene:FindFirstChild("Monster")
-			if m then
-				m:Destroy()
-			end
-		end
-		local rare = e.chestPile ~= nil and string.sub(e.chestPile, 1, #Chest.RARE_PREFIX) == Chest.RARE_PREFIX
-		local bgImage = if st.phase ~= "floor"
-			then nil
-			elseif rare then Art.rareDungeonBackground() or Art.background(e.dungeonId)
-			else Art.background(e.dungeonId)
-		local bg = scene:FindFirstChild("Bg") :: ImageLabel?
-		if bgImage then
-			if bg == nil then
-				local made = Art.put(
-					scene,
-					bgImage,
-					{ scaleType = Enum.ScaleType.Crop, transparency = 0.35, zIndex = scene.ZIndex }
-				)
-				if made then
-					made.Name = "Bg"
-				end
-			elseif bg.Image ~= bgImage then
-				bg.Image = bgImage
-			end
-		elseif bg then
-			bg:Destroy()
-		end
-		local function center(text: string, size: number, color: Color3, y: number, x: number?)
-			local t = Components.text({ text = text, size = size, color = color, font = Tokens.font.display })
-			t.AnchorPoint = Vector2.new(0.5, 0.5)
-			t.Position = UDim2.fromScale(x or 0.5, y)
-			t.Parent = scene
-		end
-		local function chestPill()
-			local p = Components.chip("@chest", tostring(st.chests), C.bronzeHi)
-			p.AnchorPoint = Vector2.new(1, 0)
-			p.Position = UDim2.new(1, -6, 0, 6)
-			p.Parent = scene
-		end
-		-- 旅の商人へ（D-274）：向かっている間は着くまで、とどまっている間は商人の印と Shopping、帰り道はふだんどおり
-		if e.merchant and st.phase ~= "inbound" then
-			if st.phase == "outbound" then
-				center("▶", 40, C.inkLight, 0.4)
-				center(Words.arrivesIn .. " " .. clock(math.max(0, e.arriveAt - Session.now())), 30, C.inkLight, 0.72)
-			else
-				local icon = Components.text({ text = "@merchant", size = 48, color = C.inkLight })
-				icon.AnchorPoint = Vector2.new(0.5, 0.5)
-				icon.Position = UDim2.fromScale(0.5, 0.4)
-				icon.Parent = scene
-				center(Words.shopping, 30, C.okGreen, 0.72)
-			end
-			return
-		end
-		-- 帰るまでの残り（左の一覧の行と同じ時計：D-249 ①）。時間は「Back in」の1つだけ（D-269 ①）。
-		-- 移動中・帰り道は真ん中に大きく出すので、左上の札はフロアにいる間だけ
-		if st.phase == "floor" then
-			local c = Components.chip("@time", "Back in " .. clock(st.remaining), C.inkLight)
-			c.Name = "ReturnClock"
-			c.Position = UDim2.fromOffset(6, 6)
-			c.Parent = scene
-		end
-		if st.phase ~= "floor" then
-			-- 移動中・帰り道：馬車と、帰るまでの残り（Back in の1つ：D-269 ①。帰り道は持ち帰る宝箱も：D-236 ④）
-			center(if st.phase == "outbound" then "▶" else "◀", 40, C.inkLight, 0.4)
-			center("Back in " .. clock(st.remaining), 30, C.inkLight, 0.72)
-			if st.phase ~= "outbound" then
-				chestPill()
-			end
-			return
-		end
-		-- フロア：戦闘はモンスターと HP の棒、イベントはイベントの絵
-		local d = master.dungeons[e.dungeonId]
-		if st.kind == "battle" then
-			local mon = if st.monsterId then master.monsters[st.monsterId] else nil
-			-- モンスターの絵（右寄せ。足元を下にそろえる：15章 §9）
-			-- （0.25 秒ごとに作り直すと読み込みが間に合わないので、同じ絵は残して差し替える）
-			local monImage = Art.monster(st.monsterId)
-			local monLabel = scene:FindFirstChild("Monster") :: ImageLabel?
-			if monImage and monLabel == nil then
-				new("ImageLabel", {
-					Name = "Monster",
-					Image = monImage,
-					BackgroundTransparency = 1,
-					AnchorPoint = Vector2.new(1, 1),
-					Position = UDim2.fromScale(0.98, 1),
-					Size = UDim2.fromScale(0.4, 0.74), -- 右上の宝箱の数にかからない高さ
-					ScaleType = Enum.ScaleType.Fit,
-					ZIndex = scene.ZIndex + 1,
-					Parent = scene,
+		-- ダンジョンの中（フロア）だけ探索の面（商人はマップ上のまま）
+		local inDungeon = e ~= nil and st ~= nil and st.phase == "floor" and not e.merchant
+		if inDungeon then
+			if explore == nil then
+				explore = ExploreView.new(frame, {
+					band = band,
+					title = PartyIcon.name(view, partyIndex),
+					onClose = api.close,
+					onRepeat = function()
+						local v = Session.view
+						local p = v and v.parties and v.parties[partyIndex]
+						local on = p ~= nil and p.autoRepeat ~= nil
+						Session.send({
+							type = "SetAutoRepeat",
+							partyIndex = partyIndex,
+							dungeonId = if on then nil else (e :: any).dungeonId,
+						})
+					end,
 				})
-			elseif monImage and monLabel then
-				monLabel.Image = monImage
-			elseif monLabel then
-				monLabel:Destroy()
+				setSmallVisible(false)
 			end
-			-- 絵があるときは名前と HP の棒を左へ寄せる（絵と重ねない）
-			local cx = if monImage then 0.36 else 0.5
-			center(if mon then mon.nameEn else "?", 25, C.inkLight, 0.45, cx)
-			-- 敵の HP の棒は名前のすぐ下（数字なし：D-236 ①・D-249 ③）。地は暗く残りは明るい赤、左に「HP」（D-269 ④）
-			local track: Frame = new("Frame", {
-				Name = "MonsterHp",
-				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.fromScale(cx, 0.58),
-				Size = UDim2.new(if monImage then 0.5 else 0.6, 0, 0, 18),
-				BackgroundColor3 = C.ch05,
-				[CHILDREN] = { Components.corner(6) },
-				Parent = scene,
-			})
-			local hpWord = Components.text({ text = "HP", size = 21, color = C.inkLight, font = Tokens.font.number })
-			hpWord.AnchorPoint = Vector2.new(1, 0.5)
-			hpWord.Position = UDim2.new(0, -6, 0.5, 0)
-			hpWord.Parent = track
-			new("Frame", {
-				Size = UDim2.fromScale(st.monsterRatio or 1, 1),
-				BackgroundColor3 = C.warn,
-				[CHILDREN] = { Components.corner(6) },
-				Parent = track,
-			})
-			-- 与えたダメージは出た瞬間だけ（D-236 ②）
-			local key = tostring(st.floorIndex) .. ":" .. tostring(st.turn)
-			if key ~= lastTurn then
-				lastTurn = key
-				local total, crit = 0, false
-				for _, a in st.actions do
-					if a.kind == "attack" then
-						total += a.amount
-						crit = crit or a.crit == true
-					end
-				end
-				if total > 0 then
-					-- 与えたダメージは「−数字」（D-249 ③）
-					popup("−" .. total, if crit then 44 else 30, if crit then C.numHi else C.inkWhite)
-				end
-			end
-		else
-			center(EVENT_GLYPH[st.event or "none"] or "…", 48, C.inkLight, 0.5)
-		end
-		chestPill()
-		-- フロアの印（済み＝青銅、今＝光る。偶数＝イベントは角、最後＝大きな丸＝ボス）
-		local marks: Frame = new("Frame", {
-			Name = "Floors",
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -8),
-			Size = UDim2.new(1, -16, 0, 18),
-			BackgroundTransparency = 1,
-			[CHILDREN] = {
-				new("UIListLayout", {
-					FillDirection = Enum.FillDirection.Horizontal,
-					HorizontalAlignment = Enum.HorizontalAlignment.Center,
-					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, 4),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-			},
-			Parent = scene,
-		})
-		local total = if d then d.floors else st.floors
-		for f = 1, total do
-			local boss = f == total
-			new("Frame", {
-				Name = "F" .. f,
-				LayoutOrder = f,
-				Size = UDim2.fromOffset(if boss then 16 else 12, if boss then 16 else 12),
-				BackgroundColor3 = if f < (st.floor or 0) then C.bronze elseif f == st.floor then C.numHi else C.ch16,
-				[CHILDREN] = { Components.corner(if f % 2 == 0 and not boss then 2 else 8) },
-				Parent = marks,
-			})
+			local p = view.parties and view.parties[partyIndex]
+			explore.update(view, e, st, info, p ~= nil and p.autoRepeat ~= nil)
+		elseif explore then
+			explore.destroy()
+			explore = nil
+			setSmallVisible(true)
 		end
 	end
 	local alive = true
@@ -722,6 +565,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		passThrough = true, -- 開いたままでも 3D マップのカメラを動かせる（D-270）
 		destroy = function()
 			alive = false
+			if explore then
+				explore.destroy()
+				explore = nil
+			end
 			conn.disconnect()
 		end,
 	}

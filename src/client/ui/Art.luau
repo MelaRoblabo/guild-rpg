@@ -61,6 +61,11 @@ function Art.stamp(word: string): string?
 	return if images.stamps then images.stamps[key] else nil
 end
 
+-- 探索のイベントの絵（Images.events のキー：trap・fountain。D-336）
+function Art.event(key: string): string?
+	return if images.events then images.events[key] else nil
+end
+
 -- 報酬の絵（Images.rewards のキー。例 "gold"：ゴールドの山。D-335）
 function Art.reward(key: string): string?
 	return if images.rewards then images.rewards[key] else nil

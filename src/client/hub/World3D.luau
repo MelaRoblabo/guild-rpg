@@ -898,7 +898,7 @@ function World3D.refresh(view: any)
 			inPlace[place] = inPlace[place] or {}
 			inPlace[place][i] = true
 			local icon = iconButton(boardOn(place), i):FindFirstChild("PartyIcon") :: Frame
-			PartyIcon.set(icon, view, i, s.state)
+			PartyIcon.set(icon, view, i, PartyIcon.stateOf(s))
 		end
 		-- 馬車
 		local moving = s.state == "moving" or s.state == "returning"
@@ -923,7 +923,7 @@ function World3D.refresh(view: any)
 				cartIcons[i] = h
 			end
 			local icon = (h :: Frame):FindFirstChild("PartyIcon") :: Frame
-			PartyIcon.set(icon, view, i, s.state)
+			PartyIcon.set(icon, view, i, PartyIcon.stateOf(s))
 		elseif cartIcons[i] then
 			cartIcons[i].Visible = false
 		end
