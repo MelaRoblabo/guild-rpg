@@ -61,6 +61,11 @@ function Art.stamp(word: string): string?
 	return if images.stamps then images.stamps[key] else nil
 end
 
+-- 報酬の絵（Images.rewards のキー。例 "gold"：ゴールドの山。D-335）
+function Art.reward(key: string): string?
+	return if images.rewards then images.rewards[key] else nil
+end
+
 -- 画面いっぱいの場面の背景（Images.scenes のキー。例 "guild_hall"）
 function Art.scene(key: string): string?
 	return if images.scenes then images.scenes[key] else nil

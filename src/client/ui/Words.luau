@@ -209,4 +209,29 @@ Words.rareMirror = "May drop" -- レアダンジョンの札：手鏡が出る�
 Words.reason.noLocket = "No Locket. Clear all weekly quests or buy one" -- 顔を残すを押せない（D-331 ②）
 Words.reason.robuxSoon = "Robux shop opens soon" -- Robux の購入はまだ（M9）
 
+-- ログインボーナスの画面（D-335）
+Words.login = {
+	title = "Login Bonus",
+	dayOf = "Day %d of 7",
+	day = "Day %d",
+	today = "Today",
+	tomorrow = "Tomorrow",
+	todayDay = "Today · Day %d",
+	day7Reward = "Day 7 Reward",
+	daysLeft = "%d days left",
+	oneDayLeft = "1 day left",
+	joinsOnDay7 = "Joins on Day 7",
+	joinsToday = "Joins today",
+	joinsTomorrow = "%s joins!",
+	nextIn = "Next in",
+	unique = "Unique",
+	newAlly = "New Ally",
+	finalDay = "Final day",
+	endsToday = "The bonus ends today",
+	claimed = "CLAIMED",
+	joined = "JOINED",
+	gold = "Gold",
+}
+Words.reason.rosterFullInbox = "Roster full. %s waits in your Inbox" -- 7日目に所属枠がいっぱい（D-176・D-335）
+
 return Words

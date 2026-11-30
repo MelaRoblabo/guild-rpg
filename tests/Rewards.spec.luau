@@ -626,6 +626,8 @@ return function(t)
 				expect(s.login.lastDayIndex).toBe(Calendar.dayIndex(T0))
 				expect(#eventsOf(Game.advance(s, ctx(T0 + 3600)), "LoginBonus")).toBe(0)
 				expect(Game.query.loginCalendar(s, T0 + 3600, master).receivedToday).toBe(true)
+				-- 明日の分が届く時刻（タイマー：D-335）
+				expect(Game.query.loginCalendar(s, T0 + 3600, master).nextAt).toBe(Calendar.nextDayStart(T0 + 3600))
 			end
 		)
 		it("D-155 留守の計算（offline の advance）では進めない", function()

@@ -263,6 +263,10 @@ return {
 		merchant = "rbxassetid://113673682899427",
 	},
 	-- ハンコの絵（D-269。白1色の透過。ImageColor3 で塗る）。キーはハンコの語の英字だけを小文字にしたもの。splat は押したときに飛ぶインク
+	-- 報酬の絵（道具の表にないもの）。ゴールドの山はログインボーナスのゴールドの日（D-335）
+	rewards = {
+		gold = "rbxassetid://123373120834688",
+	},
 	stamps = {
 		clear = "rbxassetid://76687591749546",
 		fail = "rbxassetid://76187107257610",

@@ -209,4 +209,48 @@ function LoginFlow.cellState(day: number, today: number): "past" | "today" | "fu
 	return "future"
 end
 
+-- カレンダーの日の状態（D-335）：受け取った日・今日・明日・それより先
+function LoginFlow.dayState(day: number, today: number): "past" | "today" | "tomorrow" | "future"
+	if day < today then
+		return "past"
+	elseif day == today then
+		return "today"
+	elseif day == today + 1 then
+		return "tomorrow"
+	end
+	return "future"
+end
+
+-- 7日の道のマスの語（D-335）：今日・明日は語で、ほかは「Day N」
+function LoginFlow.dayLabel(day: number, today: number, words: { today: string, tomorrow: string, day: string }): string
+	local s = LoginFlow.dayState(day, today)
+	if s == "today" then
+		return words.today
+	elseif s == "tomorrow" then
+		return words.tomorrow
+	end
+	return string.format(words.day, day)
+end
+
+-- 次の日までのタイマー「H:MM:SS」（D-335）。0 より小さければ 0:00:00
+function LoginFlow.clock(seconds: number): string
+	local s = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d:%02d", s // 3600, (s // 60) % 60, s % 60)
+end
+
+-- 7日目までの残りの日数（D-335）。7日目（今日がユニーク）なら 0
+function LoginFlow.daysLeft(today: number, days: number): number
+	return math.max(0, days - today)
+end
+
+-- 報酬の1行の絵の鍵（D-335）：ゴールドは "gold"（Images.rewards）、宝箱は "chest"、アイテムはその id（Images.items）
+function LoginFlow.pictureKey(line: RewardLine): string
+	if line.kind == "gold" then
+		return "gold"
+	elseif line.kind == "chest" then
+		return "chest"
+	end
+	return line.id or ""
+end
+
 return LoginFlow
