@@ -1,8 +1,11 @@
 --!strict
--- S-43a 転生の儀式（D-224）。左に大きなバストアップ、右に能力の面（引き継ぐ分＋加算分が入る余地）。
---   - 面の下に「上限レベル」と「経験値の倍率」の前→後の札2つ。
---   - 右下に金の Rebirth（語あり：取り消せない操作。費用はボタンの中）。押すと確認（D-230）を1枚はさむ。
---   - 転生できないとき（探索中・上限レベル未満・ゴールド不足）は押せない色にし、左に理由の札を1つ。
+-- S-43a 転生の確認（D-224・D-230 ④・D-322 ②）。AdvDetail の Rebirth から開く、取り消せない操作の前の1枚。
+--   - 左に大きなバストアップ（今の顔）。
+--   - 右の面：何が起きるかの説明2行（英語）、能力5つの棒（今の値 → 引き継ぐ分＝半分、点線は加算分で戻り得る幅、
+--     赤い部分は下がる分）、右に「今の値 ▶ 引き継ぐ分–最大」の数字。下に上限レベルと経験値の倍率の前→後の札。
+--   - 右下：顔を残す（見た目維持ポーション。押すと入切、個数つき。0個は「+」で購入の導線、購入は M9。ユニークは出さない）と
+--     金の Rebirth（費用つき）。押すと RebirthStart を送り、転生の演出（RebirthTransform）へ。
+--   - 転生できないとき（探索中・上限レベル未満・ゴールド不足）は Rebirth を押せない色にし、左に理由の札を1つ。
 
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
@@ -13,20 +16,29 @@ local RebirthCommon = require("./RebirthCommon")
 local Screen = require("../Screen")
 local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
+local Words = require("../../ui/Words")
 local master = require("../../Master")
 
 local C = Tokens.color
 local new = Create.new
 local CHILDREN = Create.Children
 
+local STAT_COLOR = {
+	str = C.statStr,
+	mag = C.statMag,
+	agi = C.statAgi,
+	dex = C.statDex,
+	hp = C.statHp,
+}
+
 -- 前→後の札（アイコン・前・▶・後）
 local function fromTo(icon: string, from: string, to: string): Frame
 	local chip: Frame = new("Frame", {
-		Size = UDim2.fromOffset(0, 52),
+		Size = UDim2.fromOffset(0, 48),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = C.ch10,
 		[CHILDREN] = {
-			Components.corner(26),
+			Components.corner(24),
 			Components.padding(0, 16, 0, 16),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -37,11 +49,116 @@ local function fromTo(icon: string, from: string, to: string): Frame
 		},
 	})
 	for i, t in { { icon, C.bronzeHi }, { from, C.inkLight }, { "▶", C.ch45 }, { to, C.numHi } } do
-		local l = Components.text({ text = t[1], size = 25, color = t[2], font = Tokens.font.number })
+		local l = Components.text({ text = t[1], size = 23, color = t[2], font = Tokens.font.number })
 		l.LayoutOrder = i
 		l.Parent = chip
 	end
 	return chip
+end
+
+-- 能力1つの下がり方（D-322 ②）。棒の長さ＝今の値。引き継ぐ分（茶）、下がる分（赤）、加算分で戻り得る幅（点線）
+local function dropRow(key: string, label: string, now: number, inherited: number, bonusMax: number): Frame
+	local row: Frame = new("Frame", {
+		Name = "Drop_" .. key,
+		Size = UDim2.new(1, 0, 0, 46),
+		BackgroundColor3 = C.ch75,
+		[CHILDREN] = { Components.corner(6) },
+	})
+	local icon = Components.text({
+		text = "@stat_" .. key,
+		size = 28,
+		color = STAT_COLOR[key] or C.inkMid,
+		font = Tokens.font.number,
+	})
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Position = UDim2.new(0, 10, 0.5, 0)
+	icon.Parent = row
+	local name = Components.text({
+		text = label,
+		size = Tokens.text.body,
+		color = C.inkDark,
+		font = Tokens.font.number,
+		xAlign = Enum.TextXAlignment.Left,
+	})
+	name.AutomaticSize = Enum.AutomaticSize.None
+	name.AnchorPoint = Vector2.new(0, 0.5)
+	name.Position = UDim2.new(0, 48, 0.5, 0)
+	name.Size = UDim2.fromOffset(60, 30)
+	name.Parent = row
+	local track: Frame = new("Frame", {
+		Name = "Bar",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 112, 0.5, 0),
+		Size = UDim2.new(1, -(112 + 200), 0, Tokens.size.barH),
+		BackgroundColor3 = C.barTrack,
+		ClipsDescendants = true,
+		[CHILDREN] = { Components.corner(Tokens.radius.radiusBar) },
+		Parent = row,
+	})
+	local scale = math.max(1, now)
+	local inhFrac = math.clamp(inherited / scale, 0, 1)
+	local maxFrac = math.clamp((inherited + bonusMax) / scale, 0, 1)
+	-- 下がる分（今の値まで。赤く抜く）
+	new("Frame", {
+		Name = "Lost",
+		Position = UDim2.new(inhFrac, 0, 0, 2),
+		Size = UDim2.new(1 - inhFrac, -2, 1, -4),
+		BackgroundColor3 = C.warn,
+		BackgroundTransparency = 0.35,
+		[CHILDREN] = { Components.corner(6) },
+		Parent = track,
+	})
+	-- 引き継ぐ分
+	new("Frame", {
+		Name = "Inherited",
+		Position = UDim2.fromOffset(2, 2),
+		Size = UDim2.new(inhFrac, -2, 1, -4),
+		BackgroundColor3 = C.ch45,
+		ZIndex = 2,
+		[CHILDREN] = { Components.corner(6) },
+		Parent = track,
+	})
+	-- 加算分で戻り得る幅（縁だけ）
+	new("Frame", {
+		Name = "BonusRange",
+		Position = UDim2.new(inhFrac, 0, 0, 2),
+		Size = UDim2.new(maxFrac - inhFrac, 0, 1, -4),
+		BackgroundColor3 = C.rewardGlow,
+		BackgroundTransparency = 0.5,
+		ZIndex = 3,
+		[CHILDREN] = { Components.corner(6), Components.stroke(C.rewardGlow, 2, 0.1) },
+		Parent = track,
+	})
+	-- 数字：今 ▶ 引き継ぐ分–最大
+	local nums: Frame = new("Frame", {
+		Name = "Numbers",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.fromOffset(186, 34),
+		BackgroundTransparency = 1,
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Right,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = row,
+	})
+	for i, t in
+		{
+			{ tostring(now), C.inkDark },
+			{ "▶", C.ch45 },
+			{ tostring(inherited) .. "–" .. tostring(inherited + bonusMax), C.warn },
+		}
+	do
+		local l = Components.text({ text = t[1], size = 21, color = t[2], font = Tokens.font.number })
+		l.LayoutOrder = i
+		l.Parent = nums
+	end
+	return row
 end
 
 local function build(params: any?, api: Nav.Api): Nav.Built
@@ -59,20 +176,83 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		{ kind = if adv.uniqueId then "unique" else "general", appearanceId = adv.appearanceId }
 	)
 	local data = RebirthCommon.preview(adv)
-	local panel = RebirthCommon.statPanel(frame, adv, data, nil, nil)
+
+	-- 右の面
+	local band = Root.bandBottom()
+	local panel, content = Components.panel({
+		size = UDim2.fromOffset(700, 448),
+		position = UDim2.new(1, -40, 0, band + 44),
+		anchor = Vector2.new(1, 0),
+		title = adv.name,
+	})
+	panel.Name = "Stats"
+	panel.Parent = frame
 	new("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
-		Padding = UDim.new(0, 12),
-		Parent = panel.footer,
+		Parent = content,
+	})
+	local job = master.jobs[adv.jobId]
+	local tags = Components.chip(if job and job.attackType == "magic" then "@job_magic" else "@job_physical", {
+		if job then job.nameEn else adv.jobId,
+		RebirthCommon.icon.rebirth,
+		tostring(adv.rebirthCount),
+	}, C.inkLight)
+	tags.Name = "Tags"
+	tags.AnchorPoint = Vector2.new(1, 0.5)
+	tags.Position = UDim2.new(1, -96, 0, 0) -- 右上の × を避ける
+	tags.ZIndex = 8
+	tags.Parent = panel
+	-- 説明（D-322 ②：何が起きるかを文字で）
+	for i, line in RebirthCommon.info do
+		local l = Components.text({
+			text = line,
+			size = 21,
+			color = C.inkDark,
+			font = Tokens.font.bodyStrong,
+			xAlign = Enum.TextXAlignment.Left,
+		})
+		l.Name = "Info" .. i
+		l.AutomaticSize = Enum.AutomaticSize.None
+		l.Size = UDim2.new(1, -8, 0, 26)
+		l.LayoutOrder = i
+		l.Parent = content
+	end
+	for i, st in RebirthCommon.STATS do
+		local r = dropRow(st.key, st.label, adv.baseStats[st.key], data.inherited[st.key], data.bonusMax[st.key])
+		r.LayoutOrder = 10 + i
+		r.Parent = content
+	end
+	local chips: Frame = new("Frame", {
+		Name = "Footer",
+		LayoutOrder = 30,
+		Size = UDim2.new(1, 0, 0, 56),
+		BackgroundTransparency = 1,
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 12),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = content,
 	})
 	local nextCap = math.min(adv.levelCap + K.levelCapPerRebirth, K.levelCapMax)
-	fromTo("Lv", tostring(adv.levelCap), tostring(nextCap)).Parent = panel.footer
+	local lv = fromTo("Lv", tostring(adv.level), "1")
+	lv.LayoutOrder = 1
+	lv.Parent = chips
+	local cap = fromTo("Max Lv", tostring(adv.levelCap), tostring(nextCap))
+	cap.LayoutOrder = 2
+	cap.Parent = chips
 	local mult = function(n: number): string
 		return string.format("×%.1f", 1 + K.rebirthExpBonusPerCount * n)
 	end
-	fromTo("XP", mult(adv.rebirthCount), mult(adv.rebirthCount + 1)).Parent = panel.footer
+	local xp = fromTo("XP", mult(adv.rebirthCount), mult(adv.rebirthCount + 1))
+	xp.LayoutOrder = 3
+	xp.Parent = chips
 
 	local actions = Screen.actionRow(frame)
 	local reason = RebirthCommon.blockReason(view, adv)
@@ -91,9 +271,40 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local warn = Components.chip(icon, text, color)
 		Components.stroke(C.warnDark, 2).Parent = warn
 		warn.Name = "Blocked"
-		warn.LayoutOrder = 1
+		warn.LayoutOrder = 0
 		warn.Parent = actions
 	end
+
+	-- 顔を残す（D-322 ②）：押すと入切。ユニークは顔が固定なので出さない
+	local keepOn = false
+	if not adv.uniqueId then
+		local potions = (view.items and view.items.itm_potion_appearance_keep) or 0
+		local keepBtn: Frame
+		keepBtn = Components.button({
+			kind = "brown",
+			width = 280,
+			icon = RebirthCommon.icon.keep,
+			label = Words.keepFace,
+			cost = if potions > 0 then tostring(potions) else Components.icon.plus,
+			costIcon = "",
+			name = "KeepFace",
+			glyph = "X",
+			onClick = function()
+				if potions <= 0 then
+					-- ポーションを買う（Roblox の購入画面を重ね、閉じるとこの画面に戻る：D-226 ④。購入処理は M9）
+					return
+				end
+				keepOn = not keepOn
+				Components.setButtonKind(keepBtn, if keepOn then "blue" else "brown")
+				keepBtn:SetAttribute("On", keepOn)
+			end,
+		})
+		keepBtn:SetAttribute("On", false)
+		keepBtn.LayoutOrder = 1
+		keepBtn.Parent = actions
+	end
+
+	local busy = false
 	local rebirth = Components.button({
 		kind = if reason then "disabled" else "gold",
 		width = 360,
@@ -103,7 +314,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		name = "Rebirth",
 		glyph = "A",
 		onClick = function()
-			api.open("RebirthConfirm", { uid = adv.uid })
+			if busy or reason then
+				return
+			end
+			busy = true
+			local r = Session.sendAndWait({ type = "RebirthStart", adventurerUid = adv.uid, keepAppearance = keepOn })
+			busy = false
+			if r and r.ok then
+				api.replace("RebirthTransform", { from = adv.appearanceId })
+			end
 		end,
 	})
 	rebirth.LayoutOrder = 2
@@ -111,80 +330,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	return { frame = frame, scrim = 1 }
 end
 
--- 取り消せない操作の確認（D-230。11章 §5）：費用と「Lv が 1 に戻る」をアイコンと数字で見せる
-local function buildConfirm(params: any?, api: Nav.Api): Nav.Built
-	local view = Session.view
-	local adv = view and params and view.adventurers[(params :: any).uid]
-	local frame: Frame = new("Frame", {
-		Name = "RebirthConfirm",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-	})
-	if not adv then
-		task.defer(api.close)
-		return { frame = frame }
-	end
-	local band = Root.bandBottom()
-	local panel, content = Components.panel({
-		size = UDim2.fromOffset(560, 300),
-		position = UDim2.new(0.5, 0, 0, band + 160),
-		anchor = Vector2.new(0.5, 0),
-		title = adv.name,
-	})
-	panel.Parent = frame
-	local close = Components.closeButton(api.close)
-	close.AnchorPoint = Vector2.new(0.5, 0.5)
-	close.Position = UDim2.new(1, -8, 0, 8)
-	close.Parent = panel
-	local rowFrame: Frame = new("Frame", {
-		Size = UDim2.new(1, 0, 0, 60),
-		Position = UDim2.fromOffset(0, 24),
-		BackgroundTransparency = 1,
-		[CHILDREN] = {
-			new("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				HorizontalAlignment = Enum.HorizontalAlignment.Center,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 16),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		},
-		Parent = content,
-	})
-	local lv = fromTo("Lv", tostring(adv.level), "1")
-	lv.LayoutOrder = 1
-	lv.Parent = rowFrame
-	local cost = Components.chip("G", "-" .. HubState.formatNumber(RebirthCommon.cost(adv)))
-	cost.LayoutOrder = 2
-	cost.Parent = rowFrame
-	local busy = false
-	local go = Components.button({
-		kind = "gold",
-		width = 300,
-		icon = RebirthCommon.icon.rebirth,
-		label = "Rebirth",
-		name = "Confirm",
-		glyph = "A",
-		onClick = function()
-			if busy then
-				return
-			end
-			busy = true
-			local r = Session.sendAndWait({ type = "RebirthStart", adventurerUid = adv.uid })
-			busy = false
-			if r and r.ok then
-				api.close() -- 確認を閉じ
-				api.replace("RebirthCharge") -- 儀式を加算分のチャージに替える
-			end
-		end,
-	})
-	go.AnchorPoint = Vector2.new(0.5, 1)
-	go.Position = UDim2.fromScale(0.5, 1)
-	go.Parent = content
-	return { frame = frame }
-end
-
 Nav.register("RebirthRitual", build)
-Nav.register("RebirthConfirm", buildConfirm)
 
 return {}

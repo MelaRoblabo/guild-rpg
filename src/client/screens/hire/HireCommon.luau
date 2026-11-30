@@ -205,8 +205,14 @@ function HireCommon.totalRow(total: number, prevTotal: number?): Frame
 end
 
 -- Total の行の見た目を段に合わせる（total が nil なら「?」で段なし。面接で決まる前）
-function HireCommon.paintTotal(row: Frame, total: number?)
-	local tier = if total then HireCommon.totalTier(total) else nil
+-- tierOverride：雇用の境目でなく呼び出し側が決めた段（転生の Total：D-322 ⑤）。false は段なし
+function HireCommon.paintTotal(row: Frame, total: number?, tierOverride: (string | false)?)
+	local tier: string? = nil
+	if total and tierOverride ~= nil then
+		tier = if tierOverride == false then nil else tierOverride
+	elseif total then
+		tier = HireCommon.totalTier(total)
+	end
 	row.BackgroundColor3 = if tier then C.rewardGlow else C.ch75
 	local stroke = row:FindFirstChild("TierStroke") :: UIStroke?
 	if stroke then

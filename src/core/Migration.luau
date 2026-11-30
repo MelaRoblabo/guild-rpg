@@ -8,7 +8,7 @@ local ExclusiveGift = require("./ExclusiveGift")
 
 local Migration = {}
 
-Migration.CURRENT = 16
+Migration.CURRENT = 17
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -247,6 +247,12 @@ local STEPS: { [number]: (any, any) -> () } = {
 			lp.bulkSellEnchanted = nil
 		end
 		state.version = 16
+	end,
+	-- v16 → v17：転生の流れを6段に（D-322）。確定の後の見た目の選択（D-230）は廃止したので、残っていたら新しい見た目のまま閉じる。
+	--   途中の転生のセッション（段の印がない）は能力の段として続く（Game.RebirthChoose）
+	[16] = function(state)
+		state.rebirthAppearance = nil
+		state.version = 17
 	end,
 }
 

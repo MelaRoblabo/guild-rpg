@@ -1,6 +1,7 @@
 --!strict
 local Formulas = require("../src/core/Formulas")
 local Game = require("../src/core/Game")
+local Migration = require("../src/core/Migration")
 local Rebirth = require("../src/core/Rebirth")
 local Rng = require("../src/core/Rng")
 local Fixtures = require("./helpers/Fixtures")
@@ -30,6 +31,12 @@ return function(t)
 		return s, uid, adv
 	end
 
+	-- 転生を始めて、顔の段を今の顔で終える（D-322）
+	local function startToStats(s: any, uid: string)
+		expect(exec(s, { type = "RebirthStart", adventurerUid = uid }).ok).toBeTruthy()
+		expect(exec(s, { type = "RebirthAppearanceChoose" }).ok).toBeTruthy()
+	end
+
 	describe("転生の開始（07章 §2、D-071）", function()
 		it("D-071 上限レベルに達していないと転生できない", function()
 			local s = Game.newState(master, 1, T0)
@@ -56,72 +63,122 @@ return function(t)
 			expect(exec(s, { type = "RebirthStart", adventurerUid = uid }).error).toBe("MAX_REBIRTH")
 		end)
 		it(
-			"D-051 D-230 通常転生は確定の後に、性別を固定して見た目を引き直す（直前と同じは出ない）",
+			"D-051 D-322 始めるときに性別・服装を固定して新しい顔を引き、確定で入れ替える",
 			function()
 				for seed = 1, 30 do
 					local s, uid, adv = atCap(seed)
 					local before = adv.appearanceId
 					exec(s, { type = "RebirthStart", adventurerUid = uid })
-					expect(s.adventurers[uid].appearanceId).toBe(before) -- 始めるときは変わらない
+					local a = s.rebirthSession.appearance
+					expect(s.rebirthSession.stage).toBe("appearance")
+					expect(a.originalId).toBe(before)
+					expect(a.currentId ~= before).toBeTruthy() -- 直前と同じは出ない
+					expect(master.appearances[a.currentId].gender).toBe(adv.gender)
+					expect(master.appearances[a.currentId].outfitClass).toBe(master.jobs[adv.jobId].outfitClass)
+					expect(s.adventurers[uid].appearanceId).toBe(before) -- 確定までは変わらない
+					local newId = a.currentId
+					exec(s, { type = "RebirthAppearanceChoose" })
+					expect(s.rebirthSession.stage).toBe("stats")
 					exec(s, { type = "RebirthChoose", which = "current" })
-					local newId = s.adventurers[uid].appearanceId
-					expect(newId ~= before).toBeTruthy()
-					expect(master.appearances[newId].gender).toBe(adv.gender)
-					expect(master.appearances[newId].outfitClass).toBe(master.jobs[adv.jobId].outfitClass)
-					expect(s.rebirthAppearance).toEqual({ adventurerUid = uid, previousId = before, currentId = newId })
+					expect(s.adventurers[uid].appearanceId).toBe(newId)
 				end
 			end
 		)
+		it("D-322 顔の段の間は能力の引き直し・確定ができない", function()
+			local s, uid = atCap()
+			exec(s, { type = "RebirthStart", adventurerUid = uid })
+			expect(exec(s, { type = "RebirthReroll" }).error).toBe("APPEARANCE_NOT_CHOSEN")
+			expect(exec(s, { type = "RebirthChoose", which = "current" }).error).toBe("APPEARANCE_NOT_CHOSEN")
+			exec(s, { type = "RebirthAppearanceChoose" })
+			expect(exec(s, { type = "RebirthAppearanceReroll" }).error).toBe("NOT_APPEARANCE_STAGE")
+			expect(exec(s, { type = "RebirthAppearanceChoose" }).error).toBe("NOT_APPEARANCE_STAGE")
+		end)
 		it(
-			"D-230 見た目維持ポーションを使うと前の姿に戻し、ポーションを1個消費",
+			"D-322 顔を残すには見た目維持ポーションが要り、1個使って今の顔のまま",
 			function()
 				local s, uid, adv = atCap()
 				local before = adv.appearanceId
-				exec(s, { type = "RebirthStart", adventurerUid = uid })
-				exec(s, { type = "RebirthChoose", which = "current" })
-				expect(exec(s, { type = "RebirthAppearanceChoose", which = "previous" }).error).toBe("NO_POTION")
+				expect(exec(s, { type = "RebirthStart", adventurerUid = uid, keepAppearance = true }).error).toBe(
+					"NO_POTION"
+				)
+				expect(s.rebirthSession).toBe(nil)
 				s.items.itm_potion_appearance_keep = 1
-				expect(exec(s, { type = "RebirthAppearanceChoose", which = "previous" }).ok).toBeTruthy()
-				expect(s.adventurers[uid].appearanceId).toBe(before)
+				expect(exec(s, { type = "RebirthStart", adventurerUid = uid, keepAppearance = true }).ok).toBeTruthy()
 				expect(s.items.itm_potion_appearance_keep).toBe(0)
-				expect(s.rebirthAppearance).toBe(nil)
+				expect(s.rebirthSession.appearance.currentId).toBe(before)
+				expect(s.rebirthSession.appearance.kept).toBe(true)
+				exec(s, { type = "RebirthAppearanceChoose" })
+				exec(s, { type = "RebirthChoose", which = "current" })
+				expect(s.adventurers[uid].appearanceId).toBe(before)
 			end
 		)
 		it(
-			"D-230 新しい姿のまま決めるとポーションを使わない。選べるのは1回だけ",
+			"D-322 顔の引き直しは見た目変更ポーションを1個使い、今の顔を置き換える（前に引いた顔には戻せない）",
 			function()
 				local s, uid = atCap()
-				s.items.itm_potion_appearance_keep = 1
+				local original = s.adventurers[uid].appearanceId
 				exec(s, { type = "RebirthStart", adventurerUid = uid })
+				expect(exec(s, { type = "RebirthAppearanceReroll" }).error).toBe("NO_POTION")
+				s.items.itm_potion_appearance_change = 3
+				for _ = 1, 3 do
+					local before = s.rebirthSession.appearance.currentId
+					expect(exec(s, { type = "RebirthAppearanceReroll" }).ok).toBeTruthy()
+					local a = s.rebirthSession.appearance
+					expect(a.currentId ~= before).toBeTruthy()
+					expect(a.previousId).toBe(nil) -- 前に引いた顔は残さない
+					expect(a.originalId).toBe(original) -- 比べる顔は常に転生前の顔
+				end
+				expect(s.items.itm_potion_appearance_change).toBe(0)
+				local now = s.rebirthSession.appearance.currentId
+				exec(s, { type = "RebirthAppearanceChoose", which = "previous" }) -- 古い形の which は無視して今の顔
 				exec(s, { type = "RebirthChoose", which = "current" })
-				local newId = s.adventurers[uid].appearanceId
-				expect(exec(s, { type = "RebirthAppearanceChoose", which = "current" }).ok).toBeTruthy()
-				expect(s.adventurers[uid].appearanceId).toBe(newId)
-				expect(s.items.itm_potion_appearance_keep).toBe(1)
-				expect(exec(s, { type = "RebirthAppearanceChoose", which = "previous" }).error).toBe("NO_SESSION")
+				expect(s.adventurers[uid].appearanceId).toBe(now)
 			end
 		)
-		it("D-230 選ばないまま次の転生を始めると、新しい姿のまま閉じる", function()
-			local s, uid, adv = atCap()
+		it("D-322 転生の途中の冒険者は見た目変更ポーションの画面を開けない", function()
+			local s, uid = atCap()
+			s.items.itm_potion_appearance_change = 1
 			exec(s, { type = "RebirthStart", adventurerUid = uid })
-			exec(s, { type = "RebirthChoose", which = "current" })
-			local newId = s.adventurers[uid].appearanceId
-			adv = s.adventurers[uid]
-			adv.level = adv.levelCap
-			exec(s, { type = "RebirthStart", adventurerUid = uid })
-			expect(s.rebirthAppearance).toBe(nil)
-			expect(s.adventurers[uid].appearanceId).toBe(newId)
+			expect(exec(s, { type = "ChangeAppearance", adventurerUid = uid }).error).toBe("ADVENTURER_IN_REBIRTH")
+			expect(s.items.itm_potion_appearance_change).toBe(1)
 		end)
 		it(
-			"D-230 旧版の途中のセッション（見た目を決め済み）はその見た目で確定し、選ぶ段はない",
+			"D-322 旧版の途中のセッション（段の印なし）は能力の段として続き、新しい見た目で確定する",
+			function()
+				local s, uid = atCap()
+				local before = s.adventurers[uid].appearanceId
+				exec(s, { type = "RebirthStart", adventurerUid = uid })
+				local r = s.rebirthSession
+				r.stage, r.appearance, r.giftRolled, r.giftId = nil, nil, nil, nil -- D-230 の版の形
+				expect(exec(s, { type = "RebirthReroll" }).ok).toBeTruthy()
+				expect(exec(s, { type = "RebirthChoose", which = "current" }).ok).toBeTruthy()
+				expect(s.adventurers[uid].appearanceId ~= before).toBeTruthy()
+			end
+		)
+		it(
+			"D-322 v16→v17 の移行で、確定の後の見た目の選択が残っていたら新しい見た目のまま閉じる",
+			function()
+				local s, uid = atCap()
+				local now = s.adventurers[uid].appearanceId
+				s.version = 16
+				s.rebirthAppearance = { adventurerUid = uid, previousId = "x", currentId = now }
+				Migration.migrate(s, master)
+				expect(s.version).toBe(17)
+				expect(s.rebirthAppearance).toBe(nil)
+				expect(s.adventurers[uid].appearanceId).toBe(now)
+			end
+		)
+		it(
+			"D-230 旧版の途中のセッション（見た目を決め済み）はその見た目で確定する",
 			function()
 				local s, uid = atCap()
 				exec(s, { type = "RebirthStart", adventurerUid = uid })
-				s.rebirthSession.newAppearanceId = s.adventurers[uid].appearanceId -- 旧版で維持ポーションを使った状態
+				local r = s.rebirthSession
+				r.stage, r.appearance = nil, nil
+				r.newAppearanceId = s.adventurers[uid].appearanceId -- 旧版で維持ポーションを使った状態
 				local kept = s.adventurers[uid].appearanceId
 				exec(s, { type = "RebirthChoose", which = "current" })
 				expect(s.adventurers[uid].appearanceId).toBe(kept)
-				expect(s.rebirthAppearance).toBe(nil)
 			end
 		)
 		it("転生の途中はそのパーティを派遣できない", function()
@@ -162,7 +219,7 @@ return function(t)
 		end)
 		it("Q-009 無料3回、その後はチケット", function()
 			local s, uid = atCap()
-			exec(s, { type = "RebirthStart", adventurerUid = uid })
+			startToStats(s, uid)
 			for _ = 1, K.rebirthFreeRerolls do
 				expect(exec(s, { type = "RebirthReroll" }).ok).toBeTruthy()
 			end
@@ -176,7 +233,7 @@ return function(t)
 			function()
 				local s, uid = atCap()
 				s.items.itm_slot_ticket = 30
-				exec(s, { type = "RebirthStart", adventurerUid = uid })
+				startToStats(s, uid)
 				for _ = 1, 30 do
 					local before = s.rebirthSession.currentBonus
 					exec(s, { type = "RebirthReroll" })
@@ -187,7 +244,7 @@ return function(t)
 		it("D-086 良い結果を残すには、その場で採用するしかない", function()
 			local s, uid = atCap()
 			s.items.itm_slot_ticket = 10
-			exec(s, { type = "RebirthStart", adventurerUid = uid })
+			startToStats(s, uid)
 			local first = s.rebirthSession.currentBonus
 			exec(s, { type = "RebirthReroll" })
 			exec(s, { type = "RebirthReroll" })
@@ -199,7 +256,7 @@ return function(t)
 	describe("転生の確定（07章 §2、D-024、D-071）", function()
 		it("D-071 Lv1・上限+10・転生回数+1・値＝引き継ぎ＋加算", function()
 			local s, uid, adv = atCap()
-			exec(s, { type = "RebirthStart", adventurerUid = uid })
+			startToStats(s, uid)
 			local r = s.rebirthSession
 			local expected = {}
 			for k, v in r.inherited do
@@ -215,24 +272,39 @@ return function(t)
 			expect((res.events :: any)[1].appearanceId).toBe(adv.appearanceId)
 			expect(s.rebirthSession).toBe(nil)
 		end)
-		it("D-024 2回目の転生でギフトが1つ増える（1回目は増えない）", function()
-			local s, uid, adv = atCap()
-			local before = #adv.giftIds
-			exec(s, { type = "RebirthStart", adventurerUid = uid })
-			exec(s, { type = "RebirthChoose", which = "current" })
-			adv = s.adventurers[uid]
-			expect(#adv.giftIds).toBe(before)
-			adv.level = adv.levelCap
-			exec(s, { type = "RebirthStart", adventurerUid = uid })
-			local r = exec(s, { type = "RebirthChoose", which = "current" })
-			adv = s.adventurers[uid]
-			expect(#adv.giftIds).toBe(before + 1)
-			expect((r.events :: any)[1].giftAdded).toBe(adv.giftIds[#adv.giftIds])
-		end)
+		it(
+			"D-024 D-322 2回目の転生でギフトが1つ増える。始めるときに引き、顔を引き直しても変わらない",
+			function()
+				local s, uid, adv = atCap()
+				local before = #adv.giftIds
+				exec(s, { type = "RebirthStart", adventurerUid = uid })
+				expect(s.rebirthSession.giftId).toBe(nil) -- 1回目は増えない
+				exec(s, { type = "RebirthAppearanceChoose" })
+				exec(s, { type = "RebirthChoose", which = "current" })
+				adv = s.adventurers[uid]
+				expect(#adv.giftIds).toBe(before)
+				adv.level = adv.levelCap
+				s.items.itm_potion_appearance_change = 2
+				exec(s, { type = "RebirthStart", adventurerUid = uid })
+				local giftId = s.rebirthSession.giftId
+				expect(giftId ~= nil).toBeTruthy()
+				expect(table.find(adv.giftIds, giftId)).toBe(nil)
+				expect(#adv.giftIds).toBe(before) -- 確定までは増えない
+				exec(s, { type = "RebirthAppearanceReroll" })
+				exec(s, { type = "RebirthAppearanceReroll" })
+				expect(s.rebirthSession.giftId).toBe(giftId)
+				exec(s, { type = "RebirthAppearanceChoose" })
+				local r = exec(s, { type = "RebirthChoose", which = "current" })
+				adv = s.adventurers[uid]
+				expect(#adv.giftIds).toBe(before + 1)
+				expect(adv.giftIds[#adv.giftIds]).toBe(giftId)
+				expect((r.events :: any)[1].giftAdded).toBe(giftId)
+			end
+		)
 		it("D-071 転生後は周回の倍率で必要経験値が変わる", function()
 			expect(Formulas.expToNext(10, K, 3)).toBe(math.floor(100 * 10 ^ 1.5 * K.expCycleMult[4]))
 		end)
-		it("D-230 ユニークは見た目が固定（確定しても変わらず、選ぶ段もない）", function()
+		it("D-322 ユニークは顔が固定（引き直せず、維持ポーションも使わない）", function()
 			local s = Game.newState(master, 1, T0)
 			local uid = s.parties[1].slots[1]
 			local adv = s.adventurers[uid]
@@ -241,12 +313,15 @@ return function(t)
 			adv.level = adv.levelCap
 			s.gold = 10 ^ 9
 			s.items.itm_potion_appearance_keep = 1
-			exec(s, { type = "RebirthStart", adventurerUid = uid })
+			s.items.itm_potion_appearance_change = 1
+			exec(s, { type = "RebirthStart", adventurerUid = uid, keepAppearance = true })
+			expect(s.rebirthSession.appearance.currentId).toBe("uni_garrett")
+			expect(exec(s, { type = "RebirthAppearanceReroll" }).error).toBe("UNIQUE_CANNOT_CHANGE")
+			exec(s, { type = "RebirthAppearanceChoose" })
 			exec(s, { type = "RebirthChoose", which = "current" })
 			expect(s.adventurers[uid].appearanceId).toBe("uni_garrett")
-			expect(s.rebirthAppearance).toBe(nil)
-			expect(exec(s, { type = "RebirthAppearanceChoose", which = "previous" }).error).toBe("NO_SESSION")
 			expect(s.items.itm_potion_appearance_keep).toBe(1)
+			expect(s.items.itm_potion_appearance_change).toBe(1)
 		end)
 	end)
 

@@ -134,6 +134,14 @@ Words.growth = "Growth" -- 求人票の職業を押すと出る伸びやすさ�
 Words.total = "Total" -- 面接の最後の合計（HP を除く4項目：Q-006）
 Words.great = "Great" -- Total が hireTotalGreat 以上
 Words.amazing = "Amazing" -- Total が hireTotalAmazing 以上
+-- 転生（D-322）
+Words.rebirthInfo1 = "Level resets to 1. Max level goes up." -- 確認の説明1行目
+Words.rebirthInfo2 = "Stats are halved, then a random bonus is added." -- 確認の説明2行目
+Words.keepFace = "Keep Face" -- 確認：顔を残す（見た目維持ポーション）
+Words.newFace = "New Face" -- 顔の段：顔の引き直し（見た目変更ポーション）
+Words.done = "Done" -- 転生の完了
+Words.reborn = "REBORN" -- 完了のハンコ
+Words.giftNew = "New Gift" -- 顔の段：増えたギフトの札
 Words.reason.pickPosting = "Pick a posting first" -- 求人票を選ぶ前の Hire
 Words.reason.notEnoughGold = "Not enough gold" -- お金が足りない（求人票の Reroll：D-310。拡張・ダンジョンの解放でも使う）
 Words.reroll = "Reroll" -- 引き直し（D-220。求人票の引き直し：D-310）

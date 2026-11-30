@@ -105,8 +105,18 @@ export type HireSession = {          -- 面接中の状態（再接続での引�
 	freeRerollsLeft: number,
 }
 
-export type RebirthSession = {       -- 転生スロット中の状態
+export type RebirthSession = {       -- 転生中の状態（D-322：顔の段 → 能力の段）
 	adventurerUid: string,
+	stage: "appearance" | "stats" | nil, -- 顔の段→能力の段。nil は旧版の途中のセッション（能力の段として扱う）
+	appearance: {                     -- 顔（D-322）。旧版の途中のセッションは持たない
+		originalId: string,           -- 転生前の顔
+		currentId: string,            -- 今の顔（始めるときに引く。顔を残したときとユニークは originalId。引き直すと置き換わり、前に引いた顔には戻せない）
+		chosenId: string?,            -- 顔の段で決めた顔（RebirthChoose で冒険者に入れる）
+		kept: boolean,                -- 見た目維持ポーションで顔を残した
+	}?,
+	giftRolled: boolean?,             -- ギフトを始めるときに引いた（D-322。旧版は RebirthChoose で引く）
+	giftId: string?,                  -- 増えるギフト（D-024 の回だけ）。顔を引き直しても変わらない
+	bonusMax: StatBlock,              -- 加算分の上限（表示用）
 	inherited: StatBlock,             -- 固定の1/2（端数切り捨て、Q-009）
 	previousBonus: StatBlock?,
 	currentBonus: StatBlock,
@@ -135,7 +145,7 @@ export type PlayerState = {
 	clearedDungeons: { [string]: boolean },   -- 初回踏破の判定
 	hireSession: HireSession?,
 	rebirthSession: RebirthSession?,
-	rebirthAppearance: { adventurerUid: string, previousId: string, currentId: string }?, -- 転生の確定の後、見た目を選ぶ間（D-230。次の RebirthStart で新しい見た目のまま閉じる）
+	-- rebirthAppearance（D-230 の確定の後の見た目の選択）は D-322 で廃止。v16→v17 の移行で消す（新しい見た目のまま）
 	appearanceSession: { adventurerUid: string, previousId: string, currentId: string }?, -- 見た目変更ポーションの選択中
 	settings: {
 		autoSell: { enabled: boolean, maxRarity: number, keepModified: boolean },

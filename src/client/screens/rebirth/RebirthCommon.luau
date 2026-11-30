@@ -1,5 +1,6 @@
 --!strict
--- 転生の画面（S-43a〜d、D-224・D-230）で共有する部品。雇用の S-21c・d・e と同じ配置（左に肖像、右に能力の面）。
+-- 転生の画面（S-43a〜d、D-224・D-322）で共有する部品。雇用の S-21c・d・e と同じ配置（左に肖像、右に能力の面）。
+--   流れ（D-322）：確認（S-43a）→ 演出 → 顔とギフト → 能力（チャージ・比較）→ 完了。
 --   - 能力の棒：長さ＝引き継ぐ分＋加算分の上限。引き継ぐ分（くすんだ茶と ▼）、加算分（暖かい色）、残りの余地（縁だけ）。
 --     数字は棒の中に白で1つ（S-43a は引き継ぐ値、S-43b 以降は転生後の値）。差は加算分の ▲▼（v3 の決め事）。
 --   - 良い値は上限の statGoodRatio 以上、特別な演出は rebirthGreatRatio 以上（07章・D-224）。
@@ -9,6 +10,7 @@ local Create = require("../../ui/Create")
 local HireCommon = require("../hire/HireCommon")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Rebirth = require("@game/ReplicatedStorage/Core/Rebirth")
+local Words = require("../../ui/Words")
 local Root = require("../../ui/Root")
 local Tokens = require("../../ui/Tokens")
 local master = require("../../Master")
@@ -24,8 +26,8 @@ RebirthCommon.portrait = HireCommon.portrait
 RebirthCommon.icon = {
 	rebirth = "@rebirth", -- 転生回数の札
 	inherit = "@inherit", -- 引き継ぐ分の印
-	keep = "@look_keep", -- 形見のロケット（前の姿に戻す：D-255）
-	train = "@train",
+	keep = "@look_keep", -- 形見のロケット（顔を残す：D-255・D-322）
+	look = "@look_change", -- 見た目変更ポーション（顔の引き直し：D-322）
 }
 
 local STAT_COLOR = {
@@ -36,18 +38,44 @@ local STAT_COLOR = {
 	hp = C.statHp,
 }
 
--- 決まっていく順：関係の薄い能力 → HP → 攻撃に使う能力（最後が山場：v3 の決め事）
-function RebirthCommon.chargeOrder(jobId: string): { string }
-	local attack = HireCommon.attackStat(jobId)
+-- 決まっていく順：雇用の面接と同じく上から順、最後に HP（D-322 ⑤・D-312）
+function RebirthCommon.chargeOrder(): { string }
 	local out = {}
-	for _, s in RebirthCommon.STATS do
-		if s.key ~= attack and s.key ~= "hp" then
-			table.insert(out, s.key)
-		end
+	for _, st in RebirthCommon.STATS do
+		table.insert(out, st.key)
 	end
-	table.insert(out, "hp")
-	table.insert(out, attack)
 	return out
+end
+
+-- Total（HP を除く4項目の合計：Q-006）と、その光り方（D-322 ⑤）。
+-- 加算分の合計÷加算分の最大の合計を、行と同じ境目（statGoodRatio・rebirthGreatRatio）で比べる
+local TOTAL_KEYS = { "str", "mag", "agi", "dex" }
+function RebirthCommon.total(stats: any): number
+	local n = 0
+	for _, k in TOTAL_KEYS do
+		n += stats[k]
+	end
+	return n
+end
+function RebirthCommon.totalTier(bonus: any, bonusMax: any): string | false
+	local q = RebirthCommon.quality(RebirthCommon.total(bonus), RebirthCommon.total(bonusMax))
+	return if q == "great" then "amazing" elseif q == "good" then "great" else false
+end
+function RebirthCommon.finalStats(inherited: any, bonus: any): any
+	local out = {}
+	for _, st in RebirthCommon.STATS do
+		out[st.key] = inherited[st.key] + bonus[st.key]
+	end
+	return out
+end
+
+-- 今見せる顔（D-322）：顔の段で決めた顔 → 段の途中なら今の顔 → 冒険者の顔
+function RebirthCommon.face(r: any?, adv: any): string
+	local a = r and r.appearance
+	if a then
+		return a.chosenId or a.currentId
+	end
+	return adv.appearanceId
 end
 
 -- 加算分の出来（"great"＝特別、"good"＝良い）
@@ -233,6 +261,8 @@ export type Panel = {
 	frame: Frame,
 	content: Frame,
 	rows: { [string]: Row },
+	total: Frame?, -- Total の行（D-322 ⑤）
+	totalValue: TextLabel?,
 	footer: Frame,
 }
 
@@ -243,7 +273,8 @@ function RebirthCommon.statPanel(
 	data: any, -- { inherited, bonusMax }
 	bonus: any?, -- 加算分（nil＝まだ）
 	prevBonus: any?,
-	rebirthCount: number?
+	rebirthCount: number?,
+	noTotal: boolean?
 ): Panel
 	local band = Root.bandBottom()
 	local job = master.jobs[adv.jobId]
@@ -284,28 +315,57 @@ function RebirthCommon.statPanel(
 			big = s.key == attack or s.key == "hp",
 		})
 		r.frame.LayoutOrder = i
+		-- 雇用の面と同じ高さ（5行＋Total＋下の段：D-322 ⑤）
+		r.frame.Size = UDim2.new(1, 0, 0, 46)
 		r.frame.Parent = content
 		rows[s.key] = r
+	end
+	local totalRow: Frame? = nil
+	if not noTotal then
+		local value = RebirthCommon.total(RebirthCommon.finalStats(data.inherited, bonus or data.inherited))
+		local prevValue = if prevBonus and bonus
+			then RebirthCommon.total(RebirthCommon.finalStats(data.inherited, prevBonus))
+			else nil
+		local tr = HireCommon.totalRow(if bonus then value else 0, prevValue)
+		tr.LayoutOrder = 8
+		tr.Parent = content
+		HireCommon.paintTotal(
+			tr,
+			if bonus then value else nil,
+			if bonus then RebirthCommon.totalTier(bonus, data.bonusMax) else false
+		)
+		totalRow = tr
 	end
 	local footer: Frame = new("Frame", {
 		Name = "Footer",
 		LayoutOrder = 10,
-		Size = UDim2.new(1, 0, 0, 76),
+		Size = UDim2.new(1, 0, 0, 70),
 		BackgroundTransparency = 1,
 		Parent = content,
 	})
-	return { frame = frame, content = content, rows = rows, footer = footer }
+	return {
+		frame = frame,
+		content = content,
+		rows = rows,
+		total = totalRow,
+		totalValue = if totalRow then totalRow:FindFirstChild("Value", true) :: TextLabel else nil,
+		footer = footer,
+	}
 end
 
--- 途中から開く（D-131）：見た目の選択が残っていれば S-43d、転生スロットの途中なら S-43c、なければ S-43a
+-- 途中から開く（D-131）：顔の段なら顔とギフト、能力の段なら比較、なければ確認（S-43a）
 function RebirthCommon.entry(view: any, advUid: string?): (string, any?)
-	if view.rebirthAppearance then
-		return "RebirthDone", { uid = view.rebirthAppearance.adventurerUid, resume = true }
-	end
-	if view.rebirthSession then
+	local r = view.rebirthSession
+	if r then
+		if r.stage == "appearance" then
+			return "RebirthFace", nil
+		end
 		return "RebirthCompare", nil
 	end
 	return "RebirthRitual", { uid = advUid }
 end
+
+-- 確認の画面の説明（D-322 ②）
+RebirthCommon.info = { Words.rebirthInfo1, Words.rebirthInfo2 }
 
 return RebirthCommon

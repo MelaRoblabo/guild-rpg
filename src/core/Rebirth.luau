@@ -59,7 +59,29 @@ function Rebirth.canRebirth(adv: any, master: any): string?
 	return nil
 end
 
+-- D-024：2・4・6回目の転生で増えるギフトを抽選する（未所持から、最大4）。増えない回は nil。
+-- D-322：転生の始めに引き、顔を引き直しても変えない
+function Rebirth.rollGift(adv: any, newRebirthCount: number, rng: Rng.Rng, master: any): string?
+	local K = master.K
+	if not table.find(K.rebirthGiftAddAt, newRebirthCount) or #adv.giftIds >= K.giftMax then
+		return nil
+	end
+	local pool = {}
+	for _, g in master.giftList do
+		if not table.find(adv.giftIds, g.id) then
+			table.insert(pool, g)
+		end
+	end
+	if #pool == 0 then
+		return nil
+	end
+	return rng:pickWeighted(pool, function(x)
+		return x.weight
+	end).id
+end
+
 -- 転生を確定する。追加したギフトID（なければ nil）を返す
+-- D-322：ギフトはセッションを始めたときに引いたもの（session.giftRolled）。旧版の途中のセッションはここで引く
 function Rebirth.apply(adv: any, session: any, bonus: Types.StatBlock, rng: Rng.Rng, master: any): string?
 	local K = master.K
 	for _, s in Types.STAT_KEYS do
@@ -69,25 +91,10 @@ function Rebirth.apply(adv: any, session: any, bonus: Types.StatBlock, rng: Rng.
 	adv.level = 1
 	adv.exp = 0
 	adv.levelCap = math.min(adv.levelCap + K.levelCapPerRebirth, K.levelCapMax)
-	-- 見た目は確定の後に引き直す（Game.RebirthChoose、D-230）。旧版の途中のセッションは始めたときに決めた見た目
-	if session.newAppearanceId then
-		adv.appearanceId = session.newAppearanceId
-	end
-	-- D-024：2・4・6回目の転生でギフトを1つ追加（未所持から抽選、最大4）
-	if table.find(K.rebirthGiftAddAt, adv.rebirthCount) and #adv.giftIds < K.giftMax then
-		local pool = {}
-		for _, g in master.giftList do
-			if not table.find(adv.giftIds, g.id) then
-				table.insert(pool, g)
-			end
-		end
-		if #pool > 0 then
-			local g = rng:pickWeighted(pool, function(x)
-				return x.weight
-			end)
-			table.insert(adv.giftIds, g.id)
-			return g.id
-		end
+	local giftId = if session.giftRolled then session.giftId else Rebirth.rollGift(adv, adv.rebirthCount, rng, master)
+	if giftId and not table.find(adv.giftIds, giftId) and #adv.giftIds < K.giftMax then
+		table.insert(adv.giftIds, giftId)
+		return giftId
 	end
 	return nil
 end

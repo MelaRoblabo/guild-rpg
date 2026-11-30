@@ -478,6 +478,7 @@ return function(t)
 			local adv = s.adventurers[uid]
 			adv.level = adv.levelCap
 			expect(exec(s, { type = "RebirthStart", adventurerUid = uid }, e.returnAt).ok).toBeTruthy()
+			expect(exec(s, { type = "RebirthAppearanceChoose" }, e.returnAt).ok).toBeTruthy() -- D-322
 			expect(exec(s, { type = "RebirthChoose", which = "current" }, e.returnAt).ok).toBeTruthy()
 			expect(s.quests.weekly.entries[1].progress).toBe(1)
 		end)

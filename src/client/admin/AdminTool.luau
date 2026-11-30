@@ -211,16 +211,22 @@ function AdminTool.mount()
 		},
 		Parent = panel,
 	})
-	local raid = plainButton("Force Raid", C.warnDark, 194, function()
+	local raid = plainButton("Force Raid", C.warnDark, 126, function()
 		report(call({ op = "forceEvent", kind = "raid" }), "Raid Boss appeared (3:00)")
 	end)
 	raid.LayoutOrder = 1
 	raid.Parent = eventRow
-	local rare = plainButton("Force Rare Dungeon", C.specialPurple, 194, function()
+	local rare = plainButton("Rare Dungeon", C.specialPurple, 126, function()
 		report(call({ op = "forceEvent", kind = "rareDungeon" }), "Rare Dungeon appeared (3:00)")
 	end)
 	rare.LayoutOrder = 2
 	rare.Parent = eventRow
+	-- 転生の確かめ（D-322）：パーティ1の先頭を上限レベルにし、顔のポーションを足す
+	local ready = plainButton("Ready Rebirth", C.ctaGoldLow, 126, function()
+		report(call({ op = "readyRebirth" }), "Party 1 leader is at max level")
+	end)
+	ready.LayoutOrder = 3
+	ready.Parent = eventRow
 
 	-- 自分のデータの初期化（2回押す）
 	local armedUntil = 0

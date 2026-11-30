@@ -107,7 +107,6 @@ function Game.newState(master: any, seed: number, now: number): any
 		clearedDungeons = {},
 		hireSession = nil,
 		rebirthSession = nil,
-		rebirthAppearance = nil, -- 転生の見た目の選択（確定の後の1回だけ：D-230）
 		-- D-167：自動売却は最初からオン。notifyPrompt：通知の許可の画面を出した記録（D-196・D-117。version 11）
 		settings = { autoSell = table.clone(S.autoSell), notifyPrompt = Notify.newPromptState() },
 		stats = {},
@@ -1162,6 +1161,9 @@ handlers.RebirthStart = function(state, cmd, ctx)
 	if Party.isAdventurerBusy(state, adv.uid) then
 		return fail("ADVENTURER_ON_EXPEDITION")
 	end
+	if state.appearanceSession and state.appearanceSession.adventurerUid == adv.uid then
+		return fail("ADVENTURER_IN_SESSION")
+	end
 	local err = Rebirth.canRebirth(adv, master)
 	if err then
 		return fail(err)
@@ -1170,27 +1172,123 @@ handlers.RebirthStart = function(state, cmd, ctx)
 	if state.gold < cost then
 		return fail("NOT_ENOUGH_GOLD")
 	end
+	-- D-322：顔を残すか（見た目維持ポーション）は確認の画面で選ぶ。ユニークは見た目が固定なので使わない
+	local keep = cmd.keepAppearance == true and not adv.uniqueId
+	if keep and (state.items.itm_potion_appearance_keep or 0) < 1 then
+		return fail("NO_POTION")
+	end
 	local rng = takeRng(state)
-	-- D-230：見た目は始めるときに決めない（確定の後、S-43d で1回だけ選ぶ）。
-	-- 前の転生の見た目の選択が残っていれば、新しい見た目のまま閉じる
-	state.rebirthAppearance = nil
 	state.gold -= cost
 	bump(state, "goldSpentOnRebirth", cost)
+	if keep then
+		state.items.itm_potion_appearance_keep -= 1
+	end
+	local newCount = adv.rebirthCount + 1
+	local currentBonus = Rebirth.rollBonus(adv.baseStats, newCount, rng, master, adv.giftIds)
+	-- D-322：ギフト（D-024）と新しい顔は始めるときに引き、顔の段で見せる。確定は RebirthChoose で一緒に
+	local giftId = Rebirth.rollGift(adv, newCount, rng, master)
+	local currentId = adv.appearanceId
+	if not keep and not adv.uniqueId then
+		local outfit = Appearance.outfitClassOf(adv.jobId, master)
+		currentId = Appearance.roll(adv.gender, outfit, rng, master, adv.appearanceId).appearanceId -- D-051：性別は固定
+	end
 	state.rebirthSession = {
 		adventurerUid = adv.uid,
+		stage = "appearance", -- "appearance"（顔とギフト）→ "stats"（能力）
+		appearance = { originalId = adv.appearanceId, currentId = currentId, kept = keep },
+		giftRolled = true,
+		giftId = giftId,
 		inherited = Rebirth.inherited(adv.baseStats),
 		bonusMax = Rebirth.bonusMax(adv.baseStats, master),
 		previousBonus = nil,
-		currentBonus = Rebirth.rollBonus(adv.baseStats, adv.rebirthCount + 1, rng, master, adv.giftIds),
+		currentBonus = currentBonus,
 		freeRerollsLeft = master.K.rebirthFreeRerolls,
 	}
-	return { ok = true, events = { { type = "RebirthStarted", at = ctx.now, uid = adv.uid, cost = cost } } }
+	return {
+		ok = true,
+		events = {
+			{
+				type = "RebirthStarted",
+				at = ctx.now,
+				uid = adv.uid,
+				cost = cost,
+				appearanceId = currentId,
+				kept = keep,
+				giftAdded = giftId,
+			},
+		},
+	}
+end
+
+-- 顔の段の検証（D-322）
+local function appearanceStage(state: any): (any, string?)
+	local r = state.rebirthSession
+	if not r then
+		return nil, "NO_SESSION"
+	end
+	if r.stage ~= "appearance" then
+		return nil, "NOT_APPEARANCE_STAGE"
+	end
+	return r, nil
+end
+
+-- 能力の段の検証。段の印がない旧版の途中のセッションは能力の段（D-322）
+local function statsStage(state: any): (any, string?)
+	local r = state.rebirthSession
+	if not r then
+		return nil, "NO_SESSION"
+	end
+	if r.stage == "appearance" then
+		return nil, "APPEARANCE_NOT_CHOSEN"
+	end
+	return r, nil
+end
+
+-- 顔の引き直し（D-322）：見た目変更ポーションを1個使い、今の顔を置き換える（前に引いた顔には戻せない）
+handlers.RebirthAppearanceReroll = function(state, _cmd, ctx)
+	local r, err = appearanceStage(state)
+	if not r then
+		return fail(err :: string)
+	end
+	local adv = state.adventurers[r.adventurerUid]
+	if adv.uniqueId then
+		return fail("UNIQUE_CANNOT_CHANGE")
+	end
+	if (state.items.itm_potion_appearance_change or 0) < 1 then
+		return fail("NO_POTION")
+	end
+	state.items.itm_potion_appearance_change -= 1
+	local a = r.appearance
+	local outfit = Appearance.outfitClassOf(adv.jobId, ctx.master)
+	a.currentId = Appearance.roll(adv.gender, outfit, takeRng(state), ctx.master, a.currentId).appearanceId
+	return {
+		ok = true,
+		events = { { type = "RebirthAppearanceRerolled", at = ctx.now, uid = adv.uid, appearanceId = a.currentId } },
+	}
+end
+
+-- 今の顔に決めて能力の段へ進む（D-322。前に引いた顔は選べない）
+handlers.RebirthAppearanceChoose = function(state, _cmd, ctx)
+	local r, err = appearanceStage(state)
+	if not r then
+		return fail(err :: string)
+	end
+	local a = r.appearance
+	local chosen = a.currentId
+	a.chosenId = chosen
+	r.stage = "stats"
+	return {
+		ok = true,
+		events = {
+			{ type = "RebirthAppearanceChosen", at = ctx.now, uid = r.adventurerUid, appearanceId = chosen },
+		},
+	}
 end
 
 handlers.RebirthReroll = function(state, _cmd, ctx)
-	local r = state.rebirthSession
+	local r, err = statsStage(state)
 	if not r then
-		return fail("NO_SESSION")
+		return fail(err :: string)
 	end
 	local usedTicket = false
 	if r.freeRerollsLeft > 0 then
@@ -1210,9 +1308,9 @@ handlers.RebirthReroll = function(state, _cmd, ctx)
 end
 
 handlers.RebirthChoose = function(state, cmd, ctx)
-	local r = state.rebirthSession
+	local r, err = statsStage(state)
 	if not r then
-		return fail("NO_SESSION")
+		return fail(err :: string)
 	end
 	local bonus = if cmd.which == "previous"
 		then r.previousBonus
@@ -1225,18 +1323,15 @@ handlers.RebirthChoose = function(state, cmd, ctx)
 	local previousAppearanceId = adv.appearanceId
 	local giftId = Rebirth.apply(adv, r, bonus, takeRng(state), ctx.master)
 	state.rebirthSession = nil
-	-- D-051・D-230：確定の後に、性別を固定して見た目を引き直す（ユニークは固定）。
-	-- 見た目維持ポーションで前の見た目に戻すかは RebirthAppearanceChoose で1回だけ選ぶ。
-	-- 旧版の途中のセッション（始めるときに見た目を決めていた）は、その見た目のまま（Rebirth.apply）
-	if r.newAppearanceId == nil and not adv.uniqueId then
+	if r.appearance then
+		adv.appearanceId = r.appearance.chosenId -- D-322：顔の段で決めた顔
+	elseif r.newAppearanceId then
+		adv.appearanceId = r.newAppearanceId -- 旧版（D-230 より前）：始めたときに決めた見た目
+	elseif not adv.uniqueId then
+		-- 旧版（D-230）の途中のセッション：確定の後に引いた新しい見た目のまま（選ぶ段は D-322 で廃止）
 		local outfit = Appearance.outfitClassOf(adv.jobId, ctx.master)
 		adv.appearanceId =
 			Appearance.roll(adv.gender, outfit, takeRng(state), ctx.master, previousAppearanceId).appearanceId
-		state.rebirthAppearance = {
-			adventurerUid = adv.uid,
-			previousId = previousAppearanceId,
-			currentId = adv.appearanceId,
-		}
 	end
 	bump(state, "rebirths") -- 転生回数の累計（解雇で戻らない）。紹介の進み具合もこれで数える（D-195）
 	local events: { any } = {
@@ -1248,47 +1343,11 @@ handlers.RebirthChoose = function(state, cmd, ctx)
 			levelCap = adv.levelCap,
 			giftAdded = giftId,
 			appearanceId = adv.appearanceId,
-			previousAppearanceId = if state.rebirthAppearance then previousAppearanceId else nil,
+			previousAppearanceId = if adv.appearanceId ~= previousAppearanceId then previousAppearanceId else nil,
 		},
 	}
 	Quest.count(state, "rebirths", 1, ctx.now, ctx.master, rngTaker(state), events) -- D-153（ウィークリーだけ）
 	return { ok = true, events = events }
-end
-
--- 転生の見た目（D-230）：確定の後の1回だけ。"current"＝新しい見た目のまま、
--- "previous"＝見た目維持ポーションを1個使って前の見た目に戻す
-handlers.RebirthAppearanceChoose = function(state, cmd, ctx)
-	local a = state.rebirthAppearance
-	if not a then
-		return fail("NO_SESSION")
-	end
-	local adv = state.adventurers[a.adventurerUid]
-	if not adv then
-		state.rebirthAppearance = nil -- 解雇された
-		return fail("ADVENTURER_NOT_FOUND")
-	end
-	if cmd.which == "previous" then
-		if (state.items.itm_potion_appearance_keep or 0) < 1 then
-			return fail("NO_POTION")
-		end
-		state.items.itm_potion_appearance_keep -= 1
-		adv.appearanceId = a.previousId
-	elseif cmd.which ~= "current" then
-		return fail("INVALID_CHOICE")
-	end
-	state.rebirthAppearance = nil
-	return {
-		ok = true,
-		events = {
-			{
-				type = "RebirthAppearanceChosen",
-				at = ctx.now,
-				uid = adv.uid,
-				appearanceId = adv.appearanceId,
-				kept = cmd.which == "previous",
-			},
-		},
-	}
 end
 
 -- 転職（03章 §4） --------------------------------------------------------
@@ -1344,6 +1403,9 @@ handlers.ChangeAppearance = function(state, cmd, ctx)
 	end
 	if state.appearanceSession then
 		return fail("SESSION_EXISTS")
+	end
+	if state.rebirthSession and state.rebirthSession.adventurerUid == adv.uid then
+		return fail("ADVENTURER_IN_REBIRTH") -- D-322：転生の顔の段と取り合わない
 	end
 	if (state.items.itm_potion_appearance_change or 0) < 1 then
 		return fail("NO_POTION")

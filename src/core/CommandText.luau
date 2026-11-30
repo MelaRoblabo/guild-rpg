@@ -114,13 +114,15 @@ function CommandText.fromTokens(tokens: { string }): any?
 	elseif c == "dismiss" then
 		return { type = "Dismiss", adventurerUid = tokens[2] }
 	elseif c == "rebirth" then
-		return { type = "RebirthStart", adventurerUid = tokens[2] }
+		return { type = "RebirthStart", adventurerUid = tokens[2], keepAppearance = tokens[3] == "keep" } -- D-322
 	elseif c == "rb-reroll" then
 		return { type = "RebirthReroll" }
 	elseif c == "rb-choose" then
 		return { type = "RebirthChoose", which = which(tokens[2]) }
 	elseif c == "rb-look" then
-		return { type = "RebirthAppearanceChoose", which = which(tokens[2]) } -- D-230
+		return { type = "RebirthAppearanceChoose" } -- D-322：今の顔に決めて能力の段へ
+	elseif c == "rb-relook" then
+		return { type = "RebirthAppearanceReroll" } -- D-322
 	elseif c == "jobchange" then
 		return { type = "ChangeJob", adventurerUid = tokens[2], jobId = tokens[3] }
 	elseif c == "looks" then

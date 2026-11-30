@@ -51,6 +51,7 @@ return function(t)
 		adv.level = adv.levelCap
 		s.gold = 10 ^ 9
 		expect(exec(s, { type = "RebirthStart", adventurerUid = uid }).ok).toBeTruthy()
+		expect(exec(s, { type = "RebirthAppearanceChoose" }).ok).toBeTruthy() -- D-322
 		expect(exec(s, { type = "RebirthChoose", which = "current" }).ok).toBeTruthy()
 		return uid
 	end

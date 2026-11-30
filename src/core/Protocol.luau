@@ -55,10 +55,11 @@ Protocol.CLIENT_COMMANDS = {
 	HireRerollCandidates = {}, -- D-310
 	Rename = { adventurerUid = str(ID), name = str(64) },
 	Dismiss = { adventurerUid = str(ID) },
-	RebirthStart = { adventurerUid = str(ID) }, -- 見た目は確定の後に選ぶ（D-230）
+	RebirthStart = { adventurerUid = str(ID), keepAppearance = bool(true) }, -- D-322：顔を残すか（見た目維持ポーション）
 	RebirthReroll = {},
 	RebirthChoose = { which = WHICH },
-	RebirthAppearanceChoose = { which = WHICH }, -- D-230
+	RebirthAppearanceReroll = {}, -- D-322：顔の引き直し（見た目変更ポーション）
+	RebirthAppearanceChoose = {}, -- D-322：今の顔に決めて能力の段へ（前に引いた顔には戻せない）
 	ChangeJob = { adventurerUid = str(ID), jobId = str(ID) },
 	ChangeAppearance = { adventurerUid = str(ID) },
 	ChangeAppearanceChoose = { which = WHICH },

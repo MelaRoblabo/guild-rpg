@@ -1003,9 +1003,21 @@ function Text.rebirth(save: any, _master: any): string
 		return table.concat(parts, " ") .. ` ／ 加算合計 {total}`
 	end
 	local lines = {
-		`{advName(save, r.adventurerUid)} の転生（見た目は確定の後に選ぶ：D-230）`,
-		"表示：転生後の値(＋加算分/加算の上限)",
+		`{advName(save, r.adventurerUid)} の転生（D-322）`,
 	}
+	if r.stage == "appearance" then
+		local a = r.appearance
+		table.insert(lines, `  顔の段：転生前の顔 {a.originalId} → 今の顔 {a.currentId}`)
+		if r.giftId then
+			table.insert(lines, `  増えるギフト：{r.giftId}`)
+		end
+		table.insert(
+			lines,
+			"  rb-look で今の顔に決めて能力へ。rb-relook で顔の引き直し（見た目変更ポーション）"
+		)
+		return table.concat(lines, "\n")
+	end
+	table.insert(lines, "表示：転生後の値(＋加算分/加算の上限)")
 	if r.previousBonus then
 		table.insert(lines, `  残した結果（prev）：{line(r.previousBonus)}`)
 	end

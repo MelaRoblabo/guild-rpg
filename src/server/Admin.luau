@@ -12,6 +12,7 @@
 --   setGold { gold }               所持金を gold にする（0〜MAX_GOLD の整数）
 --   resetData                      自分のデータを新規と同じ状態に戻す（乱数の元も引き直す）。すぐ保存する
 --   forceEvent { kind }            今の時間帯にマップイベントを出す（"raid" / "rareDungeon"）。そのプレイヤーだけ（MapEvent.force）
+--   readyRebirth                   パーティ1の先頭を上限レベルにし、見た目維持・変更ポーションを3個ずつ足す（転生の確かめ用：D-322）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -53,6 +54,19 @@ ops.resetData = function(session, _req, sessions)
 	local seed = Random.new():NextInteger(1, 2 ^ 31 - 1)
 	session.state = Game.newState(sessions.master, seed, os.time())
 	return { gold = session.state.gold }
+end
+
+ops.readyRebirth = function(session)
+	local st = session.state
+	local uid = st.parties[1] and st.parties[1].slots[1]
+	local adv = uid and st.adventurers[uid]
+	if not adv then
+		return nil, "NO_ADVENTURER"
+	end
+	adv.level = adv.levelCap
+	st.items.itm_potion_appearance_keep = (st.items.itm_potion_appearance_keep or 0) + 3
+	st.items.itm_potion_appearance_change = (st.items.itm_potion_appearance_change or 0) + 3
+	return { uid = uid, level = adv.level }
 end
 
 ops.forceEvent = function(session, req, sessions)

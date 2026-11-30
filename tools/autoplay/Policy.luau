@@ -292,6 +292,7 @@ local function rebirthCapped(state: any, ctx: Ctx, stats: any)
 		if not exec(state, { type = "RebirthStart", adventurerUid = uid }, ctx).ok then
 			continue -- 転生費用が足りなければ待つ（D-080）
 		end
+		exec(state, { type = "RebirthAppearanceChoose" }, ctx) -- D-322：顔は引き直さない
 		-- D-086：上限比の平均が rebirthGood 以上の結果が出たらその場で採用。予算を使い切ったら前回・今回の良い方
 		local budget = ctx.master.K.rebirthFreeRerolls
 			+ math.floor((state.items.itm_slot_ticket or 0) / (#capped - i + 1))
