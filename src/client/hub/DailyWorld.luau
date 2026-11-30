@@ -75,8 +75,8 @@ local function makeGlow(minV: Vector3, maxV: Vector3, parent: Instance): Part
 		LightEmission = 0.8,
 		LightInfluence = 0,
 		Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.8),
-			NumberSequenceKeypoint.new(0.6, 0.55),
+			NumberSequenceKeypoint.new(0, 0.4), -- 多すぎたので量と大きさを半分に（0.8・0.55、34 から）
+			NumberSequenceKeypoint.new(0.6, 0.275),
 			NumberSequenceKeypoint.new(1, 0),
 		}),
 		Transparency = NumberSequence.new({
@@ -85,7 +85,7 @@ local function makeGlow(minV: Vector3, maxV: Vector3, parent: Instance): Part
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 		Lifetime = NumberRange.new(1.8, 2.8),
-		Rate = if reduced then 10 else 34,
+		Rate = if reduced then 5 else 17,
 		Speed = NumberRange.new(h * 0.45, h * 0.8),
 		SpreadAngle = Vector2.new(8, 8),
 		EmissionDirection = Enum.NormalId.Top,
