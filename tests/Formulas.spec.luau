@@ -67,7 +67,9 @@ return function(t)
 				def("job_warrior", nil, { weapon = { baseId = "eq_wpn_sword", rarity = 1, grade = 0 } }),
 				master
 			)
-			expect(s.atk).toBe(26)
+			-- 腕力 20 ＋ ロングソードの基本値（コモン・グレード0・アイテムレベル1 なので倍率1。D-342 で 24）
+			expect(s.atk).toBe(20 + master.equipmentBases.eq_wpn_sword.atk)
+			expect(master.equipmentBases.eq_wpn_sword.atk).toBe(24)
 		end)
 		it("Q-020 装備性能＝基本値×レアリティ係数×(1+0.1×グレード)", function()
 			local s = Formulas.memberSnapshot(

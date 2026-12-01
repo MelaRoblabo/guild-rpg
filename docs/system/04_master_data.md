@@ -131,7 +131,7 @@
 | `mapEventIntervalSeconds` / `mapEventNoticeSeconds` / `mapEventWindowSeconds` | 300 / 60 / 180 | D-152 |
 | `mapEventKindWeights` | `{ { id = "mev_rare_dungeon", weight }, … }`。レアダンジョン 3・レイド 1・商人 6（M7b-6：配分 D-160 のマップイベントとオンラインの価値 D-161 に合わせた） | D-152 |
 | `rareDungeonChestMult` | 1.5〜2 の範囲で未決（M7b-6）。M7b-4 は 1.5 の仮 | D-152 |
-| `raidHpMult` / `raidHpSpread` / `raidDamagePerAtk` | 式は 06章 §12 の仮の式のまま。値は M7b-6 で 3 / `{ min = 0.6, max = 1.4 }` / 1（1パーティでときどき・2パーティでたいてい・3パーティでほぼ倒せる。docs/reports/M7b6_balance.md） | D-152, D-179 |
+| `raidHpMult` / `raidHpSpread` / `raidDamagePerAtk` | 式は 06章 §12 の仮の式のまま。値は M7b-6 で 3 / `{ min = 0.6, max = 1.4 }` / 1（1パーティでときどき・2パーティでたいてい・3パーティでほぼ倒せる。docs/reports/M7b6_balance.md）。D-342 で敵の HP と武器が上がったので `raidHpMult` は 1.2（HP ÷ パーティの攻撃力の合計を保つ） | D-152, D-179, D-342 |
 | `raidTravelSeconds` | レイドへの片道秒（30。M7b-6 で 60 から短くした：オンラインの価値 D-161）。`mapEventWindowSeconds + raidTravelSeconds ≤ mapEventIntervalSeconds` を検証（最後のダメージが次の時間帯より前に入る） | D-152 |
 | `volumeSteps` | 設定の音量の段（0〜10。S-61） | D-237 ③ |
 | `cutInSeconds` | 3（カットインが自動で次へ進むまで） | D-238 ③ |
@@ -151,6 +151,7 @@
 - 調整の考え方：各ダンジョンに「想定段階」（`tools/sim/Stages.luau`。転生回数・レベル・装備）を割り当て、その段階のバランス編成で
   踏破率約60%（古い墓地は約97%）、所要秒が目標（50秒 → 150秒）になるよう、強さ・距離・罠レベル・経験値を自動で決める。
 - 数値を変えたいときは、テンプレートの目標値か段階の想定を変えて `lune run tools/sim/calibrate` を再実行する。
+- モンスターの比率（`ratios`）は D-342 で hp を以前の3倍・atk を0.6倍にした（普通の戦闘が3〜5ターン。装備の差を手数で見せる）。英語名 `nameEn`（D-231 ⑥）もテンプレートに書き、calibrate が写す。
 - 宝箱のレアリティの出現率 `chestRarityWeights`（D-085）もテンプレートに書き、calibrate がそのまま写す（%、[1]=コモン…）。開封演出の線はテンプレートに持たない（D-317）。
 - 報酬のゴールドの基準額 `rewardGoldBase`（整数。全ダンジョン必須）もテンプレートに書き、calibrate がそのまま写す（D-198。以前は `Constants.rewardGoldBase` の辞書。Constants に残すと検証で止める）。報酬のゴールド = floor(踏破した一番深いダンジョンの rewardGoldBase × 報酬ごとの係数)（06章 §22、D-190, D-187）。仮（M7b-6）：各ダンジョンの `battleReward.gold` に比例させ古い墓地 100 〜 天空の玉座 5960。
 - ゴールドで先に解放する金額 `unlockGold`（整数。`unlockAfterClear` のあるダンジョン＝2番目以降は必須）もテンプレートに書き、calibrate がそのまま写す（D-279。金額は仮）。

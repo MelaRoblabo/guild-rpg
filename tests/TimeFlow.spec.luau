@@ -613,7 +613,8 @@ return function(t)
 				local returned = events[1]
 				expect(returned.type).toBe("ExpeditionReturned")
 				expect(returned.offline).toBe(true)
-				expect(gold).toBe(returned.gold)
+				-- 入るゴールドは探索のゴールド＋素材のその場の売却（D-342 で素材を持ち帰る展開になった）
+				expect(gold).toBe(returned.gold + (returned.itemsSoldGold or 0))
 				for _, ev in events do
 					expect(ev.type == "LevelUp").toBe(false)
 				end

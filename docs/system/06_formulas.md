@@ -19,6 +19,7 @@
 アイテムレベル = 入手したダンジョンの tier（1〜12）
 ```
 対象は攻撃力補正・物理防御・魔法防御・ステータス補正。
+武器の基本値は、想定の装備で攻撃力の約4割が武器から来る大きさにする（D-342：剣 24・ダガー 16・杖 24・メイス 20）。
 
 ## 3. 戦闘（D-002〜D-010, D-037, D-047）
 
@@ -184,7 +185,7 @@ eventSlot(now) = floor(now / mapEventIntervalSeconds)              -- 5分ごと
               参加は1パーティ1回まで（帰ってきても同じ時間帯には出られない）。討伐の後に到着したパーティにも宝箱を1つ   -- D-187
               到着 = 出発 + raidTravelSeconds（ここでダメージを入れる）、帰還 = 到着 + raidTravelSeconds（仮）
               討伐の時点で到着しているパーティの分はそのとき、後から到着したパーティの分は到着のときに受け取り箱へ（special:raid を1つずつ）
-              HP とダメージの式は M7b-4 の仮の式のまま（式の形は変えていない）。値は M7b-6 で合わせた（04章 §3：raidHpMult 3・raidHpSpread 0.6〜1.4）：
+              HP とダメージの式は M7b-4 の仮の式のまま（式の形は変えていない）。値は M7b-6 で合わせた（04章 §3：raidHpMult 3・raidHpSpread 0.6〜1.4。D-342 で raidHpMult 1.2）：
                 HP     = floor(基準のダンジョン（踏破済みの一番深いダンジョン。未踏破なら古い墓地：D-187）の base.hp × raidHpMult × (raidHpSpread.min + u × (max − min)))
                          u は Rng.derive(state.seed, eventSlot) の一様乱数
                          最初に出発したときに決めて state.raid.hp に保存する

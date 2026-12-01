@@ -18,7 +18,7 @@ return {
 		kind = "sword",
 		minRarity = 1,
 		sellPrice = 20,
-		atk = 6,
+		atk = 24, -- D-342：攻撃力の約4割が武器から来るよう、以前の4倍
 	},
 	{
 		id = "eq_wpn_dagger",
@@ -28,7 +28,7 @@ return {
 		kind = "dagger",
 		minRarity = 1,
 		sellPrice = 16,
-		atk = 4,
+		atk = 16, -- D-342
 	},
 	{
 		id = "eq_wpn_staff",
@@ -38,7 +38,7 @@ return {
 		kind = "staff",
 		minRarity = 1,
 		sellPrice = 20,
-		atk = 6,
+		atk = 24, -- D-342
 	},
 	{
 		id = "eq_wpn_mace",
@@ -48,7 +48,7 @@ return {
 		kind = "mace",
 		minRarity = 1,
 		sellPrice = 18,
-		atk = 5,
+		atk = 20, -- D-342
 	},
 	-- 防具
 	{
