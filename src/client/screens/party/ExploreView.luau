@@ -45,6 +45,19 @@ local FX = {
 	monsterAt = 0.5, -- 敵の攻撃の始まり（1ターン 1 秒の中）
 	shake = 0.25,
 	fall = 0.55,
+	shot = 0.2, -- 魔法の弾が飛ぶ秒
+	propWait = 1.5, -- 罠・泉の絵の読み込みを待つ上限
+	propIn = 0.35, -- 罠・泉の絵が出てくる秒
+	propAct = 0.3, -- 絵が働いてから HP が増減するまで
+	floor = 0.9, -- 宝箱が落ちる床の高さ（舞台の高さの割合）。どの背景も床は 0.8〜1.0（奥の壁の根もとは 0.66 あたり）
+}
+
+-- 演出の色（エフェクトの絵は白1色。ImageColor3 で塗る）
+local FXC = {
+	magic = Tokens.color.statMagDark,
+	heal = Tokens.color.okGreen,
+	leech = Color3.fromRGB(255, 110, 130),
+	enemyMagic = Color3.fromRGB(190, 90, 255),
 }
 
 export type Info = { names: { string }, slots: { number }, maxHp: { number }, uids: { string } }
@@ -154,6 +167,119 @@ local function redFlash(img: ImageLabel)
 	tween(img, 0.3, { ImageColor3 = Color3.new(1, 1, 1) })
 end
 
+-- エフェクトの絵を1枚置く（消すのは呼び出し側の動き）
+local function fxImage(parent: GuiObject, key: string, color: Color3, size: Vector2, z: number): ImageLabel?
+	local img = Art.fx(key)
+	if img == nil then
+		return nil
+	end
+	return new("ImageLabel", {
+		Name = "Fx",
+		Image = img,
+		ImageColor3 = color,
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(size.X, size.Y),
+		ZIndex = z,
+		Parent = parent,
+	})
+end
+
+local function fadeOut(g: GuiObject?, dur: number, props: { [string]: any }?)
+	if g == nil then
+		return
+	end
+	local p = props or {}
+	p.ImageTransparency = 1
+	tween(g, dur, p).Completed:Once(function()
+		g:Destroy()
+	end)
+end
+
+-- 斬撃：横一文字の光（streak）が rot の向きに一瞬で伸びて細く消える
+local function slash(parent: GuiObject, color: Color3, rot: number, len: number)
+	local g = fxImage(parent, "streak", color, Vector2.new(len * 0.2, len * 0.6), 37)
+	if g == nil then
+		return
+	end
+	g.Rotation = rot
+	g.Position = UDim2.fromScale(0.5, 0.45)
+	tween(g, 0.08, { Size = UDim2.fromOffset(len, len * 0.6) }).Completed:Once(function()
+		fadeOut(g, 0.2, { Size = UDim2.fromOffset(len * 1.15, len * 0.15) })
+	end)
+end
+
+-- 輪が広がって消える（衝撃波）
+local function ring(parent: GuiObject, color: Color3, from: number, to: number, dur: number, z: number?)
+	local g = fxImage(parent, "ring", color, Vector2.new(from, from), z or 36)
+	fadeOut(g, dur, { Size = UDim2.fromOffset(to, to) })
+end
+
+-- 光の粒（羽・光）が下から浮かんで消える
+local function rise(parent: GuiObject, key: string, color: Color3, n: number)
+	for k = 1, n do
+		task.delay((k - 1) * 0.07, function()
+			if parent.Parent == nil then
+				return
+			end
+			local s = math.random(18, 30)
+			local g = fxImage(parent, key, color, Vector2.new(s, s), 38)
+			if g == nil then
+				return
+			end
+			local x = math.random(15, 85) / 100
+			g.Position = UDim2.fromScale(x, 0.95)
+			g.Rotation = math.random(-30, 30)
+			fadeOut(g, 0.8, { Position = UDim2.fromScale(x + math.random(-10, 10) / 100, 0.05) })
+		end)
+	end
+end
+
+-- 探索で出る敵の絵・背景・エフェクトを先に読み込む（敵が出る前に倒してしまい、絵が間に合わないのを防ぐ）。
+-- 遠征を初めて見たとき（行きの道の間）に1回呼ぶ
+local preloaded: { [string]: boolean } = {}
+function ExploreView.preload(e: any)
+	if e == nil or e.log == nil or preloaded[e.uid] then
+		return
+	end
+	preloaded[e.uid] = true
+	local list, seen = {}, {}
+	local function add(id: string?)
+		if id and id ~= "" and not seen[id] then
+			seen[id] = true
+			table.insert(list, id)
+		end
+	end
+	for _, f in e.log.floors do
+		add(Art.monster(f.monsterId))
+	end
+	add(Art.background(e.dungeonId))
+	add(Art.event("trap"))
+	add(Art.event("fountain"))
+	add(Art.item("itm_slot_ticket"))
+	for _, key in
+		{
+			"impact",
+			"streak",
+			"orb",
+			"sparkle",
+			"ring",
+			"rune",
+			"rays",
+			"crack",
+			"speed",
+			"beam",
+			"feather",
+			"flare",
+			"smoke",
+		}
+	do
+		add(Art.fx(key))
+	end
+	Art.preload(list)
+end
+
 function ExploreView.new(parent: Frame, args: { band: number, title: string, onClose: () -> (), onRepeat: () -> () })
 	local self: any = {}
 	local panel, content = Components.panel({
@@ -180,6 +306,8 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 	-- 揺らすための舞台（背景から下の物を全部載せる）
 	local stage: Frame = new("Frame", {
 		Name = "Stage",
+		AnchorPoint = Vector2.new(0.5, 0.5), -- 会心で寄るとき、真ん中を中心に大きくする
+		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Parent = scene,
@@ -467,7 +595,8 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 	end
 
 	-- メンバーの札を作る
-	local cards: { { root: Frame, body: Frame, face: Frame, red: Frame, fill: Frame, name: TextLabel } } = {}
+	local cards: { { root: Frame, body: Frame, face: Frame, red: Frame, fill: Frame, name: TextLabel, magic: boolean } } =
+		{}
 	local function buildCards(view: any, info: Info)
 		party:ClearAllChildren()
 		new("UIListLayout", {
@@ -542,7 +671,16 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				[CHILDREN] = { Components.corner(6) },
 				Parent = track,
 			})
-			table.insert(cards, { root = root, body = body, face = face, red = red, fill = fill, name = nm })
+			local job = if adv then master.jobs[adv.jobId] else nil
+			table.insert(cards, {
+				root = root,
+				body = body,
+				face = face,
+				red = red,
+				fill = fill,
+				name = nm,
+				magic = job ~= nil and job.attackType == "magic",
+			})
 		end
 	end
 
@@ -575,6 +713,19 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				return
 			end
 			local x = 0.8 + math.random(-6, 6) / 100 -- 右の空いた床（敵の立つ所。左はメンバーの札）
+			-- 床の影：落ちてくるにつれて濃く大きく（床に着いたと分かるように）
+			local shadow: Frame = new("Frame", {
+				Name = "ChestShadow",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(x, 0, FX.floor, -4),
+				Size = UDim2.fromOffset(30, 8),
+				BackgroundColor3 = Color3.new(0, 0, 0),
+				BackgroundTransparency = 1,
+				ZIndex = 24,
+				[CHILDREN] = { Components.corner(40) },
+				Parent = stage,
+			})
+			tween(shadow, FX.fall * 0.6, { Size = UDim2.fromOffset(88, 20), BackgroundTransparency = 0.45 })
 			local g: ImageLabel = new("ImageLabel", {
 				Name = "FallingChest",
 				Image = Art.chest(1, false) or "",
@@ -589,13 +740,34 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 			local fall = tween(
 				g,
 				FX.fall,
-				{ Position = UDim2.fromScale(x, 0.66) },
+				{ Position = UDim2.fromScale(x, FX.floor) },
 				Enum.EasingStyle.Bounce,
 				Enum.EasingDirection.Out
 			)
+			-- 床に当たった瞬間（Bounce の最初の着地は全体の約 36%）に土ぼこり
+			task.delay(FX.fall * 0.36, function()
+				if g.Parent == nil then
+					return
+				end
+				for k = -1, 1, 2 do
+					local d = fxImage(stage, "smoke", C.inkLight, Vector2.new(40, 30), 23)
+					if d then
+						d.Position = UDim2.new(x, k * 20, FX.floor, -10)
+						d.ImageTransparency = 0.35
+						fadeOut(
+							d,
+							0.5,
+							{ Position = UDim2.new(x, k * 60, FX.floor, -22), Size = UDim2.fromOffset(90, 60) }
+						)
+					end
+				end
+			end)
 			fall.Completed:Once(function()
 				burst(g, "sparkle", C.rewardGlow, 40, 160, 0.4)
 				task.delay(0.35, function()
+					tween(shadow, 0.2, { BackgroundTransparency = 1 }).Completed:Once(function()
+						shadow:Destroy()
+					end)
 					if g.Parent == nil then
 						return
 					end
@@ -642,68 +814,252 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		end
 	end
 
+	-- 舞台の中での g の真ん中（舞台は画面の UIScale で縮むので、実寸を舞台の高さで割り戻す）
+	local function centerIn(g: GuiObject): UDim2
+		local k = scene.AbsoluteSize.Y / SCENE_H
+		if k <= 0 then
+			k = 1
+		end
+		local p = (g.AbsolutePosition + g.AbsoluteSize / 2 - scene.AbsolutePosition) / k
+		return UDim2.fromOffset(p.X, p.Y)
+	end
+
+	-- 弾が from から to へ飛び、光の尾を引く。当たったら onHit
+	local function projectile(from: GuiObject, to: GuiObject, color: Color3, size: number, onHit: () -> ())
+		local g = fxImage(scene, "orb", color, Vector2.new(size, size), 36)
+		if g == nil then
+			onHit()
+			return
+		end
+		g.Position = centerIn(from)
+		local trail = RunService.Heartbeat:Connect(function()
+			if g.Parent == nil then
+				return
+			end
+			local t = fxImage(scene, "sparkle", color, Vector2.new(size * 0.8, size * 0.8), 35)
+			if t then
+				t.Position = g.Position
+				t.Rotation = math.random(0, 359)
+				fadeOut(t, 0.25, { Size = UDim2.fromOffset(4, 4) })
+			end
+		end)
+		tween(g, FX.shot, { Position = centerIn(to) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Once(
+			function()
+				trail:Disconnect()
+				g:Destroy()
+				onHit()
+			end
+		)
+	end
+
+	-- 舞台全体が一瞬白く光る（会心）
+	local function flash(color: Color3, alpha: number)
+		if Motion.reduced() then
+			return
+		end
+		local f: Frame = new("Frame", {
+			Name = "Flash",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = color,
+			BackgroundTransparency = alpha,
+			ZIndex = 30,
+			Parent = scene,
+		})
+		tween(f, 0.25, { BackgroundTransparency = 1 }).Completed:Once(function()
+			f:Destroy()
+		end)
+	end
+
+	-- 舞台が一瞬寄る（会心）
+	local stageScale: UIScale = new("UIScale", { Name = "Punch", Scale = 1, Parent = stage })
+	local function punch(amount: number)
+		if Motion.reduced() then
+			return
+		end
+		stageScale.Scale = 1 + amount
+		tween(stageScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+
+	-- 敵に当たった：揺れ・赤・衝撃・数字（会心はさらに大きく）
+	local function hitMonster(a: any, magic: boolean)
+		local crit = a.crit == true
+		shake(monImg, if crit then 16 else 7, FX.shake)
+		redFlash(monImg)
+		if crit then
+			-- 会心：白い閃光・寄る・敵の後ろに光の筋・ひび・集中線
+			flash(C.inkWhite, 0.35)
+			punch(0.06)
+			shake(stage, 8, 0.3)
+			local rays = fxImage(stage, "rays", C.numHi, Vector2.new(MONSTER * 0.8, MONSTER * 0.8), 4)
+			if rays then
+				rays.Position = UDim2.new(1, -16 - MONSTER / 2, 1, -20 - MONSTER / 2)
+				tween(rays, 0.5, { Rotation = 40 }, Enum.EasingStyle.Linear)
+				fadeOut(rays, 0.5, { Size = UDim2.fromOffset(MONSTER * 1.6, MONSTER * 1.6) })
+			end
+			fadeOut(fxImage(monHolder, "crack", C.numHi, Vector2.new(MONSTER * 0.7, MONSTER * 0.7), 36), 0.45)
+			fadeOut(fxImage(scene, "speed", C.inkWhite, Vector2.new(PANEL_W * 1.6, PANEL_W * 1.6), 29), 0.3)
+		end
+		if magic then
+			-- 魔法：魔法陣と輪
+			local rune = fxImage(monHolder, "rune", FXC.magic, Vector2.new(60, 60), 34)
+			if rune then
+				tween(rune, 0.4, { Rotation = 90 }, Enum.EasingStyle.Linear)
+				fadeOut(rune, 0.4, { Size = UDim2.fromOffset(if crit then 300 else 220, if crit then 300 else 220) })
+			end
+			ring(monHolder, if crit then C.numHi else FXC.magic, 40, if crit then 320 else 230, 0.35)
+		end
+		burst(
+			monHolder,
+			"impact",
+			if crit then C.numHi elseif magic then FXC.magic else C.inkWhite,
+			60,
+			if crit then 300 else 200,
+			0.35
+		)
+		pop(monHolder, "−" .. a.amount, if crit then C.numHi else C.inkWhite, if crit then 44 else 32, 0.45)
+		if crit then
+			pop(monHolder, W.critical, C.numHi, T.title, 0.3)
+		end
+	end
+
+	-- 吸収：敵から赤い光が戻り、緑の数字
+	local function playLeech(c: any, amount: number)
+		projectile(monImg, c.face, FXC.leech, 26, function()
+			burst(c.face, "sparkle", FXC.heal, 30, 120, 0.4)
+			pop(c.root, "+" .. amount, FXC.heal, 24)
+		end)
+	end
+
+	-- 回復：回復する人に輪、相手に光の柱と浮かぶ羽
+	local function playHeal(healer: any?, target: any, amount: number)
+		local function land()
+			local col = fxImage(target.root, "beam", FXC.heal, Vector2.new(40, 180), 37)
+			if col then
+				col.AnchorPoint = Vector2.new(0.5, 1)
+				col.Position = UDim2.new(0.5, 0, 0, 80)
+				col.ImageTransparency = 0.2
+				fadeOut(col, 0.6, { Size = UDim2.fromOffset(110, 200) })
+			end
+			ring(target.face, FXC.heal, 40, 140, 0.5, 38)
+			rise(target.root, "feather", FXC.heal, 5)
+			burst(target.face, "sparkle", FXC.heal, 40, 160, 0.5)
+			pop(target.root, "+" .. amount, FXC.heal, 30)
+		end
+		if healer then
+			ring(healer.face, FXC.heal, 30, 110, 0.35, 38)
+		end
+		if healer and healer ~= target then
+			projectile(healer.face, target.face, FXC.heal, 22, land)
+		else
+			land()
+		end
+	end
+
+	-- 敵の攻撃：踏み込み、物理は爪の3本の筋、魔法は紫の弾。反撃・不屈も見せる
+	local function playMonster(hit: any, monMagic: boolean)
+		local c = cards[hit.index]
+		lunge(monImg, -36, 6)
+		local function land()
+			if c == nil then
+				return
+			end
+			shake(c.body, 9, FX.shake)
+			c.red.BackgroundTransparency = 0.35
+			tween(c.red, 0.35, { BackgroundTransparency = 1 })
+			if monMagic then
+				ring(c.face, FXC.enemyMagic, 30, 150, 0.35, 38)
+				burst(c.face, "impact", FXC.enemyMagic, 30, 130, 0.3)
+			else
+				for k = -1, 1 do
+					task.delay((k + 1) * 0.04, function()
+						slash(c.face, C.dangerRed, -55 + k * 8, 110)
+					end)
+				end
+				burst(c.face, "impact", C.dangerRed, 30, 130, 0.3)
+			end
+			pop(c.root, "−" .. hit.amount, C.warn, 30)
+			-- 不屈（D-313）：倒れる攻撃を HP 1 で耐えた
+			if hit.undying then
+				task.delay(0.25, function()
+					ring(c.face, C.numHi, 30, 170, 0.6, 38)
+					burst(c.face, "flare", C.numHi, 40, 200, 0.6)
+				end)
+			end
+			-- 反撃（D-313）：受けた分を敵へ返す
+			if (hit.thorns or 0) > 0 then
+				task.delay(0.2, function()
+					shake(monImg, 6, FX.shake)
+					burst(monHolder, "impact", C.bronzeHi, 40, 160, 0.3)
+					pop(monHolder, "−" .. hit.thorns, C.bronzeHi, 26, 0.55)
+				end)
+			end
+		end
+		if monMagic and c then
+			task.delay(0.05, function()
+				projectile(monImg, c.face, FXC.enemyMagic, 34, land)
+			end)
+		else
+			task.delay(0.1, land)
+		end
+	end
+
 	-- 戦闘の1ターンの演出
 	local function playTurn(st: Replay.State, info: Info)
 		for i, a in st.actions do
 			local idx = table.find(info.slots, a.slot)
+			local c = if idx then cards[idx] else nil
 			task.delay((i - 1) * FX.step, function()
 				if a.kind == "attack" then
-					local c = if idx then cards[idx] else nil
+					local magic = c ~= nil and c.magic
 					if c then
 						lunge(c.body, 0, -16)
 					end
-					task.delay(0.08, function()
-						shake(monImg, if a.crit then 14 else 7, FX.shake)
-						redFlash(monImg)
-						burst(
-							monHolder,
-							"impact",
-							if a.crit then C.numHi else C.inkWhite,
-							60,
-							if a.crit then 300 else 200,
-							0.35
+					if a.double then
+						-- 2回攻撃のもう1回：速さの筋
+						fadeOut(
+							fxImage(monHolder, "speed", C.inkWhite, Vector2.new(MONSTER * 1.4, MONSTER * 1.4), 33),
+							0.25
 						)
-						pop(
-							monHolder,
-							"−" .. a.amount,
-							if a.crit then C.numHi else C.inkWhite,
-							if a.crit then 44 else 32,
-							0.45
-						)
-						if a.crit then
-							shake(stage, 8, 0.3)
-							pop(monHolder, W.critical, C.numHi, T.title, 0.3)
-						end
-					end)
+					end
+					if magic and c then
+						projectile(c.face, monImg, FXC.magic, 48, function()
+							hitMonster(a, true)
+						end)
+					else
+						task.delay(0.08, function()
+							slash(
+								monHolder,
+								if a.crit then C.numHi else C.inkWhite,
+								if a.double then 35 else -35,
+								if a.crit then 300 else 220
+							)
+							hitMonster(a, false)
+						end)
+					end
+					if a.leech and c then
+						task.delay(0.3, function()
+							playLeech(c, a.leech)
+						end)
+					end
 				elseif a.kind == "heal" then
 					local ti = table.find(info.slots, a.target or a.slot)
-					local c = if ti then cards[ti] else nil
-					if c then
-						burst(c.face, "sparkle", C.okGreen, 40, 160, 0.5)
-						pop(c.root, "+" .. a.amount, C.okGreen, 30)
+					local target = if ti then cards[ti] else nil
+					if target then
+						playHeal(c, target, a.amount)
 					end
 				end
 			end)
 		end
 		if st.hit and st.hit.amount > 0 then
 			local hit = st.hit
+			local mon = if st.monsterId then master.monsters[st.monsterId] else nil
 			task.delay(FX.monsterAt, function()
-				lunge(monImg, -36, 6)
-				task.delay(0.1, function()
-					local c = cards[hit.index]
-					if c then
-						shake(c.body, 9, FX.shake)
-						c.red.BackgroundTransparency = 0.35
-						tween(c.red, 0.35, { BackgroundTransparency = 1 })
-						burst(c.face, "impact", C.dangerRed, 30, 130, 0.3)
-						pop(c.root, "−" .. hit.amount, C.warn, 30)
-					end
-				end)
+				playMonster(hit, mon ~= nil and mon.attackType == "magic")
 			end)
 		end
 	end
 
-	-- 敵を倒した
+	-- 敵を倒した：光ってはじけ、煙を残して消える
 	local function playDefeat(name: string)
 		if defeated then
 			return
@@ -711,6 +1067,19 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		defeated = true
 		task.delay(FX.monsterAt, function()
 			burst(monHolder, "flare", C.inkWhite, 80, 360, 0.5)
+			ring(monHolder, C.inkWhite, 60, 340, 0.5)
+			flash(C.inkWhite, 0.6)
+			for k = 1, 3 do
+				local s = fxImage(monHolder, "smoke", C.inkLight, Vector2.new(90, 90), 7)
+				if s then
+					s.Position = UDim2.fromScale(0.3 + k * 0.1, 0.75)
+					s.ImageTransparency = 0.3
+					fadeOut(s, 0.8, {
+						Position = UDim2.fromScale(0.2 + k * 0.15, 0.45),
+						Size = UDim2.fromOffset(170, 170),
+					})
+				end
+			end
 			tween(
 				monImg,
 				0.5,
@@ -722,6 +1091,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 
 	function self.update(view: any, e: any, st: Replay.State, info: Info, isRepeat: boolean)
 		local animate = curUid == e.uid
+		local eventHp = false -- 罠・泉の演出の中で HP の棒を合わせる
 		if curUid ~= e.uid then
 			curUid = e.uid
 			lastFloor = nil
@@ -784,46 +1154,80 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 					elseif st.event == "item" then Art.item("itm_slot_ticket")
 					else nil
 				prop.Visible = img ~= nil
+				local function writeLog()
+					for _, line in Replay.eventLines(st, info.names, W) do
+						addLog(
+							line,
+							if st.event == "trap" then C.warnDark elseif st.event == "fountain" then C.okGreen else nil
+						)
+					end
+				end
 				if img then
 					prop.Image = img
 					prop.ImageTransparency = if animate then 1 else 0
 					prop.Position = UDim2.new(0.8, 0, 1, if animate then -60 else -24)
-					if animate then
-						tween(
-							prop,
-							0.35,
-							{ ImageTransparency = 0, Position = UDim2.new(0.8, 0, 1, -24) },
-							Enum.EasingStyle.Back
-						)
-					end
 				end
-				for _, line in Replay.eventLines(st, info.names, W) do
-					addLog(
-						line,
-						if st.event == "trap" then C.warnDark elseif st.event == "fountain" then C.okGreen else nil
-					)
-				end
-				-- 罠・泉：HP の増減を顔の上に
 				if animate then
-					for _, dl in st.deltas do
-						local c = cards[dl.index]
-						if c then
-							if dl.amount < 0 then
-								shake(c.body, 9, FX.shake)
-								c.red.BackgroundTransparency = 0.35
-								tween(c.red, 0.35, { BackgroundTransparency = 1 })
-								pop(c.root, "−" .. -dl.amount, C.warn, 30)
-							else
-								burst(c.face, "sparkle", C.okGreen, 40, 160, 0.5)
-								pop(c.root, "+" .. dl.amount, C.okGreen, 30)
+					-- 順番：罠・泉の絵が出る → 絵が働く（罠は揺れて衝撃、泉は光る）→ メンバーの HP が増減する。
+					-- 絵の読み込みが遅いときは、出るまで待つ（絵より先にダメージが入らないように）
+					eventHp = true
+					local floorAt = st.floorIndex
+					local deltas = st.deltas
+					local hpNow = table.clone(st.hp)
+					local event = st.event
+					task.spawn(function()
+						if img then
+							local waited = 0
+							while not prop.IsLoaded and waited < FX.propWait do
+								waited += task.wait()
+							end
+							if lastFloor ~= floorAt or scene.Parent == nil then
+								return
+							end
+							tween(
+								prop,
+								FX.propIn,
+								{ ImageTransparency = 0, Position = UDim2.new(0.8, 0, 1, -24) },
+								Enum.EasingStyle.Back
+							)
+							task.wait(FX.propIn)
+						end
+						if lastFloor ~= floorAt or scene.Parent == nil then
+							return
+						end
+						writeLog()
+						if event == "trap" then
+							shake(prop, 6, 0.3)
+							burst(prop, "impact", C.warn, 60, 220, 0.3)
+						elseif event == "fountain" then
+							burst(prop, "sparkle", C.okGreen, 80, 260, 0.6)
+							ring(prop, FXC.heal, 60, 240, 0.5)
+						end
+						task.wait(FX.propAct)
+						if lastFloor ~= floorAt or scene.Parent == nil then
+							return
+						end
+						for _, dl in deltas do
+							local c = cards[dl.index]
+							if c then
+								if dl.amount < 0 then
+									shake(c.body, 9, FX.shake)
+									c.red.BackgroundTransparency = 0.35
+									tween(c.red, 0.35, { BackgroundTransparency = 1 })
+									burst(c.face, "impact", C.dangerRed, 30, 130, 0.3)
+									pop(c.root, "−" .. -dl.amount, C.warn, 30)
+								else
+									playHeal(nil, c, dl.amount)
+								end
 							end
 						end
-					end
-					if st.event == "trap" then
-						shake(prop, 6, 0.3)
-					elseif st.event == "fountain" then
-						burst(prop, "sparkle", C.okGreen, 80, 260, 0.6)
-					end
+						task.wait(0.1)
+						for i, hp in hpNow do
+							setHp(i, hp, info.maxHp[i] or 1, true)
+						end
+					end)
+				else
+					writeLog()
 				end
 			end
 		end
@@ -848,9 +1252,11 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		for i, hp in st.hp do
 			if lastHp[i] ~= hp then
 				local wasUp = (lastHp[i] or 1) > 0
-				task.delay(if st.kind == "battle" then FX.monsterAt + 0.1 else 0.1, function()
-					setHp(i, hp, info.maxHp[i] or 1, true)
-				end)
+				if not eventHp then -- 罠・泉のフロアは、上の順番の最後に棒を合わせる
+					task.delay(if st.kind == "battle" then FX.monsterAt + 0.1 else 0.1, function()
+						setHp(i, hp, info.maxHp[i] or 1, true)
+					end)
+				end
 				if wasUp and hp <= 0 then
 					addLog(string.format(W.down, info.names[i] or "?"), C.warnDark)
 				end

@@ -134,6 +134,18 @@ function Art.preloadChests()
 	end)
 end
 
+-- 絵を先に読み込む（使う前に。読み込みが間に合わずに何も映らないのを防ぐ）
+function Art.preload(list: { string })
+	if #list == 0 then
+		return
+	end
+	task.spawn(function()
+		pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync(list)
+		end)
+	end)
+end
+
 export type PutOptions = {
 	inset: number?, -- 枠の内側の余白（px）
 	scaleType: Enum.ScaleType?, -- 既定は Fit（背景は Crop）

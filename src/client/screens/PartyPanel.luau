@@ -492,6 +492,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				end
 				info = { slots = slots, maxHp = mh, names = names, uids = table.clone(e.memberUids) }
 				infoOf[e.uid] = info
+				ExploreView.preload(e)
 			end
 			st = Replay.at(
 				e.log,

@@ -19,7 +19,7 @@ export type State = {
 	monsterRatio: number?, -- モンスターの HP の割合（0〜1）
 	turn: number?, -- 今のターン（1〜）
 	actions: { any }, -- 今のターンの行動（kind・slot・amount・crit・target）
-	hit: { index: number, amount: number }?, -- 今のターンの被弾
+	hit: { index: number, amount: number, thorns: number?, undying: boolean? }?, -- 今のターンの被弾（反撃・不屈：D-313）
 	event: string?, -- イベントの種類
 	deltas: { { index: number, amount: number } }, -- イベントの HP の増減
 	hp: { number }, -- メンバーの今の HP
@@ -103,7 +103,12 @@ function Replay.at(log: any, memberSlots: { number }, maxHp: { number }, now: nu
 				if cur.monster then
 					local idx = indexOfSlot(memberSlots, cur.monster.target)
 					if idx then
-						s.hit = { index = idx, amount = cur.monster.amount }
+						s.hit = {
+							index = idx,
+							amount = cur.monster.amount,
+							thorns = cur.monster.thorns,
+							undying = cur.monster.undying,
+						}
 					end
 				end
 				s.monsterId = f.monsterId
