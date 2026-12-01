@@ -33,6 +33,43 @@ local W = Words.explore
 
 local ExploreView = {}
 
+-- ログのダメージの数字だけ色を変える（与えたダメージ＝numHi、受けたダメージ＝warn）。
+-- 語の型（Words.explore）の %d を色の付いた太字に置き換えた型を作り、ログは RichText で出す
+local function tagged(text: string, color: Color3): string
+	return `<font color="#{color:ToHex()}"><b>{text}</b></font>`
+end
+local function colorNumber(template: string, color: Color3): string
+	return (string.gsub(template, "%%d", function()
+		return tagged("%d", color)
+	end))
+end
+local LOG_W = table.clone(W) :: any
+LOG_W.hits = colorNumber(W.hits, C.numHi)
+LOG_W.again = colorNumber(W.again, C.numHi)
+do
+	-- 会心は数字に加えて「Critical!」の語も同じ色に（行全体の色はほかの行と同じ）
+	local crit = colorNumber(W.crit, C.numHi)
+	local a, b = string.find(crit, W.critical, 1, true)
+	if a and b then
+		crit = string.sub(crit, 1, a - 1) .. tagged(W.critical, C.numHi) .. string.sub(crit, b + 1)
+	end
+	LOG_W.crit = crit
+end
+LOG_W.monsterHits = colorNumber(W.monsterHits, C.warnDark) -- 暗い地の上の赤（warn は明るい地用）
+LOG_W.trap = colorNumber(W.trap, C.warnDark)
+
+-- RichText に入れる名前の記号を消す（名前に < > & があってもタグが壊れないように）
+local function plainName(s: string): string
+	return (string.gsub(s, "[<>&]", ""))
+end
+local function plainNames(names: { string }): { string }
+	local out = {}
+	for i, n in names do
+		out[i] = plainName(n)
+	end
+	return out
+end
+
 local PANEL_W = 712 -- 一覧の右（196）から、右下の Chests（x 920）の手前まで
 local SCENE_H = 300
 local LOG_LINES = 4
@@ -543,6 +580,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		l.Size = UDim2.new(1, 0, 0, 24)
 		l.TextXAlignment = Enum.TextXAlignment.Left
 		l.TextTruncate = Enum.TextTruncate.AtEnd
+		l.RichText = true -- ダメージの数字だけ色を変える（LOG_W）
 		l.LayoutOrder = logOrder
 		l.TextTransparency = 1
 		l.Parent = logBox
@@ -1155,11 +1193,9 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 					else nil
 				prop.Visible = img ~= nil
 				local function writeLog()
-					for _, line in Replay.eventLines(st, info.names, W) do
-						addLog(
-							line,
-							if st.event == "trap" then C.warnDark elseif st.event == "fountain" then C.okGreen else nil
-						)
+					for _, line in Replay.eventLines(st, plainNames(info.names), LOG_W) do
+						-- 罠の行は数字だけ赤（行全体は普通の色）。泉は今までどおり行を緑
+						addLog(line, if st.event == "fountain" then C.okGreen else nil)
 					end
 				end
 				if img then
@@ -1239,8 +1275,10 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				if animate then
 					playTurn(st, info)
 				end
-				for _, line in Replay.battleLines(st, info.names, info.slots, monName.Text, W) :: { string } do
-					addLog(line, if string.find(line, W.critical, 1, true) then C.numHi else nil)
+				for _, line in
+					Replay.battleLines(st, plainNames(info.names), info.slots, plainName(monName.Text), LOG_W) :: { string }
+				do
+					addLog(line)
 				end
 				tween(monFill, 0.3, { Size = UDim2.fromScale(st.monsterRatio or 0, 1) })
 				if (st.monsterRatio or 1) <= 0 then
