@@ -708,6 +708,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			sub.Text = if sum.goldAuto > 0
 				then string.format(W.soldFor, HubState.formatNumber(sum.goldAuto))
 				else W.soldNote
+			local soldThumbs: { Frame } = {}
 			for k, e in sum.sold do
 				if k > THUMBS then
 					break
@@ -715,15 +716,19 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local th = thumb(Art.equip(e), e.rarity, true)
 				th.LayoutOrder = k
 				th.Parent = strip
+				table.insert(soldThumbs, th)
 			end
 			more(strip, #sum.sold - THUMBS, THUMBS + 1)
 			reveal(f, strip, function()
 				if animate and not introDone then
-					task.delay(0.3, function()
-						if f.Parent then
-							Motion.stamp(strip, W.soldStamp, C.warn, 64)
-						end
-					end)
+					-- 売った品の絵の1つずつに押す（並べる枠 strip に入れると、並びの1つとして横にずれる）
+					for k, th in soldThumbs do
+						task.delay(0.3 + (k - 1) * 0.12, function()
+							if th.Parent then
+								Motion.stamp(th, W.soldStamp, C.warn, THUMB + 12)
+							end
+						end)
+					end
 				end
 			end)
 		end
