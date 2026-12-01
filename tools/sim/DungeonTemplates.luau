@@ -29,6 +29,7 @@ return {
 	{
 		id = "dng_graveyard",
 		name = "古い墓地",
+		nameEn = "Old Graveyard",
 		stage = 1,
 		targetClear = 0.97, -- 最初のダンジョンは確実に宝箱を持ち帰れること（01章）
 		timeTarget = 50, -- 最初の宝箱を1分以内に（01章、D-067）
@@ -52,6 +53,7 @@ return {
 		id = "dng_ruins",
 		unlockGold = 1000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 		name = "罠の遺跡",
+		nameEn = "Trapped Ruins",
 		stage = 2,
 		timeTarget = 65,
 		floors = 9,
@@ -74,6 +76,7 @@ return {
 		id = "dng_tower",
 		unlockGold = 3000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 		name = "封印の塔",
+		nameEn = "Sealed Tower",
 		stage = 3,
 		timeTarget = 94,
 		floors = 11,
@@ -94,6 +97,7 @@ return {
 		id = "dng_castle",
 		unlockGold = 8000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 		name = "騎士の古城",
+		nameEn = "Knight's Castle",
 		stage = 4,
 		timeTarget = 106,
 		floors = 13,
@@ -114,6 +118,7 @@ return {
 		id = "dng_sunken_temple",
 		unlockGold = 20000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 		name = "水没神殿",
+		nameEn = "Sunken Temple",
 		stage = 5,
 		timeTarget = 119,
 		floors = 13,
@@ -134,6 +139,7 @@ return {
 		id = "dng_mist_forest",
 		unlockGold = 50000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 		name = "霧の大森林",
+		nameEn = "Misty Forest",
 		stage = 6,
 		timeTarget = 131,
 		floors = 15,
@@ -154,6 +160,7 @@ return {
 		id = "dng_labyrinth",
 		unlockGold = 120000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 		name = "地下大迷宮",
+		nameEn = "Underground Labyrinth",
 		stage = 7,
 		timeTarget = 144,
 		floors = 15,
@@ -176,6 +183,7 @@ return {
 		id = "dng_abbey",
 		unlockGold = 300000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 		name = "呪われた修道院",
+		nameEn = "Cursed Abbey",
 		stage = 8,
 		timeTarget = 156,
 		floors = 17,
@@ -196,6 +204,7 @@ return {
 		id = "dng_iron_fortress",
 		unlockGold = 700000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 		name = "鋼鉄の要塞",
+		nameEn = "Iron Fortress",
 		stage = 9,
 		timeTarget = 165,
 		floors = 17,
@@ -216,6 +225,7 @@ return {
 		id = "dng_dragon_nest",
 		unlockGold = 1500000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 		name = "竜の巣",
+		nameEn = "Dragon's Nest",
 		stage = 10,
 		timeTarget = 175,
 		floors = 19,
@@ -236,6 +246,7 @@ return {
 		id = "dng_demon_gate",
 		unlockGold = 3000000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 		name = "魔界の門",
+		nameEn = "Demon Gate",
 		stage = 11,
 		timeTarget = 247, -- D-097／D-098：パーティ5つで帰還間隔約30秒。撤退も長くなるよう移動を延ばす
 		floors = 19,
@@ -256,6 +267,7 @@ return {
 		id = "dng_sky_throne",
 		unlockGold = 6000000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 		name = "天空の玉座",
+		nameEn = "Sky Throne",
 		stage = 12,
 		timeTarget = 265, -- D-097／D-098：同上
 		floors = 21,

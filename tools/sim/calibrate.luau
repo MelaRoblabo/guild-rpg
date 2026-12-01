@@ -52,6 +52,7 @@ for i, t in Templates do
 	rows[i] = {
 		id = t.id,
 		name = t.name,
+		nameEn = t.nameEn, -- D-231 ⑥
 		tier = i,
 		floors = t.floors,
 		distance = 1,
@@ -244,6 +245,7 @@ for _, r in lines do
 	table.insert(out, "\t{")
 	table.insert(out, `\t\tid = "{r.id}",`)
 	table.insert(out, `\t\tname = "{r.name}",`)
+	table.insert(out, `\t\tnameEn = "{r.nameEn}",`)
 	table.insert(out, `\t\ttier = {r.tier},`)
 	table.insert(out, `\t\tfloors = {r.floors},`)
 	table.insert(out, `\t\tdistance = {r.distance},`)
