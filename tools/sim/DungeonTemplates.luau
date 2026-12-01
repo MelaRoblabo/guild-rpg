@@ -20,14 +20,15 @@
 --                     （06章 §22）。仮の値は各ダンジョンの battleReward.gold に比例させ、古い墓地を 100 にした（M7b-6 で合わせ込む）
 
 -- D-342：普通の戦闘が3〜5ターンになるよう、hp を以前の3倍・atk を0.6倍にした（装備の差を「手数が減る」形で見せる）
-local BAL = { hp = 24, atk = 0.54, pdef = 0.4, mdef = 0.4 }
-local ARMORED = { hp = 24, atk = 0.54, pdef = 1.0, mdef = 0.3 }
-local ARCANE = { hp = 24, atk = 0.54, pdef = 0.3, mdef = 1.0 }
-local BEAST = { hp = 21, atk = 0.66, pdef = 0.3, mdef = 0.3 }
-local DRAGON = { hp = 33, atk = 0.6, pdef = 0.6, mdef = 0.6 }
+-- D-345：武器を攻撃力の5割・指輪を割合にして戦闘が約2割短くなったので、hp をさらに約1.13倍・atk を約0.885倍にして長さを保つ
+local BAL = { hp = 27, atk = 0.48, pdef = 0.4, mdef = 0.4 }
+local ARMORED = { hp = 27, atk = 0.48, pdef = 1.0, mdef = 0.3 }
+local ARCANE = { hp = 27, atk = 0.48, pdef = 0.3, mdef = 1.0 }
+local BEAST = { hp = 24, atk = 0.58, pdef = 0.3, mdef = 0.3 }
+local DRAGON = { hp = 37, atk = 0.53, pdef = 0.6, mdef = 0.6 }
 -- D-097：魔法・物理への強さをはっきりさせる（M6 の編成比較で封印の塔は魔法、鋼鉄の要塞は物理が有利すぎた）
-local ARCANE_STRONG = { hp = 24, atk = 0.54, pdef = 0.2, mdef = 1.6 }
-local ARMORED_STRONG = { hp = 24, atk = 0.54, pdef = 1.6, mdef = 0.2 }
+local ARCANE_STRONG = { hp = 27, atk = 0.48, pdef = 0.2, mdef = 1.6 }
+local ARMORED_STRONG = { hp = 27, atk = 0.48, pdef = 1.6, mdef = 0.2 }
 
 return {
 	{

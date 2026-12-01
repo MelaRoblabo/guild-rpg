@@ -56,8 +56,8 @@ local function deltaWord(item: any): string
 	end
 	if base.slot == "weapon" then
 		return "ATK "
-	elseif base.stats then
-		local stat = next(base.stats)
+	elseif base.statsPct or base.stats then
+		local stat = EquipChoice.ringStatKey(base)
 		return string.upper(tostring(stat)) .. " "
 	end
 	return "DEF "
@@ -745,6 +745,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Parent = content,
 			})
 			local word = deltaWord(item)
+			local unit = EquipChoice.unit(item, master) -- 割合の指輪は %（D-345）
 			for i, c in cands do
 				local row: TextButton = new("TextButton", {
 					Name = "Adv_" .. c.uid,
@@ -798,9 +799,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					txt = string.format("XP ×%.2f", c.ratio)
 					col = if c.ratio >= 1 then C.up else C.warn
 				elseif c.delta > 0 then
-					txt, col = word .. "▲" .. c.delta, C.up
+					txt, col = word .. "▲" .. c.delta .. unit, C.up
 				elseif c.delta < 0 then
-					txt, col = word .. "▼" .. -c.delta, C.warn
+					txt, col = word .. "▼" .. -c.delta .. unit, C.warn
 				else
 					txt, col = word .. "±0", C.inkMid
 				end

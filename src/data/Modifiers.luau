@@ -22,8 +22,9 @@ return {
 		tier = 1,
 		name = "剛力の",
 		nameEn = "Mighty",
-		descEn = "STR +2%",
-		effect = { kind = "statPct", stat = "str", value = 0.02 },
+		descEn = "STR +3%",
+		-- D-346：攻撃力のうち能力の割合が約85%（D-342 の前）→約50%になったので、攻撃力への効き目を保つよう約1.7倍
+		effect = { kind = "statPct", stat = "str", value = 0.03 },
 	},
 	{
 		id = "mod_str_2",
@@ -31,8 +32,8 @@ return {
 		tier = 2,
 		name = "豪腕の",
 		nameEn = "Brawny",
-		descEn = "STR +6%",
-		effect = { kind = "statPct", stat = "str", value = 0.06 },
+		descEn = "STR +10%",
+		effect = { kind = "statPct", stat = "str", value = 0.10 }, -- D-346
 	},
 	{
 		id = "mod_str_3",
@@ -40,8 +41,8 @@ return {
 		tier = 3,
 		name = "巨人の",
 		nameEn = "Titan's",
-		descEn = "STR +10%",
-		effect = { kind = "statPct", stat = "str", value = 0.1 },
+		descEn = "STR +17%",
+		effect = { kind = "statPct", stat = "str", value = 0.17 }, -- D-346
 	},
 	{
 		id = "mod_mag_1",
@@ -49,8 +50,8 @@ return {
 		tier = 1,
 		name = "叡智の",
 		nameEn = "Sage",
-		descEn = "MAG +2%",
-		effect = { kind = "statPct", stat = "mag", value = 0.02 },
+		descEn = "MAG +3%",
+		effect = { kind = "statPct", stat = "mag", value = 0.03 }, -- D-346（腕力と同じ）
 	},
 	{
 		id = "mod_mag_2",
@@ -58,8 +59,8 @@ return {
 		tier = 2,
 		name = "秘術の",
 		nameEn = "Arcane",
-		descEn = "MAG +6%",
-		effect = { kind = "statPct", stat = "mag", value = 0.06 },
+		descEn = "MAG +10%",
+		effect = { kind = "statPct", stat = "mag", value = 0.10 }, -- D-346
 	},
 	{
 		id = "mod_mag_3",
@@ -67,8 +68,8 @@ return {
 		tier = 3,
 		name = "大魔導の",
 		nameEn = "Archmage's",
-		descEn = "MAG +10%",
-		effect = { kind = "statPct", stat = "mag", value = 0.1 },
+		descEn = "MAG +17%",
+		effect = { kind = "statPct", stat = "mag", value = 0.17 }, -- D-346
 	},
 	{
 		id = "mod_dex_1",
@@ -373,8 +374,9 @@ return {
 		tier = 1,
 		name = "吸精の",
 		nameEn = "Leeching",
-		descEn = "Lifesteal 2%",
-		effect = { kind = "lifesteal", value = 0.02 },
+		descEn = "Lifesteal 1.5%",
+		-- D-346：敵の攻撃力が下がり味方の攻撃力が上がって、吸収の回復 ÷ 敵の1撃が約2.6倍になったので約半分に
+		effect = { kind = "lifesteal", value = 0.015 },
 	},
 	{
 		id = "mod_leech_2",
@@ -382,8 +384,8 @@ return {
 		tier = 2,
 		name = "吸血の",
 		nameEn = "Vampiric",
-		descEn = "Lifesteal 4%",
-		effect = { kind = "lifesteal", value = 0.04 },
+		descEn = "Lifesteal 2.5%",
+		effect = { kind = "lifesteal", value = 0.025 }, -- D-346
 	},
 	{
 		id = "mod_leech_3",
@@ -391,8 +393,8 @@ return {
 		tier = 3,
 		name = "血の王の",
 		nameEn = "Bloodlord's",
-		descEn = "Lifesteal 7%",
-		effect = { kind = "lifesteal", value = 0.07 },
+		descEn = "Lifesteal 3.5%",
+		effect = { kind = "lifesteal", value = 0.035 }, -- D-346
 	},
 	{
 		id = "mod_twin_1",
@@ -508,8 +510,9 @@ return {
 		tier = 1,
 		name = "棘の",
 		nameEn = "Thorned",
-		descEn = "Thorns 5%",
-		effect = { kind = "thorns", value = 0.05 },
+		descEn = "Thorns 15%",
+		-- D-346：受けるダメージが減り敵の HP が増えて、反射がパーティの与えるダメージに占める割合が約1/3になったので3倍
+		effect = { kind = "thorns", value = 0.15 },
 	},
 	{
 		id = "mod_thorn_2",
@@ -517,8 +520,8 @@ return {
 		tier = 2,
 		name = "逆棘の",
 		nameEn = "Barbed",
-		descEn = "Thorns 10%",
-		effect = { kind = "thorns", value = 0.1 },
+		descEn = "Thorns 30%",
+		effect = { kind = "thorns", value = 0.3 }, -- D-346
 	},
 	{
 		id = "mod_thorn_3",
@@ -526,8 +529,8 @@ return {
 		tier = 3,
 		name = "報復の",
 		nameEn = "Retribution",
-		descEn = "Thorns 20%",
-		effect = { kind = "thorns", value = 0.2 },
+		descEn = "Thorns 60%",
+		effect = { kind = "thorns", value = 0.6 }, -- D-346
 	},
 	{
 		id = "mod_undying",

@@ -27,8 +27,8 @@ local STATS = { "str", "mag", "agi", "dex", "hp" }
 local JOB_GEAR = {
 	job_warrior = { weapon = "eq_wpn_sword", armor = "eq_arm_chainmail", sub = "eq_sub_buckler" },
 	job_knight = { weapon = "eq_wpn_sword", armor = "eq_arm_chainmail", sub = "eq_sub_buckler" },
-	job_thief = { weapon = "eq_wpn_dagger", armor = "eq_arm_leather", sub = "eq_sub_ring_wind" },
-	job_ninja = { weapon = "eq_wpn_dagger", armor = "eq_arm_leather", sub = "eq_sub_ring_wind" },
+	job_thief = { weapon = "eq_wpn_dagger", armor = "eq_arm_leather", sub = "eq_sub_ring_power" },
+	job_ninja = { weapon = "eq_wpn_dagger", armor = "eq_arm_leather", sub = "eq_sub_ring_power" },
 	job_mage = { weapon = "eq_wpn_staff", armor = "eq_arm_robe", sub = "eq_sub_ring_wisdom" },
 	job_sage = { weapon = "eq_wpn_staff", armor = "eq_arm_robe", sub = "eq_sub_ring_wisdom" },
 	job_priest = { weapon = "eq_wpn_mace", armor = "eq_arm_vestment", sub = "eq_sub_ring_wisdom" },

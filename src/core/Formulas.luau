@@ -96,6 +96,22 @@ function Formulas.equipExpPct(inst: any, master: any): number
 	return base.expPct * K.equipRarityMult[inst.rarity] * (1 + K.equipGradeCoef * inst.grade)
 end
 
+-- D-345：指輪の能力の割合 = statsPct × レアリティ係数 × (1 + 0.1×グレード)。アイテムレベルでは伸びない（本人の能力が伸びるので）
+-- 返り値は { [stat]: 割合 }。指輪でなければ空
+function Formulas.equipStatPct(inst: any, master: any): { [string]: number }
+	local base = master.equipmentBases[inst.baseId]
+	local out = {}
+	if not base or not base.statsPct then
+		return out
+	end
+	local K = master.K
+	local m = K.equipRarityMult[inst.rarity] * (1 + K.equipGradeCoef * inst.grade)
+	for k, v in base.statsPct do
+		out[k] = v * m
+	end
+	return out
+end
+
 -- ギフトの効果の値（kind が合うもののうち一番大きい値。持っていなければ nil）。探索の外で効くギフト（D-314）に使う
 function Formulas.giftValue(giftIds: { string }, kind: string, master: any): number?
 	local best: number? = nil
@@ -123,6 +139,7 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 	local lifesteal, doubleHit, critMultAdd, aggro, thorns, undying = 0, 0, 0, 1, 0, false
 	local weaponAtk, pdef, mdef = 0, 0, 0
 	local equipExp = 0
+	local equipRates = { str = 0, mag = 0, agi = 0, dex = 0, hp = 0 } -- 指輪の割合（D-345。個体補正の上限とは別）
 
 	for _, slot in { "weapon", "armor", "sub" } do
 		local inst = (def.equipment :: any)[slot]
@@ -131,6 +148,9 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 			assert(base, `未知の装備: {inst.baseId}`)
 			local mult = Formulas.equipMult(inst.rarity, inst.grade, inst.itemLevel or 1, K)
 			equipExp += Formulas.equipExpPct(inst, master)
+			for k, v in Formulas.equipStatPct(inst, master) do
+				equipRates[k] += v
+			end
 			if slot == "weapon" then
 				weaponAtk += math.floor((base.atk or 0) * mult)
 			end
@@ -225,7 +245,8 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 
 	local eff = {}
 	for _, k in Types.STAT_KEYS do
-		eff[k] = math.floor((def.baseStats[k] + flat[k]) * (1 + rates[k]))
+		-- 個体補正（上限あり）と指輪の割合（D-345。上限の外）は足してから掛ける
+		eff[k] = math.floor((def.baseStats[k] + flat[k]) * (1 + rates[k] + equipRates[k]))
 	end
 
 	local attackStat = if job.attackType == "physical" then eff.str else eff.mag -- D-037

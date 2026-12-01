@@ -2,7 +2,7 @@
 -- 装備の選択（S-42、D-130・D-231 ⑭・D-232 ⑥）。純粋な関数（Lune でテストする）。
 --   - 候補は倉庫の品だけ（他の人が付けている品は出さない）。その人が付けられる、その枠の品。
 --   - 武器・防具は一括売却の比べる値の差の大きい順。
---   - 補助は種類ごとの値の差（盾＝防御、指輪＝能力、護符＝XP の倍率）。並びは今と同じ種類→指輪→護符、種類の中は差の大きい順。
+--   - 補助は種類ごとの値の差（盾＝防御、指輪＝能力の割合の%（D-345）、護符＝XP の倍率）。並びは今と同じ種類→指輪→護符、種類の中は差の大きい順。
 --   - 付け替えたときの値の変化（攻撃・防御・能力・最大HP・XP）を、変わる値だけ返す（右の面）。
 --   - core の関数は呼び出し側から deps で受け取る（Roblox と Lune で require の道が違うため）。
 
@@ -15,7 +15,7 @@ export type Deps = {
 	snapshot: (def: any, master: any) -> any, -- Formulas.memberSnapshot
 }
 
-export type Candidate = { uid: string, kind: string, delta: number, ratio: number? }
+export type Candidate = { uid: string, kind: string, delta: number, ratio: number?, unit: string }
 
 local EquipChoice = {}
 
@@ -30,7 +30,7 @@ function EquipChoice.kindOf(item: any, master: any): string
 	end
 	if base.expPct then
 		return "amulet"
-	elseif base.stats then
+	elseif base.statsPct or base.stats then
 		return "ring"
 	end
 	return "shield"
@@ -50,11 +50,32 @@ local function ringStat(item: any?, stat: string, master: any, deps: Deps): numb
 		return 0
 	end
 	local base = master.equipmentBases[item.baseId]
+	if base.statsPct then
+		-- D-345：割合の指輪は % の整数（15 ＝ +15%）。レアリティ・グレードだけ掛かる
+		local K = master.K
+		local v = base.statsPct[stat]
+		if v == nil then
+			return 0
+		end
+		return math.floor(v * K.equipRarityMult[item.rarity] * (1 + K.equipGradeCoef * item.grade) * 100 + 0.5)
+	end
 	local v = base.stats and base.stats[stat]
 	if v == nil then
 		return 0
 	end
 	return math.floor(v * deps.equipMult(item.rarity, item.grade, item.itemLevel or 1, master.K))
+end
+
+-- 指輪の能力（割合なら statsPct、固定値なら stats）
+function EquipChoice.ringStatKey(base: any): string?
+	local t = base.statsPct or base.stats
+	return if t then next(t) :: any else nil
+end
+
+-- 差の数字に添える単位（割合の指輪は "%"。D-345）
+function EquipChoice.unit(item: any, master: any): string
+	local base = master.equipmentBases[item.baseId]
+	return if base and base.statsPct then "%" else ""
 end
 
 -- 品1つの差（補助は種類ごとの値。護符は ratio＝倍率も）
@@ -64,7 +85,7 @@ function EquipChoice.delta(item: any, current: any?, master: any, deps: Deps): (
 		return shieldDef(item, master, deps) - shieldDef(current, master, deps), nil
 	elseif kind == "ring" then
 		local base = master.equipmentBases[item.baseId]
-		local stat = next(base.stats)
+		local stat = EquipChoice.ringStatKey(base) :: string
 		return ringStat(item, stat, master, deps) - ringStat(current, stat, master, deps), nil
 	elseif kind == "amulet" then
 		local now = 1 + (if current then deps.expPct(current, master) else 0)
@@ -87,7 +108,13 @@ function EquipChoice.candidates(state: any, adv: any, slot: string, master: any,
 		local base = master.equipmentBases[item.baseId]
 		if item.equippedBy == nil and base and base.slot == slot and deps.canEquip(adv.jobId, item.baseId, master) then
 			local d, ratio = EquipChoice.delta(item, current, master, deps)
-			table.insert(out, { uid = uid, kind = EquipChoice.kindOf(item, master), delta = d, ratio = ratio })
+			table.insert(out, {
+				uid = uid,
+				kind = EquipChoice.kindOf(item, master),
+				delta = d,
+				ratio = ratio,
+				unit = EquipChoice.unit(item, master),
+			})
 		end
 	end
 	local function rank(c: Candidate): number

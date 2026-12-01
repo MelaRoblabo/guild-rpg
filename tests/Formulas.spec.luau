@@ -67,9 +67,9 @@ return function(t)
 				def("job_warrior", nil, { weapon = { baseId = "eq_wpn_sword", rarity = 1, grade = 0 } }),
 				master
 			)
-			-- 腕力 20 ＋ ロングソードの基本値（コモン・グレード0・アイテムレベル1 なので倍率1。D-342 で 24）
+			-- 腕力 20 ＋ ロングソードの基本値（コモン・グレード0・アイテムレベル1 なので倍率1。D-345 で 42）
 			expect(s.atk).toBe(20 + master.equipmentBases.eq_wpn_sword.atk)
-			expect(master.equipmentBases.eq_wpn_sword.atk).toBe(24)
+			expect(master.equipmentBases.eq_wpn_sword.atk).toBe(42)
 		end)
 		it("Q-020 装備性能＝基本値×レアリティ係数×(1+0.1×グレード)", function()
 			local s = Formulas.memberSnapshot(
@@ -77,6 +77,42 @@ return function(t)
 				master
 			)
 			expect(s.pdef).toBe(math.floor(6 * 1.7 * 1.2))
+		end)
+		it(
+			"D-345 力の指輪は腕力を割合で上げる（レアリティ・グレードは掛かる、アイテムレベルでは伸びない）",
+			function()
+				local ring = master.equipmentBases.eq_sub_ring_power
+				expect(ring.stats).toBe(nil)
+				expect(ring.statsPct.str).toBe(0.15)
+				local inst = { baseId = "eq_sub_ring_power", rarity = 3, grade = 2, itemLevel = 7 }
+				local pct = 0.15 * K.equipRarityMult[3] * (1 + K.equipGradeCoef * 2)
+				expect(math.abs(Formulas.equipStatPct(inst, master).str - pct) < 1e-9).toBe(true)
+				local s = Formulas.memberSnapshot(def("job_warrior", nil, { sub = inst }), master)
+				expect(s.atk).toBe(math.floor(20 * (1 + pct)))
+				-- アイテムレベルが違っても同じ
+				local low = Formulas.memberSnapshot(
+					def(
+						"job_warrior",
+						nil,
+						{ sub = { baseId = "eq_sub_ring_power", rarity = 3, grade = 2, itemLevel = 1 } }
+					),
+					master
+				)
+				expect(low.atk).toBe(s.atk)
+			end
+		)
+		it("D-345 指輪の割合は個体補正の上限（D-070 の +50%）の外で足す", function()
+			local m = Fixtures.master(function(d)
+				for _, g in d.Gifts do
+					if g.id == "gift_swift" then
+						g.effect.value = 0.9 -- 上限 +50% で切られる
+					end
+				end
+			end)
+			local inst = { baseId = "eq_sub_ring_wind", rarity = 1, grade = 0, itemLevel = 1 }
+			local s = Formulas.memberSnapshot(def("job_warrior", { "gift_swift" }, { sub = inst }), m)
+			-- 俊敏 10 × (1 ＋ 0.5（ギフト。上限で切る） ＋ 0.15（指輪）)
+			expect(s.agi).toBe(math.floor(10 * (1 + 0.5 + 0.15)))
 		end)
 		it("D-008 防具が物理防御・魔法防御を持つ", function()
 			local s = Formulas.memberSnapshot(

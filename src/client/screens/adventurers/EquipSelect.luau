@@ -59,9 +59,9 @@ local function deltaText(c: EquipChoice.Candidate): (string, Color3)
 		return string.format("XP ▼×%.2f", c.ratio), C.warn
 	end
 	if c.delta > 0 then
-		return "▲" .. c.delta, C.up
+		return "▲" .. c.delta .. c.unit, C.up
 	elseif c.delta < 0 then
-		return "▼" .. -c.delta, C.warn
+		return "▼" .. -c.delta .. c.unit, C.warn
 	end
 	return "", C.inkMid
 end

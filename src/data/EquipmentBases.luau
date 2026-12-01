@@ -3,7 +3,8 @@
 -- slot: weapon / armor / sub
 -- kind: 職業の equipKinds と照合する
 -- 性能値は rarity・grade の倍率を掛ける前の基本値（06章 §2）
---   atk  攻撃力補正 / pdef 物理防御 / mdef 魔法防御 / stats 基礎ステータス補正
+--   atk  攻撃力補正 / pdef 物理防御 / mdef 魔法防御 / stats 基礎ステータス補正（固定値）
+--   statsPct 能力を割合で上げる（指輪。D-345）。レアリティ・グレードの倍率は掛かるが、アイテムレベルでは伸びない。個体補正の上限（D-033）の外
 --   expPct 獲得経験値の補正（D-082）。レアリティ・グレードの倍率は掛かるが、アイテムレベルでは伸びない
 -- minRarity: 宝箱から出る最低レアリティ（M2 で中身の抽選に使う）
 -- 試作用の最小セット（仮）。コンテンツは M2 以降で追加する
@@ -18,7 +19,7 @@ return {
 		kind = "sword",
 		minRarity = 1,
 		sellPrice = 20,
-		atk = 24, -- D-342：攻撃力の約4割が武器から来るよう、以前の4倍
+		atk = 42, -- D-345：攻撃力の約5割が武器から来るよう（D-342 の 24 の1.75倍）
 	},
 	{
 		id = "eq_wpn_dagger",
@@ -28,7 +29,7 @@ return {
 		kind = "dagger",
 		minRarity = 1,
 		sellPrice = 16,
-		atk = 16, -- D-342
+		atk = 28, -- D-345
 	},
 	{
 		id = "eq_wpn_staff",
@@ -38,7 +39,7 @@ return {
 		kind = "staff",
 		minRarity = 1,
 		sellPrice = 20,
-		atk = 24, -- D-342
+		atk = 42, -- D-345
 	},
 	{
 		id = "eq_wpn_mace",
@@ -48,7 +49,7 @@ return {
 		kind = "mace",
 		minRarity = 1,
 		sellPrice = 18,
-		atk = 20, -- D-342
+		atk = 35, -- D-345
 	},
 	-- 防具
 	{
@@ -104,7 +105,7 @@ return {
 		kind = "shield",
 		minRarity = 1,
 		sellPrice = 14,
-		pdef = 3,
+		pdef = 6, -- D-345：補助の影響度を防具にそろえる（以前は 3）
 	},
 	{
 		id = "eq_sub_ring_power",
@@ -114,7 +115,7 @@ return {
 		kind = "accessory",
 		minRarity = 1,
 		sellPrice = 15,
-		stats = { str = 3 },
+		statsPct = { str = 0.15 }, -- D-345：腕力を割合で上げる（以前は固定値 +3）
 	},
 	{
 		id = "eq_sub_ring_wisdom",
@@ -124,7 +125,7 @@ return {
 		kind = "accessory",
 		minRarity = 1,
 		sellPrice = 15,
-		stats = { mag = 3 },
+		statsPct = { mag = 0.15 }, -- D-345
 	},
 	{
 		id = "eq_sub_ring_wind",
@@ -134,7 +135,7 @@ return {
 		kind = "accessory",
 		minRarity = 1,
 		sellPrice = 15,
-		stats = { agi = 3 },
+		statsPct = { agi = 0.15 }, -- D-345（俊敏は戦闘の強さではなく行動順と移動に効く）
 	},
 	{
 		id = "eq_sub_amulet_learning",

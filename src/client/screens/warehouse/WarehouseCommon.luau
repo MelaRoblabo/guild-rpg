@@ -60,6 +60,13 @@ function WarehouseCommon.values(item: any): { { icon: string, text: string } }
 	for stat, v in base.stats or {} do
 		table.insert(out, { icon = "", text = string.upper(stat) .. " " .. math.floor(v * mult) })
 	end
+	-- 割合の指輪（D-345）：レアリティ・グレードだけ掛かる（アイテムレベルでは伸びない）
+	for stat, v in Formulas.equipStatPct(item, master) do
+		table.insert(
+			out,
+			{ icon = "", text = string.format("%s +%d%%", string.upper(stat), math.floor(v * 100 + 0.5)) }
+		)
+	end
 	if base.expPct then
 		local x = 1 + Formulas.equipExpPct(item, master)
 		table.insert(out, { icon = "", text = string.format("XP ×%.2f", x) })

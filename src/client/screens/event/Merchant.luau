@@ -17,6 +17,7 @@ local Art = require("../../ui/Art")
 local ChestCommon = require("../chest/ChestCommon")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
+local EquipChoice = require("../../adventurers/EquipChoice")
 local HubState = require("../../hub/HubState")
 local MerchantView = require("../../event/MerchantView")
 local Nav = require("../../ui/Nav")
@@ -251,7 +252,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			local best = if it.bought or it.supply then nil else MerchantView.best(view, it, master, deps)
 			if best then
-				txt(5, if best.ratio then string.format("▲×%.2f", best.ratio) else "▲" .. best.delta, 25, C.up)
+				txt(
+					5,
+					if best.ratio
+						then string.format("▲×%.2f", best.ratio)
+						else "▲" .. best.delta .. EquipChoice.unit(it, master),
+					25,
+					C.up
+				)
 			end
 			local price = WarehouseCommon.pill(Components.icon.coin, HubState.formatNumber(it.price), 23, nil)
 			price.LayoutOrder = 6

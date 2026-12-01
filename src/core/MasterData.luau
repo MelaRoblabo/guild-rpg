@@ -730,6 +730,12 @@ local function validateContent(c: Checker, d: any)
 					c:number(`{p}.stats.{k}`, v)
 				end
 			end
+			if e.statsPct ~= nil then -- D-345：指輪の能力の割合
+				for k, v in e.statsPct do
+					oneOf(c, `{p}.statsPct`, k, STAT_SET)
+					c:number(`{p}.statsPct.{k}`, v, 0, 1)
+				end
+			end
 		end
 	end
 

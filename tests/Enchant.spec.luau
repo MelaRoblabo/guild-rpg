@@ -55,18 +55,23 @@ return function(t)
 			expect(#master.modifiersByTier[2]).toBe(19)
 			expect(#master.modifiersByTier[3]).toBe(20)
 		end)
-		it("D-313 能力・HP は +2/6/10%、防御・種族・回復は +4/10/18%", function()
-			expect(master.modifiers.mod_str_1.effect.value).toBe(0.02)
-			expect(master.modifiers.mod_hp_3.effect.value).toBe(0.10)
-			expect(master.modifiers.mod_pdef_2.effect.value).toBe(0.10)
-			expect(master.modifiers.mod_dragon_3.effect.value).toBe(0.18)
-			expect(master.modifiers.mod_heal_1.effect.value).toBe(0.04)
-		end)
+		it(
+			"D-313 D-346 腕力・魔力は +3/10/17%、ほかの能力・HP は +2/6/10%、防御・種族・回復は +4/10/18%",
+			function()
+				expect(master.modifiers.mod_str_1.effect.value).toBe(0.03)
+				expect(master.modifiers.mod_mag_3.effect.value).toBe(0.17)
+				expect(master.modifiers.mod_dex_1.effect.value).toBe(0.02)
+				expect(master.modifiers.mod_hp_3.effect.value).toBe(0.10)
+				expect(master.modifiers.mod_pdef_2.effect.value).toBe(0.10)
+				expect(master.modifiers.mod_dragon_3.effect.value).toBe(0.18)
+				expect(master.modifiers.mod_heal_1.effect.value).toBe(0.04)
+			end
+		)
 		it("D-315 どのエンチャントにも画面に出す効果の1行がある", function()
 			for _, m in master.raw.Modifiers do
 				expect(type(m.descEn) == "string" and #m.descEn > 0).toBe(true)
 			end
-			expect(master.modifiers.mod_str_1.descEn).toBe("STR +2%")
+			expect(master.modifiers.mod_str_1.descEn).toBe("STR +3%")
 		end)
 		it(
 			"D-313 統計: ランクは なし65%・低25%・中8%・高2%。最初のダンジョンからも高ランクが出る（4万個、誤差±1%）",
@@ -90,11 +95,14 @@ return function(t)
 	end)
 
 	describe("D-313 エンチャントの効き方", function()
-		it("D-313 能力の割合：STR +10% は個体補正（ギフトと合わせて +50% まで）", function()
-			local s = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor("mod_str_3") }), master)
-			local base = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor() }), master)
-			expect(s.atk - base.atk).toBe(10)
-		end)
+		it(
+			"D-313 D-346 能力の割合：STR +17% は個体補正（ギフトと合わせて +50% まで）",
+			function()
+				local s = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor("mod_str_3") }), master)
+				local base = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor() }), master)
+				expect(s.atk - base.atk).toBe(17)
+			end
+		)
 		it("D-313 防御の割合：装備の物理防御の合計に +18%", function()
 			local s = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor("mod_pdef_3") }), master)
 			local base = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor() }), master)

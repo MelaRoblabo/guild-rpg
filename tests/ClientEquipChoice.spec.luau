@@ -63,6 +63,24 @@ return function(t)
 			expect(list[3].ratio ~= nil and list[3].ratio > 1).toBe(true)
 			expect(list[2].delta > 0).toBe(true)
 		end)
+		it("D-345 割合の指輪の差は % の整数（15 ＝ +15%）で、単位 % を返す", function()
+			local s = Game.newState(master, 1, T0)
+			local adv = warrior(s)
+			local ring = add(s, "eq_sub_ring_power", 3, 2)
+			local list = EquipChoice.candidates(s, adv, "sub", master, deps)
+			local c
+			for _, x in list do
+				if x.uid == ring then
+					c = x
+				end
+			end
+			-- 今は盾なので指輪の差は指輪の値そのもの：15% × 1.7 × 1.2 ＝ 30.6% → 31
+			local K = master.K
+			expect(c.delta).toBe(math.floor(0.15 * K.equipRarityMult[3] * (1 + K.equipGradeCoef * 2) * 100 + 0.5))
+			expect(c.unit).toBe("%")
+			expect(EquipChoice.unit(s.equipment[ring], master)).toBe("%")
+			expect(EquipChoice.kindOf(s.equipment[ring], master)).toBe("ring")
+		end)
 	end)
 
 	describe("D-130 付け替えたときの値（EquipChoice.compare）", function()

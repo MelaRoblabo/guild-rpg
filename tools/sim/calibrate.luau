@@ -147,7 +147,9 @@ for i, t in Templates do
 	local function apply(scale: number)
 		row.base = {
 			hp = math.max(1, math.floor(t.ratios.hp * ref * scale + 0.5)),
-			atk = math.max(1, math.floor(t.ratios.atk * ref * scale + 0.5)),
+			-- 攻撃力は小数1桁（D-345）。値が小さい（10〜30）ので整数だと1刻みで踏破率が10%以上跳ねる。
+			-- 戦闘ごとの値は monsterStats が倍率を掛けてから切り捨てる
+			atk = math.max(1, math.floor(t.ratios.atk * ref * scale * 10 + 0.5) / 10),
 			pdef = math.floor(t.ratios.pdef * ref * scale + 0.5),
 			mdef = math.floor(t.ratios.mdef * ref * scale + 0.5),
 		}
