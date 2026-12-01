@@ -90,6 +90,28 @@ function WarehouseCommon.jobs(item: any): { string }
 	return out
 end
 
+-- 装備できる職業の見せ方。職業が増えても枠からはみ出さないよう、少ない側だけを並べる
+--   全部の職業 → kind "all"（1つの札）
+--   付けられない職業のほうが少ない → kind "notFor"（付けられない職業を並べる）
+--   それ以外 → kind "only"（付けられる職業を並べる）
+function WarehouseCommon.jobView(item: any): { kind: string, names: { string } }
+	local can, cannot = {}, {}
+	for _, job in master.raw.Jobs do
+		if Inventory.canEquip(job.id, item.baseId, master) then
+			table.insert(can, job.nameEn)
+		else
+			table.insert(cannot, job.nameEn)
+		end
+	end
+	if #cannot == 0 then
+		return { kind = "all", names = {} }
+	end
+	if #cannot < #can then
+		return { kind = "notFor", names = cannot }
+	end
+	return { kind = "only", names = can }
+end
+
 -- 暗い凹みの札（アイコンと文字）
 -- text は文字か、アイコンと語の並び（Components.setParts）
 function WarehouseCommon.pill(icon: string, text: string | { string }, size: number?, iconColor: Color3?): Frame

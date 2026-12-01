@@ -94,6 +94,7 @@ end
 
 local TABS = { "weapon", "armor", "sub", "items" }
 local SUMMARY_W = 320
+local JOB_PILLS = 4 -- 装備できる職業の札の数の上限（2行に収まる数。超える分は「+N more」に）
 
 -- 格子の入れ物（スクロールできる）
 local function grid(parent: Frame): ScrollingFrame
@@ -488,10 +489,52 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					},
 					Parent = rightContent,
 				})
-				for i, j in WarehouseCommon.jobs(item) do
-					local pill = WarehouseCommon.pill("", j, 21)
-					pill.LayoutOrder = i
-					pill.Parent = jobs
+				-- 装備できる職業：全部なら1つの札、そうでなければ少ない側だけを並べ、
+				-- 多すぎる分は「+N more」にまとめる（押すと残りの職業を吹き出しで出す）
+				local jv = WarehouseCommon.jobView(item)
+				if jv.kind == "all" then
+					WarehouseCommon.pill("", Words.gearJobs.all, 21).Parent = jobs
+				else
+					local order = 0
+					if jv.kind == "notFor" then
+						local head = Components.text({
+							text = Words.gearJobs.notFor,
+							size = 21,
+							color = C.warn,
+							font = Tokens.font.bodyStrong,
+						})
+						head.Size = UDim2.fromOffset(0, 36)
+						head.AutomaticSize = Enum.AutomaticSize.X
+						head.Parent = jobs
+					end
+					local shown = if #jv.names > JOB_PILLS then JOB_PILLS - 1 else #jv.names
+					for i = 1, shown do
+						order += 1
+						local pill = WarehouseCommon.pill("", jv.names[i], 21)
+						pill.LayoutOrder = order
+						pill.Parent = jobs
+					end
+					if #jv.names > shown then
+						local rest = {}
+						for i = shown + 1, #jv.names do
+							table.insert(rest, jv.names[i])
+						end
+						-- 札（中に並べ方を持つ）を押せる外枠に入れる（札の中に押す面を入れると並びに入ってしまう）
+						local more: TextButton = new("TextButton", {
+							Name = "MoreJobs",
+							Text = "",
+							AutoButtonColor = false,
+							BackgroundTransparency = 1,
+							Size = UDim2.fromOffset(0, 0),
+							AutomaticSize = Enum.AutomaticSize.XY,
+							LayoutOrder = order + 1,
+							Parent = jobs,
+						})
+						WarehouseCommon.pill("", string.format(Words.gearJobs.more, #rest), 21).Parent = more
+						more.Activated:Connect(function()
+							Motion.reason(more, table.concat(rest, ", "))
+						end)
+					end
 				end
 			end
 
@@ -577,18 +620,35 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local def = master.items[itemPick]
 				new("UIListLayout", {
 					HorizontalAlignment = Enum.HorizontalAlignment.Center,
-					Padding = UDim.new(0, 12),
+					Padding = UDim.new(0, 8),
 					SortOrder = Enum.SortOrder.LayoutOrder,
 					Parent = rightContent,
 				})
-				local big = Components.text({
-					text = if def.kind == "ticket" then I.items else I.potion,
-					size = 64,
-					color = C.inkDark,
-					font = Tokens.font.number,
+				-- 品の絵を大きく（装備の詳細と同じ枠）。数はその右下の札
+				local pic: Frame = new("Frame", {
+					Name = "Picture",
+					LayoutOrder = 1,
+					Size = UDim2.new(1, 0, 0, 120),
+					BackgroundColor3 = C.ch13,
+					[CHILDREN] = { Components.corner(8) },
+					Parent = rightContent,
 				})
-				big.LayoutOrder = 1
-				big.Parent = rightContent
+				if not Art.put(pic, Art.item(itemPick), { inset = 8 }) then
+					local big = Components.text({
+						text = if def.kind == "ticket" then I.items else I.potion,
+						size = 64,
+						color = C.inkLight,
+						font = Tokens.font.number,
+					})
+					big.AnchorPoint = Vector2.new(0.5, 0.5)
+					big.Position = UDim2.fromScale(0.5, 0.5)
+					big.Parent = pic
+				end
+				local n = WarehouseCommon.pill("", "×" .. ((view.items or {})[itemPick] or 0), 21)
+				n.AnchorPoint = Vector2.new(1, 1)
+				n.Position = UDim2.new(1, -6, 1, -6)
+				n.ZIndex = 5
+				n.Parent = pic
 				local name =
 					Components.text({ text = def.nameEn, size = 23, color = C.inkDark, font = Tokens.font.display })
 				name.LayoutOrder = 2
@@ -596,9 +656,54 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				name.Size = UDim2.fromScale(1, 0)
 				name.TextWrapped = true
 				name.Parent = rightContent
-				local n = WarehouseCommon.pill("", "×" .. ((view.items or {})[itemPick] or 0), 25)
-				n.LayoutOrder = 3
-				n.Parent = rightContent
+				-- 何に使うか（文で）と、使う場所
+				local desc = Components.text({
+					text = def.descEn or "",
+					size = 19,
+					color = C.inkDark,
+					font = Tokens.font.body,
+				})
+				desc.LayoutOrder = 3
+				desc.AutomaticSize = Enum.AutomaticSize.Y
+				desc.Size = UDim2.fromScale(1, 0)
+				desc.TextWrapped = true
+				desc.Parent = rightContent
+				if def.useEn then
+					local use: Frame = new("Frame", {
+						Name = "UseAt",
+						LayoutOrder = 4,
+						Size = UDim2.fromScale(1, 0),
+						AutomaticSize = Enum.AutomaticSize.Y,
+						BackgroundColor3 = C.ch13,
+						[CHILDREN] = {
+							Components.corner(8),
+							Components.padding(8, 12, 8, 12),
+							new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
+						},
+						Parent = rightContent,
+					})
+					local head = Components.text({
+						text = Words.itemInfo.useAt,
+						size = 17,
+						color = C.numHi,
+						font = Tokens.font.bodyStrong,
+						xAlign = Enum.TextXAlignment.Left,
+					})
+					head.LayoutOrder = 1
+					head.Parent = use
+					local where = Components.text({
+						text = def.useEn,
+						size = 19,
+						color = C.inkLight,
+						font = Tokens.font.bodyStrong,
+						xAlign = Enum.TextXAlignment.Left,
+					})
+					where.LayoutOrder = 2
+					where.AutomaticSize = Enum.AutomaticSize.Y
+					where.Size = UDim2.fromScale(1, 0)
+					where.TextWrapped = true
+					where.Parent = use
+				end
 			end
 		end
 

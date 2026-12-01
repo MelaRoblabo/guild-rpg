@@ -750,6 +750,14 @@ local function validateContent(c: Checker, d: any)
 				c:ref(p .. ".jobId", it.jobId, jobIds)
 			end
 			c:integer(p .. ".sellPrice", it.sellPrice, 0)
+			-- 倉庫の Items に出る品（売却用以外）は、説明の文と使う場所が要る
+			if it.kind ~= "sellable" then
+				for _, key in { "descEn", "useEn" } do
+					if type(it[key]) ~= "string" or it[key] == "" then
+						c:error(`{p}.{key}`, "文字列が必要")
+					end
+				end
+			end
 		end
 	end
 
