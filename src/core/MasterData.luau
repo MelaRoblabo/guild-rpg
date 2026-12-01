@@ -788,6 +788,9 @@ local function validateContent(c: Checker, d: any)
 				c:probability(p .. ".trapDamageRate", g.trapDamageRate)
 			end
 			c:number(p .. ".refAgi", g.refAgi, 1)
+			if g.campSeconds ~= nil then
+				c:integer(p .. ".campSeconds", g.campSeconds, 0) -- 片道ごとのキャンプの秒（D-344）
+			end
 			c:integer(p .. ".tier", g.tier, 1)
 			-- 廃止した演出ライン（D-317）。残っていたら止める
 			for _, old in { "chestEffectMinRarity", "rareChestEffectMinRarity" } do

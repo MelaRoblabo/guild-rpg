@@ -58,7 +58,8 @@ export type Log = {
 	result: "clear" | "retreat",
 	retreatReason: string?, -- wipe / timeout / trap
 	reachedFloor: number,
-	travelSeconds: number,
+	travelSeconds: number, -- 片道（キャンプの秒を含む：D-344）
+	campSeconds: number?, -- 片道ごとに道の途中でキャンプする秒（D-344。0 なら nil）
 	replaySeconds: number,
 	totalSeconds: number,
 	floors: { FloorLog },
@@ -308,10 +309,12 @@ function Expedition.simulate(input: Input, master: any): Log
 		eventChests, eventChestSources = multiplyChests(chestMult)
 	end
 	local replay = offset - travel
+	local camp = dungeon.campSeconds or 0 -- D-344：travel に含まれている
 	-- 留守番（D-161、07章 §4b）：時間だけを倍率で伸ばす（戦闘・イベント・報酬は同じ）
 	local timeMult = input.timeMult or 1
 	if timeMult ~= 1 then
 		travel *= timeMult
+		camp *= timeMult
 		replay *= timeMult
 		for _, f in floors do
 			f.startOffset *= timeMult
@@ -327,6 +330,7 @@ function Expedition.simulate(input: Input, master: any): Log
 		retreatReason = retreatReason,
 		reachedFloor = reached,
 		travelSeconds = travel,
+		campSeconds = if camp > 0 then camp else nil,
 		replaySeconds = replay,
 		totalSeconds = travel * 2 + replay, -- D-026
 		floors = floors,
@@ -422,8 +426,28 @@ end
 export type Progress = {
 	phase: "outbound" | "floor" | "inbound" | "returned",
 	floorIndex: number?, -- floors の何番目か
-	ratio: number, -- その区間の進捗 0〜1
+	ratio: number, -- その区間の進捗 0〜1（行き・帰りは道の上の位置の割合。キャンプ中は 0.5 で止まる）
+	camping: boolean?, -- 行き・帰りの途中でキャンプしている（D-344）
 }
+
+-- D-344：片道 travel 秒のうち camp 秒は道の真ん中で止まる。t 秒たったときの道の上の位置の割合と、キャンプ中か
+function Expedition.legAlong(t: number, travel: number, camp: number?): (number, boolean)
+	local c = math.clamp(camp or 0, 0, travel)
+	local move = travel - c
+	if c <= 0 or move <= 0 then
+		if move <= 0 and c > 0 then
+			return 0.5, t < travel
+		end
+		return math.clamp(t / math.max(travel, 1e-9), 0, 1), false
+	end
+	local half = move / 2
+	if t < half then
+		return t / move, false
+	elseif t < half + c then
+		return 0.5, true
+	end
+	return math.clamp((t - c) / move, 0, 1), false
+end
 
 function Expedition.progressAt(log: Log, now: number): Progress
 	local t = now - log.departAt
@@ -431,7 +455,8 @@ function Expedition.progressAt(log: Log, now: number): Progress
 		return { phase = "outbound", ratio = 0 }
 	end
 	if t < log.travelSeconds then
-		return { phase = "outbound", ratio = t / log.travelSeconds }
+		local along, camping = Expedition.legAlong(t, log.travelSeconds, log.campSeconds)
+		return { phase = "outbound", ratio = along, camping = camping or nil }
 	end
 	local replayEnd = log.travelSeconds + log.replaySeconds
 	if t < replayEnd then
@@ -444,7 +469,8 @@ function Expedition.progressAt(log: Log, now: number): Progress
 		return { phase = "floor", ratio = (t - log.travelSeconds) / math.max(log.replaySeconds, 1) }
 	end
 	if t < log.totalSeconds then
-		return { phase = "inbound", ratio = (t - replayEnd) / log.travelSeconds }
+		local along, camping = Expedition.legAlong(t - replayEnd, log.travelSeconds, log.campSeconds)
+		return { phase = "inbound", ratio = along, camping = camping or nil }
 	end
 	return { phase = "returned", ratio = 1 }
 end

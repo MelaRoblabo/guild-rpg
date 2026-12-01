@@ -363,7 +363,7 @@ function Formulas.luckyChance(holders: number, K: any): number
 	return math.min(holders * K.luckyChancePerHolder, K.luckyChanceCap)
 end
 
--- 06章 §7：片道秒（D-021, Q-004）。道案内は最も効果の大きい1つだけ
+-- 06章 §7：片道秒（D-021, Q-004）。道案内は最も効果の大きい1つだけ。キャンプの秒を含む（D-344）
 -- traitMult：日替わりの特性 travelMult（§16、D-156）。省略時 1
 function Formulas.travelSeconds(snaps: { MemberSnapshot }, dungeon: any, K: any, traitMult: number?): (number, string?)
 	local n = #snaps
@@ -389,7 +389,8 @@ function Formulas.travelSeconds(snaps: { MemberSnapshot }, dungeon: any, K: any,
 		then math.clamp(dungeon.refAgi / avgAgi, K.travelSpeedMin, K.travelSpeedMax)
 		else K.travelSpeedMax
 	local seconds = dungeon.distance * K.travelSecondsPerDistance * speed * mult * (traitMult or 1)
-	return math.ceil(seconds), giftId
+	-- D-344：道の途中のキャンプ（片道ごとに campSeconds 止まる）。俊敏・ギフト・日替わりは移動の分だけに掛ける
+	return math.ceil(seconds) + (dungeon.campSeconds or 0), giftId
 end
 
 -- 06章 §8：必要経験値（Lv → Lv+1）

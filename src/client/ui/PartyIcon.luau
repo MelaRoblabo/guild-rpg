@@ -111,6 +111,9 @@ function PartyIcon.stateOf(s: any): string?
 	if s.state == "exploring" and s.merchant then
 		return "shopping"
 	end
+	if s.camping and (s.state == "moving" or s.state == "returning") then
+		return "camping" -- 道の途中のキャンプ（D-344）
+	end
 	return s.state
 end
 
@@ -121,6 +124,11 @@ local function animate(badge: TextLabel, state: string, t: number)
 		badge.Text = "🛒"
 		badge.Rotation = math.sin(t * 5) * 6
 		badge.TextTransparency = 0
+	elseif state == "camping" then
+		-- キャンプ：焚き火がゆらぐ（D-344）
+		badge.Text = "🔥"
+		badge.Rotation = math.sin(t * 6) * 5
+		badge.TextTransparency = 0.15 * (1 + math.sin(t * 11)) / 2
 	elseif state == "waiting" then
 		-- Zzz の後ろの「.」が 0→3 と増えて戻る
 		local n = math.floor(t * 2.5) % 4

@@ -17,6 +17,7 @@ export type PublicParty = {
 	dungeonId: string,
 	departAt: number,
 	travelSeconds: number,
+	campSeconds: number?, -- 片道の途中のキャンプ（D-344。travelSeconds に含む）
 	totalSeconds: number,
 }
 
@@ -46,6 +47,7 @@ function World.publicInfo(state: any, userId: number, now: number, master: any):
 				dungeonId = e.dungeonId,
 				departAt = e.departAt,
 				travelSeconds = e.log.travelSeconds,
+				campSeconds = e.log.campSeconds,
 				totalSeconds = e.log.totalSeconds,
 			})
 		end
@@ -71,6 +73,7 @@ function World.same(a: PublicInfo?, b: PublicInfo?): boolean
 			or p.departAt ~= q.departAt
 			or p.totalSeconds ~= q.totalSeconds
 			or p.travelSeconds ~= q.travelSeconds
+			or p.campSeconds ~= q.campSeconds
 		then
 			return false
 		end
@@ -97,6 +100,7 @@ function World.inspect(state: any, partyIndex: number, now: number, master: any)
 		dungeonId = e.dungeonId,
 		departAt = e.departAt,
 		travelSeconds = e.log.travelSeconds,
+		campSeconds = e.log.campSeconds,
 		totalSeconds = e.log.totalSeconds,
 		members = members,
 	}

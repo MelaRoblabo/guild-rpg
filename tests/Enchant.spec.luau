@@ -178,8 +178,13 @@ return function(t)
 			local snap = Formulas.memberSnapshot(def("job_warrior", { "gift_nighteye" }), master)
 			local plain = Formulas.memberSnapshot(def("job_warrior"), master)
 			local indoor, outdoor = master.dungeons.dng_tower, master.dungeons.dng_graveyard
-			expect(Formulas.travelSeconds({ snap }, indoor, K)).toBe(
-				math.ceil(Formulas.travelSeconds({ plain }, indoor, K) * 0.7 - 1e-9)
+			-- 端数を切り上げる前の片道秒に ×0.7 を掛ける（切り上げた秒に掛けると、距離によって1秒ずれる）
+			local speed = math.clamp(indoor.refAgi / plain.agi, K.travelSpeedMin, K.travelSpeedMax)
+			local raw = indoor.distance * K.travelSecondsPerDistance * speed
+			expect(Formulas.travelSeconds({ plain }, indoor, K)).toBe(math.ceil(raw))
+			expect(Formulas.travelSeconds({ snap }, indoor, K)).toBe(math.ceil(raw * 0.7))
+			expect(Formulas.travelSeconds({ snap }, indoor, K) < Formulas.travelSeconds({ plain }, indoor, K)).toBe(
+				true
 			)
 			expect(Formulas.travelSeconds({ snap }, outdoor, K)).toBe(Formulas.travelSeconds({ plain }, outdoor, K))
 		end)

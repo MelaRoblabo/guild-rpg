@@ -24,9 +24,10 @@ export type Status = {
 	raid: boolean?, -- レイドボスへ（D-275。行き先はレイドボスの場所）
 	rareSlot: number?, -- レアダンジョンへの派遣ならその時間帯（D-304。行き先はダンジョンでなく水晶の祠の場所）
 	hpRatio: number?, -- メンバーの HP の合計 ÷ 最大 HP の合計（D-307：パーティ一覧の棒。まだ戦っていなければ 1、待機中は nil）
+	camping: boolean?, -- 行き・帰りの途中でキャンプしている（D-344。馬車は道の真ん中で止まる）
 }
 
-export type Progress = { phase: string, ratio: number, floorIndex: number? }
+export type Progress = { phase: string, ratio: number, floorIndex: number?, camping: boolean? }
 
 -- 今の時点のメンバーの HP（終わったフロアのうち最後の hpAfter。まだ戦っていなければ nil＝満タン）
 function PartyStatus.hpAt(log: any, now: number): { number }?
@@ -83,6 +84,7 @@ function PartyStatus.compute(
 			s.remaining = math.max(0, (expedition.arriveAt or now) - now)
 		end
 	end
+	s.camping = p.camping == true -- D-344：道の途中のキャンプ
 	if p.phase == "outbound" then
 		s.state, s.along = "moving", p.ratio
 	elseif p.phase == "floor" then

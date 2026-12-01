@@ -64,6 +64,11 @@ local HOP_ROCK = math.rad(1.4) -- 着地のあとの揺り戻し
 local HOP_ROCK_TIME = 0.26
 local HOP_PAUSE_MIN, HOP_PAUSE_MAX = 0.6, 1.6 -- 跳ねと跳ねの間（秒）
 local ICON_SIZE = 54 -- ギルド・ダンジョンの上のリーダーのアイコン
+-- 道の途中のキャンプ（D-344）：馬車の横にテントと焚き火を出す（画面の配置の値）
+local CAMP_SIDE = 3.6 -- 道から横へずらす距離（スタッド。馬車の台座と重ならない）
+local TENT_SIZE = Vector3.new(2.6, 2, 3) -- 幅・高さ・奥行き（地図の上で馬車と同じくらいに見える大きさ）
+local TENT_COLOR = Color3.fromRGB(214, 196, 158)
+local FIRE_COLOR = Color3.fromRGB(255, 150, 60)
 
 local mapPart: BasePart? = nil
 local folder: Instance? = nil
@@ -79,6 +84,7 @@ local cartIconLayer: ScreenGui? = nil
 local cartIcons: { [number]: Frame } = {}
 local cartIconOn: { [number]: boolean } = {}
 local cartMoving: { [number]: boolean } = {} -- 移動中・帰り道（模型に触れて隠れている間も true）
+local camps: { [number]: Model } = {} -- キャンプ中の馬車の横のテントと焚き火（D-344）
 local cartTemplate: Model? = nil
 local cartRadius = 1.6 -- 馬車の足もとの半径（見本を読んだら見本の台座から出す）
 local beams: { [number]: Beam } = {}
@@ -1137,6 +1143,76 @@ local function stepHops(now: number)
 	end
 end
 
+-- キャンプ（D-344）：A 字のテント（くさび2つ）と焚き火。足もと（地図の上）が原点
+local function makeCamp(): Model
+	local m = new("Model", { Name = "Camp" }) :: Model
+	local base = new("Part", {
+		Name = "Base",
+		Anchored = true,
+		CanCollide = false,
+		CanQuery = false,
+		Transparency = 1,
+		Size = Vector3.new(0.2, 0.2, 0.2),
+		Parent = m,
+	}) :: Part
+	m.PrimaryPart = base
+	local w, h, d = TENT_SIZE.X, TENT_SIZE.Y, TENT_SIZE.Z
+	for _, side in { -1, 1 } do
+		new("WedgePart", {
+			Name = "Tent",
+			Anchored = true,
+			CanCollide = false,
+			CanQuery = false,
+			Color = TENT_COLOR,
+			Material = Enum.Material.Fabric,
+			Size = Vector3.new(d, h, w / 2),
+			CFrame = CFrame.new(0, h / 2, side * w / 4) * CFrame.Angles(0, if side > 0 then 0 else math.pi, 0),
+			Parent = m,
+		})
+	end
+	local fire = new("Part", {
+		Name = "Fire",
+		Anchored = true,
+		CanCollide = false,
+		CanQuery = false,
+		Color = FIRE_COLOR,
+		Material = Enum.Material.Neon,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(0.7, 0.7, 0.7),
+		CFrame = CFrame.new(w * 0.9, 0.35, 0),
+		Parent = m,
+	}) :: Part
+	new(
+		"Fire",
+		{ Size = 2.6, Heat = 5, Color = FIRE_COLOR, SecondaryColor = Color3.fromRGB(255, 220, 120), Parent = fire }
+	)
+	new("PointLight", { Color = FIRE_COLOR, Brightness = 2, Range = 8, Parent = fire })
+	return m
+end
+
+local function placeCamp(i: number, pos: Vector3, dir: Vector3?)
+	local camp = camps[i]
+	if camp == nil then
+		camp = makeCamp()
+		camps[i] = camp
+	end
+	local ground = Vector3.new(pos.X, topY(), pos.Z)
+	local fwd = if dir and dir.Magnitude > 0.01 then dir.Unit else Vector3.new(0, 0, 1)
+	local side = Vector3.new(-fwd.Z, 0, fwd.X) -- 道の横
+	local at = ground + side * CAMP_SIDE
+	camp:PivotTo(CFrame.lookAt(at, at + fwd))
+	if camp.Parent ~= cartFolder then
+		camp.Parent = cartFolder
+	end
+end
+
+local function hideCamp(i: number)
+	local camp = camps[i]
+	if camp and camp.Parent then
+		camp.Parent = nil
+	end
+end
+
 -- 毎フレーム：馬車を道の上で動かす（行きはギルド→ダンジョン、帰りはダンジョン→ギルド。along で位置）
 function World3D.step()
 	local view = Session.view
@@ -1147,6 +1223,7 @@ function World3D.step()
 	local now = Workspace:GetServerTimeNow()
 	stepHops(os.clock())
 	local blockers: { Blocker }? = nil -- 模型の足もとの範囲（このフレームで一度だけ集める）
+	local camping: { [number]: boolean } = {}
 	for i, cart in carts do
 		if cartMoving[i] and cart.PrimaryPart then
 			local e = Game.query.expeditionOf(view, i)
@@ -1169,6 +1246,10 @@ function World3D.step()
 					then CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, math.rad(90), 0)
 					else CFrame.new(pos)
 				cart:PivotTo(cf)
+				if pr.camping then
+					camping[i] = true
+					placeCamp(i, pos, Vector3.new(p.X - g.X, 0, p.Z - g.Z))
+				end
 				if blockers == nil then
 					blockers = blockerShapes()
 				end
@@ -1187,6 +1268,11 @@ function World3D.step()
 					icon.Position = UDim2.fromOffset(v.X, v.Y)
 				end
 			end
+		end
+	end
+	for i in camps do
+		if not camping[i] then
+			hideCamp(i)
 		end
 	end
 end

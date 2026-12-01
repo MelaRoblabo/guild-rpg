@@ -123,8 +123,8 @@ FloorLog = {
 
 ```
 t = now − departAt
-t < travelSeconds                      → 行きの移動中（進捗率）
+t < travelSeconds                      → 行きの移動中（道の上の位置の割合。途中で campSeconds だけ 0.5 で止まり camping：D-344）
 t < travelSeconds + 再生秒              → floors から startOffset で該当フロアを探す
-t < totalSeconds                       → 帰りの移動中
+t < totalSeconds                       → 帰りの移動中（行きと同じくキャンプで止まる）
 それ以外                                → 帰還済み
 ```

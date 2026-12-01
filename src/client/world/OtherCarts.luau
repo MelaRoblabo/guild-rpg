@@ -6,7 +6,26 @@
 
 local OtherCarts = {}
 
-export type Pos = { state: "moving" | "exploring" | "returning", along: number }
+export type Pos = { state: "moving" | "exploring" | "returning", along: number, camping: boolean? }
+
+-- D-344：片道 travel 秒のうち camp 秒は道の真ん中で止まる（core の Expedition.legAlong と同じ。Lune でテストするので複製）
+local function legAlong(t: number, travel: number, camp: number?): (number, boolean)
+	local c = math.clamp(camp or 0, 0, travel)
+	local move = travel - c
+	if c <= 0 or move <= 0 then
+		if move <= 0 and c > 0 then
+			return 0.5, t < travel
+		end
+		return math.clamp(t / math.max(travel, 1e-9), 0, 1), false
+	end
+	local half = move / 2
+	if t < half then
+		return t / move, false
+	elseif t < half + c then
+		return 0.5, true
+	end
+	return math.clamp((t - c) / move, 0, 1), false
+end
 
 function OtherCarts.position(p: any, now: number): Pos?
 	local t = now - p.departAt
@@ -15,13 +34,15 @@ function OtherCarts.position(p: any, now: number): Pos?
 		return nil
 	end
 	if t < travel then
-		return { state = "moving", along = math.max(t, 0) / travel }
+		local along, camping = legAlong(math.max(t, 0), travel, p.campSeconds)
+		return { state = "moving", along = along, camping = camping or nil }
 	end
 	local backFrom = p.totalSeconds - travel
 	if t < backFrom then
 		return { state = "exploring", along = 1 }
 	end
-	return { state = "returning", along = 1 - (t - backFrom) / travel }
+	local along, camping = legAlong(t - backFrom, travel, p.campSeconds)
+	return { state = "returning", along = 1 - along, camping = camping or nil }
 end
 
 export type Point = { x: number, y: number, key: any }

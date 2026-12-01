@@ -5,8 +5,11 @@
 --
 -- stage        : 想定パーティの段階（tools/sim/Stages.luau の番号）
 -- targetClear  : 想定パーティでの踏破率の目標
--- timeTarget   : 想定パーティでの所要秒の目標（難しいほど長く：D-069。実際の周回は想定より強い状態で回るため、
---                難度3以降は1.25倍に置く：D-075）
+-- mapStuds     : 3D の地図（Studio の MAP Object.Guild と DungeonNN の中心）の、ギルドの街からの直線距離（スタッド）。
+--                馬車はどのダンジョンへも同じ速さで走る（D-343）：distance = mapStuds ÷ STUDS_PER_DISTANCE（calibrate）。
+--                地図でダンジョンを動かしたら、ここを測り直して calibrate を再実行する。
+--                以前の所要秒の目標（timeTarget：D-069・D-075・D-098）は廃止。所要秒は距離とフロアの結果になる
+-- campSeconds  : 片道ごとに道の途中で馬車が止まってキャンプする秒（D-344。省略時 0）。馬車の速さを変えずに時間を足す
 -- ratios       : モンスター基準値の比率（hp・atk・pdef・mdef）。全体の大きさは calibrate が決める
 -- trapEvade    : 想定パーティの罠回避率の目標
 -- chestRarityWeights : 宝箱のレアリティの出現率（%）。[1]=コモン …（D-085）。深いほど少しずつ上位が増える。
@@ -33,7 +36,7 @@ return {
 		nameEn = "Old Graveyard",
 		stage = 1,
 		targetClear = 0.97, -- 最初のダンジョンは確実に宝箱を持ち帰れること（01章）
-		timeTarget = 50, -- 最初の宝箱を1分以内に（01章、D-067）
+		mapStuds = 27.5, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 7,
 		terrainTags = { "outdoor" },
 		ratios = BAL,
@@ -56,7 +59,7 @@ return {
 		name = "罠の遺跡",
 		nameEn = "Trapped Ruins",
 		stage = 2,
-		timeTarget = 65,
+		mapStuds = 35.8, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 9,
 		terrainTags = { "outdoor" },
 		ratios = BEAST,
@@ -79,7 +82,7 @@ return {
 		name = "封印の塔",
 		nameEn = "Sealed Tower",
 		stage = 3,
-		timeTarget = 94,
+		mapStuds = 33.1, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 11,
 		terrainTags = { "indoor" },
 		ratios = ARCANE_STRONG,
@@ -100,7 +103,7 @@ return {
 		name = "騎士の古城",
 		nameEn = "Knight's Castle",
 		stage = 4,
-		timeTarget = 106,
+		mapStuds = 44.8, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 13,
 		terrainTags = { "indoor" },
 		ratios = ARMORED,
@@ -121,7 +124,7 @@ return {
 		name = "水没神殿",
 		nameEn = "Sunken Temple",
 		stage = 5,
-		timeTarget = 119,
+		mapStuds = 50.9, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 13,
 		terrainTags = { "indoor" },
 		ratios = BAL,
@@ -142,7 +145,7 @@ return {
 		name = "霧の大森林",
 		nameEn = "Misty Forest",
 		stage = 6,
-		timeTarget = 131,
+		mapStuds = 71.7, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 15,
 		terrainTags = { "outdoor" },
 		ratios = BEAST,
@@ -163,7 +166,7 @@ return {
 		name = "地下大迷宮",
 		nameEn = "Underground Labyrinth",
 		stage = 7,
-		timeTarget = 144,
+		mapStuds = 72.1, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 15,
 		terrainTags = { "indoor" },
 		ratios = BAL,
@@ -186,7 +189,7 @@ return {
 		name = "呪われた修道院",
 		nameEn = "Cursed Abbey",
 		stage = 8,
-		timeTarget = 156,
+		mapStuds = 67.1, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 17,
 		terrainTags = { "indoor" },
 		ratios = ARCANE,
@@ -207,7 +210,7 @@ return {
 		name = "鋼鉄の要塞",
 		nameEn = "Iron Fortress",
 		stage = 9,
-		timeTarget = 165,
+		mapStuds = 55.4, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 17,
 		terrainTags = { "indoor" },
 		ratios = ARMORED_STRONG,
@@ -228,7 +231,7 @@ return {
 		name = "竜の巣",
 		nameEn = "Dragon's Nest",
 		stage = 10,
-		timeTarget = 175,
+		mapStuds = 92.4, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 19,
 		terrainTags = { "outdoor" },
 		ratios = DRAGON,
@@ -249,7 +252,8 @@ return {
 		name = "魔界の門",
 		nameEn = "Demon Gate",
 		stage = 11,
-		timeTarget = 247, -- D-097／D-098：パーティ5つで帰還間隔約30秒。撤退も長くなるよう移動を延ばす
+		mapStuds = 99.3, -- 3D の地図でギルドの街からの直線距離（D-343）
+		campSeconds = 30, -- 片道ごとに道の途中でキャンプ（D-344。終盤は所要 約245秒を保つ：D-098）
 		floors = 19,
 		terrainTags = { "indoor" },
 		ratios = ARCANE,
@@ -270,7 +274,8 @@ return {
 		name = "天空の玉座",
 		nameEn = "Sky Throne",
 		stage = 12,
-		timeTarget = 265, -- D-097／D-098：同上
+		mapStuds = 86.7, -- 3D の地図でギルドの街からの直線距離（D-343）
+		campSeconds = 45, -- 片道ごとに道の途中でキャンプ（D-344。所要 約270秒を保つ：D-098）
 		floors = 21,
 		terrainTags = { "outdoor" },
 		ratios = DRAGON,

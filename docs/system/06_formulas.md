@@ -79,16 +79,18 @@
 宝箱を1個確保するたびに1回判定。成功で同じ抽選の宝箱をもう1個（追加分では再判定しない）
 ```
 
-## 7. 移動と所要時間（D-021, D-026, D-069）
+## 7. 移動と所要時間（D-021, D-026, D-069, D-343, D-344）
 
 ```
-片道秒 = ceil( 距離 × travelSecondsPerDistance × clamp(ダンジョンの refAgi ÷ 平均実効agi, travelSpeedMin, travelSpeedMax) × 道案内 )
+片道秒 = ceil( 距離 × travelSecondsPerDistance × clamp(ダンジョンの refAgi ÷ 平均実効agi, travelSpeedMin, travelSpeedMax) × 道案内 ) ＋ campSeconds
+  距離：地図でギルドの街からの直線距離（スタッド）÷ 16。馬車はどこへも同じ速さ（1.6 スタッド／秒。D-343）
+  campSeconds：片道ごとに道の真ん中で止まってキャンプする秒（ダンジョンごと。省略時 0。D-344）。下の倍率はキャンプに掛けない
   道案内：対象地形なら × 0.7（パーティ内で重複しない。D-070）
   日替わりの特性 travelMult：片道秒に × value（§16、D-156）
   専用ギフトのパーティ効果（移動）：パーティ内で重ねない（道案内と同じ。§21、D-174）
 再生秒 = 戦闘ターン数合計 × replaySecondsPerTurn + イベント数 × replaySecondsPerEvent
 所要秒 = 片道秒 × 2 + 再生秒                       -- 撤退時も同じ式（再生は撤退したフロアまで）
-留守番の所要秒 = 所要秒 × offlineTimeMult            -- §13、D-161
+留守番の所要秒 = 所要秒 × offlineTimeMult            -- §13、D-161（キャンプの秒にも掛かる）
 ```
 
 ## 8. 経験値とレベル（D-041, D-043〜D-045）

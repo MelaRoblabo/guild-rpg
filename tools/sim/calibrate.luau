@@ -5,7 +5,7 @@
 -- 各ダンジョンについて、テンプレートの想定段階のパーティ（バランス編成）で
 --   1. 罠レベル  ：罠回避率が trapEvade になる値
 --   2. 強さ      ：踏破率が targetClear になるよう、ratios 全体の倍率を二分探索
---   3. 距離      ：所要秒（中央値）が timeTarget になる値
+--   3. 距離      ：地図の上の距離から決める（mapStuds ÷ STUDS_PER_DISTANCE。馬車はどこへも同じ速さ：D-343）
 --   4. 経験値    ：次の段階に進む手前のレベルで、5回の探索で1レベル上がる値（転生の経験値ボーナス込み）
 --   5. ゴールド  ：tier に応じた等比（経済は M5 で調整）
 -- 宝箱の表（chestRarityWeights）と報酬のゴールドの基準額（rewardGoldBase、D-198）は
@@ -33,6 +33,9 @@ end
 local DEFAULT_CLEAR = 0.60
 local DEFAULT_TRAP_EVADE = 0.65
 local RUNS_PER_LEVEL = 5
+-- 地図の距離（スタッド）÷ これ ＝ distance。片道秒 ＝ distance × travelSecondsPerDistance なので、馬車の速さは
+-- STUDS_PER_DISTANCE ÷ travelSecondsPerDistance（1.6 スタッド／秒）。商人・マップイベントの場所（MapEvents）と同じ（D-343）
+local STUDS_PER_DISTANCE = 16
 local GOLD_BASE, GOLD_GROWTH = 15, 1.45
 
 local function cloneDeep(v: any): any
@@ -63,6 +66,7 @@ for i, t in Templates do
 		bosses = t.bosses,
 		trapLevel = 1,
 		trapDamageRate = t.trapDamageRate,
+		campSeconds = t.campSeconds, -- D-344
 		chestRarityWeights = t.chestRarityWeights,
 		rewardGoldBase = t.rewardGoldBase, -- D-198
 		battleReward = { exp = 100, gold = math.floor(GOLD_BASE * GOLD_GROWTH ^ (i - 1) + 0.5) },
@@ -161,11 +165,9 @@ for i, t in Templates do
 	end
 	apply(math.exp((lo + hi) / 2))
 
-	-- 3. 距離（所要秒の中央値が目標になるよう）
-	local clear, expPer, median = runMany(t.id, snaps, RUNS)
-	local replay = median - 2 * math.ceil(row.distance * K.travelSecondsPerDistance)
-	local oneWay = math.max(3, (t.timeTarget - replay) / 2)
-	row.distance = math.floor(oneWay / K.travelSecondsPerDistance * 10 + 0.5) / 10
+	-- 3. 距離（地図の距離から。馬車はどこへも同じ速さ：D-343）
+	local clear, expPer = runMany(t.id, snaps, RUNS)
+	row.distance = math.floor(t.mapStuds / STUDS_PER_DISTANCE * 100 + 0.5) / 100
 
 	-- 4. 経験値：次の段階に進むレベル（転生をまたぐ場合はレベル上限）の手前で、
 	--    RUNS_PER_LEVEL 回の探索で1レベル上がる量（転生の経験値ボーナスを考慮）
@@ -260,6 +262,9 @@ for _, r in lines do
 	table.insert(out, `\t\ttrapLevel = {r.trapLevel},`)
 	if r.trapDamageRate then
 		table.insert(out, `\t\ttrapDamageRate = {r.trapDamageRate},`)
+	end
+	if r.campSeconds then
+		table.insert(out, `\t\tcampSeconds = {r.campSeconds}, -- 片道ごとのキャンプの秒（D-344）`)
 	end
 	table.insert(out, `\t\tchestRarityWeights = {numList(r.chestRarityWeights)},`)
 	table.insert(out, `\t\tbattleReward = \{ exp = {r.battleReward.exp}, gold = {r.battleReward.gold} \},`)
