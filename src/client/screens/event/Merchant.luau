@@ -151,7 +151,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local panel, content = Components.panel({
 			size = UDim2.new(1, -(left + 40), 0, 504),
 			position = UDim2.fromOffset(left, band + 90),
-			title = "@merchant",
+			title = { "@merchant", Words.merchant }, -- 画面の題はアイコン＋語（D-264）
 		})
 		panel.Name = "Panel"
 		panel.Parent = body
@@ -208,7 +208,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					render()
 				end
 			end)
-			local function txt(order: number, t: string, size: number, color: Color3, wrap: boolean?)
+			local function txt(order: number, t: string, size: number, color: Color3, wrap: boolean?): TextLabel
 				local l = Components.text({ text = t, size = size, color = color, font = Tokens.font.number })
 				l.LayoutOrder = order
 				if wrap then
@@ -218,24 +218,27 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				end
 				l.TextTransparency = if it.bought then 0.55 else 0
 				l.Parent = card
+				return l
 			end
+			-- 品の絵（または絵の代わりのアイコン）。買った✓・売り切れはこの上に重ねる
+			local pic: GuiObject
 			if it.supply then
 				-- 数量限定の品（D-325）：帯は Limited、アイテムのアイコンと名前×数
 				local def = master.items[it.itemId]
 				txt(1, Words.limited, 21, C.bronze)
-				txt(2, SUPPLY_ICON[it.itemId] or Components.icon.ticket, 44, C.inkDark)
+				pic = txt(2, SUPPLY_ICON[it.itemId] or Components.icon.ticket, 44, C.inkDark)
 				txt(3, (if def then def.nameEn or def.name else it.itemId) .. " ×" .. it.count, 21, C.inkDark, true)
 			else
 				txt(1, ChestCommon.rarityLabel(it.rarity), 21, ChestCommon.rarityColor(it.rarity)) -- 形＋名前（D-288）
-			end
-			-- 装備の絵（見た目の段：D-254）。絵がなければ枠のアイコン
-			-- 数量限定の品は上で描いたので飛ばす
-			local art = if it.supply then nil else Art.icon(Art.equip(it), 88, 2)
-			if art then
-				art.ImageTransparency = if it.bought then 0.55 else 0
-				art.Parent = card
-			elseif not it.supply then
-				txt(2, WarehouseCommon.icon[if base then base.slot else "weapon"] or "?", 44, C.inkDark)
+				-- 装備の絵（見た目の段：D-254）。絵がなければ枠のアイコン
+				local art = Art.icon(Art.equip(it), 88, 2)
+				if art then
+					art.ImageTransparency = if it.bought then 0.55 else 0
+					art.Parent = card
+					pic = art
+				else
+					pic = txt(2, WarehouseCommon.icon[if base then base.slot else "weapon"] or "?", 44, C.inkDark)
+				end
 			end
 			if not it.supply then
 				txt(3, WarehouseCommon.fullName(it), 21, C.inkDark, true)
@@ -272,18 +275,22 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			price.Parent = card
 			if it.bought then
-				-- 装備は買った✓、数量限定の品は売り切れ（D-328）
+				-- 装備は買った✓、数量限定の品は売り切れ（D-328）。カードの縦の並び（UIListLayout）に入れると
+				-- 品が下へずれて枠をはみ出すので、品の絵の上に重ねる
 				local stamp = Components.text({
 					text = if it.supply then Words.soldOut else "✓",
 					size = if it.supply then 30 else 64,
-					color = C.bronze,
+					color = C.inkDark, -- 押せない印なので彩度を上げない（D-222）。暗い字＋明るい縁で絵の上でも読む
 					font = Tokens.font.number,
 				})
 				stamp.Name = "Stamp"
 				stamp.AnchorPoint = Vector2.new(0.5, 0.5)
-				stamp.Position = UDim2.fromScale(0.5, 0.45)
+				stamp.Position = UDim2.fromScale(0.5, 0.5)
 				stamp.Rotation = -14
-				stamp.Parent = card
+				stamp.ZIndex = pic.ZIndex + 1
+				-- 品の絵（銅色の指輪など）の上でも読めるよう、カードの地の色で縁取る
+				new("UIStroke", { Color = C.ch75, Thickness = 3, Parent = stamp })
+				stamp.Parent = pic
 			end
 		end
 		-- 下：残り時間と買う
