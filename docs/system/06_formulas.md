@@ -448,3 +448,18 @@ rng = Rng.new(Rng.derive(calendarSeed, weekIndex))           -- 全員共通。�
 - 開封の結果：演出つきの箱に `fxScript`、`ChestsOpened` に `fxBatch`（`foreshadow`・`swarm`）。
 - 再生は client の `FxDirector`（3D の舞台・カメラ `FxCamera`・光 `FxLighting`）。語彙の部品は `FxDirector.elements` で1つずつ差し替える。
 
+
+## 26. 送り出しの目安（D-352）
+
+出発前に、このパーティをそのダンジョンへ送ったときの見込みを4段階で見せる。式ではなく、本番と同じ探索の計算（07章）をまわして数える。
+
+- 入力は本番の出発（`planExpedition`）と同じ：`Party.snapshots`（出発時点の実効値）、出発時刻の日の日替わりの特性（D-156）。レアダンジョンは強さの基準のダンジョン（D-187）で、日替わりなし・宝箱の倍率 `rareDungeonChestMult`。
+- 種は状態の乱数を使わず、`i × K.forecast.seedStep`（i = 1〜`K.forecast.runs`）。同じパーティ・同じ行き先・同じ日なら、何度見ても同じ段になる。
+- 数えるもの：踏破（`result == "clear"`）の回数 `clears`、最初の戦闘（1フロア目）に勝った回数 `firstWins`。
+- 段：
+  - `safe`：`clears == runs`
+  - `fair`：`clears / runs ≥ K.forecast.fairMin`
+  - `hard`：それ未満で `firstWins / runs ≥ K.forecast.firstWinMin`
+  - `hopeless`：それ未満
+- 値：`runs = 20`、`fairMin = 0.3`、`firstWinMin = 0.5`（04章）。成績表の「想定段階のパーティで踏破率約60%」は Fair に入る。
+- 実装は core の `Forecast`（`Forecast.run`・`Forecast.gradeOf`）と `Game.query.forecast(state, partyIndex, dungeonId, master, now, rare?)`。画面はメンバーの実効値と日替わりが変わったときだけ計算し直す。テストは `tests/Forecast.spec.luau`。

@@ -302,4 +302,12 @@ Words.chestOpen = {
 	sellWeaker = "Also sell gear weaker than all heroes'", -- 自動売却の設定（S-51）
 }
 
+-- 送り出しの目安（D-352）。段の語（目盛りの数と色と一緒に出す）
+Words.forecast = {
+	safe = "Safe", -- 必ず踏破できる
+	fair = "Fair", -- 適正
+	hard = "Hard", -- 踏破までは無理
+	hopeless = "Hopeless", -- 最初の敵にも勝てない
+}
+
 return Words

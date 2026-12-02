@@ -131,6 +131,7 @@
 | `mapEventIntervalSeconds` / `mapEventNoticeSeconds` / `mapEventWindowSeconds` | 300 / 60 / 180 | D-152 |
 | `mapEventKindWeights` | `{ { id = "mev_rare_dungeon", weight }, … }`。レアダンジョン 3・レイド 1・商人 6（M7b-6：配分 D-160 のマップイベントとオンラインの価値 D-161 に合わせた） | D-152 |
 | `rareDungeonChestMult` | 1.5〜2 の範囲で未決（M7b-6）。M7b-4 は 1.5 の仮 | D-152 |
+| `forecast` | 送り出しの目安（06章 §26）。`{ runs = 20, seedStep = 7919, fairMin = 0.3, firstWinMin = 0.5 }`：探索を runs 回、種 i×seedStep で計算し、全回踏破＝Safe／踏破の割合 fairMin 以上＝Fair／最初の戦闘に勝つ割合 firstWinMin 以上＝Hard／それ未満＝Hopeless。検証：runs・seedStep は1以上の整数、fairMin・firstWinMin は 0〜1 | D-352 |
 | `raidHpMult` / `raidHpSpread` / `raidDamagePerAtk` | 式は 06章 §12 の仮の式のまま。値は M7b-6 で 3 / `{ min = 0.6, max = 1.4 }` / 1（1パーティでときどき・2パーティでたいてい・3パーティでほぼ倒せる。docs/reports/M7b6_balance.md）。D-342 で敵の HP と武器が上がったので `raidHpMult` は 1.2（HP ÷ パーティの攻撃力の合計を保つ）。D-345 の後は 1.6（D-347。core の自動プレイで 1:10%・2:70%・3:20%） | D-152, D-179, D-342, D-347 |
 | `raidTravelSeconds` | レイドへの片道秒（30。M7b-6 で 60 から短くした：オンラインの価値 D-161）。`mapEventWindowSeconds + raidTravelSeconds ≤ mapEventIntervalSeconds` を検証（最後のダメージが次の時間帯より前に入る） | D-152 |
 | `volumeSteps` | 設定の音量の段（0〜10。S-61） | D-237 ③ |

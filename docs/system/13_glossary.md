@@ -39,6 +39,7 @@
 | 見た目のタイプ | looks | bea / nor / ugl / dem |
 | 見た目の職業区分 | outfitClass | phy / mag |
 | 攻略ヒント | dungeonHint | |
+| 送り出しの目安 | forecast | Safe / Fair / Hard / Hopeless（D-352）。英語の段の語は safe / fair / hard / hopeless |
 | 種族タグ | raceTag | undead など |
 | 拡張 | expansion | |
 | トレーニング | training / Train | ゴールドで経験値を得る（D-076） |

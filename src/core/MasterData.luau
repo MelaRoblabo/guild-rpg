@@ -414,6 +414,15 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:integer(p .. ".mapEventWindowSeconds", k.mapEventWindowSeconds, 1)
 	c:weights(p .. ".mapEventKindWeights", k.mapEventKindWeights, "weight")
 	c:number(p .. ".rareDungeonChestMult", k.rareDungeonChestMult, 1)
+	-- 送り出しの目安（D-352）
+	if type(k.forecast) ~= "table" then
+		c:error(p .. ".forecast", "表がない")
+	else
+		c:integer(p .. ".forecast.runs", k.forecast.runs, 1)
+		c:integer(p .. ".forecast.seedStep", k.forecast.seedStep, 1)
+		c:probability(p .. ".forecast.fairMin", k.forecast.fairMin)
+		c:probability(p .. ".forecast.firstWinMin", k.forecast.firstWinMin)
+	end
 	c:number(p .. ".raidHpMult", k.raidHpMult, 0)
 	if c:range(p .. ".raidHpSpread", k.raidHpSpread) then
 		c:number(p .. ".raidHpSpread.min", k.raidHpSpread.min, 0)

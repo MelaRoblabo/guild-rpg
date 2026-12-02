@@ -26,6 +26,7 @@ local Party = require("@game/ReplicatedStorage/Core/Party")
 local Art = require("../ui/Art")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
+local ForecastTag = require("../party/ForecastTag")
 local Hint = require("../party/Hint")
 local HubState = require("../hub/HubState")
 local Motion = require("../ui/Motion")
@@ -357,6 +358,16 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		end
 
+		-- 左下：このパーティを送ったときの目安（D-352）。パーティから開いたときだけ。最初に目に入る絵の上に大きく
+		if mode == "party" and fromParty then
+			local tag = ForecastTag.make(ForecastTag.grade(view, fromParty, dungeonId), 25)
+			if tag then
+				tag.AnchorPoint = Vector2.new(0, 1)
+				tag.Position = UDim2.new(0, 8, 1, -8)
+				onArt(art, tag)
+			end
+		end
+
 		-- 左上：手鏡・ロケットの入手先（D-331 ③④）。まだ踏破していないダンジョンは初回踏破の報酬、
 		-- レアダンジョンは今日まだ手鏡が出うるならそのしるし（締め切りの時計の下）
 		local view0 = Session.view
@@ -594,13 +605,44 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						font = Tokens.font.display,
 						xAlign = Enum.TextXAlignment.Left,
 					})
-					nm.AnchorPoint = Vector2.new(0, 0.5)
-					nm.Position = UDim2.new(0, 80, 0.5, 0)
-					nm.Parent = rowB
-					local cnt = WarehouseCommon.pill("@roster", tostring(w.members), 21)
-					cnt.AnchorPoint = Vector2.new(1, 0.5)
-					cnt.Position = UDim2.new(1, -12, 0.5, 0)
-					cnt.Parent = rowB
+					-- 送り出しの目安（D-352）：右端の一番目立つ所。レイドは踏破の形がないので出さない
+					local tag = if raidSlot
+						then nil
+						else ForecastTag.make(ForecastTag.grade(view, w.index, dungeonId, rareSlot ~= nil), 21)
+					if tag then
+						-- 名前（上）と人数（下・小さく）
+						nm.AnchorPoint = Vector2.new(0, 0)
+						nm.Position = UDim2.fromOffset(80, 8)
+						-- 長い名前は右の札に重ならないよう … で切る
+						nm.AutomaticSize = Enum.AutomaticSize.None
+						nm.Size = UDim2.new(1, -(80 + 160), 0, 32) -- 160＝一番長い札（Hopeless）と右の余白
+						nm.TextTruncate = Enum.TextTruncate.AtEnd
+						nm.Parent = rowB
+						local cnt =
+							Components.text({ text = "", size = 19, color = C.bronzeHi, font = Tokens.font.bodyStrong })
+						Components.setParts(cnt, { "@roster", tostring(w.members) })
+						cnt.Name = "Members"
+						cnt.AnchorPoint = Vector2.new(0, 1)
+						cnt.Position = UDim2.new(0, 80, 1, -8)
+						cnt.Parent = rowB
+						tag.AnchorPoint = Vector2.new(1, 0.5)
+						tag.Position = UDim2.new(1, -12, 0.5, 0)
+						for _, x in tag:GetDescendants() do
+							if x:IsA("GuiObject") then
+								x.ZIndex = 44
+							end
+						end
+						tag.ZIndex = 43
+						tag.Parent = rowB
+					else
+						nm.AnchorPoint = Vector2.new(0, 0.5)
+						nm.Position = UDim2.new(0, 80, 0.5, 0)
+						nm.Parent = rowB
+						local cnt = WarehouseCommon.pill("@roster", tostring(w.members), 21)
+						cnt.AnchorPoint = Vector2.new(1, 0.5)
+						cnt.Position = UDim2.new(1, -12, 0.5, 0)
+						cnt.Parent = rowB
+					end
 					rowB.Activated:Connect(function()
 						if busy then
 							return

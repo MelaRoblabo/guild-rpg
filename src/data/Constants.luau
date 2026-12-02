@@ -237,6 +237,9 @@ return {
 	},
 	-- レアダンジョン（D-152, D-171, D-173）
 	rareDungeonChestMult = 1.8, -- 宝箱の数の倍率。1.5〜2 の範囲で仮（M7b-6）。MB-5 で宝箱の10倍（D-292）に合わせて1.8。端数は確率で切り上げ
+	-- 送り出しの目安（D-352。06章 §25）：出発前に同じ探索を runs 回、決まった種で計算して4段階に分ける
+	--   safe＝全回踏破／fair＝踏破の割合が fairMin 以上／hard＝それ未満で最初の戦闘に勝つ割合が firstWinMin 以上／hopeless＝それ未満
+	forecast = { runs = 20, seedStep = 7919, fairMin = 0.3, firstWinMin = 0.5 },
 	-- レアダンジョンのレアドロップ（D-329）：踏破して帰ったとき chance で手鏡を1個。1日（Calendar の日）に dailyCap 個まで。確率は仮
 	rareDungeonMirror = { itemId = "itm_potion_appearance_change", chance = 0.03, dailyCap = 1 },
 	-- ダンジョンの初回踏破の報酬（D-329）：どのダンジョンでも同じ。受け取り箱を通さず、帰還のときに直接入る

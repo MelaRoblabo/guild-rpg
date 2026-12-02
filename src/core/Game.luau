@@ -13,6 +13,7 @@ local Chest = require("./Chest")
 local ChestFx = require("./ChestFx")
 local DailyTrait = require("./DailyTrait")
 local Expedition = require("./Expedition")
+local Forecast = require("./Forecast")
 local Formulas = require("./Formulas")
 local Friend = require("./Friend")
 local Growth = require("./Growth")
@@ -2004,6 +2005,23 @@ end
 
 function Game.query.partySnapshots(state: any, partyIndex: number, master: any)
 	return Party.snapshots(state, partyIndex, master)
+end
+
+-- 送り出しの目安（D-352）：このパーティを今 dungeonId へ送ったときの段。本番の出発（planExpedition）と同じ入力で計算する。
+-- rare なら日替わりの特性を当てず、宝箱の倍率をレアダンジョンのものにする（D-187・D-152）
+function Game.query.forecast(
+	state: any,
+	partyIndex: number,
+	dungeonId: string,
+	master: any,
+	now: number,
+	rare: boolean?
+)
+	local snaps = Party.snapshots(state, partyIndex, master)
+	return Forecast.run(snaps, dungeonId, master, {
+		dailyTraitId = if rare then nil else DailyTrait.traitIdFor(dungeonId, now, master),
+		chestMult = if rare then master.K.rareDungeonChestMult else nil,
+	})
 end
 
 function Game.query.expeditionOf(state: any, partyIndex: number)

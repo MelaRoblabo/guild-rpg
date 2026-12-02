@@ -19,6 +19,7 @@ local Party = require("@game/ReplicatedStorage/Core/Party")
 local Art = require("../../ui/Art")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
+local ForecastTag = require("../../party/ForecastTag")
 local Guide = require("../../hub/Guide")
 local Hint = require("../../party/Hint")
 local HubState = require("../../hub/HubState")
@@ -36,7 +37,7 @@ local new = Create.new
 local CHILDREN = Create.Children
 
 local PANEL_X = 196
-local PANEL_W = 560 -- 名前と時間が入る幅（パーティの面より広い。左端はそろえる）
+local PANEL_W = 660 -- 名前と、目安の札＋片道の時間（D-352）が Go に重ならずに入る幅（パーティの面より広い。左端はそろえる）
 local ROW_H = 104
 local ROW_GAP = 10
 local ART_W = 140 -- 行の左の絵の幅
@@ -147,7 +148,16 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			table.insert(ids, d.id)
 		end
 		local ev = openEvent(view, partyIndex)
+		-- 送り出しの目安（D-352）。装備を替えるなどで段が変わったら作り直す
+		local grades: { [string]: string? } = {}
+		local gradeKey = {}
+		for _, d in list do
+			grades[d.id] = ForecastTag.grade(view, partyIndex, d.id)
+			table.insert(gradeKey, tostring(grades[d.id]))
+		end
 		local key = table.concat(ids, ",")
+			.. "|"
+			.. table.concat(gradeKey, ",")
 			.. "|"
 			.. tostring(last)
 			.. "|"
@@ -245,6 +255,34 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			timePill.AnchorPoint = Vector2.new(0, 1)
 			timePill.Position = UDim2.new(0, TEXT_X, 1, -12)
 			timePill.Parent = r
+			-- レアダンジョンは強さの基準のダンジョンで目安を出す（D-352・D-187）。レイド・商人には出さない
+			if ev.kind == "rareDungeon" then
+				local target = Game.query.rareDungeon(view, ev.slot, master).dungeonId
+				local tag = ForecastTag.make(ForecastTag.grade(view, partyIndex, target, true), 21)
+				if tag then
+					-- 目安 → 締め切りまでの時計 の順に並べる
+					local holder: Frame = new("Frame", {
+						Name = "Info",
+						AnchorPoint = Vector2.new(0, 1),
+						Position = UDim2.new(0, TEXT_X, 1, -12),
+						Size = UDim2.new(1, -(TEXT_X + 122), 0, 36),
+						BackgroundTransparency = 1,
+						[CHILDREN] = {
+							new("UIListLayout", {
+								FillDirection = Enum.FillDirection.Horizontal,
+								VerticalAlignment = Enum.VerticalAlignment.Center,
+								Padding = UDim.new(0, 10),
+								SortOrder = Enum.SortOrder.LayoutOrder,
+							}),
+						},
+						Parent = r,
+					})
+					tag.LayoutOrder = 1
+					tag.Parent = holder
+					timePill.LayoutOrder = 2
+					timePill.Parent = holder
+				end
+			end
 			local go = Components.button({
 				kind = "brown",
 				width = 100,
@@ -318,12 +356,51 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			name.Position = UDim2.fromOffset(TEXT_X, 12)
 			name.TextTruncate = Enum.TextTruncate.AtEnd
 			name.Parent = r
-			-- 片道の移動時間（06章 §4。数字だけでは往復か片道か分からないので語を添える：D-264）
+			-- 下の段：送り出しの目安（主役：D-352）→ 片道の移動時間（脇役。06章 §4。往復か片道か分かるように語を添える：D-264）
+			local grade = grades[d.id]
+			local info: Frame = new("Frame", {
+				Name = "Info",
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, TEXT_X, 1, -12),
+				Size = UDim2.new(1, -(TEXT_X + 122), 0, 36),
+				BackgroundTransparency = 1,
+				[CHILDREN] = {
+					new("UIListLayout", {
+						FillDirection = Enum.FillDirection.Horizontal,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 10),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+				},
+				Parent = r,
+			})
+			local tag = ForecastTag.make(grade, 21)
+			if tag then
+				tag.LayoutOrder = 1
+				tag.Parent = info
+			end
 			local _, travel = Hint.forParty(view, partyIndex, d, master, deps)
-			local timePill = WarehouseCommon.pill("@time", Words.oneWay .. " " .. clock(travel), 21)
-			timePill.AnchorPoint = Vector2.new(0, 1)
-			timePill.Position = UDim2.new(0, TEXT_X, 1, -12)
-			timePill.Parent = r
+			local timeText = Components.text({
+				text = "",
+				size = 19,
+				color = C.inkMid,
+				font = Tokens.font.bodyStrong,
+			})
+			Components.setParts(timeText, { "@time", Words.oneWay .. " " .. clock(travel) })
+			timeText.Name = "Travel"
+			timeText.LayoutOrder = 2
+			timeText.Parent = info
+			-- 最初の敵にも勝てない所は、絵を暗く沈める（送ることはできる）
+			if grade == "hopeless" then
+				new("Frame", {
+					Name = "Shade",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundColor3 = C.scrim,
+					BackgroundTransparency = 0.45,
+					ZIndex = art.ZIndex + 2,
+					Parent = art,
+				})
+			end
 			-- ▶ Go
 			local go = Components.button({
 				kind = if isMain then "gold" else "brown",
