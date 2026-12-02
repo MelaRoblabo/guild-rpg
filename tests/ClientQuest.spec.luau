@@ -21,11 +21,23 @@ return function(t)
 	end)
 
 	describe("D-233 ④ 行の報酬の札", function()
-		it("宝箱があれば宝箱の数（マスターデータのデイリーの宝箱の数）", function()
-			local row = master.quests["qst_daily_expeditions"]
-			local r = QuestView.mainReward(row.rewards)
+		it("宝箱があれば宝箱の数", function()
+			local r = QuestView.mainReward({ chests = { { pileKey = "special:quest", count = 5 } }, goldMult = 10 })
 			expect(r ~= nil and r.kind == "chest").toBe(true)
-			expect((r :: any).n).toBe(row.rewards.chests[1].count)
+			expect((r :: any).n).toBe(5)
+		end)
+		it("D-355 クエストは宝箱を出さず、行の札はゴールド（チケットより先）", function()
+			local row = master.quests["qst_daily_expeditions"]
+			expect(row.rewards.chests == nil or #row.rewards.chests == 0).toBe(true)
+			local r = QuestView.mainReward(row.rewards)
+			expect(r ~= nil and r.kind == "gold").toBe(true)
+			expect((r :: any).n).toBe(row.rewards.goldMult)
+		end)
+		it("D-355 全部達成のボーナスも宝箱を出さない", function()
+			for _, b in { master.K.questDailyBonus, master.K.questWeeklyBonus } do
+				expect(b.chests == nil or #b.chests == 0).toBe(true)
+				expect(b.goldMult > 0).toBe(true)
+			end
 		end)
 	end)
 	describe("D-250 ⑦ 転生のクエストの鍵の行", function()

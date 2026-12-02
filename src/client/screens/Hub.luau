@@ -61,6 +61,7 @@ local newFaceBoard: BillboardGui? = nil -- ギルドの上の、全員が冒険�
 local goldText: TextLabel
 local chestCount: TextLabel
 local levelUpBadge: TextLabel? = nil -- Adventurers のボタンの ▲（D-269 ③）
+local lastGold: number? = nil -- 前に見た所持金（増えたら数え上がって弾む：D-269・D-355）
 local lastChestTotal: number? = nil -- 前に見た宝箱の数（増えたら馬車から宝箱が飛ぶ：D-268 ①）
 local claimingHaul = false -- 帰還の宝箱を受け取ってすぐ開けている間（宝箱ボタンへは飛ばさない：D-351）
 local chestNotice: Frame
@@ -729,7 +730,18 @@ local function refreshStatic(view: any)
 	if view == nil then
 		return
 	end
-	goldText.Text = HubState.formatNumber(view.gold or 0)
+	-- 所持金：増えたときは黙って変えず、数え上がって弾む（クエストのゴールドなど：D-269・D-355）。減ったときはそのまま
+	local gold = view.gold or 0
+	if lastGold ~= nil and gold > lastGold then
+		Motion.countUp(goldText, lastGold, gold, { float = false, format = HubState.formatNumber })
+		local chip = goldText:FindFirstAncestorWhichIsA("Frame")
+		if chip then
+			Motion.bump(chip, 0.12)
+		end
+	elseif lastGold ~= gold then
+		goldText.Text = HubState.formatNumber(gold)
+	end
+	lastGold = gold
 	-- 受け取れるクエスト（達成して受け取っていない行とボーナス：D-286）
 	local claimable = 0
 	for _, period in { "daily", "weekly" } do

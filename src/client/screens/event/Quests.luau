@@ -236,7 +236,11 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 					local main = QuestView.mainReward(row and row.rewards)
 					if main then
 						local n = if main.kind == "gold" then Formulas.rewardGold(base, main.n, master.K) else main.n
-						local tag = WarehouseCommon.pill(REWARD_ICON[main.kind], "×" .. HubState.formatNumber(n), 21)
+						local tag = WarehouseCommon.pill(
+							REWARD_ICON[main.kind],
+							(if main.kind == "gold" then "" else "×") .. HubState.formatNumber(n), -- ゴールドは額なので × を付けない
+							21
+						)
 						tag.AnchorPoint = Vector2.new(1, 0)
 						tag.Position = UDim2.fromScale(1, 0)
 						tag.Parent = r

@@ -33,12 +33,13 @@ function QuestView.mainReward(rewards: any): { kind: string, n: number }?
 	if chests > 0 then
 		return { kind = "chest", n = chests }
 	end
+	-- 宝箱がなければゴールド（D-355：クエストの主な報酬はゴールド）→ チケットの順
+	if rewards.goldMult then
+		return { kind = "gold", n = rewards.goldMult }
+	end
 	local tickets = (rewards.items or {}).itm_slot_ticket
 	if tickets and tickets > 0 then
 		return { kind = "ticket", n = tickets }
-	end
-	if rewards.goldMult then
-		return { kind = "gold", n = rewards.goldMult }
 	end
 	return nil
 end

@@ -279,13 +279,11 @@ return {
 	questWeeklyCount = 4, -- 3〜5 のうち仮（M7b-6）
 	-- 全部達成のボーナス（rewards の形は Quests と同じ）。量は M7b-6 で配分（D-160）に合わせた。ポーションは量を優先（D-201）
 	questDailyBonus = {
-		goldMult = 60,
-		chests = { { pileKey = "special:quest", count = 150 } },
+		goldMult = 145, -- D-355：宝箱 150 個の分を足して 60 → 145
 		items = { itm_slot_ticket = 12 },
 	},
 	questWeeklyBonus = {
-		goldMult = 220,
-		chests = { { pileKey = "special:quest", count = 700 } },
+		goldMult = 532, -- D-355：宝箱 700 個の分を足して 220 → 532
 		items = { itm_slot_ticket = 46, itm_potion_appearance_change = 1, itm_potion_appearance_keep = 1 }, -- 手鏡・ロケットは全部達成のボーナスで1個ずつ（D-329）
 	},
 

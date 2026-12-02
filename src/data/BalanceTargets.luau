@@ -96,23 +96,23 @@ return {
 		-- 報酬の入手先の配分（コアで合わせる：D-200）
 		{
 			id = "bal_share_gold",
-			decision = "D-160・D-200・D-205・D-333",
+			decision = "D-160・D-200・D-205・D-333・D-355",
 			name = "入手先の配分：ゴールド（直接）",
 			source = "autoplay",
 			metric = "shareGold",
 			judge = "share",
-			columns = { adventure = 70, quest = 10, login = 0, playtime = 10, mapevent = 5 }, -- ログインの 5%（D-332 で最初の7日だけ）は冒険へ（D-333）
+			columns = { adventure = 60, quest = 20, login = 0, playtime = 10, mapevent = 5 }, -- ログインの 5%（D-332 で最初の7日だけ）は冒険へ（D-333）。D-355：クエストの宝箱の中身の分を直接のゴールドに移したので quest 10 → 20、adventure 70 → 60
 			tolPt = 5, -- 仮（判定の幅は決定なし）
 			profiles = { "core" },
 		},
 		{
 			id = "bal_share_chests",
-			decision = "D-160・D-200・D-333",
+			decision = "D-160・D-200・D-333・D-355",
 			name = "入手先の配分：宝箱",
 			source = "autoplay",
 			metric = "shareChests",
 			judge = "share",
-			columns = { adventure = 75, quest = 10, login = 0, playtime = 5, mapevent = 10 }, -- ログインの 5%（D-332）は冒険へ（D-333）
+			columns = { adventure = 85, quest = 0, login = 0, playtime = 5, mapevent = 10 }, -- ログインの 5%（D-332）は冒険へ（D-333）。D-355：クエストは宝箱を出さないので 10% を冒険へ
 			tolPt = 5, -- 仮
 			profiles = { "core" },
 		},

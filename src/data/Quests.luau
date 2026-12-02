@@ -12,18 +12,15 @@
 --   どのお題も同じ報酬（期間ごと）。チケット・ゴールド・宝箱の割合（D-160, D-200）に合わせた。
 --   手鏡・ロケットはお題ごとには出さない。ウィークリーの全部達成のボーナス（Constants.questWeeklyBonus）だけ（D-329）
 
-local QUEST_CHEST = "special:quest"
-
+-- D-355：装備は自分の冒険で手に入れる。クエストは宝箱を出さず、ゴールドを直接渡す（宝箱の中身と売値の分を goldMult に足した）
 -- デイリーのお題1つの報酬（M7b-6）
 local DAILY_REWARDS = {
-	goldMult = 13, -- MB-6：D-319 の型で配分（D-160）に合わせた（30 → 13）
-	chests = { { pileKey = QUEST_CHEST, count = 27 } }, -- MB-6：60 → 27
+	goldMult = 31, -- MB-6：13。D-355：宝箱 27 個の分を足して 13 → 31
 	items = { itm_slot_ticket = 11 }, -- MB-6：チケット 6 → 8。ロケットは外した（D-329）。D-333：ログインボーナスを最初の7日だけにした分を移した（8 → 11）
 }
 -- ウィークリーのお題1つの報酬（M7b-6）
 local WEEKLY_REWARDS = {
-	goldMult = 54, -- MB-6：120 → 54
-	chests = { { pileKey = QUEST_CHEST, count = 160 } }, -- MB-6：350 → 160
+	goldMult = 131, -- MB-6：54。D-355：宝箱 160 個の分を足して 54 → 131
 	items = { itm_slot_ticket = 24 }, -- 手鏡・ロケットは外した（D-329）
 }
 
