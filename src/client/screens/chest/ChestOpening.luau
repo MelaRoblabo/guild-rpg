@@ -1,12 +1,15 @@
 --!strict
--- S-31a 開封中（D-089・D-223 ③）。ボタンを置かない（触ると速まる・長押しで飛ばす：D-218 ④）。
---   - 上に進み具合の棒。左の箱の列で宝箱が開いていき、演出なしの品は下の受け皿（装備・自動売却・ゴールド）に流れる。
---   - 演出つきの宝箱は右の取り置きの列へ（開けるまでレアリティは見せない：D-087）。
---   - 終わったら、演出つきがあれば明かす画面（S-31c・d）へ、なければ結果（S-31b+e）へ。
---   - 本番の演出（先読み・保留変化など）は M8-FX（D-140〜D-147）。ここは仮の短い動き。
---   - 開けた品は受け皿の行き先へ飛ぶ：装備は To Warehouse、自動売却はコインになって Auto-sold、ゴールドは Gold（D-268 ③）。
---     受け皿の数には語を付ける（D-264 ②）。自動売却が起きたら、この接続で一度だけ「Auto Sell is ON」の吹き出し。
---   - 演出つき（D-317：門を通った品がある箱）がなければ、演出なしでそのまま結果へ（D-267 の「必ず1箱」はやめた）。
+-- S-31a 開封（D-351）。宝箱を開けてから受け取り終えるまでを、この1画面で行う（獲得の画面・結果の画面はなくした）。
+--   左：獲得物の一覧（スクロール）。先頭に Gold（パーティが持ち帰った分を含む）と道具、続いて宝箱をレアリティごとに閉じた絵で並べる
+--       （開ける前からレアリティを見せる：D-087 を変更）。
+--   開く順：レアリティの低い宝箱から。中身が自動売却だけの宝箱は速く開き、右の詳細に品の名前だけ流す（絵は読まない）。
+--       倉庫へ行く品が出た宝箱は遅くし、右に絵つきで出し、マスもその装備の絵に変わる。1箱の中身の数だけマスが分かれる。
+--       演出つき（D-317 の門を通った品）の宝箱は最後に回し、レア演出（ChestReveal）を1つずつ見せてから戻る。ここでは Equip を出さない。
+--   開き終わったら：自動売却の品はその場でゴールドのマス（上に売値）になり、空の宝箱は消える。ゴールドのマスを押すと
+--       右にその装備の詳細と Keep。Keep でマスがその装備の絵に戻る（倉庫へ）。ゴールドに変わるのは Done を押したとき。
+--       付けると強くなる装備のマスには ▲ の印。装備のマスを押すと右に詳細と Equip。Equip で「だれに付けるか」（ChestEquip）。
+--   右下の Done：下の Warehouse と Gold の数字を数え上げてから閉じる（ゴールドはサーバーで先に入っているが、ここまで見せない）。
+--   触ると速まる・長押しで飛ばす（D-218 ④）。開いている間の × は残りを一気に開ける。
 
 local UserInputService = game:GetService("UserInputService")
 
@@ -14,87 +17,251 @@ local ChestCommon = require("./ChestCommon")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local Art = require("../../ui/Art")
+local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
 local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
+local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
+local Guide = require("../../hub/Guide")
+local Upgrades = require("../../chest/Upgrades")
+local Words = require("../../ui/Words")
+local WarehouseCommon = require("../warehouse/WarehouseCommon")
+local master = require("../../Master")
 
 local C = Tokens.color
+local T = Tokens.text
 local I = ChestCommon.icon
+local W = Words.chestOpen
 local new = Create.new
 local CHILDREN = Create.Children
 
--- 仮の時間（本番の値は M8-FX で決めてマスターデータへ：D-143）
-local PER_CHEST = 0.05 -- 1箱あたりの秒
-local MAX_TOTAL = 2.5 -- 全部を開ける秒の上限
-local HOLD_SKIP = 0.6 -- 長押しで飛ばすまでの秒
-local CELLS = 40 -- 箱の列に並べる数
-local MAX_FLIES = 14 -- 受け皿へ飛ばす数の上限（多いときは間引く）
+-- 画面の動きの秒（ゲームの数値ではない）
+local FAST = 0.06 -- 自動売却だけの宝箱1つ
+local FAST_TOTAL = 3 -- 速い宝箱を全部開ける秒の上限
+local SLOW = 0.5 -- 倉庫へ行く品が出た宝箱1つ
+local HOLD_SKIP = 0.6 -- 長押しで飛ばすまで
+local CELL = 76
+local DETAIL_W = 400
+local FEED_LINES = 8
+local GOLD_FLY_COINS = 5 -- Done で Gold のマスから所持金へ飛ばす金貨の数
+local SLOT_WORD = { weapon = "Weapon", armor = "Armor", sub = "Accessory" }
 
-local autoSellHinted = false -- 「Auto Sell is ON」はこの接続で一度だけ
+type Cell = {
+	frame: Frame,
+	kind: string, -- gold / item / chest / equip / sold / temp / full
+	count: TextLabel,
+	top: TextLabel,
+	uid: string?,
+	itemId: string?,
+}
 
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local batch: ChestCommon.Batch = (params :: any).batch
 	local band = Root.bandBottom()
 	local frame = Screen.scene("ChestOpening")
-
+	local alive = true
 	local finished = false
-	local function finish()
-		if finished then
-			return
+	local closing = false
+	local top = band + 76 -- 右上の × の下から（× が右の詳細の題に重ならない）
+	local height = 720 - top - 112
+
+	-- 左：獲得物の一覧 -------------------------------------------------------
+	local gridPanel, gridContent = Components.panel({
+		size = UDim2.new(1, -(40 + 24 + DETAIL_W + 40), 0, height),
+		position = UDim2.fromOffset(40, top),
+		dark = true,
+	})
+	gridPanel.Name = "Grid"
+	gridPanel.Parent = frame
+	local scroll: ScrollingFrame = new("ScrollingFrame", {
+		Name = "Cells",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		[CHILDREN] = {
+			new("UIGridLayout", {
+				CellSize = UDim2.fromOffset(CELL, CELL),
+				CellPadding = UDim2.fromOffset(8, 8),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			Components.padding(12, 12, 4, 4), -- 上と右は ▲ の印がはみ出す分
+		},
+		Parent = gridContent,
+	})
+
+	-- 右：詳細 ---------------------------------------------------------------
+	local detailPanel, detail = Components.panel({
+		size = UDim2.fromOffset(DETAIL_W, height),
+		position = UDim2.new(1, -40, 0, top),
+		anchor = Vector2.new(1, 0),
+		dark = true,
+	})
+	detailPanel.Name = "Detail"
+	detailPanel.Parent = frame
+
+	-- 下：倉庫と所持金（Done まで開ける前の数字のまま） ------------------------
+	local view0 = Session.view
+	local cap = if view0 then view0.expansions.warehouseSize else 0
+	local whBefore = batch.warehouseBefore or (if view0 then Inventory.warehouseUsage(view0) else 0)
+	local goldBefore = batch.goldBefore or (if view0 then view0.gold else 0)
+	local tray: Frame = new("Frame", {
+		Name = "Tray",
+		Position = UDim2.fromOffset(40, 720 - 96),
+		Size = UDim2.fromOffset(560, 72),
+		BackgroundTransparency = 1,
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 16),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = frame,
+	})
+	local function trayChip(order: number, icon: string, text: string, color: Color3): (Frame, TextLabel)
+		local chip = Components.chip(icon, text, color)
+		chip.LayoutOrder = order
+		chip.Parent = tray
+		local label: TextLabel? = nil
+		for _, d in chip:GetDescendants() do
+			if d:IsA("TextLabel") and d.Text == text then
+				label = d
+			end
 		end
-		finished = true
-		if #batch.special > 0 then
-			api.replace("ChestReveal", { batch = batch, index = 1 })
-		else
-			api.replace("ChestResults", { batch = batch }) -- 演出なしの一覧だけ（D-317）
+		return chip, label :: TextLabel
+	end
+	local function whText(n: number): string
+		return string.format("%s %d / %d", W.warehouse, n, cap)
+	end
+	local whChip, whLabel = trayChip(1, I.warehouse, whText(whBefore), C.bronzeHi)
+	local goldChip, goldLabel = trayChip(2, I.gold, HubState.formatNumber(goldBefore), C.coinGold)
+	goldLabel.TextColor3 = C.numHi
+	local actions = Screen.actionRow(frame)
+
+	-- マス -------------------------------------------------------------------
+	local cells: { Cell } = {}
+	local function cellImage(cell: Cell, image: string?, inset: number?)
+		for _, d in cell.frame:GetChildren() do
+			if d:IsA("ImageLabel") or d.Name == "Glyph" then
+				d:Destroy()
+			end
+		end
+		if image then
+			Art.put(cell.frame, image, { inset = inset or 6 })
+		end
+	end
+	local function cellGlyph(cell: Cell, glyph: string, color: Color3)
+		cellImage(cell, nil)
+		local g = Components.text({ text = glyph, size = 40, color = color, font = Tokens.font.number })
+		g.Name = "Glyph"
+		g.AutomaticSize = Enum.AutomaticSize.None
+		g.Size = UDim2.fromScale(1, 1)
+		g.Parent = cell.frame
+	end
+	local onTap: (Cell) -> () = function(_c: Cell) end
+	local function newCell(order: number, kind: string, rarity: number?): Cell
+		local f: Frame = new("Frame", {
+			Name = kind,
+			LayoutOrder = order,
+			BackgroundColor3 = C.ch16,
+			[CHILDREN] = {
+				Components.corner(10),
+				Components.stroke(if rarity then ChestCommon.rarityColor(rarity) else C.ch28, 2),
+			},
+			Parent = scroll,
+		})
+		local count = Components.text({ text = "", size = 19, color = C.inkLight, font = Tokens.font.number })
+		count.Name = "Count"
+		count.AnchorPoint = Vector2.new(1, 1)
+		count.Position = UDim2.new(1, -4, 1, -2)
+		count.ZIndex = 4
+		count.TextStrokeTransparency = 0.3
+		count.Parent = f
+		local topText = Components.text({ text = "", size = 16, color = C.numHi, font = Tokens.font.number })
+		topText.Name = "Top"
+		topText.AnchorPoint = Vector2.new(0.5, 0)
+		topText.Position = UDim2.new(0.5, 0, 0, 2)
+		topText.ZIndex = 4
+		topText.TextStrokeTransparency = 0.3
+		topText.Parent = f
+		local cell: Cell = { frame = f, kind = kind, count = count, top = topText }
+		local hit: TextButton = new("TextButton", {
+			Name = "Hit",
+			Text = "",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 6,
+			Parent = f,
+		})
+		hit.Activated:Connect(function()
+			if finished then
+				onTap(cell)
+			end
+		end)
+		table.insert(cells, cell)
+		return cell
+	end
+	local function removeCell(cell: Cell)
+		local i = table.find(cells, cell)
+		if i then
+			table.remove(cells, i)
+		end
+		cell.frame:Destroy()
+	end
+	local selectedFrame: Frame? = nil
+	local function markSelected(cell: Cell?)
+		if selectedFrame then
+			local s = selectedFrame:FindFirstChild("Selected")
+			if s then
+				s:Destroy()
+			end
+		end
+		selectedFrame = if cell then cell.frame else nil
+		if cell then
+			local st = Components.stroke(C.inkWhite, 4)
+			st.Name = "Selected"
+			st.Parent = cell.frame
 		end
 	end
 
-	-- 進んでいる間の × は薄く（介入しない。押すと最後まで飛ばす）
-	local close = Screen.closeTopRight(frame, function()
-		finish() -- 残りを飛ばしても、演出つきの箱は見せる
-	end)
-	close.BackgroundTransparency = 0.5
+	-- 先頭：Gold と道具 -------------------------------------------------------
+	local goldCash = batch.haulGold or 0
+	local goldCell = newCell(1, "gold")
+	cellImage(goldCell, Art.reward("gold"), 8)
+	if Art.reward("gold") == nil then
+		cellGlyph(goldCell, I.gold, C.coinGold)
+	end
+	local function setGold()
+		goldCell.count.Text = "+" .. HubState.formatNumber(goldCash)
+	end
+	setGold()
+	local itemCells: { [string]: Cell } = {}
+	local itemCounts: { [string]: number } = {}
+	local function addItem(id: string, n: number)
+		itemCounts[id] = (itemCounts[id] or 0) + n
+		local c = itemCells[id]
+		if c == nil then
+			c = newCell(20 + #cells, "item")
+			c.itemId = id
+			cellImage(c, Art.item(id), 6)
+			itemCells[id] = c
+		end
+		c.count.Text = "×" .. itemCounts[id]
+	end
+	for id, n in batch.haulItems or {} do
+		if n > 0 then
+			addItem(id, n)
+		end
+	end
 
-	-- 進み具合の棒
-	local progress: Frame = new("Frame", {
-		Name = "Progress",
-		Position = UDim2.fromOffset(270, band + 12),
-		Size = UDim2.fromOffset(400, 20),
-		BackgroundColor3 = C.barTrack,
-		ZIndex = 8,
-		[CHILDREN] = { Components.corner(8) },
-		Parent = frame,
-	})
-	local progressFill: Frame = new("Frame", {
-		Position = UDim2.fromOffset(2, 2),
-		Size = UDim2.new(0, 0, 1, -4),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		ZIndex = 9,
-		[CHILDREN] = { Components.corner(6), Components.gradient(C.barFill, C.barFillLow) },
-		Parent = progress,
-	})
-
-	-- 左：箱の列
-	local grid, gridContent = Components.panel({
-		size = UDim2.new(1, -(40 + 24 + 316 + 40), 0, 424), -- 横に広い端末では箱の列が伸びる
-		position = UDim2.fromOffset(40, band + 44),
-		dark = true,
-	})
-	grid.Name = "Grid"
-	grid.Parent = frame
-	new("UIGridLayout", {
-		CellSize = UDim2.fromOffset(74, 82),
-		CellPadding = UDim2.fromOffset(8, 10),
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Parent = gridContent,
-	})
-	local cells: { Frame } = {}
+	-- 宝箱：レアリティの低い順に閉じた絵で -------------------------------------
 	local all = {}
 	for _, r in batch.normal do
 		table.insert(all, r)
@@ -103,131 +270,669 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		table.insert(all, r)
 	end
 	table.sort(all, function(a, b)
+		if (a.rank or 0) ~= (b.rank or 0) then
+			return (a.rank or 0) < (b.rank or 0)
+		end
 		return (a.order or 0) < (b.order or 0)
 	end)
-	for i = 1, math.min(#all, CELLS) do
-		local cell: Frame = new("Frame", {
-			Name = "Cell" .. i,
-			LayoutOrder = i,
-			BackgroundColor3 = C.ch16,
-			[CHILDREN] = { Components.corner(10), Components.stroke(C.ch28, 2) },
-			Parent = gridContent,
+	local chestCell: { [any]: Cell } = {}
+	local baseOrder: { [any]: number } = {}
+	for i, r in all do
+		local order = 1000 + i * 10
+		baseOrder[r] = order
+		local c = newCell(order, "chest", r.rank)
+		cellImage(c, Art.chest(r.rank, false), 4)
+		chestCell[r] = c
+	end
+	if batch.stoppedBy == "WAREHOUSE_FULL" then
+		local c = newCell(1000000, "full")
+		cellGlyph(c, "⚠", C.warn)
+	end
+	-- 開ける順：演出なしをレアリティの低い順、演出つきは最後（D-317・D-340 の並びのまま）
+	local sequence = {}
+	for _, r in all do
+		if not r.effect then
+			table.insert(sequence, r)
+		end
+	end
+	for _, r in batch.special do
+		table.insert(sequence, r)
+	end
+
+	-- 右の詳細：開いている間は名前を流す -----------------------------------------
+	local function clearDetail()
+		detail:ClearAllChildren()
+	end
+	local feedLines: { TextLabel } = {}
+	local feedHead: TextLabel? = nil
+	local feedCard: Frame? = nil
+	local feedList: Frame? = nil
+	local function startFeed()
+		clearDetail()
+		feedHead = Components.text({ text = "", size = T.label, color = C.inkLight, font = Tokens.font.number });
+		(feedHead :: TextLabel).Position = UDim2.fromOffset(4, 0);
+		(feedHead :: TextLabel).Parent = detail
+		feedCard = new("Frame", {
+			Name = "Card",
+			Position = UDim2.fromOffset(0, 40),
+			Size = UDim2.new(1, 0, 0, 170),
+			BackgroundTransparency = 1,
+			Parent = detail,
 		})
-		local glyph = Components.text({ text = I.chest, size = 40, color = C.ch45, font = Tokens.font.number })
-		glyph.Name = "Glyph"
-		glyph.AutomaticSize = Enum.AutomaticSize.None
-		glyph.Size = UDim2.fromScale(1, 1)
-		glyph.Parent = cell
-		cells[i] = cell
+		feedList = new("Frame", {
+			Name = "Lines",
+			Position = UDim2.fromOffset(0, 220),
+			Size = UDim2.new(1, 0, 1, -220),
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			[CHILDREN] = {
+				new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+			},
+			Parent = detail,
+		})
 	end
-
-	-- 右：演出つきの取り置き
-	local aside, asideContent = Components.panel({
-		size = UDim2.fromOffset(316, 424),
-		position = UDim2.new(1, -40, 0, band + 44),
-		anchor = Vector2.new(1, 0),
-		dark = true,
-	})
-	aside.Name = "SetAside"
-	aside.Parent = frame
-	new("UIListLayout", {
-		Padding = UDim.new(0, 22),
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Parent = asideContent,
-	})
-	local asideCount = 0
-	local asideMore: TextLabel? = nil
-	local function setAside()
-		asideCount += 1
-		if asideCount <= 3 then
-			local tile: Frame = new("Frame", {
-				Name = "Special" .. asideCount,
-				LayoutOrder = asideCount,
-				Size = UDim2.fromOffset(150, 96),
-				Rotation = if asideCount % 2 == 0 then 3 else -3,
-				BackgroundColor3 = C.ch28,
-				[CHILDREN] = { Components.corner(14), Components.stroke(C.rewardGlow, 3) },
-				Parent = asideContent,
-			})
-			local g = Components.text({ text = I.chest, size = 40, color = C.rewardGlow, font = Tokens.font.number })
-			g.AutomaticSize = Enum.AutomaticSize.None
-			g.Size = UDim2.fromScale(1, 1)
-			g.Parent = tile
-		else
-			if asideMore == nil then
-				local t = Components.text({ text = "", size = 30, color = C.rewardGlow, font = Tokens.font.number })
-				t.LayoutOrder = 10
-				t.Parent = asideContent
-				asideMore = t
-			end
-			(asideMore :: TextLabel).Text = "+" .. (asideCount - 3)
+	local lineOrder = 0
+	local function feedLine(text: string, color: Color3)
+		if feedList == nil then
+			return
 		end
-	end
-
-	-- 下：受け皿（装備・自動売却・ゴールド）
-	local tray: Frame = new("Frame", {
-		Name = "Tray",
-		Position = UDim2.fromOffset(40, band + 484),
-		Size = UDim2.new(1, -80, 0, 106),
-		BackgroundColor3 = C.ch10,
-		ZIndex = 7,
-		[CHILDREN] = {
-			Components.corner(16),
-			Components.stroke(C.ch16, 3),
-			new("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				HorizontalAlignment = Enum.HorizontalAlignment.Center,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 22),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		},
-		Parent = frame,
-	})
-	local function trayChip(icon: string, color: Color3, order: number): TextLabel
-		local chip = Components.chip(icon, "0", color)
-		chip.LayoutOrder = order
-		chip.ZIndex = 8
-		chip.Parent = tray
-		local label: TextLabel? = nil
-		for _, d in chip:GetChildren() do
-			if d:IsA("TextLabel") and d.Text == "0" then
-				label = d
+		lineOrder -= 1
+		local l = Components.text({ text = text, size = 19, color = color, font = Tokens.font.bodyStrong })
+		l.LayoutOrder = lineOrder
+		l.Parent = feedList
+		table.insert(feedLines, 1, l)
+		while #feedLines > FEED_LINES do
+			local old = table.remove(feedLines)
+			if old then
+				old:Destroy()
 			end
 		end
-		return label :: TextLabel
 	end
-	local itemsText = trayChip(I.warehouse, C.bronzeHi, 1)
-	local soldText = trayChip(I.recycle, C.bronzeHi, 2)
-	local goldText = trayChip(I.gold, C.coinGold, 3)
-	goldText.TextColor3 = C.numHi
-	itemsText.Text = "To Warehouse 0"
-	soldText.Text = "Auto-sold 0"
-	goldText.Text = "Gold +0"
-	local itemsChip = itemsText.Parent :: GuiObject
-	local soldChip = soldText.Parent :: GuiObject
-	local goldChip = goldText.Parent :: GuiObject
+	-- 装備の大きな札（開いている間の倉庫行きの品・押したときの詳細）
+	local function bigCard(parent: Instance, item: any, y: number): Frame
+		local card: Frame = new("Frame", {
+			Name = "ItemCard",
+			Position = UDim2.fromOffset(0, y),
+			Size = UDim2.new(1, 0, 0, 160),
+			BackgroundTransparency = 1,
+			Parent = parent,
+		})
+		local pic: Frame = new("Frame", {
+			Name = "Picture",
+			Size = UDim2.fromOffset(150, 150),
+			BackgroundColor3 = ChestCommon.equipBg(item, C.ch13),
+			[CHILDREN] = { Components.corner(14), Components.stroke(ChestCommon.rarityColor(item.rarity), 4) },
+			Parent = card,
+		})
+		Art.put(pic, Art.equip(item), { inset = 10 })
+		local nm = Components.text({
+			text = WarehouseCommon.fullName(item),
+			size = T.label,
+			color = C.inkLight,
+			font = Tokens.font.display,
+			xAlign = Enum.TextXAlignment.Left,
+		})
+		nm.AutomaticSize = Enum.AutomaticSize.Y
+		nm.Position = UDim2.fromOffset(162, 0)
+		nm.Size = UDim2.new(1, -162, 0, 0)
+		nm.TextWrapped = true
+		nm.Parent = card
+		local base = master.equipmentBases[item.baseId]
+		local rr = master.raw.Rarities[item.rarity]
+		local tag = Components.text({
+			text = ChestCommon.rarityShape(item.rarity)
+				.. " "
+				.. (if rr then rr.nameEn else "")
+				.. "  ·  "
+				.. (if base then SLOT_WORD[base.slot] or "" else ""),
+			size = T.caption,
+			color = ChestCommon.rarityColor(item.rarity),
+			font = Tokens.font.bodyStrong,
+			xAlign = Enum.TextXAlignment.Left,
+		})
+		tag.Position = UDim2.fromOffset(162, 64)
+		tag.Parent = card
+		local vals = WarehouseCommon.values(item)
+		local row: Frame = new("Frame", {
+			Position = UDim2.fromOffset(162, 94),
+			Size = UDim2.new(1, -162, 0, 40),
+			BackgroundTransparency = 1,
+			[CHILDREN] = {
+				new("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					Padding = UDim.new(0, 6),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+			},
+			Parent = card,
+		})
+		for k, v in vals do
+			if k <= 2 and v.icon ~= WarehouseCommon.icon.modifier then
+				local pill = WarehouseCommon.pill(v.icon, v.text, 21)
+				pill.LayoutOrder = k
+				pill.Parent = row
+			end
+		end
+		return card
+	end
 
-	-- 触ると速まる・長押しで飛ばす（D-218 ④）
+	-- 開く --------------------------------------------------------------------
 	local speed = 1
 	local skip = false
 	local holding = false
-	local tap: TextButton = new("TextButton", {
-		Name = "SpeedUp",
-		Text = "",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = 20, -- × より下（× は押せる）
-		Parent = frame,
-	})
-	tap.MouseButton1Down:Connect(function()
+	local revealSkipAll = false
+	local soldTemps: { Cell } = {}
+	local equipCells: { [string]: Cell } = {}
+	local function equipCell(uid: string, order: number): Cell?
+		local v = Session.view
+		local item = v and v.equipment[uid]
+		if item == nil then
+			return nil
+		end
+		local c = newCell(order, "equip", item.rarity)
+		c.uid = uid
+		c.frame.BackgroundColor3 = ChestCommon.equipBg(item, C.ch13)
+		cellImage(c, Art.equip(item), 6)
+		equipCells[uid] = c
+		return c
+	end
+
+	-- 開いているマスが見えるように、一覧を送る（多いとき：D-351）
+	local function scrollTo(cell: Cell)
+		local abs = cell.frame.AbsoluteSize.X
+		if abs <= 0 then
+			return
+		end
+		local scale = abs / CELL
+		local y = (cell.frame.AbsolutePosition.Y - scroll.AbsolutePosition.Y) / scale + scroll.CanvasPosition.Y
+		local view = scroll.AbsoluteSize.Y / scale
+		if y < scroll.CanvasPosition.Y or y + CELL > scroll.CanvasPosition.Y + view then
+			scroll.CanvasPosition = Vector2.new(0, math.max(0, y - view / 2))
+		end
+	end
+
+	local function openOne(r: any, k: number, total: number)
+		local c = chestCell[r]
+		local order = baseOrder[r] or (1000 + k * 10)
+		local v = Session.view
+		local keptN = #(r.equipmentUids or {})
+		local slow = keptN > 0 and not skip
+		if feedHead then
+			(feedHead :: TextLabel).Text = string.format(W.opening, k, total)
+		end
+		if c then
+			removeCell(c)
+		end
+		local sub = 0
+		for _, uid in r.equipmentUids or {} do
+			sub += 1
+			local ec = equipCell(uid, order + sub)
+			if ec and slow then
+				Motion.bump(ec.frame, 0.15)
+			end
+			local item = v and v.equipment[uid]
+			if item and feedCard and not skip then
+				(feedCard :: Frame):ClearAllChildren()
+				bigCard(feedCard :: Frame, item, 0)
+			end
+		end
+		for _, e in r.autoSold or {} do
+			sub += 1
+			local t = newCell(order + sub, "temp", e.rarity)
+			t.uid = e.uid -- 開き終わったらゴールドのマスになる（D-351）
+			t.frame.BackgroundColor3 = C.ch13
+			cellImage(t, Art.chest(r.rank, true), 8)
+			table.insert(soldTemps, t)
+			if not skip then
+				feedLine(ChestCommon.itemName(e), ChestCommon.rarityColor(e.rarity))
+			end
+		end
+		if sub == 0 then
+			local t = newCell(order + 1, "temp", r.rank)
+			cellImage(t, Art.chest(r.rank, true), 8)
+			table.insert(soldTemps, t)
+		end
+		local last = cells[#cells]
+		if last and not skip then
+			task.defer(scrollTo, last)
+		end
+		goldCash += (r.gold or 0) + (r.soldItemsGold or 0)
+		setGold()
+		for id, n in r.items or {} do
+			if n > 0 then
+				addItem(id, n)
+			end
+		end
+		if not skip then
+			task.wait((if slow then SLOW else math.min(FAST, FAST_TOTAL / math.max(1, total))) / speed)
+		end
+	end
+
+	-- 演出つきの宝箱：レア演出の画面を開き、閉じたら戻る
+	local function revealOne(r: any, k: number, total: number)
+		local index = table.find(batch.special, r) or 1
+		if revealSkipAll then
+			openOne(r, k, total)
+			return
+		end
+		local done = false
+		Nav.open("ChestReveal", {
+			batch = batch,
+			index = index,
+			onDone = function(skipRest: boolean)
+				if skipRest then
+					revealSkipAll = true
+				end
+				done = true
+			end,
+		})
+		while alive and not done do
+			task.wait()
+		end
+		local wasSkip = skip
+		skip = true -- 明かした品は絵つきでマスに出すだけ（右の札は出さない）
+		openOne(r, k, total)
+		skip = wasSkip
+	end
+
+	-- 開き終わった：自動売却の品はその場でゴールドのマス（上に売値）になる。空の宝箱は消す。強くなる品に ▲ ----
+	-- ゴールドに変わるのは Done を押したとき（D-351）。それまでは Keep で装備に戻せる
+	local soldCells: { Cell } = {}
+	local function entryOf(uid: string?): any?
+		local v = Session.view
+		local b = v and v.chestBatch
+		for _, e in (b and b.entries) or {} do
+			if e.uid == uid then
+				return e
+			end
+		end
+		return nil
+	end
+	local function toGoldCell(c: Cell)
+		local e = entryOf(c.uid)
+		c.kind = "soldItem"
+		c.frame.Name = "soldItem"
+		c.frame.BackgroundColor3 = C.ch28
+		cellImage(c, Art.reward("gold"), 12)
+		c.top.Text = if e then "+" .. HubState.formatNumber(e.price) else ""
+		table.insert(soldCells, c)
+	end
+	local function refreshBadges()
+		local v = Session.view
+		if v == nil then
+			return
+		end
+		for uid, c in equipCells do
+			for _, n in { "Badge", "Worn" } do
+				local b = c.frame:FindFirstChild(n)
+				if b then
+					b:Destroy()
+				end
+			end
+			local item = v.equipment[uid]
+			if item and item.equippedBy then
+				local mark = Components.text({ text = "✓", size = 21, color = C.okGreen, font = Tokens.font.number })
+				mark.Name = "Worn"
+				mark.AnchorPoint = Vector2.new(0, 0)
+				mark.Position = UDim2.fromOffset(4, 2)
+				mark.ZIndex = 5
+				mark.TextStrokeTransparency = 0.2
+				mark.Parent = c.frame
+			elseif item and #Upgrades.forItem(v, uid, master, ChestCommon.deps) > 0 then
+				-- 付けると強くなる：右上の ▲（D-351）
+				local b: Frame = new("Frame", {
+					Name = "Badge",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.new(1, -6, 0, 6),
+					Size = UDim2.fromOffset(26, 26),
+					BackgroundColor3 = C.okGreen,
+					ZIndex = 5,
+					[CHILDREN] = { Components.corner(13), Components.stroke(C.ch13, 2) },
+					Parent = c.frame,
+				})
+				local t = Components.text({ text = "▲", size = 15, color = C.inkDark, font = Tokens.font.number })
+				t.AutomaticSize = Enum.AutomaticSize.None
+				t.Size = UDim2.fromScale(1, 1)
+				t.ZIndex = 6
+				t.Parent = b
+			end
+		end
+	end
+
+	-- 詳細（押したマス） ----------------------------------------------------------
+	local showDetail: (Cell?) -> ()
+	local function hint()
+		clearDetail()
+		local t = Components.text({ text = W.tapHint, size = T.label, color = C.inkMid, font = Tokens.font.bodyStrong })
+		t.AnchorPoint = Vector2.new(0.5, 0.5)
+		t.Position = UDim2.fromScale(0.5, 0.5)
+		t.Parent = detail
+	end
+	local function lineText(parent: Instance, y: number, text: string, color: Color3, size: number?): TextLabel
+		local l = Components.text({
+			text = text,
+			size = size or 19,
+			color = color,
+			font = Tokens.font.bodyStrong,
+			xAlign = Enum.TextXAlignment.Left,
+		})
+		l.AutomaticSize = Enum.AutomaticSize.Y
+		l.Position = UDim2.fromOffset(4, y)
+		l.Size = UDim2.new(1, -8, 0, 0)
+		l.TextWrapped = true
+		l.Parent = parent
+		return l
+	end
+	showDetail = function(cell: Cell?)
+		markSelected(cell)
+		if cell == nil then
+			hint()
+			return
+		end
+		clearDetail()
+		local v = Session.view
+		if v == nil then
+			return
+		end
+		if cell.kind == "equip" and cell.uid then
+			local item = v.equipment[cell.uid]
+			if item == nil then
+				hint()
+				return
+			end
+			bigCard(detail, item, 0)
+			local y = 170
+			local enchant = ChestCommon.enchantLabel(item, 19)
+			if enchant then
+				enchant.Position = UDim2.fromOffset(4, y)
+				enchant.Parent = detail
+				y += 34
+			end
+			if item.equippedBy then
+				local who = v.adventurers[item.equippedBy]
+				lineText(detail, y, string.format(W.equippedBy, if who then who.name else ""), C.okGreen, 21)
+				return
+			end
+			local best = Upgrades.forItem(v, item.uid, master, ChestCommon.deps)[1]
+			if best then
+				local adv = v.adventurers[best.advUid]
+				lineText(detail, y, string.format(W.stronger, if adv then adv.name else ""), C.up, 21)
+				local row = ChestCommon.compareRow(best.slot, best.value, best.current)
+				row.Position = UDim2.fromOffset(0, y + 34)
+				row.Size = UDim2.new(1, 0, 0, 52)
+				row.Parent = detail
+			end
+			local equip = Components.button({
+				kind = if best then "gold" else "brown",
+				width = DETAIL_W - 60,
+				height = 66,
+				icon = "@slot_" .. (master.equipmentBases[item.baseId].slot or "weapon"),
+				label = Words.equip,
+				name = "Equip",
+				onClick = function()
+					Nav.open("ChestEquip", {
+						itemUid = item.uid,
+						onDone = function()
+							refreshBadges()
+							showDetail(cell)
+						end,
+					})
+				end,
+			})
+			equip.AnchorPoint = Vector2.new(0.5, 1)
+			equip.Position = UDim2.new(0.5, 0, 1, -4)
+			equip.Parent = detail
+			if best and Guide.is("equip") then
+				Guide.mark(equip, true, 18, true) -- 初回の誘導：Equip（D-244 ①・D-246 ①）
+			end
+		elseif cell.kind == "soldItem" and cell.uid then
+			-- 自動売却の品：装備の詳細と売値、Keep で装備に戻す（D-351）
+			local e = entryOf(cell.uid)
+			if e == nil then
+				hint()
+				return
+			end
+			bigCard(detail, e.item, 0)
+			local enchant = ChestCommon.enchantLabel(e.item, 19)
+			local y = 170
+			if enchant then
+				enchant.Position = UDim2.fromOffset(4, y)
+				enchant.Parent = detail
+				y += 34
+			end
+			lineText(detail, y, string.format(W.sellsFor, HubState.formatNumber(e.price)), C.numHi, 21)
+			lineText(detail, y + 34, W.autoSoldNote, C.inkMid, 17)
+			local keep = Components.button({
+				kind = "gold",
+				width = DETAIL_W - 60,
+				height = 66,
+				icon = I.warehouse,
+				label = W.keep,
+				name = "Keep",
+			})
+			keep.AnchorPoint = Vector2.new(0.5, 1)
+			keep.Position = UDim2.new(0.5, 0, 1, -4)
+			keep.Parent = detail
+			local face = keep:FindFirstChild("Face") :: GuiButton?
+			if face then
+				face.Activated:Connect(function()
+					local res = Session.sendAndWait({ type = "KeepAutoSold", equipmentUid = cell.uid })
+					if not (res and res.ok) then
+						Motion.reason(keep, if res and res.error == "NOT_ENOUGH_GOLD" then W.noGold else W.noRoom)
+						return
+					end
+					-- マスがゴールドからその装備の絵に変わる
+					local i = table.find(soldCells, cell)
+					if i then
+						table.remove(soldCells, i)
+					end
+					local vv = Session.view
+					local item = vv and vv.equipment[cell.uid :: string]
+					cell.kind = "equip"
+					cell.frame.Name = "equip"
+					cell.top.Text = ""
+					if item then
+						cell.frame.BackgroundColor3 = ChestCommon.equipBg(item, C.ch13)
+						cellImage(cell, Art.equip(item), 6)
+					end
+					equipCells[cell.uid :: string] = cell
+					Motion.bump(cell.frame, 0.2)
+					refreshBadges()
+					showDetail(cell)
+				end)
+			end
+		elseif cell.kind == "gold" then
+			lineText(detail, 0, "+" .. HubState.formatNumber(goldCash) .. " " .. W.gold, C.numHi, T.title)
+			local y = 56
+			if (batch.haulGold or 0) > 0 then
+				lineText(detail, y, string.format(W.partyGold, HubState.formatNumber(batch.haulGold or 0)), C.inkLight)
+				y += 30
+			end
+			local s = batch.summary
+			if s and s.goldFound > 0 then
+				lineText(
+					detail,
+					y,
+					string.format(Words.chestResult.found, HubState.formatNumber(s.goldFound)),
+					C.inkLight
+				)
+				y += 30
+			end
+			if s and s.goldMaterials > 0 then
+				lineText(
+					detail,
+					y,
+					string.format(Words.chestResult.materials, HubState.formatNumber(s.goldMaterials)),
+					C.inkLight
+				)
+			end
+		elseif cell.kind == "item" and cell.itemId then
+			local def = master.items[cell.itemId]
+			local pic: Frame = new("Frame", {
+				Size = UDim2.fromOffset(150, 150),
+				BackgroundColor3 = C.ch13,
+				[CHILDREN] = { Components.corner(14) },
+				Parent = detail,
+			})
+			Art.put(pic, Art.item(cell.itemId), { inset = 10 })
+			local nm = lineText(detail, 0, (if def then def.nameEn or def.name else cell.itemId), C.inkLight, T.label)
+			nm.Position = UDim2.fromOffset(162, 0)
+			nm.Size = UDim2.new(1, -166, 0, 0)
+			local cnt = lineText(detail, 0, "×" .. (itemCounts[cell.itemId] or 0), C.inkMid, T.label)
+			cnt.Position = UDim2.fromOffset(162, 70)
+			cnt.Size = UDim2.new(1, -166, 0, 0)
+			if def and def.descEn then
+				lineText(detail, 164, def.descEn, C.inkLight)
+			end
+			if def and def.useEn then
+				lineText(detail, 250, Words.itemInfo.useAt .. ": " .. def.useEn, C.inkMid, 17)
+			end
+		elseif cell.kind == "full" then
+			lineText(detail, 0, W.warehouseFull, C.warn, T.label)
+		else
+			hint()
+		end
+	end
+	onTap = function(cell: Cell)
+		showDetail(cell)
+	end
+
+	local function finish()
+		if finished then
+			return
+		end
+		finished = true
+		for _, t in soldTemps do
+			if t.uid then
+				toGoldCell(t)
+			else
+				removeCell(t) -- 空の宝箱
+			end
+		end
+		table.clear(soldTemps)
+		refreshBadges()
+		-- 最初に見せる詳細：強くなる品があればそれ（初回の誘導の Equip もここ）
+		local first: Cell? = nil
+		local v = Session.view
+		for _, c in cells do
+			if c.kind == "equip" and c.uid and v and #Upgrades.forItem(v, c.uid, master, ChestCommon.deps) > 0 then
+				if first == nil or c.frame.LayoutOrder < first.frame.LayoutOrder then
+					first = c
+				end
+			end
+		end
+		if first == nil and Guide.is("equip") then
+			Guide.done("equip") -- 強くなる品がなければ、Equip の段は済んだ扱い（D-244 ①）
+		end
+		showDetail(first)
+		-- 右下：Done
+		local done = Components.button({
+			kind = "gold",
+			width = 280,
+			label = Words.done,
+			name = "Done",
+			glyph = "A",
+			onClick = function()
+				if closing then
+					return
+				end
+				closing = true
+				Session.send({ type = "CloseChestBatch" })
+				-- 自動売却の品はここで初めてゴールドに変わる：ゴールドのマスから下の所持金へ金貨が飛ぶ（D-351）
+				local flyTime = 0
+				local shown = 0
+				local lead = 0
+				-- ダンジョンで得たゴールド（先頭の Gold のマス）も、所持金へ金貨が飛ぶ
+				if goldCash > 0 and goldCell.frame.Parent then
+					for j = 1, GOLD_FLY_COINS do
+						local vis: ImageLabel = new("ImageLabel", {
+							Image = Art.reward("gold") or "",
+							BackgroundTransparency = 1,
+							ScaleType = Enum.ScaleType.Fit,
+						})
+						Motion.fly({
+							from = goldCell.frame,
+							to = goldChip,
+							visual = vis,
+							size = 56,
+							endSize = 28,
+							arc = 60,
+							delay = (j - 1) * 0.06,
+						})
+					end
+					task.delay((GOLD_FLY_COINS - 1) * 0.06, function()
+						if alive and goldCell.frame.Parent then
+							goldCell.frame.BackgroundTransparency = 0.6
+							goldCell.count.Text = ""
+							cellImage(goldCell, nil)
+						end
+					end)
+					lead = GOLD_FLY_COINS * 0.06
+					flyTime = lead + 0.4
+				end
+				for k, c in soldCells do
+					if shown < 24 and c.frame.Parent then
+						shown += 1
+						local vis: ImageLabel = new("ImageLabel", {
+							Image = Art.reward("gold") or "",
+							BackgroundTransparency = 1,
+							ScaleType = Enum.ScaleType.Fit,
+						})
+						task.delay(lead + (k - 1) * 0.03, function()
+							if alive and c.frame.Parent then
+								Motion.fly({
+									from = c.frame,
+									to = goldChip,
+									visual = vis,
+									size = 56,
+									endSize = 28,
+									arc = 60,
+								})
+								c.frame.BackgroundTransparency = 0.6
+								c.top.Text = ""
+								cellImage(c, nil)
+							end
+						end)
+						flyTime = math.max(flyTime, lead + (k - 1) * 0.03 + 0.4)
+					end
+				end
+				-- 倉庫と所持金の数字を数え上げてから閉じる（D-351）
+				task.delay(flyTime, function()
+					if not alive then
+						return
+					end
+					local vv = Session.view
+					local whNow = if vv then Inventory.warehouseUsage(vv) else whBefore
+					local goldNow = if vv then vv.gold else goldBefore
+					Motion.countUp(whLabel, whBefore, whNow, { float = false, format = whText })
+					Motion.countUp(goldLabel, goldBefore, goldNow, { float = false, format = HubState.formatNumber })
+					Motion.bump(whChip, 0.12)
+					Motion.bump(goldChip, 0.12)
+					task.delay(1.1, function()
+						if alive then
+							api.close()
+						end
+					end)
+				end)
+			end,
+		})
+		done.Parent = actions
+	end
+
+	-- 触ると速まる・長押しで飛ばす（D-218 ④）
+	local gridInput = scroll.InputBegan:Connect(function(input)
+		if finished then
+			return
+		end
+		local t = input.UserInputType
+		if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then
+			return
+		end
 		speed = 4
 		holding = true
 		local started = os.clock()
 		task.spawn(function()
-			while holding and not skip do
+			while holding and not skip and alive do
 				if os.clock() - started >= HOLD_SKIP then
 					skip = true
 				end
@@ -235,71 +940,43 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		end)
 	end)
-	tap.MouseButton1Up:Connect(function()
-		holding = false
+	local upConn = UserInputService.InputEnded:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			holding = false
+		end
 	end)
-	local inputConn = UserInputService.InputBegan:Connect(function(input)
-		if input.KeyCode == Enum.KeyCode.ButtonX then
+	local padConn = UserInputService.InputBegan:Connect(function(input)
+		if input.KeyCode == Enum.KeyCode.ButtonX and not finished then
 			skip = true
 		end
 	end)
+	Screen.closeTopRight(frame, function()
+		if not finished then
+			skip = true -- 残りを一気に開ける（演出つきは見せる）
+			return
+		end
+		if not closing then
+			closing = true
+			Session.send({ type = "CloseChestBatch" })
+			api.close()
+		end
+	end)
 
-	local alive = true
+	startFeed()
 	task.spawn(function()
-		local step = math.min(PER_CHEST, MAX_TOTAL / math.max(1, #all))
-		local items, sold, gold = 0, 0, 0
-		local flyEvery = math.max(1, math.ceil(#all / MAX_FLIES))
-		for k, r in all do
+		task.wait(0.3)
+		local total = #sequence
+		for k, r in sequence do
 			if not alive then
 				return
 			end
 			if r.effect then
-				setAside()
+				revealOne(r, k, total)
 			else
-				items += #r.equipmentUids
-				sold += if r.autoSold then #r.autoSold else 0
-			end
-			gold += (r.gold or 0) + (r.soldItemsGold or 0) + (r.autoSoldGold or 0)
-			local cell = cells[((k - 1) % CELLS) + 1]
-			if cell then
-				local glyph = cell:FindFirstChild("Glyph") :: TextLabel
-				if r.effect then
-					cell.BackgroundColor3 = C.ch28
-					glyph.TextColor3 = C.rewardGlow
-				else
-					-- 開けた後なのでレアリティを見せてよい（D-087）
-					cell.BackgroundColor3 = C.ch13
-					glyph.Text = ChestCommon.rarityShape(r.rank)
-					glyph.TextColor3 = ChestCommon.rarityColor(r.rank)
-					-- 開いた箱の絵（レアリティごとの箱：D-253）。開ける前は箱の種類を見せない（D-087）
-					if Art.put(cell, Art.chest(r.rank, true), { inset = 4 }) then
-						glyph.Visible = false
-					end
-				end
-			end
-			itemsText.Text = "To Warehouse " .. HubState.formatNumber(items)
-			soldText.Text = "Auto-sold " .. HubState.formatNumber(sold)
-			goldText.Text = "Gold +" .. HubState.formatNumber(gold)
-			-- 開けた品が行き先へ飛ぶ（D-268 ③）。演出つきは右の取り置きへ行くので飛ばさない
-			if cell and not skip and not r.effect and (k - 1) % flyEvery == 0 then
-				local target, icon = goldChip, I.gold
-				if #(r.equipmentUids or {}) > 0 then
-					target, icon = itemsChip, I.sword
-				elseif r.autoSold and #r.autoSold > 0 then
-					target, icon = soldChip, I.gold -- 自動売却はコインになる
-				end
-				Motion.fly({ from = cell, to = target, icon = icon, size = 44, endSize = 28, duration = 0.35 })
-			end
-			progressFill.Size = UDim2.new(k / #all, -4, 1, -4)
-			if not skip then
-				task.wait(step / speed)
+				openOne(r, k, total)
 			end
 		end
-		if sold > 0 and not autoSellHinted and alive then
-			autoSellHinted = true
-			Motion.reason(soldChip, "Auto Sell is ON") -- 自動売却の意味を一度だけ（D-268 ③）
-		end
-		task.wait(if skip then 0.1 else 0.6 / speed)
 		if alive then
 			finish()
 		end
@@ -311,7 +988,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		destroy = function()
 			alive = false
 			holding = false
-			inputConn:Disconnect()
+			gridInput:Disconnect()
+			upConn:Disconnect()
+			padConn:Disconnect()
+			if not closing then
+				Session.send({ type = "CloseChestBatch" })
+			end
 		end,
 	}
 end

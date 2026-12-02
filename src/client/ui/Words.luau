@@ -282,4 +282,24 @@ Words.chestResult = {
 	items = "+%d Items",
 }
 
+-- 開封の画面（D-351：獲得物の一覧・右の詳細・Done）
+Words.chestOpen = {
+	opening = "Opening %d / %d",
+	gold = "Gold",
+	partyGold = "From the party %s",
+	autoSold = "Auto-sold",
+	autoSoldCount = "Auto-sold ×%d",
+	autoSoldNote = "Auto Sell. Keep sends it to the Warehouse",
+	sellsFor = "Turns into %s Gold at Done",
+	keep = "Keep",
+	tapHint = "Tap an item for details",
+	equippedBy = "Equipped by %s",
+	stronger = "Stronger for %s",
+	warehouse = "Warehouse",
+	warehouseFull = "Warehouse full. Some chests are still closed",
+	noRoom = "No room in Warehouse",
+	noGold = "Not enough Gold",
+	sellWeaker = "Also sell gear weaker than all heroes'", -- 自動売却の設定（S-51）
+}
+
 return Words

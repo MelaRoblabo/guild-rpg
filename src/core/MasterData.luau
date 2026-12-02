@@ -898,7 +898,7 @@ local function validateLootAndStarter(c: Checker, d: any)
 	if type(A) ~= "table" then
 		c:error("StarterSet.autoSell", "テーブルが必要")
 	else
-		for _, key in { "enabled", "keepModified" } do
+		for _, key in { "enabled", "keepModified", "sellWeaker" } do -- sellWeaker：D-350
 			if type(A[key]) ~= "boolean" then
 				c:error(`StarterSet.autoSell.{key}`, "真偽値が必要")
 			end

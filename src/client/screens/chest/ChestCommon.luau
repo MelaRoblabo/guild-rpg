@@ -198,7 +198,32 @@ export type Batch = {
 	first: boolean?, -- 初めての開封（演出はフル：D-267 ④）
 	summary: ResultSummary.Summary, -- 結果の画面の内訳（D-339）
 	title: string?, -- 結果の画面の題（パーティの持ち帰りは「<名前>'s Party」：D-339 ①）
+	goldBefore: number?, -- 開ける前の所持金（開封の画面の下の数字は Done まで止める：D-351）
+	warehouseBefore: number?, -- 開ける前の倉庫の使用数（同上）
+	haulGold: number?, -- パーティが持ち帰ったゴールド（獲得物の一覧の Gold に含める：D-351）
+	haulItems: { [string]: number }?, -- パーティが持ち帰った道具（同上）
 }
+
+-- 宝箱を開けない束（パーティがゴールド・道具だけ持ち帰ったとき。開封の画面に獲得物だけ並べる：D-351）
+function ChestCommon.emptyBatch(): Batch
+	local v = Session.view
+	return {
+		piles = {},
+		all = false,
+		normal = {},
+		special = {},
+		opened = 0,
+		gold = 0,
+		autoSold = 0,
+		itemUids = {},
+		stoppedBy = nil,
+		plan = {},
+		upgradeItems = 0,
+		summary = ResultSummary.new(),
+		goldBefore = if v then v.gold else nil,
+		warehouseBefore = if v then Inventory.warehouseUsage(v) else nil,
+	}
+end
 
 -- 山ごとに OpenChests を送り、1つの束にまとめる。1つも開けられなければ nil
 -- counts を渡すと、その山はその数まで（帰還で持ち帰った宝箱だけを開ける：D-287）
@@ -217,13 +242,19 @@ function ChestCommon.open(piles: { string }, all: boolean, counts: { [string]: n
 		upgradeItems = 0,
 		summary = ResultSummary.new(),
 	}
+	local v0 = Session.view
+	if v0 then
+		batch.goldBefore = v0.gold
+		batch.warehouseBefore = Inventory.warehouseUsage(v0)
+	end
 	for i, pileKey in piles do
 		local send = if i == #piles then Session.sendAndWait else Session.send
 		local n = master.K.chestBatchOpen
 		if counts and counts[pileKey] then
 			n = math.clamp(counts[pileKey], 1, n)
 		end
-		local r = send({ type = "OpenChests", pileKey = pileKey, count = n })
+		-- 1回の開封の最初の山で開封の束を始める（結果の画面の自動売却の線が振り分け直す品：D-350）
+		local r = send({ type = "OpenChests", pileKey = pileKey, count = n, newBatch = i == 1 })
 		if r and r.ok then
 			for _, e in r.events or {} do
 				if e.type == "ChestsOpened" then

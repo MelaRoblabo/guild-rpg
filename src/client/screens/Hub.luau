@@ -29,6 +29,7 @@ local RebirthResume = require("../hub/RebirthResume")
 local ReturnToast = require("../hub/ReturnToast")
 local Root = require("../ui/Root")
 local ChestCommon = require("./chest/ChestCommon")
+local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
 local Session = require("../Session")
 local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
@@ -61,6 +62,7 @@ local goldText: TextLabel
 local chestCount: TextLabel
 local levelUpBadge: TextLabel? = nil -- Adventurers のボタンの ▲（D-269 ③）
 local lastChestTotal: number? = nil -- 前に見た宝箱の数（増えたら馬車から宝箱が飛ぶ：D-268 ①）
+local claimingHaul = false -- 帰還の宝箱を受け取ってすぐ開けている間（宝箱ボタンへは飛ばさない：D-351）
 local chestNotice: Frame
 local chestButton: Frame
 local questButton: TextButton -- 誘導の最後の段で光らせる（D-246 ②）
@@ -118,63 +120,35 @@ local function openHaul(partyIndex: number)
 		end
 	end
 	table.sort(piles)
-	local tiles = {}
-	if (h.gold or 0) > 0 then
-		table.insert(tiles, { kind = "gold", n = h.gold })
+	-- D-351：獲得の画面（RewardGet）は挟まず、すぐ受け取って開封の画面へ。持ち帰ったゴールド・道具も同じ一覧に並べる
+	local goldBefore = view and view.gold or 0
+	local warehouseBefore = view and Inventory.warehouseUsage(view) or 0
+	-- 受け取った宝箱はそのまま開けるので、宝箱ボタンへ飛ばす演出（D-268 ①）は出さない
+	claimingHaul = true
+	local ok, r = pcall(Session.sendAndWait, { type = "ClaimHaul", partyIndex = partyIndex })
+	if not (ok and r and r.ok) then
+		claimingHaul = false
+		return
 	end
-	if chests > 0 then
-		table.insert(tiles, { kind = "chest", n = chests })
+	-- 持ち帰った宝箱だけを開ける。初回は演出をフルで（D-267 ④）
+	local first = Guide.is("chests") or Guide.is("openAll")
+	Guide.done("openAll")
+	local okOpen, opened = pcall(function()
+		return if chests > 0 then ChestCommon.open(piles, false, counts) else nil
+	end)
+	claimingHaul = false
+	if not okOpen then
+		warn("[Hub] 帰還の宝箱を開けられない: " .. tostring(opened))
 	end
-	-- 帰還で直接入ったアイテム（初回踏破の手鏡・ロケット、レアダンジョンの手鏡：D-329）。見せるだけ（もう手持ちに入っている）
-	local itemIds = {}
-	for id, n in h.items or {} do
-		if n > 0 then
-			table.insert(itemIds, id)
-		end
-	end
-	table.sort(itemIds)
-	for _, id in itemIds do
-		table.insert(tiles, { kind = "item", id = id, n = h.items[id] })
-	end
-	local function claim(): boolean
-		local ok, r = pcall(Session.sendAndWait, { type = "ClaimHaul", partyIndex = partyIndex })
-		return ok and r ~= nil and r.ok == true
-	end
-	local primary
-	if chests > 0 then
-		primary = {
-			icon = "@chest",
-			label = Words.open,
-			onClick = function(api: Nav.Api)
-				if not claim() then
-					api.close()
-					return
-				end
-				-- 持ち帰った宝箱だけを開ける。初回は演出をフルで（D-267 ④）
-				local first = Guide.is("chests") or Guide.is("openAll")
-				Guide.done("openAll")
-				local batch = ChestCommon.open(piles, false, counts)
-				if batch then
-					batch.first = first
-					batch.title = PartyIcon.name(Session.view, partyIndex) -- 結果の画面の題（D-339 ①）
-					api.replace("ChestOpening", { batch = batch })
-				else
-					api.close()
-				end
-			end,
-		}
-	else
-		-- 宝箱がない（ゴールドだけ）：OK で記録を消す
-		primary = {
-			icon = "✔",
-			label = Words.ok,
-			onClick = function(api: Nav.Api)
-				claim()
-				api.close()
-			end,
-		}
-	end
-	Nav.open("RewardGet", { title = PartyIcon.name(view, partyIndex), tiles = tiles, primary = primary })
+	local batch = if okOpen then opened else nil
+	batch = batch or ChestCommon.emptyBatch()
+	batch.first = first
+	batch.title = PartyIcon.name(Session.view, partyIndex)
+	batch.goldBefore = goldBefore
+	batch.warehouseBefore = warehouseBefore
+	batch.haulGold = h.gold or 0
+	batch.haulItems = h.items or {}
+	Nav.open("ChestOpening", { batch = batch })
 end
 
 local function mount3D()
@@ -784,7 +758,7 @@ local function refreshStatic(view: any)
 	end
 	-- 宝箱が増えたら（帰還など）、ギルドから宝箱が1つずつ宝箱ボタンへ飛び、数字が弾んで増える（D-268 ①・D-214 ⑨）
 	local guildAt = HubState.guildPoint and HubState.guildPoint()
-	if lastChestTotal ~= nil and total > lastChestTotal and Nav.depth() == 0 and guildAt then
+	if lastChestTotal ~= nil and total > lastChestTotal and Nav.depth() == 0 and guildAt and not claimingHaul then
 		local from = lastChestTotal
 		local n = math.min(total - from, 6)
 		for k = 1, n do
@@ -1031,7 +1005,7 @@ require("./hire/HireDone")
 require("./chest/ChestList")
 require("./chest/ChestOpening")
 require("./chest/ChestReveal")
-require("./chest/ChestResults")
+require("./chest/ChestEquip")
 require("./reward/RewardGet")
 require("./rebirth/RebirthRitual")
 require("./rebirth/RebirthTransform")

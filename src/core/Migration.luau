@@ -8,7 +8,7 @@ local ExclusiveGift = require("./ExclusiveGift")
 
 local Migration = {}
 
-Migration.CURRENT = 20
+Migration.CURRENT = 21
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -285,6 +285,14 @@ local STEPS: { [number]: (any, any) -> () } = {
 			end
 		end
 		state.version = 20
+	end,
+	-- v20 → v21：自動売却に「弱い品も売る」（D-350）。初期値はオン。開封の束（chestBatch）は無ければ作らない
+	[20] = function(state)
+		local a = state.settings and state.settings.autoSell
+		if a and a.sellWeaker == nil then
+			a.sellWeaker = true
+		end
+		state.version = 21
 	end,
 }
 

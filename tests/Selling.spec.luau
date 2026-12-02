@@ -45,10 +45,15 @@ return function(t)
 
 	describe("自動売却の初期値（D-167）", function()
 		it(
-			"D-167 新しいセーブは自動売却がオン（コモン・アンコモン、修飾語つきは残す）",
+			"D-167 D-350 新しいセーブは自動売却がオン（コモン・アンコモン、修飾語つきは残す、弱い品も売る）",
 			function()
 				local s = newState()
-				expect(s.settings.autoSell).toEqual({ enabled = true, maxRarity = 2, keepModified = true })
+				expect(s.settings.autoSell).toEqual({
+					enabled = true,
+					maxRarity = 2,
+					keepModified = true,
+					sellWeaker = true,
+				})
 				expect(s.settings.autoSell).toEqual(master.raw.StarterSet.autoSell)
 			end
 		)

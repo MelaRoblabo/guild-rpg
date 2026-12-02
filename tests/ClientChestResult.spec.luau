@@ -34,14 +34,5 @@ return function(t)
 				expect(ResultSummary.gold(s)).toBe(270)
 			end
 		)
-		it(
-			"D-339 Equip できる品・Sell できる品・続けて開けられる宝箱のどれもなければ自動で閉じる。Sell が残れば閉じない",
-			function()
-				expect(ResultSummary.autoClose({ equipable = 0, sellable = 0, canOpen = false })).toBe(true)
-				expect(ResultSummary.autoClose({ equipable = 1, sellable = 0, canOpen = false })).toBe(false)
-				expect(ResultSummary.autoClose({ equipable = 0, sellable = 2, canOpen = false })).toBe(false)
-				expect(ResultSummary.autoClose({ equipable = 0, sellable = 0, canOpen = true })).toBe(false)
-			end
-		)
 	end)
 end

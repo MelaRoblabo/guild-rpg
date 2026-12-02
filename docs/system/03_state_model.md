@@ -148,7 +148,7 @@ export type PlayerState = {
 	-- rebirthAppearance（D-230 の確定の後の見た目の選択）は D-322 で廃止。v16→v17 の移行で消す（新しい見た目のまま）
 	-- appearanceSession（見た目変更ポーションの選択中）は D-324 で廃止。v17→v18 の移行で消し、使ったポーションを1個戻す
 	settings: {
-		autoSell: { enabled: boolean, maxRarity: number, keepModified: boolean },
+		autoSell: { enabled: boolean, maxRarity: number, keepModified: boolean, sellWeaker: boolean }, -- sellWeaker：弱い品も売る（D-350。v21）
 		                              -- 新規の初期値は enabled = true・maxRarity = 2（コモン・アンコモン）・keepModified = true（D-167）
 		                              -- 商人で買った装備は自動売却しない（D-152。自動売却は開封時だけに働くので当たらない）
 		notifyPrompt: { firstReturn: boolean, loginDay2: boolean },
@@ -157,6 +157,8 @@ export type PlayerState = {
 		guideStep: number?,           -- 初回の誘導（D-244 ①）の済んだ段の数。SetGuideStep で増える（戻らない）。
 		                              -- なければ Game.query.guideStep が、帰還したことのあるセーブは全部済んだ扱い・ほかは 0 とする（移行なし）
 	},
+	-- 開封の束（D-350・D-351）：今回開けた品。開封の画面の Keep（KeepAutoSold）で自動売却の品を戻すのに使う。CloseChestBatch か次の開封で消す
+	chestBatch: { entries: { { uid: string, item: EquipmentItem, price: number, sold: boolean } } }?,
 	stats: { [string]: number },      -- 集計用カウンタ（指標・実績）。クライアントには送らない
 	                                  -- stats.rebirths：これまでに転生した回数の累計（RebirthChoose で +1。解雇で戻らない）。
 	                                  --   紹介の進み具合はこれで数える（D-195）。version 11 で旧版の値を補う（下の移行）
@@ -230,7 +232,7 @@ D-152〜D-168 で足す状態は、まとめて1つの版にせず、**M7b の�
 | 項目 | 旧版からの変換 | 根拠 |
 | --- | --- | --- |
 | `chests` | 鍵は dungeonId のまま宝箱の山の鍵として扱う（変換しない） | D-166, D-177 |
-| `settings.autoSell` | 初期値（StarterSet の `autoSell`：`enabled = true, maxRarity = 2, keepModified = true`）に合わせる | D-167, D-177 |
+| `settings.autoSell` | 初期値（StarterSet の `autoSell`：`enabled = true, maxRarity = 2, keepModified = true, sellWeaker = true`）に合わせる。v20→v21 で `sellWeaker = true` を足す | D-167, D-177, D-350 |
 | `items` の売却用アイテム | 売ってゴールドにする（売却価格は今までと同じ `sellPrice × 数`）。`items` から消す | D-167, D-177 |
 
 ### version 6 → 7（M7b-3）　`Migration.CURRENT = 7`

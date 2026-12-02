@@ -287,6 +287,7 @@ rng = Rng.new(Rng.derive(calendarSeed, dayIndex))                       -- 全�
 - 修飾語つきも「弱い」なら売る（D-207。D-175 の「修飾語つきは売らない」を変更）。自動売却が残すのは中ランク以上のエンチャント装備（`keepModified` かつランク ≥ `autoSellKeepEnchantMinTier`：D-313）。
 - 確認は出さず、ボタンに売る数と合計額を出す（D-207）。数と合計額は `Game.query.bulkSellPreview`（count・gold・equipmentUids）で、`BulkSell` と同じ判定で出す。
 - 倉庫からの一括売却（D-120：条件でまとめて選び、合計額を見せて確認してから売る）とは別の扱い。こちらは `Sell` で売る。実装は `Inventory.isWeakForBulkSell`・`Inventory.bulkSellTargets`。
+- D-350：結果の画面からの一括売却（`BulkSell`）はやめ、「弱い品」は自動売却の条件 `sellWeaker` に移す。開けたときに売る品は次のとおり（`AutoSell.wants`）：保護中・装備中・商人で買った品は売らない → `keepModified` かつエンチャントのランク ≥ `autoSellKeepEnchantMinTier` なら残す（弱くても残す）→ `enabled` かつレアリティ ≤ `maxRarity` なら売る（売る線）→ `sellWeaker` かつ上の「弱い」なら売る。開けた品は開封の束（`state.chestBatch`）に記録し、開封の画面で自動売却の品を押して Keep すると `KeepAutoSold` でその品だけ倉庫へ戻す（倉庫の空き1つと売値ぶんの所持金が要る：D-351）。設定は宝箱の一覧の Auto Sell の画面（D-303）。手動でまとめて売るのは倉庫の Bulk Sell（D-303）だけ。
 
 ## 18. 今週の訪問者（D-158, D-170）
 

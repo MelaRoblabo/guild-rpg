@@ -5,7 +5,7 @@
 --   - goldFound（宝箱の中のゴールド）・goldMaterials（素材のその場の売却）・goldAuto（装備の自動売却）・goldSell（画面の Sell）
 --   - sold：自動売却した装備（baseId・rarity・grade。絵を出すため）
 --   - kept：残した道具（指南書など。id → 数）
---   autoClose：Equip できる品・Sell できる品・続けて開けられる宝箱のどれもなければ、結果を見せて自動で閉じる（D-339 ⑥）
+--   開封の画面（D-351）の Gold の内訳に使う
 
 local ResultSummary = {}
 
@@ -78,11 +78,6 @@ function ResultSummary.topRank(s: Summary): number
 		end
 	end
 	return top
-end
-
--- できることがなければ自動で閉じる（Sell はプレイヤーが判断する操作なので、残っていれば閉じない）
-function ResultSummary.autoClose(o: { equipable: number, sellable: number, canOpen: boolean }): boolean
-	return o.equipable <= 0 and o.sellable <= 0 and not o.canOpen
 end
 
 return ResultSummary

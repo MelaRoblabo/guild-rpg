@@ -7,6 +7,7 @@
 -- ctx = { now: number, master: any, online: boolean, friendCount: number? }
 --   friendCount：同じサーバーにいる友達の数（サーバーが数える：M7b-5。ClaimFriendReward だけが使う：D-157）
 
+local AutoSell = require("./AutoSell")
 local Calendar = require("./Calendar")
 local Chest = require("./Chest")
 local ChestFx = require("./ChestFx")
@@ -811,6 +812,12 @@ handlers.OpenChests = function(state, cmd, ctx)
 	end
 	local n = math.min(cmd.count or master.K.chestBatchOpen, available)
 	local perChest = Chest.maxEquipmentPerChest(master)
+	-- 開封の束（D-350）：結果の画面で自動売却の線を動かしたとき、この束の品を振り分け直す。
+	-- 結果の画面は、1回の開封の最初の山で newBatch = true、続く山で false を付ける。
+	-- 付けないコマンド（自動プレイなど）は毎回新しい束にする（束が溜まり続けないように）
+	if cmd.newBatch ~= false or state.chestBatch == nil then
+		AutoSell.beginBatch(state)
+	end
 	local pickRng = takeRng(state)
 	-- 開封演出の基準点と分布（D-317）。開け始めに1回だけ出す
 	local fx = ChestFx.context(state, source, master)
@@ -825,30 +832,11 @@ handlers.OpenChests = function(state, cmd, ctx)
 		local rank = Chest.draw(state, pileKey, pickRng)
 		Chest.add(state, pileKey, rank, -1)
 		local res = Chest.open(state, { pileKey = pileKey, rank = rank }, takeRng(state), master)
-		-- 自動売却（06章 §6、D-167）：保護中の品は対象外（開けたばかりの品は保護されていない）
-		local auto = state.settings.autoSell
-		if auto.enabled then
-			local kept = {}
-			res.autoSold = {}
-			res.autoSoldGold = 0
-			for _, uid in res.equipmentUids do
-				local item = state.equipment[uid]
-				-- エンチャント装備は中ランク以上だけ残す（D-313 ③：autoSellKeepEnchantMinTier）
-				local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
-				local keep = auto.keepModified and mod ~= nil and mod.tier >= master.K.autoSellKeepEnchantMinTier
-				if item.rarity <= auto.maxRarity and not keep then
-					local price = Inventory.equipmentSellPrice(item, master)
-					state.gold += price
-					res.autoSoldGold += price
-					table.insert(res.autoSold, { baseId = item.baseId, rarity = item.rarity, grade = item.grade })
-					state.equipment[uid] = nil
-					bump(state, "goldFromSales", price)
-				else
-					table.insert(kept, uid)
-				end
-			end
-			res.equipmentUids = kept
-		end
+		-- 自動売却（06章 §6、D-167・D-350）：レアリティの線・弱い品・エンチャントを残す。品は開封の束に記録する
+		local kept, sold, soldGold = AutoSell.apply(state, res.equipmentUids, master)
+		res.equipmentUids = kept
+		res.autoSold = sold
+		res.autoSoldGold = soldGold
 		-- 初めて開ける宝箱には、パーティの誰かが強くなる装備を1つ必ず入れる（D-246 ①。自動売却しない）
 		if opened == 0 and state.stats.firstChestOpenedAt == nil then
 			local extra = Chest.firstUpgrade(state, source.dungeon, takeRng(state), master)
@@ -1536,7 +1524,24 @@ handlers.SetAutoSell = function(state, cmd, ctx)
 		enabled = cmd.enabled == true,
 		maxRarity = r,
 		keepModified = if cmd.keepModified == nil then true else cmd.keepModified == true,
+		sellWeaker = if cmd.sellWeaker == nil
+			then state.settings.autoSell.sellWeaker == true
+			else cmd.sellWeaker == true,
 	}
+	return { ok = true, events = {} }
+end
+
+-- 開封の画面で自動売却した品を Keep：その品だけ倉庫へ戻し、売値ぶんのゴールドを引く（D-351）
+handlers.KeepAutoSold = function(state, cmd, _ctx)
+	local err = AutoSell.keep(state, cmd.equipmentUid)
+	if err then
+		return fail(err)
+	end
+	return { ok = true, events = {} }
+end
+-- 開封の画面を閉じた：開封の束を終える（D-350・D-351）
+handlers.CloseChestBatch = function(state, _cmd, _ctx)
+	state.chestBatch = nil
 	return { ok = true, events = {} }
 end
 
@@ -2029,6 +2034,11 @@ function Game.query.bulkSellPreview(state: any, equipmentUids: { string }, maste
 end
 
 -- 未開封の宝箱：普通のダンジョンの山ごとの数（プレイヤーに見せてよいのはこれだけ：D-087）
+-- 開封の束の今の数（開封の画面：D-351）
+function Game.query.chestBatch(state: any): AutoSell.Totals
+	return AutoSell.totals(state)
+end
+
 function Game.query.chestsByDungeon(state: any, master: any): { any }
 	local out = {}
 	for _, d in master.dungeonList do

@@ -1,6 +1,6 @@
 --!strict
 -- S-51 自動売却の設定（D-167・SetAutoSell）。倉庫の右上の茶のボタンから重ねる羊皮紙の面。
---   - オン／オフのスイッチ、売るレアリティの上限（形の列）、修飾語つきを残すスイッチ。
+--   - オン／オフのスイッチ、売るレアリティの上限（形の列）、修飾語つきを残すスイッチ、弱い品も売るスイッチ（D-350。語つき）。
 --   - 触ったらすぐ効く（保存ボタンなし）。閉じるのは右上の ×。
 --   - 「商人で買った装備は売らない」「売却用アイテムは常に売る」は変えられないので出さない（Q19）。
 
@@ -9,6 +9,7 @@ local Create = require("../../ui/Create")
 local Nav = require("../../ui/Nav")
 local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
+local Words = require("../../ui/Words")
 local WarehouseCommon = require("./WarehouseCommon")
 
 local C = Tokens.color
@@ -24,7 +25,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	})
 	local busy = false
 	local panel, content = Components.panel({
-		size = UDim2.fromOffset(640, 360),
+		size = UDim2.fromOffset(640, 452),
 		position = UDim2.fromScale(0.5, 0.5),
 		anchor = Vector2.new(0.5, 0.5),
 		title = I.recycle,
@@ -44,12 +45,18 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	})
 
 	local render: () -> ()
-	local function set(enabled: boolean, maxRarity: number, keep: boolean)
+	local function set(enabled: boolean, maxRarity: number, keep: boolean, weaker: boolean?)
 		if busy then
 			return
 		end
 		busy = true
-		Session.sendAndWait({ type = "SetAutoSell", enabled = enabled, maxRarity = maxRarity, keepModified = keep })
+		Session.sendAndWait({
+			type = "SetAutoSell",
+			enabled = enabled,
+			maxRarity = maxRarity,
+			keepModified = keep,
+			sellWeaker = weaker,
+		})
 		busy = false
 		render()
 	end
@@ -111,6 +118,23 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		sw2.AnchorPoint = Vector2.new(1, 0.5)
 		sw2.Position = UDim2.fromScale(1, 0.5)
 		sw2.Parent = r3
+		-- 弱い品も売る（付けられる冒険者全員の今の装備より弱い：D-350。形だけでは意味が決まらないので語：D-264）
+		local r4 = row(4, 84, false)
+		local weakWord = Components.text({
+			text = Words.chestOpen.sellWeaker,
+			size = 21,
+			color = C.inkDark,
+			font = Tokens.font.bodyStrong,
+		})
+		weakWord.AnchorPoint = Vector2.new(0, 0.5)
+		weakWord.Position = UDim2.fromScale(0, 0.5)
+		weakWord.Parent = r4
+		local sw3 = WarehouseCommon.switch("SellWeaker", a.sellWeaker == true, function()
+			set(a.enabled, a.maxRarity, a.keepModified ~= false, not (a.sellWeaker == true))
+		end)
+		sw3.AnchorPoint = Vector2.new(1, 0.5)
+		sw3.Position = UDim2.fromScale(1, 0.5)
+		sw3.Parent = r4
 	end
 
 	render()

@@ -43,7 +43,7 @@ Protocol.CLIENT_COMMANDS = {
 	Unequip = { adventurerUid = str(ID), slot = enum({ "weapon", "armor", "sub" }) },
 	Dispatch = { partyIndex = int(1, 20), dungeonId = str(ID) },
 	SetAutoRepeat = { partyIndex = int(1, 20), dungeonId = str(ID, true) },
-	OpenChests = { pileKey = str(ID), count = int(1, 1000, true) }, -- 宝箱の山の鍵（D-166）
+	OpenChests = { pileKey = str(ID), count = int(1, 1000, true), newBatch = bool(true) }, -- 宝箱の山の鍵（D-166）。newBatch＝開封の束を始める（D-350）
 	Sell = { equipmentUids = strList(1000, ID, true), itemId = str(ID, true), count = int(1, 1000000, true) },
 	BulkSell = { equipmentUids = strList(1000, ID) }, -- D-167
 	SetLock = { uid = str(ID), locked = bool() },
@@ -62,7 +62,15 @@ Protocol.CLIENT_COMMANDS = {
 	ChangeJob = { adventurerUid = str(ID), jobId = str(ID) },
 	BuyExpansion = { expansionId = str(ID) },
 	UnlockDungeon = { dungeonId = str(ID) }, -- D-279。ゴールドでダンジョンを先に解放する
-	SetAutoSell = { enabled = bool(), maxRarity = int(1, 100, true), keepModified = bool(true) },
+	SetAutoSell = {
+		enabled = bool(),
+		maxRarity = int(1, 100, true),
+		keepModified = bool(true),
+		sellWeaker = bool(true),
+	},
+	-- 開封の画面：自動売却した品を1つ倉庫へ戻す・閉じる（D-351）
+	KeepAutoSold = { equipmentUid = str(ID) },
+	CloseChestBatch = {},
 	AutoEquip = { partyIndex = int(1, 20), adventurerUid = str(ID, true) }, -- D-120・D-231 ⑨・D-235 ③・D-266
 	-- 設定（D-117・D-237 ③）。送った項目だけ変わる
 	SetSettings = (function()

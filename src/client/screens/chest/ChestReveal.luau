@@ -6,6 +6,7 @@
 --     右に「誰が強くなるか」（バストアップ・名前の札・比べる値の行）。Equip が金、次の宝箱が茶（D-223 ③）。
 --     強くなる人がいなければ品のカードだけ。強くなる人が探索中なら Equip は押せない（05章 §5）。
 --   × は残りを飛ばして結果へ。
+--   D-351：開封の画面から1つずつ呼ぶとき（params.onDone）は、明かしたら閉じて開封の画面へ戻る。Equip と「誰が強くなるか」は出さない
 
 local UserInputService = game:GetService("UserInputService")
 
@@ -166,15 +167,27 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 	end
 
+	-- 開封の画面（D-351）から1つずつ呼ばれたとき：明かしたら閉じて開封の画面へ戻る（ここで Equip は出さない）
+	local fromList = p.onDone ~= nil
 	local function goNext()
+		if fromList then
+			api.close()
+			p.onDone(false)
+			return
+		end
 		if index < #batch.special then
 			api.replace("ChestReveal", { batch = batch, index = index + 1 })
 		else
-			api.replace("ChestResults", { batch = batch })
+			api.close() -- 管理者の道具の FX 再生から開いたとき（開封の画面は onDone で戻る：D-351）
 		end
 	end
 	local close = Screen.closeTopRight(frame, function()
-		api.replace("ChestResults", { batch = batch })
+		if fromList then
+			api.close()
+			p.onDone(true) -- 残りの演出も飛ばす
+			return
+		end
+		api.close()
 	end)
 
 	-- 1拍目：溜め
@@ -249,7 +262,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local equipable = false
 		local item0 = item
 		local best0 = if item0 then Upgrades.forItem(view, item0.uid, master, ChestCommon.deps)[1] else nil
-		if best0 and not ChestCommon.isBusy(view, best0.advUid) then
+		if best0 and not fromList and not ChestCommon.isBusy(view, best0.advUid) then
 			equipable = true
 		end
 		local nextButton = Components.button({
@@ -281,7 +294,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			showReveal()
 		end
 		nextButton.Parent = actions
-		local best = Upgrades.forItem(view, item.uid, master, ChestCommon.deps)[1]
+		local best = if fromList then nil else Upgrades.forItem(view, item.uid, master, ChestCommon.deps)[1]
 		if best == nil then
 			-- 強くなる人がいない：品のカードだけ（真ん中）
 			itemCard(revealed, item, 410, band, onPin)
