@@ -18,6 +18,8 @@ return {
 	baselineMinDays = 0.5,
 	-- 配分など % の指標は、差がこのポイント未満なら警告しない
 	baselineMinPt = 3,
+	-- ゴールドで先に解放したダンジョンの踏破率（D-348）を測るパーティの育ち具合（段階 i → i+1 のうち、この割合だけ進めた能力）
+	earlyUnlockGrowth = 0.75,
 	-- 基準のファイル
 	baselinePath = "tools/balance/Baseline.json",
 }

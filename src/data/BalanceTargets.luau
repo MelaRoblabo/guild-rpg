@@ -29,12 +29,12 @@ return {
 		-- 進行速度
 		{
 			id = "bal_days_to_max_growth",
-			decision = "D-161・D-199・D-291・D-299・D-320",
+			decision = "D-161・D-199・D-291・D-299・D-320・D-348",
 			name = "最大の育成までの暦日数",
 			source = "autoplay",
 			metric = "daysToMaxGrowth",
 			judge = "near",
-			byProfile = { light = 110, core = 30, heavy = 10 }, -- ライトは D-299（D-280 の後の実測から）、ヘビーは D-320（D-319 の型から）
+			byProfile = { light = 94, core = 30, heavy = 10 }, -- ライトは D-348（D-342〜D-345 の後の実測を受け入れる。D-299 では 110）、ヘビーは D-320（D-319 の型から）
 			tol = 0.10,
 			profiles = { "light", "core", "heavy" },
 		},
@@ -199,35 +199,36 @@ return {
 		},
 		{
 			id = "bal_stage_time",
-			decision = "D-067・D-069・D-097・D-098",
+			decision = "D-067・D-069・D-097・D-098・D-343・D-348",
 			name = "想定段階のパーティでの所要秒（中央値）",
 			source = "sim",
 			metric = "stageMedianSeconds",
 			judge = "near",
 			byDungeon = {
-				dng_graveyard = 50, -- 最初の宝箱を1分以内に（D-067）
-				dng_ruins = 65,
-				dng_tower = 94,
-				dng_castle = 106,
-				dng_sunken_temple = 119,
-				dng_mist_forest = 131,
-				dng_labyrinth = 144,
-				dng_abbey = 156,
-				dng_iron_fortress = 165,
-				dng_dragon_nest = 175,
-				dng_demon_gate = 247, -- D-098：パーティ5つで帰還間隔約30秒
-				dng_sky_throne = 265, -- D-098
+				-- D-348：D-343（片道は地図の距離から・所要時間の目標は廃止）の後の実測をそのまま受け入れ、ずれを見張る基準にする
+				dng_graveyard = 63, -- D-067 の「1分以内」は D-343 で約1分を許容
+				dng_ruins = 78,
+				dng_tower = 86,
+				dng_castle = 111,
+				dng_sunken_temple = 111,
+				dng_mist_forest = 136,
+				dng_labyrinth = 148,
+				dng_abbey = 141,
+				dng_iron_fortress = 138,
+				dng_dragon_nest = 184,
+				dng_demon_gate = 244, -- D-098：パーティ5つで帰還間隔約30秒（D-344 のキャンプ込み）
+				dng_sky_throne = 269, -- D-098（D-344 のキャンプ込み）
 			},
 			tol = 0.10, -- 仮
 		},
 		{
 			id = "bal_early_unlock_clear",
-			decision = "D-279・D-294・D-300",
-			name = "ゴールドで先に解放したダンジョンの踏破率（前のダンジョンで育てた、踏破の手前のパーティ）",
+			decision = "D-279・D-294・D-300・D-348",
+			name = "ゴールドで先に解放したダンジョンの踏破率（前のダンジョンで3/4育て、その装備を集めたパーティ）",
 			source = "sim",
 			metric = "earlyUnlockClearRate",
 			judge = "atLeast",
-			value = 0.30,
+			value = 0.10, -- D-348：各ダンジョンで10%以上（D-294 の 30% から。測るパーティも D-300 から変えた。実測は 10〜34%・平均21%）
 		},
 	},
 }

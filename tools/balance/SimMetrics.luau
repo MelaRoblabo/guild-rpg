@@ -3,13 +3,14 @@
 -- 段階のパーティは tools/sim/Stages.luau（段階 i ＝ ダンジョン i に初めて挑むころ。バランス編成）。
 --   stageClearRate       : 段階 i のパーティでダンジョン i の踏破率（D-069）
 --   stageMedianSeconds   : 同じく所要秒の中央値（D-069・D-097・D-098）
---   earlyUnlockClearRate : 段階 i と i+1 の中間のパーティ（ダンジョン i でしばらく育てた、踏破の手前：D-300）で
+--   earlyUnlockClearRate : 段階 i から i+1 へ 3/4 育ち、ダンジョン i の装備を集めたパーティ（踏破の少し手前：D-348）で
 --                          ダンジョン i+1 を先に開けたときの踏破率（D-294）
 
 local Expedition = require("../../src/core/Expedition")
 local Formulas = require("../../src/core/Formulas")
 local Rng = require("../../src/core/Rng")
 local Stages = require("../sim/Stages")
+local Settings = require("./Settings")
 
 local SimMetrics = {}
 
@@ -21,24 +22,20 @@ local function snapsFor(master: any, stageIndex: number): { any }
 	return out
 end
 
--- 段階 i と i+1 の中間のパーティ（D-300：前のダンジョンでしばらく育てた、踏破の手前）。
--- 基礎ステータスは2つの段階の平均（切り捨て）、装備はアイテムレベル・レアリティ・グレードの平均（切り捨て）
+-- 段階 i から i+1 へ育つ途中のパーティ（D-348：前のダンジョンで踏破の少し手前まで育てた）。
+-- 基礎ステータスは段階 i から i+1 へ Settings.earlyUnlockGrowth（3/4）だけ進めた値（切り捨て）。
+-- 装備はダンジョン i で集めた品＝段階 i+1 の想定の装備（D-300 の「中間・装備も平均」は、
+-- 装備がダンジョン i の品より弱く、実際の遊び方より厳しすぎた）
 local function midSnapsFor(master: any, i: number): { any }
 	local a, b = Stages.list[i], Stages.list[i + 1]
-	local gear = {
-		k = a.k,
-		level = a.level,
-		gearTier = (a.gearTier + b.gearTier) // 2,
-		rarity = (a.rarity + b.rarity) // 2,
-		grade = (a.grade + b.grade) // 2,
-	}
+	local t = Settings.earlyUnlockGrowth
 	local out = {}
 	for slot, jobId in Stages.COMPOSITIONS.balanced.jobs do
-		local m = Stages.member(master, jobId, slot, gear, nil)
+		local m = Stages.member(master, jobId, slot, b, nil)
 		local sa = Stages.baseStats(master, jobId, a.k, a.level)
 		local sb = Stages.baseStats(master, jobId, b.k, b.level)
 		for s, v in sa do
-			m.baseStats[s] = (v + sb[s]) // 2
+			m.baseStats[s] = math.floor(v + (sb[s] - v) * t)
 		end
 		table.insert(out, Formulas.memberSnapshot(m, master))
 	end

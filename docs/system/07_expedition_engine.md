@@ -11,7 +11,7 @@ input = {
 	dungeonId: string,
 	members: { MemberSnapshot },   -- 隊列1〜4の順。出発時点の実効値を固定したもの
 	dailyTraitId: string?,         -- 出発時刻の日に当たっている日替わりの特性（D-156、06章 §16）
-	timeMult: number?,             -- 所要秒の倍率。留守番は offlineTimeMult（10）、それ以外は 1（D-161）
+	timeMult: number?,             -- 所要秒の倍率。留守番は offlineTimeMult（10.5：D-348）、それ以外は 1（D-161）
 }
 MemberSnapshot = { uid, jobId, attackType, heals, maxHp, atk, pdef, mdef, agi, dex, giftIds, …エンチャントとギフトの効果（Formulas.MemberSnapshot：D-313, D-314） }
 ```
