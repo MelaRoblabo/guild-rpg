@@ -4,7 +4,7 @@
 --   Quest.refresh(state, now, master)      日・週が変わっていれば入れ替える（引き直しなし）
 --   Quest.count(state, kind, n, ...)       オンライン中の行動を数える。達成したら受け取れる印を付ける（D-286）
 --   Quest.claim / Quest.claimBonus         達成したお題・ボーナスの報酬をその場で受け取る（受け取り箱を通さない：D-286）
---   受け取らないまま日・週が変わったお題の報酬は、失わないよう受け取り箱へ入れる（D-286）
+--   受け取らないまま日・週が変わったお題の報酬は破棄する（D-356）
 -- お題は calendarSeed と日・週の番号とプレイヤーの seed から決まる（rngCounter は進めない）。
 -- 状態を持たない（関数の集合）。
 
@@ -55,40 +55,19 @@ function Quest.draw(state: any, period: Period, periodIndex: number, master: any
 	return entries
 end
 
--- 受け取らないまま期間が終わったお題・ボーナスの報酬を、受け取り箱へ入れる（失わない：D-286）
-local function sweep(state: any, period: Period, book: any, at: number, master: any, takeRng: () -> Rng.Rng)
-	for _, entry in book.entries do
-		local row = master.quests[entry.questId]
-		if entry.done and not entry.claimed and row then
-			entry.claimed = true
-			Inbox.push(state, "quest", at, row.rewards, takeRng, master)
-		end
-	end
-	if book.bonusDone and not book.bonusClaimed then
-		book.bonusClaimed = true
-		local bonus = if period == "daily" then master.K.questDailyBonus else master.K.questWeeklyBonus
-		Inbox.push(state, "quest", at, bonus, takeRng, master)
-	end
-end
-
 -- 日・週が変わっていれば入れ替える（オンラインの advance で呼ぶ：05章 §3）。入れ替えたら true
--- takeRng は受け取らずに残ったお題の宝箱のランクを引くときだけ呼ぶ（D-286）
-function Quest.refresh(state: any, now: number, master: any, takeRng: (() -> Rng.Rng)?): boolean
+-- 受け取らないまま期間が終わったお題・ボーナスの報酬は破棄する（本ごと新しくなる。D-356：D-286 の「受け取り箱へ入れる」を置き換え）。
+-- _takeRng は呼び出しの形を保つために残す（使わない）
+function Quest.refresh(state: any, now: number, master: any, _takeRng: (() -> Rng.Rng)?): boolean
 	local q = state.quests
 	local changed = false
-	local take = takeRng
-		or function(): Rng.Rng
-			error("Quest.refresh: 受け取り箱へ入れる宝箱があるのに takeRng がない")
-		end
 	local day = Calendar.dayIndex(now)
 	if q.daily.dayIndex ~= day then
-		sweep(state, "daily", q.daily, now, master, take)
 		q.daily = { dayIndex = day, entries = Quest.draw(state, "daily", day, master), bonusDone = false }
 		changed = true
 	end
 	local week = Calendar.weekIndex(now)
 	if q.weekly.weekIndex ~= week then
-		sweep(state, "weekly", q.weekly, now, master, take)
 		q.weekly = { weekIndex = week, entries = Quest.draw(state, "weekly", week, master), bonusDone = false }
 		changed = true
 	end

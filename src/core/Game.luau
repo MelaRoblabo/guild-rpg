@@ -493,7 +493,24 @@ end
 
 -- レイドの到着（D-152, D-179）：到着時刻が ctx.now 以前でまだ入れていないダメージを、到着の早い順に入れる
 -- 結果は出発時に決まっているので、オンラインでも留守の計算でも同じに入れる
-local function raidArrivals(state: any, now: number, master: any, events: { any })
+-- レイドの受け取り待ちの宝箱を受け取り箱へ移す（ウィンドウを閉じた・受け取らずにゲームを離れた：D-356）。移した件の uid の配列
+local function raidPendingToInbox(state: any, now: number, master: any): { string }
+	local p = state.raidPending
+	local uids = {}
+	if p == nil then
+		return uids
+	end
+	state.raidPending = nil
+	local take = rngTaker(state)
+	for _ = 1, p.count do
+		local entry =
+			Inbox.push(state, "raid", now, { chests = { { pileKey = "special:raid", count = 1 } } }, take, master)
+		table.insert(uids, entry.uid)
+	end
+	return uids
+end
+
+local function raidArrivals(state: any, now: number, master: any, events: { any }, online: boolean?)
 	local list = {}
 	for _, e in state.expeditions do
 		if e.raidDamage and not e.raidArrived and e.arriveAt <= now then
@@ -509,7 +526,7 @@ local function raidArrivals(state: any, now: number, master: any, events: { any 
 	local take = rngTaker(state)
 	for _, e in list do
 		e.raidArrived = true
-		Raid.arrive(state, e, take, master, events)
+		Raid.arrive(state, e, take, master, events, online)
 	end
 end
 
@@ -526,7 +543,7 @@ local function advanceOnline(state: any, ctx: Ctx, events: { any })
 	local master = ctx.master
 	local t0 = state.lastAdvancedAt
 	local take = rngTaker(state)
-	raidArrivals(state, ctx.now, master, events)
+	raidArrivals(state, ctx.now, master, events, true)
 	while true do
 		local nextE = nextReturn(state, ctx.now)
 		if nextE == nil then
@@ -562,10 +579,10 @@ local function advanceOnline(state: any, ctx: Ctx, events: { any })
 			end
 		end
 	end
-	Quest.refresh(state, ctx.now, master, take) -- D-153：日・週が変わったら入れ替える（引き直しなし）。受け取り残しは受け取り箱へ（D-286）
-	Login.advance(state, ctx.now, master, take, events) -- D-155：その日の最初のオンラインの advance で1日分
-	-- プレイ時間：前回の advance からのオンラインの経過秒を足す（D-154。留守番の時間は数えない）
-	Playtime.advance(state, t0, ctx.now, master, take, events)
+	Quest.refresh(state, ctx.now, master, take) -- D-153：日・週が変わったら入れ替える（引き直しなし）。受け取り残しは破棄（D-356）
+	Login.advance(state, ctx.now, master, events) -- D-155・D-356：その日の最初のオンラインの advance で受け取れることを知らせる
+	-- プレイ時間：前回の advance からのオンラインの経過秒を足す（D-154。留守番の時間は数えない）。届いた段は画面で受け取る（D-356）
+	Playtime.advance(state, t0, ctx.now, master, events)
 end
 
 -- 留守番（ctx.online == false。ログイン時の留守の計算：05章 §3、06章 §13・§14、D-161, D-172）
@@ -575,7 +592,9 @@ local function advanceOffline(state: any, ctx: Ctx, events: { any })
 	local start = Game.offlineStart(state)
 	local finish = start + K.offlineMaxSeconds -- 6時間までに最後の探索を帰還させる
 	-- ログアウトの前に出発したレイドのダメージは入れる（結果は出発時に決まる：D-152）。留守中は新しく参加しない（D-161）
-	raidArrivals(state, ctx.now, master, events)
+	-- 受け取らずにゲームを離れたレイドの報酬（受け取り待ち）は受け取り箱へ（D-356）
+	raidPendingToInbox(state, ctx.now, master)
+	raidArrivals(state, ctx.now, master, events, false)
 	-- 商人のところのパーティは、ログアウトの時刻（まだ着いていなければ着いた時刻）に帰り始める（D-274）
 	for _, e in state.expeditions do
 		if e.merchant and e.leaveAt == nil then
@@ -1899,6 +1918,61 @@ handlers.ClaimHaul = function(state, cmd, ctx)
 end
 
 -- 受け取り箱（05章 ClaimInbox、D-164, D-176）：受け取れるものだけ受け取り、残りは受け取り箱に残す（期限なし）
+-- ログインボーナスの今日の分を受け取る（D-356。受け取り箱を通さない）
+handlers.ClaimLogin = function(state, _cmd, ctx)
+	local got, err = Login.claim(state, ctx.now, ctx.master, rngTaker(state))
+	if got == nil then
+		return fail(err or "NOTHING_TO_CLAIM")
+	end
+	local events: { any } = {
+		{
+			type = "LoginClaimed",
+			at = ctx.now,
+			day = got.day,
+			rewards = got.rewards,
+			uniqueId = got.uniqueId,
+			inboxUid = got.inboxUid, -- 所属枠がいっぱいでユニークが受け取り箱へ（D-176）
+		},
+	}
+	if got.joinedUid then
+		table.insert(events, { type = "UniqueJoined", at = ctx.now, uid = got.joinedUid, uniqueId = got.uniqueId })
+	end
+	return { ok = true, events = events }
+end
+
+-- プレイ時間の届いた段を全部受け取る（D-356。プレイ時間の画面だけで受け取る）
+handlers.ClaimPlaytime = function(state, _cmd, ctx)
+	local got, err = Playtime.claim(state, ctx.master, rngTaker(state))
+	if got == nil then
+		return fail(err or "NOTHING_TO_CLAIM")
+	end
+	return { ok = true, events = { { type = "PlaytimeClaimed", at = ctx.now, rewards = got, minutes = got.minutes } } }
+end
+
+-- レイドの受け取り待ちの宝箱を受け取る（D-356。レイドが終わったときのウィンドウ）
+handlers.ClaimRaidReward = function(state, _cmd, ctx)
+	local p = state.raidPending
+	if p == nil or p.count <= 0 then
+		return fail("NOTHING_TO_CLAIM")
+	end
+	state.raidPending = nil
+	local got =
+		Inbox.grant(state, { chests = { { pileKey = "special:raid", count = p.count } } }, rngTaker(state), ctx.master)
+	return {
+		ok = true,
+		events = { { type = "RaidRewardClaimed", at = ctx.now, eventSlot = p.eventSlot, rewards = got } },
+	}
+end
+
+-- 受け取らずにウィンドウを閉じた：受け取り箱へ移す（D-356）
+handlers.DismissRaidReward = function(state, _cmd, ctx)
+	if state.raidPending == nil then
+		return fail("NOTHING_TO_CLAIM")
+	end
+	local uids = raidPendingToInbox(state, ctx.now, ctx.master)
+	return { ok = true, events = { { type = "RaidRewardToInbox", at = ctx.now, inboxUids = uids } } }
+end
+
 handlers.ClaimInbox = function(state, _cmd, ctx)
 	if #state.inbox == 0 then
 		return fail("INBOX_EMPTY")
@@ -2164,6 +2238,7 @@ function Game.query.loginCalendar(state: any, now: number, master: any): any
 		finished = Login.finished(state), -- 7日目まで受け取り終えた（D-332）
 		nextAt = Calendar.nextDayStart(now), -- 次の日の始まり（明日の分が届く時刻。タイマー：D-335）
 		receivedToday = L.lastDayIndex >= Calendar.dayIndex(now),
+		claimable = Login.claimable(state, now), -- 今日の分をまだ受け取っていない（D-356：画面の Claim で受け取る）
 		uniqueId = if u then u.id else nil,
 	}
 end
@@ -2176,6 +2251,8 @@ function Game.query.playtime(state: any, master: any): any
 		seconds = P.seconds,
 		capSeconds = master.K.playtimeDailyCapSeconds,
 		claimedSteps = P.claimedSteps,
+		reachedSteps = P.reachedSteps or P.claimedSteps, -- 今日届いた段の数（D-356）
+		claimable = Playtime.claimable(state), -- 届いていてまだ受け取っていない段の数（D-356：プレイ時間の画面で受け取る）
 		nextMinutes = if nextStep then nextStep.minutes else nil,
 		nextRewards = if nextStep then nextStep.rewards else nil, -- 次の段の報酬（D-331 ①：あと何分で何がもらえるか）
 	}

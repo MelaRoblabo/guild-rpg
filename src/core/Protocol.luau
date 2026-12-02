@@ -95,6 +95,10 @@ Protocol.CLIENT_COMMANDS = {
 	},
 	Train = { adventurerUid = str(ID), sessions = int(1, 100000) },
 	ClaimInbox = {}, -- D-164
+	ClaimLogin = {}, -- D-356：ログインボーナスの今日の分をその場で受け取る
+	ClaimPlaytime = {}, -- D-356：プレイ時間の届いた段をプレイ時間の画面で受け取る
+	ClaimRaidReward = {}, -- D-356：レイドの受け取り待ちの宝箱を受け取る
+	DismissRaidReward = {}, -- D-356：受け取らずにウィンドウを閉じた（受け取り箱へ）
 	ClaimQuest = { period = enum({ "daily", "weekly" }), questId = str(ID) }, -- D-286。クエストの報酬をその場で受け取る
 	ClaimQuestBonus = { period = enum({ "daily", "weekly" }) }, -- D-286
 	ClaimHaul = { partyIndex = int(1, 20) }, -- D-287・D-302。帰還の獲得の吹き出しから開ける（パーティの宝箱を山へ移す）

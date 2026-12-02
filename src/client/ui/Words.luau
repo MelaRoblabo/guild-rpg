@@ -214,7 +214,20 @@ Words.title.rewards = "Rewards" -- クエストの報酬を受け取ったとき
 -- 手鏡・ロケットの入手の導線（D-328・D-331）
 Words.soldOut = "Sold out" -- 商人のチケットの在庫がなくなった（D-328）
 Words.inStock = "%d in stock" -- 商人のチケットの残りの在庫（D-328）
-Words.playtimeNext = "in %s" -- メイン画面のプレイ時間：次の報酬まで「in 15m」（D-331 ①）
+-- プレイ時間の画面（D-154・D-356）。ホームの札は時計と残りだけ「11m」、届いたら「Claim」
+Words.playtime = {
+	title = "Playtime",
+	ready = "Ready",
+	next = "Next %s", -- 次の段「Next 45m」
+	nextIn = "In",
+	dailyMax = "Up to %s a day", -- 1日の上限「Up to 2h a day」
+	allDone = "All claimed today",
+	resets = "Resets in",
+	lost = "Unclaimed rewards end at day reset", -- 日の区切りで消える（D-356）
+}
+-- 獲得の演出（D-356：ui/RewardBurst）
+Words.rewardBurst = { title = "Rewards!", collect = "Tap to collect" }
+Words.reason.keepPlaying = "Keep playing to reach %s" -- 届いた段がないときの Claim（D-264 ②）
 Words.firstClear = "First clear" -- 未踏破のダンジョンの初回踏破の報酬（D-331 ③）
 Words.weekly = "Weekly" -- 転生でロケットがないとき：ウィークリーの進み（D-331 ②）
 Words.rareMirror = "May drop" -- レアダンジョンの札：手鏡が出ることがある（D-331 ④）

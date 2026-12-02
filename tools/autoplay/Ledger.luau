@@ -170,13 +170,21 @@ function Ledger.onCommand(L: any, _state: any, cmd: any, result: any, extra: any
 		return
 	end
 	for _, ev in result.events or {} do
-		if ev.type == "QuestClaimed" or ev.type == "QuestBonusClaimed" then
-			-- クエストはその場で受け取る（D-286）
+		local claimSrc = if ev.type == "QuestClaimed" or ev.type == "QuestBonusClaimed"
+			then "quest" -- その場で受け取る（D-286）
+			elseif ev.type == "LoginClaimed" then "login" -- その場で受け取る（D-356）
+			elseif ev.type == "PlaytimeClaimed" then "playtime"
+			elseif ev.type == "RaidRewardClaimed" then "mapevent"
+			else nil
+		if claimSrc then
 			local r = ev.rewards or {}
-			add(L, "gold", "quest", r.gold or 0)
-			addItems(L, r.items, "quest")
+			add(L, "gold", claimSrc, r.gold or 0)
+			addItems(L, r.items, claimSrc)
 			for _, c in r.chests or {} do
-				add(L, "chests", "quest", c.count)
+				add(L, "chests", claimSrc, c.count)
+				if ev.type == "RaidRewardClaimed" then
+					L.value.online.raidChests += c.count
+				end
 			end
 		elseif ev.type == "FriendReward" then
 			add(L, "gold", "friend", ev.gold)

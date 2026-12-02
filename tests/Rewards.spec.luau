@@ -187,6 +187,42 @@ return function(t)
 			end
 		)
 		it(
+			"D-356 宝箱の行に rarityWeights があれば、その行だけその表でランクを引く",
+			function()
+				local s = newState()
+				local e = Inbox.push(
+					s,
+					"playtime",
+					T0,
+					{ chests = { { pileKey = "special:playtime", count = 60, rarityWeights = { 0, 0, 1, 1 } } } },
+					rngOf(3),
+					master
+				)
+				local total = 0
+				for _, c in e.rewards.chests do
+					expect(c.rank == 3 or c.rank == 4).toBe(true)
+					total += c.count
+				end
+				expect(total).toBe(60)
+				-- 本番データ：後の段ほど一番出やすいレアリティが上がる（10分 < 30分 < 1時間 < 2時間）
+				local modes = {}
+				for _, step in master.playtimeRewards do
+					for _, c in step.rewards.chests or {} do
+						local best, bw = 0, -1
+						for rank, w in c.rarityWeights or {} do
+							if w > bw then
+								best, bw = rank, w
+							end
+						end
+						table.insert(modes, best)
+					end
+				end
+				for i = 2, #modes do
+					expect(modes[i] > modes[i - 1]).toBe(true)
+				end
+			end
+		)
+		it(
 			"D-176 所属枠がいっぱいのユニークは受け取り箱に残し、ほかは受け取る。期限はない",
 			function()
 				local m = masterWithLoginUniques(1)
@@ -579,7 +615,7 @@ return function(t)
 			end
 		)
 		it(
-			"D-286 受け取らないまま日が変わったお題とボーナスは、失わないよう受け取り箱へ入る",
+			"D-356 受け取らないまま日が変わったお題とボーナスは破棄する（受け取り箱へ入れない）",
 			function()
 				local s = newState()
 				today(s)
@@ -589,10 +625,12 @@ return function(t)
 				}
 				s.quests.daily.bonusDone = true
 				s.quests.daily.dayIndex -= 1 -- 前の日のお題にする
+				local gold0 = s.gold
 				Game.advance(s, ctx(T0))
-				expect(#s.inbox).toBe(2)
-				expect(s.inbox[1].source).toBe("quest")
-				expect(s.inbox[2].rewards.items).toEqual(K.questDailyBonus.items)
+				expect(#s.inbox).toBe(0)
+				expect(s.gold).toBe(gold0)
+				expect(s.quests.daily.bonusDone).toBe(false)
+				expect(s.quests.daily.entries[1].done).toBe(false)
 			end
 		)
 		it("D-161 留守中の帰還（踏破）はクエストに数えない", function()
@@ -609,30 +647,57 @@ return function(t)
 	end)
 
 	describe("ログインボーナス（D-155, D-169）", function()
+		local function claimLogin(s: any, now: number, m: any?): any
+			return Game.execute(s, { type = "ClaimLogin" }, { now = now, master = m or master, online = true })
+		end
 		it(
-			"D-155 その日の最初のオンラインの advance で1日分を受け取り箱へ。同じ日は二度進めない",
+			"D-155 D-356 その日の最初のオンラインの advance で知らせ、ClaimLogin でその場で受け取る。受け取り箱は通さない",
 			function()
 				local s = newState()
 				local events = Game.advance(s, ctx(T0))
 				local lb = eventsOf(events, "LoginBonus")
 				expect(#lb).toBe(1)
 				expect(lb[1].day).toBe(1)
-				expect(#s.inbox).toBe(1)
-				expect(s.inbox[1].source).toBe("login")
-				expect(s.inbox[1].rewards.gold).toBe(
+				expect(#s.inbox).toBe(0)
+				expect(Game.query.loginCalendar(s, T0, master).claimable).toBe(true)
+				local gold0 = s.gold
+				local r = claimLogin(s, T0)
+				expect(r.ok).toBe(true)
+				expect(r.events[1].type).toBe("LoginClaimed")
+				expect(s.gold - gold0).toBe(
 					math.floor(master.dungeons.dng_graveyard.rewardGoldBase * master.loginBonus.days[1].goldMult) -- D-190
 				)
+				expect(#s.inbox).toBe(0)
 				expect(s.login.day).toBe(2)
 				expect(s.login.lastDayIndex).toBe(Calendar.dayIndex(T0))
+				-- 同じ日は二度受け取れない・知らせない
+				expect(claimLogin(s, T0 + 60).error).toBe("NOTHING_TO_CLAIM")
 				expect(#eventsOf(Game.advance(s, ctx(T0 + 3600)), "LoginBonus")).toBe(0)
-				expect(Game.query.loginCalendar(s, T0 + 3600, master).receivedToday).toBe(true)
+				local cal = Game.query.loginCalendar(s, T0 + 3600, master)
+				expect(cal.receivedToday).toBe(true)
+				expect(cal.claimable).toBe(false)
 				-- 明日の分が届く時刻（タイマー：D-335）
-				expect(Game.query.loginCalendar(s, T0 + 3600, master).nextAt).toBe(Calendar.nextDayStart(T0 + 3600))
+				expect(cal.nextAt).toBe(Calendar.nextDayStart(T0 + 3600))
 			end
 		)
-		it("D-155 留守の計算（offline の advance）では進めない", function()
+		it(
+			"D-356 受け取らなかった日は次の日に繰り越す（1日に進むのは1日分だけ）",
+			function()
+				local s = newState()
+				Game.advance(s, ctx(T0)) -- 知らせたが受け取らない
+				expect(s.login.day).toBe(1)
+				local lb = eventsOf(Game.advance(s, ctx(T0 + DAY)), "LoginBonus")
+				expect(#lb).toBe(1)
+				expect(lb[1].day).toBe(1) -- 1日目のまま
+				expect(claimLogin(s, T0 + DAY).ok).toBe(true)
+				expect(s.login.day).toBe(2)
+				expect(claimLogin(s, T0 + DAY + 60).error).toBe("NOTHING_TO_CLAIM")
+			end
+		)
+		it("D-155 留守の計算（offline の advance）では知らせない", function()
 			local s = newState()
-			Game.advance(s, ctx(T0 + DAY, false))
+			local evs = Game.advance(s, ctx(T0 + DAY, false))
+			expect(#eventsOf(evs, "LoginBonus")).toBe(0)
 			expect(s.login.lastDayIndex).toBe(-1)
 			expect(#s.inbox).toBe(0)
 		end)
@@ -643,15 +708,16 @@ return function(t)
 				local days = {}
 				local now = T0
 				for _ = 1, 8 do
-					for _, e in eventsOf(Game.advance(s, ctx(now)), "LoginBonus") do
-						table.insert(days, e.day)
+					Game.advance(s, ctx(now))
+					local r = claimLogin(s, now)
+					if r.ok then
+						table.insert(days, r.events[1].day)
 					end
 					now += 3 * DAY -- 2日空けても戻らない
 				end
 				expect(days).toEqual({ 1, 2, 3, 4, 5, 6, 7 })
-				local inbox = #s.inbox
 				expect(#eventsOf(Game.advance(s, ctx(now + DAY)), "LoginBonus")).toBe(0)
-				expect(#s.inbox).toBe(inbox)
+				expect(claimLogin(s, now + DAY).error).toBe("NOTHING_TO_CLAIM")
 				local cal = Game.query.loginCalendar(s, now + DAY, master)
 				expect(cal.finished).toBe(true)
 				expect(cal.uniqueId).toBe(nil)
@@ -660,50 +726,57 @@ return function(t)
 		it(
 			"D-155 D-332 7日目はログイン用のユニーク（loginOrder の一番小さい1人だけ）。いなければレアな宝箱＋チケット",
 			function()
-				-- 本番データの7日目は Verdant Sylwen（D-334）
+				-- 本番データの7日目は Verdant Sylwen（D-334）。所属枠に空きがあればその場で加入（D-356）
 				local s0 = newState()
 				s0.login.day = 7
 				Game.advance(s0, ctx(T0))
-				expect(s0.inbox[#s0.inbox].rewards.uniqueId).toBe("uni_sylwen")
+				local r0 = claimLogin(s0, T0)
+				expect(r0.events[1].uniqueId).toBe("uni_sylwen")
+				expect(Inbox.hasUnique(s0, "uni_sylwen")).toBe(true)
 				-- ログイン用のユニークがいなければ fallback
 				local m0 = masterWithLoginUniques(0)
 				local s = newState(1, m0)
 				s.login.day = 7
 				Game.advance(s, ctx(T0, true, m0))
-				local entry = s.inbox[#s.inbox]
-				expect(entry.rewards.uniqueId).toBe(nil)
-				expect(entry.rewards.items).toEqual(master.loginBonus.fallback.items)
+				local r = claimLogin(s, T0, m0)
+				local got = r.events[1].rewards
+				expect(r.events[1].uniqueId).toBe(nil)
+				expect(got.items).toEqual(master.loginBonus.fallback.items)
 				local fb = master.loginBonus.fallback.chests[1]
 				expect(fb.pileKey).toBe("special:login")
 				expect(fb.rank).toBe(3) -- レアな宝箱（D-155）
-				expect(entry.rewards.chests).toEqual({ { pileKey = "special:login", rank = 3, count = fb.count } })
+				expect(Chest.count(s, "special:login", 3)).toBe(fb.count)
 				-- ログイン用のユニークが2人いても、配るのは1人目だけ。7日目より後はもう配らない（D-332）
 				local m = masterWithLoginUniques(2)
 				local s2 = newState(1, m)
-				local got = {}
+				local seen = {}
 				local now = T0
 				for _ = 1, 21 do
-					for _, e in eventsOf(Game.advance(s2, ctx(now, true, m)), "LoginBonus") do
-						if e.day == 7 then
-							table.insert(got, e.uniqueId or "fallback")
-						end
+					Game.advance(s2, ctx(now, true, m))
+					local cr = claimLogin(s2, now, m)
+					if cr.ok and cr.events[1].day == 7 then
+						table.insert(seen, cr.events[1].uniqueId or "fallback")
 					end
 					now += DAY
 				end
-				expect(got).toEqual({ "uni_test_login_1" })
+				expect(seen).toEqual({ "uni_test_login_1" })
 			end
 		)
 		it(
-			"D-155 D-176 ユニークも受け取り箱経由。持っている（届いている）ときは fallback",
+			"D-176 D-356 7日目のユニークは所属枠がいっぱいなら受け取り箱へ。持っているときは fallback",
 			function()
 				local m = masterWithLoginUniques(1)
 				local s = newState(1, m)
 				s.login.day = 7
+				s.expansions.rosterSize = rosterCount(s) -- 空きなし
 				Game.advance(s, ctx(T0, true, m))
+				local r = claimLogin(s, T0, m)
+				expect(r.ok).toBe(true)
+				expect(r.events[1].inboxUid ~= nil).toBe(true)
 				expect(s.inbox[#s.inbox].rewards.uniqueId).toBe("uni_test_login_1")
 				expect(rosterCount(s)).toBe(4) -- まだ加入していない
-				-- 7日目を受け取ったら終わり（D-332）なので、カレンダーに出すユニークもない
-				expect(Game.query.loginCalendar(s, T0, m).uniqueId).toBe(nil)
+				expect(Game.query.loginCalendar(s, T0, m).uniqueId).toBe(nil) -- 7日目を受け取ったら終わり（D-332）
+				s.expansions.rosterSize += 1
 				exec(s, { type = "ClaimInbox" }, T0, m)
 				expect(Inbox.hasUnique(s, "uni_test_login_1")).toBe(true)
 				-- 持っているユニークの周が来たら fallback
@@ -720,8 +793,9 @@ return function(t)
 				}, { str = 1, mag = 1, agi = 1, dex = 1, hp = 20 }, T0, m)
 				s2.login.day = 7
 				Game.advance(s2, ctx(T0, true, m))
-				expect(s2.inbox[#s2.inbox].rewards.uniqueId).toBe(nil)
-				expect(s2.inbox[#s2.inbox].rewards.items).toEqual(m.loginBonus.fallback.items)
+				local r2 = claimLogin(s2, T0, m)
+				expect(r2.events[1].uniqueId).toBe(nil)
+				expect(r2.events[1].rewards.items).toEqual(m.loginBonus.fallback.items)
 			end
 		)
 		it("D-332 1〜6日目は1日に1種類で、宝箱は入れない。ゴールドは2日に分ける", function()
@@ -808,7 +882,7 @@ return function(t)
 
 	describe("プレイ時間（D-154）", function()
 		it(
-			"D-154 オンラインの経過秒を足し、段階に届いたら受け取り箱へ（宝箱は special:playtime）",
+			"D-154 D-356 段階に届いたら受け取れるようにし（受け取り箱へ入れない）、ClaimPlaytime でまとめて受け取る",
 			function()
 				local s = newState()
 				Game.advance(s, ctx(T0))
@@ -818,8 +892,10 @@ return function(t)
 				expect(#pr).toBe(1)
 				expect(pr[1].minutes).toBe(5)
 				expect(s.playtime.seconds).toBe(300)
-				expect(s.playtime.claimedSteps).toBe(1)
-				expect(s.inbox[1].source).toBe("playtime")
+				expect(s.playtime.reachedSteps).toBe(1)
+				expect(s.playtime.claimedSteps).toBe(0)
+				expect(#s.inbox).toBe(0)
+				expect(Game.query.playtime(s, master).claimable).toBe(1)
 				-- まとめて進めば届いた段階を全部
 				local events2 = Game.advance(s, ctx(T0 + 31 * 60))
 				local mins = {}
@@ -827,14 +903,13 @@ return function(t)
 					table.insert(mins, e.minutes)
 				end
 				expect(mins).toEqual({ 10, 20, 30 })
-				local sawPlaytimeChest = false
-				for _, entry in s.inbox do
-					for _, c in entry.rewards.chests or {} do
-						expect(c.pileKey).toBe("special:playtime")
-						sawPlaytimeChest = true
-					end
-				end
-				expect(sawPlaytimeChest).toBeTruthy()
+				local r = Game.execute(s, { type = "ClaimPlaytime" }, ctx(T0 + 31 * 60))
+				expect(r.ok).toBe(true)
+				expect(r.events[1].minutes).toEqual({ 5, 10, 20, 30 })
+				expect(s.playtime.claimedSteps).toBe(4)
+				expect(Chest.pileTotal(s, "special:playtime") > 0).toBeTruthy()
+				expect(#s.inbox).toBe(0)
+				expect(Game.execute(s, { type = "ClaimPlaytime" }, ctx(T0 + 31 * 60)).error).toBe("NOTHING_TO_CLAIM")
 			end
 		)
 		it("D-154 1日2時間まで。それより先の段階はない", function()
@@ -842,8 +917,18 @@ return function(t)
 			Game.advance(s, ctx(T0))
 			Game.advance(s, ctx(T0 + 5 * 3600))
 			expect(s.playtime.seconds).toBe(K.playtimeDailyCapSeconds)
-			expect(s.playtime.claimedSteps).toBe(#master.playtimeRewards)
+			expect(s.playtime.reachedSteps).toBe(#master.playtimeRewards)
 			expect(Game.query.playtime(s, master).nextMinutes).toBe(nil)
+		end)
+		it("D-356 受け取らなかった段は日の区切りで破棄する", function()
+			local s = newState()
+			Game.advance(s, ctx(T0))
+			Game.advance(s, ctx(T0 + 31 * 60))
+			expect(Game.query.playtime(s, master).claimable).toBe(4)
+			local nextDay = Calendar.nextDayStart(T0 + 31 * 60) + 60
+			Game.advance(s, ctx(nextDay))
+			expect(Game.query.playtime(s, master).claimable).toBe(0)
+			expect(#s.inbox).toBe(0)
 		end)
 		it(
 			"D-154 留守の時間は数えない。ログイン直後の最初の advance も足さない。ログアウトではリセットしない",
@@ -886,15 +971,18 @@ return function(t)
 				expect(Migration.CURRENT >= 8).toBeTruthy()
 				expect(s.quests).toEqual(Quest.newState())
 				expect(s.login).toEqual({ lastDayIndex = -1, day = 1, cycle = 1 })
-				expect(s.playtime).toEqual({ dayIndex = -1, seconds = 0, claimedSteps = 0 })
+				expect(s.playtime.seconds).toBe(0)
+				expect(s.playtime.claimedSteps).toBe(0)
 				expect(s.inbox).toEqual({})
 				-- 次のオンラインの advance で1日目・今日のクエスト
 				Game.advance(s, ctx(T0))
+				expect(Game.execute(s, { type = "ClaimLogin" }, ctx(T0)).ok).toBe(true) -- D-356
 				expect(s.login.day).toBe(2)
 				expect(#s.quests.daily.entries).toBe(K.questDailyCount)
 				-- JSON にして戻しても動く
 				local decoded = serde.decode("json", serde.encode("json", s))
 				Game.advance(decoded, ctx(T0 + DAY))
+				expect(Game.execute(decoded, { type = "ClaimLogin" }, ctx(T0 + DAY)).ok).toBe(true)
 				expect(decoded.login.day).toBe(3)
 			end
 		)

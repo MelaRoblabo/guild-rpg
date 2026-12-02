@@ -140,8 +140,18 @@ local function claimHauls(state: any, ctx: Ctx)
 	end
 end
 
--- 受け取り箱をまとめて受け取る（D-164）。達成したクエストとボーナスもここで受け取る（D-286：受け取り箱を通らない）
+-- 受け取り箱をまとめて受け取る（D-164）。ログイン・プレイ時間・レイドの受け取りもここ（D-356）。達成したクエストとボーナスもここで受け取る（D-286：受け取り箱を通らない）
 local function claimInbox(state: any, ctx: Ctx)
+	-- ログインボーナス・プレイ時間・レイドはそれぞれの画面で受け取る（D-356：受け取り箱を通らない）
+	if Game.query.loginCalendar(state, ctx.now, ctx.master).claimable then
+		exec(state, { type = "ClaimLogin" }, ctx)
+	end
+	if Game.query.playtime(state, ctx.master).claimable > 0 then
+		exec(state, { type = "ClaimPlaytime" }, ctx)
+	end
+	if state.raidPending then
+		exec(state, { type = "ClaimRaidReward" }, ctx)
+	end
 	if #state.inbox > 0 then
 		exec(state, { type = "ClaimInbox" }, ctx)
 	end

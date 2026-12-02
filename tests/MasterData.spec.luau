@@ -46,6 +46,21 @@ return function(t)
 				MasterData.load(d)
 			end).toThrow("Constants.eventWeights")
 		end)
+		it(
+			"D-356 報酬の宝箱の rarityWeights は rank と同時に置けず、合計が0より大きい",
+			function()
+				local d = clone(Data)
+				d.PlaytimeRewards[2].rewards.chests[1].rank = 1
+				expect(function()
+					MasterData.load(d)
+				end).toThrow("rank と rarityWeights")
+				local d2 = clone(Data)
+				d2.PlaytimeRewards[2].rewards.chests[1].rarityWeights = { 0, 0 }
+				expect(function()
+					MasterData.load(d2)
+				end).toThrow("rarityWeights")
+			end
+		)
 		it("D-005 被弾率が4要素でなければ失敗", function()
 			local d = clone(Data)
 			table.remove(d.Constants.hitWeights)

@@ -3,6 +3,7 @@
 -- クエスト・プレイ時間・ログインボーナス（のちにレイド・紹介）の報酬の受け取り口。
 --   Inbox.push   報酬（マスターデータの rewards の形）を受け取り箱に1件入れる。宝箱のランクはここで決める（D-166）
 --   Inbox.grant  受け取り箱を通さずにその場で渡す（クエスト：D-286）
+--   Inbox.grantUnique ユニークをその場で加入させる。所属枠がいっぱいなら受け取り箱へ入れる（ログインボーナス：D-356）
 --   Inbox.claim  受け取れるものを全部受け取る。受け取れないもの（所属枠がいっぱいのユニークなど）は残す。期限はない（D-176）
 -- 状態を持たない（関数の集合）。乱数は呼び出し側から受け取る。
 
@@ -39,7 +40,7 @@ function Inbox.hasUnique(state: any, uniqueId: string): boolean
 	return false
 end
 
--- 報酬の形（rewards）を受け取り箱の中身にする。rank の無い宝箱は SpecialChests の表でランクを引き、
+-- 報酬の形（rewards）を受け取り箱の中身にする。rank の無い宝箱は行の rarityWeights（D-356）か SpecialChests の表でランクを引き、
 -- 宝箱の山×ランクごとにまとめる（並びは spec の順・ランクの低い順）
 -- ゴールドは goldMult × 入れたときの基準のダンジョンの rewardGoldBase（D-190、06章 §22）。額はここで決めて保存する
 local function resolve(state: any, spec: any, takeRng: () -> Rng.Rng, master: any): any
@@ -73,7 +74,9 @@ local function resolve(state: any, spec: any, takeRng: () -> Rng.Rng, master: an
 				end
 				local byRank: { [number]: number } = {}
 				for _ = 1, c.count do
-					local rank = Chest.rollSpecialRank(c.pileKey, rng :: Rng.Rng, master)
+					local rank = if c.rarityWeights
+						then Chest.rollRankByWeights(c.rarityWeights, rng :: Rng.Rng)
+						else Chest.rollSpecialRank(c.pileKey, rng :: Rng.Rng, master)
 					byRank[rank] = (byRank[rank] or 0) + 1
 				end
 				for rank = 1, master.rarityCount do
@@ -123,6 +126,47 @@ function Inbox.grant(state: any, spec: any?, takeRng: () -> Rng.Rng, master: any
 	return r
 end
 
+-- ユニークを冒険者として加入させる。加入した uid を返す
+local function joinUnique(state: any, u: any, now: number, master: any): string
+	local uid = `adv_{state.nextUid}`
+	state.nextUid += 1
+	local cand = {
+		uniqueId = u.id,
+		name = u.name,
+		gender = u.gender,
+		appearanceId = u.appearanceId,
+		jobId = u.jobId,
+		giftIds = u.giftIds,
+	}
+	state.adventurers[uid] = Hiring.newAdventurer(uid, cand, u.baseStats, now, master)
+	return uid
+end
+
+local function owns(state: any, uniqueId: string): boolean
+	for _, a in state.adventurers do
+		if a.uniqueId == uniqueId then
+			return true
+		end
+	end
+	return false
+end
+
+-- ユニークをその場で加入させる（ログインボーナスの7日目：D-356）。所属枠がいっぱいなら受け取り箱へ入れる（D-176）。
+-- 戻り値：{ joinedUid?, inboxUid? }（持っていれば両方 nil）
+function Inbox.grantUnique(state: any, uniqueId: string, source: Source, now: number, master: any): any
+	local u = master.uniques[uniqueId]
+	if u == nil or owns(state, uniqueId) then
+		return {}
+	end
+	if rosterCount(state) < state.expansions.rosterSize then
+		return { joinedUid = joinUnique(state, u, now, master) }
+	end
+	local entry = Inbox.push(state, source, now, nil, function(): Rng.Rng
+		error("grantUnique：乱数は使わない")
+	end, master, uniqueId)
+	return { inboxUid = entry.uid }
+end
+
 -- まとめて受け取る（D-164, D-176）。受け取れたものの合計と、残った件数を返す
 --   ゴールド・アイテム・宝箱はいつでも受け取れる（宝箱は宝箱の山へ。上限なし：D-084）
 --   ユニークは所属枠に空きがあるときだけ加入する。空きがなければその件に残す
@@ -158,23 +202,9 @@ function Inbox.claim(state: any, now: number, master: any): any
 		local keepUnique: string? = nil
 		if r.uniqueId then
 			local u = master.uniques[r.uniqueId]
-			local owned = false
-			for _, a in state.adventurers do
-				owned = owned or a.uniqueId == r.uniqueId
-			end
-			if u and not owned then
+			if u and not owns(state, r.uniqueId) then
 				if roster < state.expansions.rosterSize then
-					local uid = `adv_{state.nextUid}`
-					state.nextUid += 1
-					local cand = {
-						uniqueId = u.id,
-						name = u.name,
-						gender = u.gender,
-						appearanceId = u.appearanceId,
-						jobId = u.jobId,
-						giftIds = u.giftIds,
-					}
-					state.adventurers[uid] = Hiring.newAdventurer(uid, cand, u.baseStats, now, master)
+					local uid = joinUnique(state, u, now, master)
 					roster += 1
 					table.insert(joined, { uid = uid, uniqueId = u.id })
 				else

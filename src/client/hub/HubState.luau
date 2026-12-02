@@ -19,6 +19,22 @@ HubState.following = false
 HubState.newcomers = {} :: { [string]: boolean }
 HubState.guildPoint = nil :: (() -> Vector2?)? -- 画面の上のギルドの位置（雇った人のカード・宝箱が飛ぶ：3D マップ D-270）
 
+-- メイン画面の所持金・宝箱の数を止めておく（獲得の演出：D-356）。受け取った結果は先に届くが、
+-- 物が飛んで着いた瞬間に数え上がるように、着くまでは前の数のまま見せる。release で止めるのをやめて数え上がる
+HubState.held = { gold = false, chests = false } :: { [string]: boolean }
+HubState.onRelease = nil :: ((key: string) -> ())? -- メイン画面が入れる
+function HubState.hold(key: string)
+	HubState.held[key] = true
+end
+function HubState.release(key: string)
+	if HubState.held[key] then
+		HubState.held[key] = false
+		if HubState.onRelease then
+			HubState.onRelease(key)
+		end
+	end
+end
+
 -- まだどのパーティにも入っていない、全員が冒険中に雇った人
 function HubState.pendingNewcomers(view: any): { string }
 	local out = {}

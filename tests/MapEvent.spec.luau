@@ -473,15 +473,17 @@ return function(t)
 				evs = Game.advance(s, ctx(at + 30 + m.K.raidTravelSeconds, true, m))
 				expect(s.raid.defeated).toBe(true)
 				expect(#eventsOf(evs, "RaidDefeated")).toBe(1)
-				expect(#eventsOf(evs, "RaidReward")).toBe(2)
-				expect(#raidInbox(s)).toBe(2)
-				for _, entry in raidInbox(s) do
-					expect(entry.rewards.chests[1].pileKey).toBe("special:raid")
-					expect(entry.rewards.chests[1].count).toBe(1)
-				end
-				local claimed = exec(s, { type = "ClaimInbox" }, at + 200, m)
+				local rr = eventsOf(evs, "RaidReward")
+				expect(#rr).toBe(1) -- 討伐の時点で着いていた2パーティ分を1回で知らせる
+				expect(rr[1].count).toBe(2)
+				-- D-356：オンライン中は受け取り箱へ入れず、受け取り待ちにためてウィンドウで受け取る
+				expect(#raidInbox(s)).toBe(0)
+				expect(s.raidPending.count).toBe(2)
+				local claimed = exec(s, { type = "ClaimRaidReward" }, at + 200, m)
 				expect(claimed.ok).toBe(true)
 				expect(Chest.pileTotal(s, "special:raid")).toBe(2)
+				expect(s.raidPending).toBe(nil)
+				expect(exec(s, { type = "ClaimRaidReward" }, at + 201, m).error).toBe("NOTHING_TO_CLAIM")
 			end
 		)
 		it("D-179 討伐の後に到着したパーティにも宝箱が1つ", function()
@@ -493,12 +495,36 @@ return function(t)
 			exec(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, at, m)
 			Game.advance(s, ctx(at + m.K.raidTravelSeconds, true, m))
 			expect(s.raid.defeated).toBe(true)
-			expect(#raidInbox(s)).toBe(1)
+			expect(s.raidPending.count).toBe(1)
 			expect(exec(s, { type = "DispatchEvent", partyIndex = p2, eventSlot = slot }, at + 100, m).ok).toBe(true)
 			local evs = Game.advance(s, ctx(at + 100 + m.K.raidTravelSeconds, true, m))
 			expect(#eventsOf(evs, "RaidDefeated")).toBe(0)
-			expect(#raidInbox(s)).toBe(2)
+			expect(s.raidPending.count).toBe(2)
 		end)
+		it(
+			"D-356 レイドの報酬：受け取らずに閉じたら受け取り箱へ。受け取らずにゲームを離れても受け取り箱へ",
+			function()
+				local m = raidMaster(0.01)
+				local slot = findSlot("raid", m)
+				local s = newState(1, m)
+				local at = startOf(slot)
+				exec(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, at, m)
+				Game.advance(s, ctx(at + m.K.raidTravelSeconds, true, m))
+				expect(s.raidPending.count).toBe(1)
+				local r = exec(s, { type = "DismissRaidReward" }, at + 120, m)
+				expect(r.ok).toBe(true)
+				expect(s.raidPending).toBe(nil)
+				expect(#raidInbox(s)).toBe(1)
+				-- 受け取り待ちのままゲームを離れた：次のログイン（留守の計算）で受け取り箱へ
+				local s2 = newState(1, m)
+				exec(s2, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, at, m)
+				Game.advance(s2, ctx(at + m.K.raidTravelSeconds, true, m))
+				s2.lastSavedAt = at + m.K.raidTravelSeconds
+				Game.advance(s2, ctx(at + 3600, false, m))
+				expect(s2.raidPending).toBe(nil)
+				expect(#raidInbox(s2)).toBe(1)
+			end
+		)
 		it(
 			"D-152 レイドの状態は今の時間帯の分だけ。query は今の時間帯の HP の見込みを返す",
 			function()

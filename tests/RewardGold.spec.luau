@@ -77,24 +77,21 @@ return function(t)
 
 	describe("報酬ごとのゴールド（D-190）", function()
 		it(
-			"D-190 ログインボーナスのゴールドは受け取り箱に入れたときの踏破で決まる",
+			"D-190 D-356 ログインボーナスのゴールドは受け取ったときの踏破で決まる",
 			function()
 				local mult = master.loginBonus.days[1].goldMult
 				expect(mult ~= nil).toBeTruthy()
-				local a = newState()
-				Game.advance(a, ctx(T0))
-				expect(a.inbox[1].rewards.gold).toBe(math.floor(master.dungeons.dng_graveyard.rewardGoldBase * mult))
-				local b = newState()
-				clearUpTo(b, 6)
-				Game.advance(b, ctx(T0))
-				expect(b.inbox[1].rewards.gold).toBe(math.floor(master.dungeonList[6].rewardGoldBase * mult))
-				expect(b.inbox[1].rewards.gold > a.inbox[1].rewards.gold).toBeTruthy()
-				-- 額は入れたときに決まり、後で深く踏破しても変わらない
-				local before = b.inbox[1].rewards.gold
-				clearUpTo(b, 10)
-				local gold0 = b.gold
-				expect(Game.execute(b, { type = "ClaimInbox" }, ctx(T0)).ok).toBeTruthy()
-				expect(b.gold).toBe(gold0 + before)
+				local function claimGold(n: number): number
+					local s = newState()
+					clearUpTo(s, n)
+					Game.advance(s, ctx(T0))
+					local gold0 = s.gold
+					expect(Game.execute(s, { type = "ClaimLogin" }, ctx(T0)).ok).toBeTruthy()
+					return s.gold - gold0
+				end
+				expect(claimGold(0)).toBe(math.floor(master.dungeons.dng_graveyard.rewardGoldBase * mult))
+				expect(claimGold(6)).toBe(math.floor(master.dungeonList[6].rewardGoldBase * mult))
+				expect(claimGold(6) > claimGold(0)).toBeTruthy()
 			end
 		)
 		it("D-190 プレイ時間のゴールドは踏破に応じて増える", function()
@@ -104,11 +101,11 @@ return function(t)
 				local s = newState()
 				clearUpTo(s, n)
 				Game.advance(s, ctx(T0))
-				s.inbox = {}
 				Game.advance(s, ctx(T0 + step.minutes * 60))
-				expect(s.inbox[1].source).toBe("playtime")
-				expect(s.inbox[1].rewards.gold).toBe(goldOf(s, step.rewards.goldMult))
-				return s.inbox[1].rewards.gold
+				local gold0 = s.gold
+				expect(Game.execute(s, { type = "ClaimPlaytime" }, ctx(T0 + step.minutes * 60)).ok).toBeTruthy() -- D-356
+				expect(s.gold - gold0).toBe(goldOf(s, step.rewards.goldMult))
+				return s.gold - gold0
 			end
 			expect(playtimeGold(0) < playtimeGold(4)).toBeTruthy()
 			expect(playtimeGold(4) < playtimeGold(12)).toBeTruthy()

@@ -14,6 +14,7 @@ local Components = require("../ui/Components")
 local Create = require("../ui/Create")
 local Art = require("../ui/Art")
 local HubState = require("../hub/HubState")
+local PlaytimeFlow = require("../hub/PlaytimeFlow")
 local Motion = require("../ui/Motion")
 local Portrait = require("../ui/Portrait")
 local PartyIcon = require("../ui/PartyIcon")
@@ -557,6 +558,7 @@ local function buildEdges(parent: Frame)
 		Nav.open("Settings") -- S-61（M8-6）
 	end)
 	local gold = Components.chip(I.coin, "0")
+	gold.Name = "Gold" -- 獲得の演出でゴールドが飛ぶ先（ui/RewardBurst）
 	gold.LayoutOrder = 4
 	gold.ZIndex = 20
 	gold.Parent = topRight
@@ -574,9 +576,17 @@ local function buildEdges(parent: Frame)
 			Nav.open("Shop")
 		end
 	end)
-	-- プレイ時間の次の報酬と残り（D-331 ①）：右上の並びのすぐ下に、時計＋次の報酬の絵＋「in 15m」。全部受け取ったら出さない
-	local pc = Components.chip("@time", { "@chest", "" }, C.bronzeHi)
+	-- プレイ時間（D-331 ①・D-356）：右上の並びのすぐ下に、時計＋次の段までの残り「11m」。
+	-- 届いた段があれば金の「Claim」で脈打つ。触るとプレイ時間の画面。全部受け取ったら出さない
+	local pc = Components.chip("@time", "", C.bronzeHi)
 	pc.Name = "PlaytimeNext"
+	pc.Active = true
+	pc.InputEnded:Connect(function(input: InputObject)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			Nav.open("Playtime")
+		end
+	end)
 	pc.AnchorPoint = Vector2.new(1, 0)
 	pc.ZIndex = 20
 	pc.Visible = false
@@ -726,22 +736,27 @@ end
 ---------------------------------------------------------------------------
 -- 更新
 
+local arrivedChests = false -- 獲得の演出の宝箱が着いたところ（ギルドから飛ばさない：D-356）
 local function refreshStatic(view: any)
 	if view == nil then
 		return
 	end
 	-- 所持金：増えたときは黙って変えず、数え上がって弾む（クエストのゴールドなど：D-269・D-355）。減ったときはそのまま
 	local gold = view.gold or 0
-	if lastGold ~= nil and gold > lastGold then
+	-- 獲得の演出でゴールドが飛んでいる間は前の数のまま（着いたら数え上がる：D-356）
+	local goldHeld = HubState.held.gold
+	if not goldHeld and lastGold ~= nil and gold > lastGold then
 		Motion.countUp(goldText, lastGold, gold, { float = false, format = HubState.formatNumber })
 		local chip = goldText:FindFirstAncestorWhichIsA("Frame")
 		if chip then
 			Motion.bump(chip, 0.12)
 		end
-	elseif lastGold ~= gold then
+	elseif not goldHeld and lastGold ~= gold then
 		goldText.Text = HubState.formatNumber(gold)
 	end
-	lastGold = gold
+	if not goldHeld then
+		lastGold = gold
+	end
 	-- 受け取れるクエスト（達成して受け取っていない行とボーナス：D-286）
 	local claimable = 0
 	for _, period in { "daily", "weekly" } do
@@ -770,7 +785,14 @@ local function refreshStatic(view: any)
 	end
 	-- 宝箱が増えたら（帰還など）、ギルドから宝箱が1つずつ宝箱ボタンへ飛び、数字が弾んで増える（D-268 ①・D-214 ⑨）
 	local guildAt = HubState.guildPoint and HubState.guildPoint()
-	if lastChestTotal ~= nil and total > lastChestTotal and Nav.depth() == 0 and guildAt and not claimingHaul then
+	if HubState.held.chests then
+		-- 獲得の演出で宝箱が飛んでいる間は前の数のまま（D-356）
+		total = lastChestTotal or total
+	elseif arrivedChests and lastChestTotal ~= nil and total > lastChestTotal then
+		-- 獲得の演出の宝箱が着いた：飛ばさずに数え上がって弾む
+		Motion.countUp(chestCount, lastChestTotal, total, { float = false })
+		Motion.bump(chestButton, 0.12)
+	elseif lastChestTotal ~= nil and total > lastChestTotal and Nav.depth() == 0 and guildAt and not claimingHaul then
 		local from = lastChestTotal
 		local n = math.min(total - from, 6)
 		for k = 1, n do
@@ -846,30 +868,15 @@ local function refreshGuide(view: any)
 end
 
 -- 次の報酬の絵（D-331 ①）：アイテム（手鏡 → ロケット → チケット）→ 宝箱 → ゴールド
-local PLAY_ITEM_ICON = {
-	{ "itm_potion_appearance_change", "@look_change" },
-	{ "itm_potion_appearance_keep", "@look_keep" },
-	{ "itm_slot_ticket", I.ticket },
-}
-local function playtimeIcon(r: any): string
-	for _, pair in PLAY_ITEM_ICON do
-		if r.items and (r.items[pair[1]] or 0) > 0 then
-			return pair[2]
-		end
-	end
-	if r.chests then
-		return "@chest"
-	end
-	return I.coin
-end
-
+local playPulseStop: (() -> ())? = nil
 local function refreshPlaytime(view: any)
 	local chip = playChip
 	if chip == nil then
 		return
 	end
 	local q = Game.query.playtime(view, master)
-	if q.nextMinutes == nil or q.nextRewards == nil then
+	local claimable = q.claimable > 0
+	if not claimable and q.nextMinutes == nil then
 		chip.Visible = false
 		return
 	end
@@ -879,23 +886,41 @@ local function refreshPlaytime(view: any)
 		playSeen.at = os.clock()
 	end
 	local secs = math.min(q.seconds + (os.clock() - playSeen.at), q.capSeconds)
-	local left = math.max(0, math.ceil(q.nextMinutes * 60 - secs))
-	local when = if left >= 60 then string.format("%dm", math.ceil(left / 60)) else string.format("%ds", left)
-	local icon = playtimeIcon(q.nextRewards)
-	local key = icon .. when
+	local text = if claimable then Words.claim else PlaytimeFlow.short((q.nextMinutes or 0) * 60 - secs)
+	local key = (if claimable then "c" else "t") .. text
 	if chip:GetAttribute("Key") ~= key then
 		chip:SetAttribute("Key", key)
 		local word = playText
 		if word == nil then
 			for _, d in chip:GetChildren() do
-				if d:IsA("TextLabel") and d.LayoutOrder ~= 1 and not string.match(d.Name, "^Icon_") then
+				if
+					d:IsA("TextLabel")
+					and d.LayoutOrder ~= 1
+					and not string.match(d.Name, "^Icon_")
+					and d.Text ~= "@time"
+				then
 					word = d
 				end
 			end
 			playText = word
 		end
 		if word then
-			Components.setParts(word, { icon, string.format(Words.playtimeNext, when) })
+			word.Text = text
+			word.TextColor3 = if claimable then C.inkDark else C.inkLight
+		end
+		chip.BackgroundColor3 = if claimable then C.ctaGoldLow else C.ch10
+		local st = chip:FindFirstChildOfClass("UIStroke")
+		if claimable and playPulseStop == nil then
+			if st then
+				st.Color = C.ctaGoldRim
+			end
+			playPulseStop = Motion.pulse(chip)
+		elseif not claimable and playPulseStop then
+			playPulseStop()
+			playPulseStop = nil
+			if st then
+				st.Color = C.ch16
+			end
 		end
 	end
 	chip.Visible = true
@@ -995,6 +1020,11 @@ function Hub.mount()
 		refreshStatic(view)
 		refreshMoving(view)
 	end)
+	HubState.onRelease = function(key: string)
+		arrivedChests = key == "chests"
+		refreshStatic(Session.view)
+		arrivedChests = false
+	end
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		hopHaul(os.clock())
@@ -1019,6 +1049,7 @@ require("./chest/ChestOpening")
 require("./chest/ChestReveal")
 require("./chest/ChestEquip")
 require("./reward/RewardGet")
+require("./reward/Playtime")
 require("./rebirth/RebirthRitual")
 require("./rebirth/RebirthTransform")
 require("./rebirth/RebirthFace")

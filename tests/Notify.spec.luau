@@ -150,7 +150,8 @@ return function(t)
 		local function receiveLoginDays(s: any, d: number)
 			for i = 1, d do
 				local events = {}
-				Login.advance(s, T0 + (i - 1) * DAY, master, takeRng, events)
+				Login.advance(s, T0 + (i - 1) * DAY, master, events)
+				Login.claim(s, T0 + (i - 1) * DAY, master, takeRng) -- D-356：画面の Claim で受け取る
 			end
 		end
 		local function returnFirst(s: any)
@@ -185,7 +186,7 @@ return function(t)
 				expect(s.settings.notifyPrompt).toEqual({ firstReturn = true, loginDay2 = false })
 				expect(Notify.promptDue(s)).toBe(nil)
 				-- 2日目のログインボーナスを受け取ったら loginDay2
-				Login.advance(s, T0 + DAY, master, takeRng, {})
+				Login.claim(s, T0 + DAY, master, takeRng) -- D-356
 				expect(s.login.day).toBe(3)
 				expect(Notify.promptDue(s)).toBe("loginDay2")
 				expect(exec(s, { type = "MarkNotifyPrompt", stage = "loginDay2" }).ok).toBeTruthy()

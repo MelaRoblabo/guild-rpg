@@ -63,8 +63,9 @@ function Raid.join(state: any, slot: number, partyIndex: number, master: any)
 	table.insert(state.raid.parties, partyIndex)
 end
 
--- 到着：ダメージを入れ、討伐の判定をする。宝箱は受け取り箱へ（D-164, D-179）
-function Raid.arrive(state: any, e: any, takeRng: () -> Rng.Rng, master: any, events: { any })
+-- 到着：ダメージを入れ、討伐の判定をする（D-179）。宝箱は、オンライン中なら受け取り待ち（state.raidPending）にためて
+-- 画面のウィンドウで受け取る。留守中に届いた分は受け取り箱へ（D-356）
+function Raid.arrive(state: any, e: any, takeRng: () -> Rng.Rng, master: any, events: { any }, online: boolean?)
 	local r = Raid.stateFor(state, e.eventSlot)
 	if r == nil then
 		return -- 起きない（到着は次の時間帯より前：MasterData の検証）
@@ -94,10 +95,27 @@ function Raid.arrive(state: any, e: any, takeRng: () -> Rng.Rng, master: any, ev
 	if justDefeated then
 		table.insert(events, { type = "RaidDefeated", at = at, eventSlot = e.eventSlot })
 	end
-	for _ = 1, chests do
-		local entry =
-			Inbox.push(state, "raid", at, { chests = { { pileKey = "special:raid", count = 1 } } }, takeRng, master)
-		table.insert(events, { type = "RaidReward", at = at, eventSlot = e.eventSlot, inboxUid = entry.uid })
+	if chests <= 0 then
+		return
+	end
+	if online then
+		local p = state.raidPending
+		if p == nil then
+			p = { eventSlot = e.eventSlot, count = 0 }
+			state.raidPending = p
+		end
+		p.eventSlot = e.eventSlot
+		p.count += chests
+		table.insert(
+			events,
+			{ type = "RaidReward", at = at, eventSlot = e.eventSlot, count = chests, pending = p.count }
+		)
+	else
+		for _ = 1, chests do
+			local entry =
+				Inbox.push(state, "raid", at, { chests = { { pileKey = "special:raid", count = 1 } } }, takeRng, master)
+			table.insert(events, { type = "RaidReward", at = at, eventSlot = e.eventSlot, inboxUid = entry.uid })
+		end
 	end
 end
 

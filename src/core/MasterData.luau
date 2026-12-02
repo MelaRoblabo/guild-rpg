@@ -1412,9 +1412,9 @@ local function validateSpecialChests(c: Checker, d: any)
 end
 
 -- 報酬の形（クエスト・ログインボーナス・プレイ時間で共通。受け取り箱に入る：D-164）
---   { goldMult?, items? = { [itemId] = 数 }, chests? = { { pileKey, count, rank? } } }
+--   { goldMult?, items? = { [itemId] = 数 }, chests? = { { pileKey, count, rank?, rarityWeights? } } }
 -- ゴールドは固定額を置かず、係数 goldMult を基準のダンジョンの rewardGoldBase に掛ける（D-190, D-198、06章 §22）
--- 宝箱の山は表を持つ特別な宝箱（D-171）。rank を省けばその表で抽選する
+-- 宝箱の山は表を持つ特別な宝箱（D-171）。rank を省けばその表で抽選する。rarityWeights があればその行だけその表で抽選する（D-356）
 local function validateRewards(c: Checker, path: string, r: any, d: any)
 	if type(r) ~= "table" then
 		c:error(path, "報酬のテーブルが必要")
@@ -1465,6 +1465,25 @@ local function validateRewards(c: Checker, path: string, r: any, d: any)
 				c:integer(q .. ".count", ch.count, 1)
 				if ch.rank ~= nil then
 					c:integer(q .. ".rank", ch.rank, 1, rarityCount(d))
+				end
+				if ch.rarityWeights ~= nil then
+					if ch.rank ~= nil then
+						c:error(q, "rank と rarityWeights は片方だけ")
+					end
+					if c:array(q .. ".rarityWeights", ch.rarityWeights) then
+						if #ch.rarityWeights > rarityCount(d) then
+							c:error(q .. ".rarityWeights", `レアリティの数（{rarityCount(d)}）以下が必要`)
+						end
+						local sum = 0
+						for k, w in ch.rarityWeights do
+							if c:number(`{q}.rarityWeights[{k}]`, w, 0) then
+								sum += w
+							end
+						end
+						if sum <= 0 then
+							c:error(q .. ".rarityWeights", "合計が0より大きいことが必要")
+						end
+					end
 				end
 			end
 		end

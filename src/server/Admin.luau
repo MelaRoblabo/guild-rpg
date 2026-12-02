@@ -13,6 +13,7 @@
 --   resetData                      自分のデータを新規と同じ状態に戻す（乱数の元も引き直す）。すぐ保存する
 --   forceEvent { kind }            今の時間帯にマップイベントを出す（"raid" / "rareDungeon"）。そのプレイヤーだけ（MapEvent.force）
 --   readyRebirth                   パーティ1の先頭を上限レベルにし、見た目維持・変更ポーションを3個ずつ足す（転生の確かめ用：D-322）
+--   addPlaytime { minutes, fresh? } 今日のプレイ時間を minutes 分足し、届いた段を受け取れるようにする。fresh なら今日の分を0から（プレイ時間の画面の確かめ用：D-356）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +21,7 @@ local RunService = game:GetService("RunService")
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local MapEvent = require("@game/ReplicatedStorage/Core/MapEvent")
+local Playtime = require("@game/ReplicatedStorage/Core/Playtime")
 local Config = require("./Config")
 
 local Admin = {}
@@ -67,6 +69,21 @@ ops.readyRebirth = function(session)
 	st.items.itm_potion_appearance_keep = (st.items.itm_potion_appearance_keep or 0) + 3
 	st.items.itm_potion_appearance_change = (st.items.itm_potion_appearance_change or 0) + 3
 	return { uid = uid, level = adv.level }
+end
+
+ops.addPlaytime = function(session, req, sessions)
+	local m = req.minutes
+	if type(m) ~= "number" or m ~= m or m <= 0 or m > 24 * 60 then
+		return nil, "BAD_MINUTES"
+	end
+	local st, now = session.state, os.time()
+	Playtime.advance(st, now, now, sessions.master, {}) -- 今日にそろえる
+	if req.fresh == true then
+		st.playtime.seconds, st.playtime.claimedSteps, st.playtime.reachedSteps = 0, 0, 0
+	end
+	st.playtime.seconds = math.min(st.playtime.seconds + math.floor(m * 60), sessions.master.K.playtimeDailyCapSeconds)
+	Playtime.advance(st, now, now, sessions.master, {})
+	return { seconds = st.playtime.seconds, reached = st.playtime.reachedSteps }
 end
 
 ops.forceEvent = function(session, req, sessions)

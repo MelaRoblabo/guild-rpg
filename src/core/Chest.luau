@@ -140,6 +140,17 @@ function Chest.rollSpecialRank(pileKey: string, rng: Rng.Rng, master: any): numb
 	return rng:pickWeighted(row.rarityTable, weightOf).rank
 end
 
+-- 報酬の行に付いた表（rarityWeights：[1]=コモン…）でランクを引く（D-356：プレイ時間の段ごとの宝箱）
+function Chest.rollRankByWeights(weights: { number }, rng: Rng.Rng): number
+	local t = {}
+	for rank, w in weights do
+		if w > 0 then
+			table.insert(t, { rank = rank, weight = w })
+		end
+	end
+	return rng:pickWeighted(t, weightOf).rank
+end
+
 function Chest.add(state: any, pileKey: string, rank: number, n: number)
 	local row = state.chests[pileKey]
 	if row == nil then

@@ -4,9 +4,10 @@
 -- 最初の7日（はじめての一巡）だけ。7日目を受け取ったら終わり、それより後は進めない（D-332）。
 --   login.day   次に受け取るカレンダーの位置 1〜7
 --   login.cycle 1 = 受け取り中、2 以上 = 7日目まで受け取り済み（終わり）。D-332 の前のセーブで 2 以上なら、もう配らない
--- その日の最初のオンラインの advance で、day の報酬を受け取り箱へ入れてから1つ進める（7 の次は終わり）。
--- 7日目：ログイン用のユニーク（acquire = "login"）の loginOrder = 1 の1人（D-332）。ユニークは受け取り箱経由で、
---   所属枠がいっぱいなら受け取り箱に残る（D-176）。ユニークがいない・持っている（届いている）ときは fallback。
+-- その日の最初のオンラインの advance で受け取れることを知らせ、ログインボーナスの画面の Claim でその場で受け取って1つ進める（7 の次は終わり）。
+-- 受け取らなかった日は次の日に繰り越す（1日に進むのは1日分だけ）。受け取り箱は通さない（D-356）。
+-- 7日目：ログイン用のユニーク（acquire = "login"）の loginOrder = 1 の1人（D-332）。ユニークはその場で加入し、
+--   所属枠がいっぱいなら受け取り箱へ（D-176・D-356）。ユニークがいない・持っている（届いている）ときは fallback。
 -- 状態を持たない（関数の集合）。
 
 local Calendar = require("./Calendar")
@@ -38,36 +39,54 @@ function Login.uniqueFor(state: any, master: any): any?
 	return u
 end
 
--- その日の最初のオンラインの advance で呼ぶ。進めたら受け取り箱の件を返す
-function Login.advance(state: any, now: number, master: any, takeRng: () -> Rng.Rng, events: { any }): any?
+-- 今日の分をまだ受け取っていないか（D-356：受け取るまでは次の日に繰り越す。1日に進むのは1日分だけ）
+function Login.claimable(state: any, now: number): boolean
+	return not Login.finished(state) and state.login.lastDayIndex < Calendar.dayIndex(now)
+end
+
+-- その日の最初のオンラインの advance で呼ぶ。受け取れる日があれば知らせる（LoginBonus。画面を出すきっかけ）。
+-- 受け取りはログインボーナスの画面の Claim（Login.claim）で、受け取り箱は通さない（D-356）
+function Login.advance(state: any, now: number, master: any, events: { any })
 	local L = state.login
 	local today = Calendar.dayIndex(now)
-	if Login.finished(state) or L.lastDayIndex >= today then
-		return nil
+	if not Login.claimable(state, now) or (L.notifiedDayIndex or -1) >= today then
+		return
 	end
+	L.notifiedDayIndex = today
+	local u = if L.day >= Login.DAYS then Login.uniqueFor(state, master) else nil
+	table.insert(events, { type = "LoginBonus", at = now, day = L.day, uniqueId = if u then u.id else nil })
+end
+
+-- 今日の分を受け取る（ClaimLogin：D-356）。ゴールド・アイテム・宝箱はその場で入れる。
+-- 7日目のユニークは所属枠に空きがあれば加入、なければ受け取り箱へ（D-176）。受け取ったら1日進める（7日目の次は終わり：D-332）
+function Login.claim(state: any, now: number, master: any, takeRng: () -> Rng.Rng): (any?, string?)
+	if not Login.claimable(state, now) then
+		return nil, "NOTHING_TO_CLAIM"
+	end
+	local L = state.login
 	local day = L.day
-	local entry
-	local uniqueId: string? = nil
+	local result: any = { day = day }
 	if day < Login.DAYS then
-		entry = Inbox.push(state, "login", now, master.loginBonus.days[day], takeRng, master)
+		result.rewards = Inbox.grant(state, master.loginBonus.days[day], takeRng, master)
 	else
 		local u = Login.uniqueFor(state, master)
 		if u then
-			uniqueId = u.id
-			entry = Inbox.push(state, "login", now, nil, takeRng, master, u.id)
+			result.uniqueId = u.id
+			local g = Inbox.grantUnique(state, u.id, "login", now, master)
+			result.joinedUid = g.joinedUid
+			result.inboxUid = g.inboxUid -- 所属枠がいっぱいで受け取り箱へ
 		else
-			entry = Inbox.push(state, "login", now, master.loginBonus.fallback, takeRng, master)
+			result.rewards = Inbox.grant(state, master.loginBonus.fallback, takeRng, master)
 		end
 	end
-	L.lastDayIndex = today
+	L.lastDayIndex = Calendar.dayIndex(now)
 	if day >= Login.DAYS then
 		L.day = 1
 		L.cycle = 2 -- 終わり（D-332）
 	else
 		L.day = day + 1
 	end
-	table.insert(events, { type = "LoginBonus", at = now, day = day, uniqueId = uniqueId, inboxUid = entry.uid })
-	return entry
+	return result, nil
 end
 
 return Login

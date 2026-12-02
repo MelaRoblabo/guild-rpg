@@ -987,10 +987,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		local amount = if todayLine then todayLine.n else 1
 		local done = false
 		task.spawn(function()
-			local latest = Session.view
-			if latest and #(latest.inbox or {}) > 0 then
-				Session.sendAndWait({ type = "ClaimInbox" })
-			end
+			Session.sendAndWait({ type = "ClaimLogin" }) -- その場で所持品へ（D-356）
 			done = true
 		end)
 		if todayPic then
