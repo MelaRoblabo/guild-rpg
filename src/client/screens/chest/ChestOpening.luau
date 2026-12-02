@@ -177,20 +177,28 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			},
 			Parent = scroll,
 		})
-		local count = Components.text({ text = "", size = 19, color = C.inkLight, font = Tokens.font.number })
+		local count = Components.text({ text = "", size = 21, color = C.inkLight, font = Tokens.font.number })
 		count.Name = "Count"
 		count.AnchorPoint = Vector2.new(1, 1)
 		count.Position = UDim2.new(1, -4, 1, -2)
 		count.ZIndex = 4
 		count.TextStrokeTransparency = 0.3
 		count.Parent = f
-		local topText = Components.text({ text = "", size = 16, color = C.numHi, font = Tokens.font.number })
+		local topText = Components.text({ text = "", size = 21, color = C.numHi, font = Tokens.font.number })
 		topText.Name = "Top"
 		topText.AnchorPoint = Vector2.new(0.5, 0)
 		topText.Position = UDim2.new(0.5, 0, 0, 2)
 		topText.ZIndex = 4
 		topText.TextStrokeTransparency = 0.3
 		topText.Parent = f
+		-- 数字はふだん 21（文字の最小）。マスに入らない長い数（+12,345 など）のときだけ縮めて収める
+		for _, t in { count, topText } do
+			t.AutomaticSize = Enum.AutomaticSize.None
+			t.Size = UDim2.new(1, -6, 0, 24)
+			t.TextScaled = true
+			new("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 12, Parent = t })
+		end
+		count.TextXAlignment = Enum.TextXAlignment.Right
 		local cell: Cell = { frame = f, kind = kind, count = count, top = topText }
 		local hit: TextButton = new("TextButton", {
 			Name = "Hit",
@@ -239,7 +247,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		cellGlyph(goldCell, I.gold, C.coinGold)
 	end
 	local function setGold()
-		goldCell.count.Text = "+" .. HubState.formatNumber(goldCash)
+		goldCell.count.Text = "+" .. HubState.formatShort(goldCash) -- マスは狭いので長い数は 12.3K の形
 	end
 	setGold()
 	local itemCells: { [string]: Cell } = {}
@@ -253,7 +261,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			cellImage(c, Art.item(id), 6)
 			itemCells[id] = c
 		end
-		c.count.Text = "×" .. itemCounts[id]
+		c.count.Text = "×" .. HubState.formatShort(itemCounts[id])
 	end
 	for id, n in batch.haulItems or {} do
 		if n > 0 then
@@ -337,7 +345,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			return
 		end
 		lineOrder -= 1
-		local l = Components.text({ text = text, size = 19, color = color, font = Tokens.font.bodyStrong })
+		local l = Components.text({ text = text, size = 21, color = color, font = Tokens.font.bodyStrong })
 		l.LayoutOrder = lineOrder
 		l.Parent = feedList
 		table.insert(feedLines, 1, l)
@@ -554,7 +562,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		c.frame.Name = "soldItem"
 		c.frame.BackgroundColor3 = C.ch28
 		cellImage(c, Art.reward("gold"), 12)
-		c.top.Text = if e then "+" .. HubState.formatNumber(e.price) else ""
+		c.top.Text = if e then "+" .. HubState.formatShort(e.price) else ""
 		table.insert(soldCells, c)
 	end
 	local function refreshBadges()

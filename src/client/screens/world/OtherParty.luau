@@ -103,13 +103,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	local panel, content = Components.panel({
 		size = UDim2.fromOffset(PANEL_W, PANEL_H),
-		position = UDim2.fromOffset(196, band + 40),
+		position = UDim2.fromOffset(Tokens.spacing.sidePanelX, band + 40),
 	})
 	panel.Name = "Panel"
 	panel.Parent = frame
 	local close = Components.closeButton(api.close)
 	close.AnchorPoint = Vector2.new(0.5, 0.5)
-	close.Position = UDim2.fromOffset(196 + PANEL_W - 12, band + 40 + 12)
+	close.Position = UDim2.fromOffset(Tokens.spacing.sidePanelX + PANEL_W - 12, band + 40 + 12)
 	close.ZIndex = 20
 	close.Parent = frame
 	local body: Frame = new("Frame", {

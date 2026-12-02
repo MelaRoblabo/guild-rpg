@@ -237,15 +237,15 @@ local function mount3D()
 		new("TextLabel", {
 			Name = "New",
 			Text = "NEW",
-			TextSize = 18,
+			TextSize = 21,
 			FontFace = Tokens.font.number,
 			TextColor3 = C.inkDark,
 			BackgroundColor3 = C.okGreen,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 1),
-			Size = UDim2.fromOffset(52, 24),
+			Size = UDim2.fromOffset(60, 28), -- 文字 21 が入る大きさ
 			ZIndex = 3,
-			[CHILDREN] = { Components.corner(12) },
+			[CHILDREN] = { Components.corner(14) },
 			Parent = face,
 		})
 		newFaceBoard = b
@@ -260,7 +260,7 @@ local function buildList(parent: Frame)
 	listFrame = new("Frame", {
 		Name = "PartyList",
 		Position = UDim2.fromOffset(16, band + 12),
-		Size = UDim2.fromOffset(168, 0),
+		Size = UDim2.fromOffset(Tokens.spacing.partyListW, 0), -- D-354
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = C.ch10,
 		ZIndex = 20,
@@ -285,7 +285,7 @@ local function rowFor(partyIndex: number)
 		Text = "",
 		AutoButtonColor = false,
 		LayoutOrder = partyIndex,
-		Size = UDim2.fromOffset(152, 66),
+		Size = UDim2.fromOffset(Tokens.spacing.partyListW - 16, 66),
 		BackgroundColor3 = C.ch17,
 		ZIndex = 21,
 		[CHILDREN] = { Components.corner(8), ring },
@@ -310,7 +310,7 @@ local function rowFor(partyIndex: number)
 	})
 	name.AutomaticSize = Enum.AutomaticSize.None
 	name.Position = UDim2.fromOffset(68, 10)
-	name.Size = UDim2.fromOffset(72, 26)
+	name.Size = UDim2.fromOffset(Tokens.spacing.partyListW - 16 - 68 - 12, 26) -- 名前は全部出す（D-354）
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	name.ZIndex = 22
 	name.Parent = button
@@ -387,7 +387,7 @@ local function rowFor(partyIndex: number)
 	local hpTrack: Frame = new("Frame", {
 		Name = "Hp",
 		Position = UDim2.fromOffset(68, 42),
-		Size = UDim2.fromOffset(74, 12),
+		Size = UDim2.fromOffset(Tokens.spacing.partyListW - 16 - 68 - 10, 12),
 		BackgroundColor3 = C.barTrack,
 		ZIndex = 22,
 		[CHILDREN] = { Components.corner(6) },

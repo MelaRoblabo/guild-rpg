@@ -45,7 +45,7 @@ local C = Tokens.color
 local new = Create.new
 local CHILDREN = Create.Children
 
-local PANEL_X = 196
+local PANEL_X = Tokens.spacing.sidePanelX -- 一覧の右（D-354）
 local PANEL_W = 420
 local ART_H = 190 -- 中の背景の絵の高さ（D-282）
 local HINT_H = 2 * 46 + 6 + 12
@@ -187,7 +187,7 @@ local function rewardTag(title: string, items: { [string]: number }): Frame
 			new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
 		},
 	})
-	local head = Components.text({ text = title, size = 19, color = C.bronzeHi, font = Tokens.font.number })
+	local head = Components.text({ text = title, size = 21, color = C.bronzeHi, font = Tokens.font.number })
 	head.LayoutOrder = 1
 	head.Parent = tag
 	local ids = {}

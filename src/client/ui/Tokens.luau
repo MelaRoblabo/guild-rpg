@@ -137,6 +137,9 @@ Tokens.spacing = {
 	panelPadPlaque = 34,
 	space6 = 24,
 	space10 = 40,
+	-- メイン画面の左のパーティ一覧の幅と、その右に開く面の左端（D-354：名前を切らないよう 168 → 248。面は一覧の右端＋12）
+	partyListW = 248,
+	sidePanelX = 16 + 248 + 12,
 	safeLeft = 96,
 	frame = 10,
 	bevel = 2,

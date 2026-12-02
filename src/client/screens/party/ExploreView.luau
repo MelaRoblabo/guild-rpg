@@ -70,7 +70,7 @@ local function plainNames(names: { string }): { string }
 	return out
 end
 
-local PANEL_W = 712 -- 一覧の右（196）から、右下の Chests（x 920）の手前まで
+local PANEL_W = 920 - 8 - Tokens.spacing.sidePanelX -- 一覧の右（D-354）から、右下の Chests（x 920）の手前まで
 local SCENE_H = 300
 local LOG_LINES = 4
 local CARD_W = 96
@@ -321,14 +321,14 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 	local self: any = {}
 	local panel, content = Components.panel({
 		size = UDim2.fromOffset(PANEL_W, 720 - 24 - (args.band + 24)),
-		position = UDim2.fromOffset(196, args.band + 24),
+		position = UDim2.fromOffset(Tokens.spacing.sidePanelX, args.band + 24),
 		title = args.title,
 	})
 	panel.Name = "ExplorePanel"
 	panel.Parent = parent
 	local close = Components.closeButton(args.onClose)
 	close.AnchorPoint = Vector2.new(0.5, 0.5)
-	close.Position = UDim2.fromOffset(196 + PANEL_W - 12, args.band + 24 + 12)
+	close.Position = UDim2.fromOffset(Tokens.spacing.sidePanelX + PANEL_W - 12, args.band + 24 + 12)
 	close.Parent = parent
 
 	-- 背景の枠

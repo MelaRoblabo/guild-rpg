@@ -143,14 +143,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	local panel, content = Components.panel({
 		size = UDim2.fromOffset(PANEL_W, PANEL_H),
-		position = UDim2.fromOffset(196, band + 40),
+		position = UDim2.fromOffset(Tokens.spacing.sidePanelX, band + 40),
 		title = PartyIcon.name(Session.view, partyIndex), -- 「リーダー名's Party」（D-271 ③）
 	})
 	panel.Parent = frame
 	-- 題の札の左にリーダーのアイコン（D-271 ③）
 	local titleIcon = PartyIcon.make(48)
 	titleIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-	titleIcon.Position = UDim2.fromOffset(196 + 6, band + 40 - 2)
+	titleIcon.Position = UDim2.fromOffset(Tokens.spacing.sidePanelX + 6, band + 40 - 2)
 	titleIcon.ZIndex = 12
 	for _, d in titleIcon:GetDescendants() do
 		if d:IsA("GuiObject") then
@@ -183,7 +183,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		scrim.Activated:Connect(closeLeaderSheet)
 		local sheet, sc = Components.panel({
 			size = UDim2.fromOffset(380, 190),
-			position = UDim2.fromOffset(196 + PANEL_W / 2, band + 240),
+			position = UDim2.fromOffset(Tokens.spacing.sidePanelX + PANEL_W / 2, band + 240),
 			anchor = Vector2.new(0.5, 0.5),
 		})
 		sheet.ZIndex = 41
@@ -210,7 +210,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	end
 	local close = Components.closeButton(api.close)
 	close.AnchorPoint = Vector2.new(0.5, 0.5)
-	close.Position = UDim2.fromOffset(196 + PANEL_W - 12, band + 40 + 12)
+	close.Position = UDim2.fromOffset(Tokens.spacing.sidePanelX + PANEL_W - 12, band + 40 + 12)
 	close.Parent = frame
 
 	local body: Frame = new("Frame", {

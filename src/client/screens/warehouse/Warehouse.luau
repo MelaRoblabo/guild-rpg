@@ -658,7 +658,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				-- 何に使うか（文で）と、使う場所
 				local desc = Components.text({
 					text = def.descEn or "",
-					size = 19,
+					size = 21,
 					color = C.inkDark,
 					font = Tokens.font.body,
 				})
@@ -683,7 +683,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					})
 					local head = Components.text({
 						text = Words.itemInfo.useAt,
-						size = 17,
+						size = 21,
 						color = C.numHi,
 						font = Tokens.font.bodyStrong,
 						xAlign = Enum.TextXAlignment.Left,
@@ -692,7 +692,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					head.Parent = use
 					local where = Components.text({
 						text = def.useEn,
-						size = 19,
+						size = 21,
 						color = C.inkLight,
 						font = Tokens.font.bodyStrong,
 						xAlign = Enum.TextXAlignment.Left,

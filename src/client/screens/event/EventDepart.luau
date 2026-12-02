@@ -181,7 +181,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 		local panel, content = Components.panel({
 			size = UDim2.fromOffset(420, 560),
-			position = UDim2.fromOffset(196, band + 20),
+			position = UDim2.fromOffset(Tokens.spacing.sidePanelX, band + 20),
 			title = KIND_ICON[ev.kind] or "?",
 		})
 		panel.Name = "Panel"

@@ -36,8 +36,8 @@ local C = Tokens.color
 local new = Create.new
 local CHILDREN = Create.Children
 
-local PANEL_X = 196
-local PANEL_W = 660 -- 名前と、目安の札＋片道の時間（D-352）が Go に重ならずに入る幅（パーティの面より広い。左端はそろえる）
+local PANEL_X = Tokens.spacing.sidePanelX -- 一覧の右（D-354）
+local PANEL_W = 640 -- 名前と、目安の札＋片道の時間（D-352）が Go に重ならずに入る幅（パーティの面より広い。左端はそろえる）
 local ROW_H = 104
 local ROW_GAP = 10
 local ART_W = 140 -- 行の左の絵の幅
@@ -382,7 +382,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local _, travel = Hint.forParty(view, partyIndex, d, master, deps)
 			local timeText = Components.text({
 				text = "",
-				size = 19,
+				size = 21, -- 文字の最小（Tokens.text.caption）
 				color = C.inkMid,
 				font = Tokens.font.bodyStrong,
 			})

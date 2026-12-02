@@ -105,4 +105,18 @@ function HubState.formatNumber(n: number): string
 	return sign .. s .. out
 end
 
+-- 狭い所（開封の画面のマスなど）に入れる短い書き方：9,999 まではそのまま、それより大きいと 12.3K・123K・1.2M
+function HubState.formatShort(n: number): string
+	local a = math.abs(n)
+	local sign = if n < 0 then "-" else ""
+	if a < 10000 then
+		return HubState.formatNumber(n)
+	elseif a < 100000 then
+		return sign .. string.format("%.1fK", math.floor(a / 100) / 10)
+	elseif a < 1000000 then
+		return sign .. string.format("%dK", math.floor(a / 1000))
+	end
+	return sign .. string.format("%.1fM", math.floor(a / 100000) / 10)
+end
+
 return HubState
