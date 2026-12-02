@@ -31,7 +31,7 @@ local C = Tokens.color
 local new = Create.new
 local CHILDREN = Create.Children
 
-local PANEL_W = 420
+local PANEL_W = 460 -- Auto Repeat の語とスイッチが Edit Party と並んで入る幅（420 では語がスイッチに重なった）
 local PANEL_H = 470
 
 local function clock(seconds: number): string
@@ -82,10 +82,40 @@ local function memberRow(
 		crown.ZIndex = 5
 		crown.Parent = face
 	end
+	-- 顔の右は2段（名前が長いと HP の棒が面からはみ出していた）：上＝名前と Lv、下＝HP のハートと棒（面の幅いっぱい）
+	local col: Frame = new("Frame", {
+		Name = "Info",
+		LayoutOrder = 2,
+		Size = UDim2.new(1, -62, 1, -8), -- 顔 52 ＋ 間 10
+		BackgroundTransparency = 1,
+		[CHILDREN] = {
+			new("UIListLayout", {
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 4),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = row,
+	})
+	local top: Frame = new("Frame", {
+		Name = "Top",
+		LayoutOrder = 1,
+		Size = UDim2.new(1, 0, 0, 26),
+		BackgroundTransparency = 1,
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 10),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = col,
+	})
 	local name = Components.text({ text = adv.name, size = 23, color = C.inkDark, font = Tokens.font.bodyStrong })
-	name.LayoutOrder = 2
+	name.LayoutOrder = 1
 	name.TextTransparency = if down then 0.5 else 0
-	name.Parent = row
+	name.Parent = top
 	-- レベルが上がった直後の1回だけ、Lv を明るい数字の色と ▲ で光らせる（D-246 ④。数字は増減の瞬間だけ：D-218）
 	local lit = LevelUpMarks.lit(adv.uid, os.clock())
 	local lv = Components.text({
@@ -94,21 +124,42 @@ local function memberRow(
 		color = if lit then C.up else C.inkMid, -- 羊皮紙の上の ▲ の緑
 		font = Tokens.font.number,
 	})
-	lv.LayoutOrder = 3
-	lv.Parent = row
-	if hp ~= nil and maxHp ~= nil and maxHp > 0 then
-		-- HP のアイコン（ハート・青：D-149）を棒の左に。棒も HP の青（D-249 ④）
+	lv.LayoutOrder = 2
+	lv.Parent = top
+	local hasDelta = delta ~= nil and delta ~= 0
+	local hasHp = hp ~= nil and maxHp ~= nil and maxHp > 0
+	-- HP も増減もないとき（行きの移動中など）は下の段を作らず、名前の段を縦の真ん中に
+	local bottom: Frame? = nil
+	if hasHp or hasDelta then
+		bottom = new("Frame", {
+			Name = "Bottom",
+			LayoutOrder = 2,
+			Size = UDim2.new(1, 0, 0, 22),
+			BackgroundTransparency = 1,
+			[CHILDREN] = {
+				new("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 8),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+			},
+			Parent = col,
+		})
+	end
+	if hasHp and bottom then
+		-- HP のアイコン（ハート・青：D-149）を棒の左に。棒も HP の青（D-249 ④）。棒は残りの幅いっぱい
 		local heart = Components.text({ text = "@stat_hp", size = 21, color = C.statHp, font = Tokens.font.number })
 		heart.Name = "HpIcon"
-		heart.LayoutOrder = 4
-		heart.Parent = row
+		heart.LayoutOrder = 1
+		heart.Parent = bottom
 		local track: Frame = new("Frame", {
 			Name = "Hp",
-			LayoutOrder = 5,
-			Size = UDim2.fromOffset(110, 20),
+			LayoutOrder = 2,
+			Size = UDim2.new(1, if hasDelta then -96 else -34, 0, 16), -- ハート約26＋間8、増減の数字の分
 			BackgroundColor3 = C.barTrack,
 			[CHILDREN] = { Components.corner(6) },
-			Parent = row,
+			Parent = bottom,
 		})
 		new("Frame", {
 			Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1),
@@ -117,17 +168,17 @@ local function memberRow(
 			Parent = track,
 		})
 	end
-	if delta and delta ~= 0 then
-		-- 回復・罠・泉の増減（D-236 ②③）
+	if hasDelta and bottom then
+		-- 回復・罠・泉の増減（D-236 ②③）。HP の棒の右
 		local d = Components.text({
-			text = (if delta > 0 then "+" else "−") .. math.abs(delta),
+			text = (if (delta :: number) > 0 then "+" else "−") .. math.abs(delta :: number),
 			size = 23,
-			color = if delta > 0 then C.up else C.warnDark,
+			color = if (delta :: number) > 0 then C.up else C.warnDark,
 			font = Tokens.font.number,
-			stroke = delta < 0,
+			stroke = (delta :: number) < 0,
 		})
-		d.LayoutOrder = 6
-		d.Parent = row
+		d.LayoutOrder = 3
+		d.Parent = bottom
 	end
 	return row
 end
@@ -437,7 +488,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local on = party.autoRepeat ~= nil
 			local toggle = Components.switchButton({
 				on = on,
-				width = 186,
+				width = 226,
 				height = 48, -- 小さく（D-336 ⑥⑪）
 				label = Words.autoRepeat,
 				name = "Repeat",
