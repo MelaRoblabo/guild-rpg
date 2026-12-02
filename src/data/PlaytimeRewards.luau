@@ -5,18 +5,26 @@
 -- 各行：minutes（昇順）, rewards（形は Quests と同じ。ゴールドは goldMult：D-190）。報酬の量は M7b-6 で配分（D-160, D-200：プレイ時間の列はゴールド10・宝箱5・チケット5%）に寄せた。
 -- ゴールドはコアで配分の約10%（D-205：D-154 の「数%」より D-160 を優先。1段あたりオンライン1時間の直接のゴールドの約10%）
 -- MB-6：D-319 の遊び方の型で、ゴールドを約0.6倍にした（16・20・24 → 10・12・14。docs/reports/MB6_balance.md）
+-- D-356：宝箱は後の段ほどレアが出やすい（段ごとの rarityWeights。画面の宝箱の絵はその段で一番出やすいレアリティ）。
+--   宝箱の価値（売値の倍率 sellRarityMult の期待値 × 数）が前と同じになるよう数を減らした：30分 40→30・1時間 60→35・2時間 80→35
 
 local PLAYTIME_CHEST = "special:playtime"
 
 return {
 	{ minutes = 5, rewards = { goldMult = 10 } }, -- M7b-6
-	{ minutes = 10, rewards = { goldMult = 10, chests = { { pileKey = PLAYTIME_CHEST, count = 30 } } } },
+	{
+		minutes = 10,
+		rewards = {
+			goldMult = 10,
+			chests = { { pileKey = PLAYTIME_CHEST, count = 30, rarityWeights = { 70, 20, 8, 2 } } },
+		},
+	},
 	{ minutes = 20, rewards = { goldMult = 12 } },
 	{
 		minutes = 30,
 		rewards = {
 			goldMult = 12,
-			chests = { { pileKey = PLAYTIME_CHEST, count = 40 } },
+			chests = { { pileKey = PLAYTIME_CHEST, count = 30, rarityWeights = { 25, 55, 15, 5 } } }, -- D-356
 			items = { itm_slot_ticket = 1, itm_potion_appearance_change = 1 }, -- 手鏡は30分の段で1日1個（D-329）
 		},
 	},
@@ -25,7 +33,7 @@ return {
 		minutes = 60,
 		rewards = {
 			goldMult = 12,
-			chests = { { pileKey = PLAYTIME_CHEST, count = 60 } },
+			chests = { { pileKey = PLAYTIME_CHEST, count = 35, rarityWeights = { 10, 25, 55, 10 } } }, -- D-356
 			items = { itm_slot_ticket = 1 },
 		},
 	},
@@ -34,7 +42,7 @@ return {
 		minutes = 120,
 		rewards = {
 			goldMult = 14,
-			chests = { { pileKey = PLAYTIME_CHEST, count = 80 } },
+			chests = { { pileKey = PLAYTIME_CHEST, count = 35, rarityWeights = { 5, 15, 35, 45 } } }, -- D-356
 			items = { itm_slot_ticket = 2 },
 		},
 	},
