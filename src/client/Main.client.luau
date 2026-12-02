@@ -17,6 +17,19 @@ ReplicatedStorage:WaitForChild("Core")
 ReplicatedStorage:WaitForChild("Data")
 ReplicatedStorage:WaitForChild("Remotes")
 
+-- 端末の設定（D-353）：画面は横向き専用（縦に回しても横のまま）。キャラクターを出さないので、
+-- 持ち物・エモート・体力の標準の表示は出さない。チャットとプレイヤー一覧は Roblox の標準のまま
+do
+	local StarterGui = game:GetService("StarterGui")
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui") :: PlayerGui
+	playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+	for _, t in { Enum.CoreGuiType.Backpack, Enum.CoreGuiType.EmotesMenu, Enum.CoreGuiType.Health } do
+		pcall(function()
+			StarterGui:SetCoreGuiEnabled(t, false)
+		end)
+	end
+end
+
 local CommandText = require("@game/ReplicatedStorage/Core/CommandText")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local DebugView = require("./DebugView")

@@ -359,6 +359,31 @@ return {
 		merchant = "rbxassetid://136872254762330",
 		quest = "rbxassetid://74482376333719",
 		login = "rbxassetid://90441578134373",
+		-- D-258 の24個（今の54個と同じ規格：白1色・透明の地。鍵と形は D-258 ①。元の絵は assets/ui_icons2）
+		check = "rbxassetid://90516278288578", -- 決定・済み＝チェック
+		next = "rbxassetid://131367078866341", -- 進む＝右向きの三角
+		back = "rbxassetid://131907899744274", -- 戻す＝左向きの曲がった矢印
+		close = "rbxassetid://89425058091653", -- 閉じる＝×
+		warning = "rbxassetid://134598981597540", -- 警告＝！の入った三角
+		add = "rbxassetid://120307220536387", -- 足す＝＋
+		sort = "rbxassetid://115052444327811", -- 並べ替え＝上下の矢印
+		rename = "rbxassetid://106458054742768", -- 名前の変更＝羽ペン
+		dismiss = "rbxassetid://128961374392468", -- 解雇＝開いた扉
+		call = "rbxassetid://81551466093065", -- 雇う・呼ぶ・通知＝呼び鈴
+		job_change = "rbxassetid://71757061359079", -- 転職＝本（指南書）
+		auto_equip = "rbxassetid://88406811567897", -- 自動装備＝鎧と回る矢印
+		modifier = "rbxassetid://137629717956627", -- 修飾語＝刻印の入った宝玉
+		gift = "rbxassetid://87014766836934", -- ギフト＝リボンのメダル
+		expand = "rbxassetid://78538352987319", -- 拡張＝金づち
+		candidates = "rbxassetid://103530265615647", -- 求人の数＝貼り紙
+		dungeon = "rbxassetid://87527083042691", -- ダンジョン＝石の門
+		male = "rbxassetid://102421887921588", -- ♂
+		female = "rbxassetid://107580986485400", -- ♀
+		music = "rbxassetid://96722570244826", -- 音楽＝音符
+		sound = "rbxassetid://85410062254497", -- 効果音＝スピーカー
+		alert = "rbxassetid://106320448498994", -- 帰還の知らせ＝吹き出し
+		flash = "rbxassetid://105693253176613", -- 点滅を減らす＝稲妻
+		pointer = "rbxassetid://122235832051987", -- 初回の誘導＝指さす手
 	},
 	uiSheet = "rbxassetid://112602887860207",
 }

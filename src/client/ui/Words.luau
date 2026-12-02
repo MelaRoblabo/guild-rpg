@@ -22,6 +22,9 @@ local Words = {
 	traps = "Traps",
 	-- 宝箱・受け取り箱
 	chests = "Chests",
+	chestEmpty = "Send a party to a dungeon to bring back chests", -- 宝箱の一覧の左が空のとき
+	unopened = "Unopened", -- 宝箱の一覧のタブ（まだ開けていない宝箱。題の Chests と分ける）
+	tapForDetails = "Tap an item for details", -- 倉庫の右の詳細が空のとき
 	open = "Open",
 	openAll = "Open All",
 	claim = "Claim",
@@ -160,6 +163,11 @@ Words.chanceEach = "%s%% each" -- 訪問者の候補1人ごとの出やすさ（
 Words.usually = "(usually %s%%)"
 Words.daysLeft = "%d days left"
 Words.oneDayLeft = "1 day left"
+-- ギルドの札の状態（意味の決まらない数字に語：D-264 ②）
+Words.visitorDaysLeft = "Visitor %d days left" -- 今週の訪問者があと何日いるか
+Words.visitorOneDay = "Visitor 1 day left"
+Words.trainUpTo = "Up to Lv %d" -- 練習場で上げられる上限
+Words.rebirthCount = "Rebirth %d" -- 転生した回数（編成の札）
 Words.inYourGuild = "Already in your guild"
 Words.members = "Members"
 Words.pickOneOf = "Pick 1 of"
@@ -198,6 +206,7 @@ Words.enchant = "Enchant" -- 品名の下のエンチャントの効果の行「
 Words.enchantTier = { "Low", "Mid", "High" } -- エンチャントのランク（D-313。Bulk Sell の入切）
 Words.plusGear = "Plus (+1~)" -- プラス（+1 以上）も売る
 Words.reason.keepLocked = "Locked items stay" -- 保護中は売らない
+Words.reason.pickToSell = "Pick an item to sell" -- 倉庫で何も選ばずに Sell
 
 -- 獲得の画面（D-286・D-287）
 Words.title.rewards = "Rewards" -- クエストの報酬を受け取ったときの題

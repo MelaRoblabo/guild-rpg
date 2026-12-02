@@ -42,19 +42,26 @@ end
 
 -- 状態の札：{ hire = { { icon, text, warn? } }, training = {...}, upgrades = {...}, upgradesNew }
 function HallInfo.status(f: Facts): any
-	local hire = { { icon = "@roster", text = f.members .. " / " .. f.rosterSize, warn = f.members >= f.rosterSize } }
+	-- 数字だけでは何の数か分からないので語を添える（D-264 ②）：在籍の数／訪問者の残り日数／練習場の上限
+	local hire = {
+		{
+			icon = "@roster",
+			text = Words.members .. " " .. f.members .. " / " .. f.rosterSize,
+			warn = f.members >= f.rosterSize,
+		},
+	}
 	if f.visitorDaysLeft then
 		table.insert(hire, {
 			icon = "@special",
 			text = if f.visitorDaysLeft <= 1
-				then Words.oneDayLeft
-				else string.format(Words.daysLeft, f.visitorDaysLeft),
+				then Words.visitorOneDay
+				else string.format(Words.visitorDaysLeft, f.visitorDaysLeft),
 		})
 	end
 	return {
 		hire = hire,
-		training = { { icon = "@up", text = Words.maxLv .. " " .. f.trainingCap } },
-		upgrades = if f.buyable > 0 then { { icon = "🔨", text = string.format(Words.ready, f.buyable) } } else {},
+		training = { { icon = "@up", text = string.format(Words.trainUpTo, f.trainingCap) } },
+		upgrades = if f.buyable > 0 then { { icon = "@expand", text = string.format(Words.ready, f.buyable) } } else {},
 		upgradesNew = f.buyable > 0,
 	}
 end

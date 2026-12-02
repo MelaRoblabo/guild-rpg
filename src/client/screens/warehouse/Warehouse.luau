@@ -203,10 +203,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		end
 
-		-- 上の並んだタブ（武器・防具・補助・アイテム）。選んだ方が琥珀
+		-- 左上の列：題（D-264 ②）→ タブ（武器・防具・補助・アイテム。選んだ方が琥珀）→ 並べ替え
+		local header = Screen.header(body, I.warehouse, Words.warehouse)
 		local tabs: Frame = new("Frame", {
 			Name = "Tabs",
-			Position = UDim2.fromOffset(40, band + 12),
+			LayoutOrder = 1,
 			Size = UDim2.fromOffset(0, 74),
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundColor3 = C.ch52,
@@ -220,7 +221,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 			},
-			Parent = body,
+			Parent = header,
 		})
 		for i, id in TABS do
 			local on = tab == id
@@ -249,14 +250,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end)
 		end
 		local isGear = tab ~= "items"
-		local tabsW = 0
-		for _, id in TABS do
-			tabsW += Words.slotWidth[id]
-		end
-		local tabsRight = 40 + 4 + tabsW + (#TABS - 1) * 4 + 4
 
 		-- 並べ替えの面を開くボタン（今の並べ方の印と向き）
-		local x = tabsRight + 28
 		if isGear then
 			local sortBtn = WarehouseCommon.tool(
 				"Sort",
@@ -267,9 +262,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					render()
 				end
 			)
-			sortBtn.Position = UDim2.fromOffset(x, band + 16)
-			sortBtn.Parent = body
-			x += 150 + 16
+			sortBtn.LayoutOrder = 2
+			sortBtn.Parent = header
 		end
 		-- 容量：止まりそうなときだけ（宝箱 v3 と同じ札。D-218 ⑥）
 		if ChestCommon.warehouseBlocked(view) then
@@ -317,6 +311,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		right.Parent = body
 		local cells = grid(leftContent)
 		local actions = Screen.actionRow(body)
+		local showingDetail = false -- 右の面に品の詳細を出したか（出していなければ案内の1行）
 
 		if isGear then
 			local uids = Stock.list(view, tab, prefs, master, deps)
@@ -357,6 +352,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			})
 			local _ = list
 			if #picked == 1 then
+				showingDetail = true
 				local item = view.equipment[picked[1]]
 				local band2: Frame = new("Frame", {
 					Name = "RarityBand",
@@ -584,13 +580,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				eq.LayoutOrder = 2
 				eq.Parent = actions
 			end
+			-- 売れる品がないときは「Sell 0」を出さず、押すと理由の吹き出し（D-264：灰色でも押せて1行の理由）
 			local sell = Components.button({
 				kind = if #sellable > 0 then "gold" else "disabled",
 				width = 320,
 				label = "Sell",
-				cost = HubState.formatNumber(Stock.total(view, sellable, master, deps)),
+				cost = if #sellable > 0 then HubState.formatNumber(Stock.total(view, sellable, master, deps)) else nil,
 				name = "Sell",
 				glyph = "A",
+				reason = if #picked == 0 then Words.reason.pickToSell else Words.reason.keepLocked,
 				onClick = function()
 					sellUids(sellable)
 				end,
@@ -617,6 +615,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					cells
 			end
 			if itemPick and master.items[itemPick] then
+				showingDetail = true
 				local def = master.items[itemPick]
 				new("UIListLayout", {
 					HorizontalAlignment = Enum.HorizontalAlignment.Center,
@@ -705,6 +704,27 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					where.Parent = use
 				end
 			end
+		end
+		-- 何も選んでいないとき：右の面を空の羊皮紙のままにせず、案内の1行（D-264）
+		if not showingDetail then
+			local box: Frame = new("Frame", {
+				Name = "Empty",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Parent = rightContent,
+			})
+			local hint = Components.text({
+				text = Words.tapForDetails,
+				size = 21,
+				color = C.inkMid,
+				font = Tokens.font.bodyStrong,
+			})
+			hint.AnchorPoint = Vector2.new(0.5, 0.5)
+			hint.Position = UDim2.fromScale(0.5, 0.5)
+			hint.Size = UDim2.new(1, -16, 0, 0)
+			hint.AutomaticSize = Enum.AutomaticSize.Y
+			hint.TextWrapped = true
+			hint.Parent = box
 		end
 
 		-- Equip の面：付けられる人の顔と差（▲▼）。選ぶと装備がその人の顔へ飛ぶ（D-265 ⑤）

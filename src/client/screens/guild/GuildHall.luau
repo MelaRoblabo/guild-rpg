@@ -165,12 +165,13 @@ local function card(parent: Frame, order: number, o: any): TextButton
 			FontFace = Tokens.font.number,
 			TextColor3 = C.inkDark,
 			BackgroundColor3 = C.okGreen,
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, 34, 0, -16),
+			-- 札の中は横並び（UIListLayout）なので、並びの外の絵の枠の左上の角に重ねる
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(8, 8),
 			Size = UDim2.fromOffset(64, 32),
 			ZIndex = 10,
 			[CHILDREN] = { Components.corner(16), Components.stroke(C.ch16, 2) },
-			Parent = b,
+			Parent = art,
 		})
 	end
 	b.Activated:Connect(o.onClick)
@@ -229,7 +230,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		local now = Session.now()
 		-- 台詞の TIPS（受付嬢の頭の上）
 		local f = facts(v, now)
-		local bubble = Components.speechBubble(HallInfo.tip(f, now), 540)
+		local bubble = Components.speechBubble(HallInfo.tip(f, now), 500)
 		bubble.Name = "Tip"
 		bubble.Position = UDim2.fromOffset(40, band + TIP_Y)
 		bubble.ZIndex = 7
@@ -237,8 +238,9 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		-- 右：3つの導線を縦に
 		local list: Frame = new("Frame", {
 			Name = "Paths",
-			Position = UDim2.fromOffset(640, band + 100),
-			Size = UDim2.fromOffset(600, 0),
+			-- 状態の札に語を足した分（Members 8 / 12・Visitor 5 days left：D-264 ②）、▶ に重ならないよう左へ広げる
+			Position = UDim2.fromOffset(560, band + 100),
+			Size = UDim2.fromOffset(700, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			ZIndex = 6,
@@ -271,7 +273,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		})
 		card(list, 3, {
 			name = "Upgrades",
-			icon = "🔨",
+			icon = "@expand",
 			title = Words.upgrades,
 			desc = Words.guildDesc.upgrades,
 			chips = st.upgrades,

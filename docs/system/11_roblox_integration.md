@@ -261,6 +261,7 @@ patch = {
 ## 5. クライアント（M7 はデバッグ用の簡易画面のみ）
 
 - 入口（`src/client/Main.client.luau`）で `Core`・`Data`・`Remotes` を `WaitForChild` で待ってから require する（§1）。
+- 端末の設定（D-353）：入口で `PlayerGui.ScreenOrientation = LandscapeSensor`（横向き専用。縦に回しても横のまま）、`StarterGui:SetCoreGuiEnabled` で Backpack・EmotesMenu・Health を切る（キャラクターを出さないため）。チャットとプレイヤー一覧は Roblox の標準のまま。
 - 起動時に `Sync` を送って全体と連番を受け取り、以後は `StateChanged` の差分を `Protocol.applyPatch` で手元の要約に適用して表示する。連番が合わなければ `Sync` で取り直す（§4.3）。`Sync` の応答より前に届いた差分は捨てる（`Sync` の連番以下のもの）。
 - 画面：状態の一覧（テキスト）と、テキスト版（09章 §1）と同じ書式でコマンドを打つ入力欄、結果のログ。見た目は作らない（UI は M8）。
 - テキストの書式をコマンドに変える処理は、テキスト版と共通にする（`tools/cli` から `src/core/CommandText.luau` に切り出し、両方から使う。Lune でテストする）。

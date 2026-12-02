@@ -212,10 +212,11 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		end
 		local prefs = Game.query.listPrefs(view, master)
 
-		-- 職業系統のタブ
+		-- 左上の列：題（D-264 ②）→ 職業系統のタブ → 並べ方
+		local header = Screen.header(body, "@roster", Words.adventurers)
 		local tabs: Frame = new("Frame", {
 			Name = "Lines",
-			Position = UDim2.fromOffset(40, band + 12),
+			LayoutOrder = 1,
 			Size = UDim2.fromOffset(0, 74),
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundColor3 = C.ch52,
@@ -229,7 +230,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 			},
-			Parent = body,
+			Parent = header,
 		})
 		for i, id in Roster.LINES do
 			local on = line == id
@@ -260,12 +261,12 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			FontFace = Tokens.font.number,
 			TextColor3 = C.inkLight,
 			AutoButtonColor = false,
-			Position = UDim2.fromOffset(40 + 8 + 5 * 96 + 4 * 4 + 28, band + 16),
+			LayoutOrder = 2,
 			Size = UDim2.fromOffset(150, 66),
 			BackgroundColor3 = if sheetOpen then C.selAmber else C.secondary,
 			ZIndex = 10,
 			[CHILDREN] = { Components.corner(18), Components.stroke(C.secondaryRim, 3) },
-			Parent = body,
+			Parent = header,
 		})
 		Components.setParts(sortBtn, {
 			Words.sort,

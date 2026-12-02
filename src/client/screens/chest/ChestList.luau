@@ -215,10 +215,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 		local inbox = view.inbox or {}
 
-		-- 左上のタブ（宝箱の数／受け取り箱）。選んだ方が琥珀（D-223 ②）
+		-- 左上の列：題（D-264 ②）→ タブ（宝箱の数／受け取り箱。選んだ方が琥珀：D-223 ②）→ Auto Sell
+		local header = Screen.header(body, I.chest, Words.chests)
 		local tabs: Frame = new("Frame", {
 			Name = "Tabs",
-			Position = UDim2.fromOffset(40, band + 12),
+			LayoutOrder = 1,
 			Size = UDim2.fromOffset(0, 74),
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundColor3 = C.ch10,
@@ -232,7 +233,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 			},
-			Parent = body,
+			Parent = header,
 		})
 		local function tabButton(id: string, icon: string, word: string, count: number?, order: number)
 			local on = tab == id
@@ -292,7 +293,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end)
 			return b
 		end
-		tabButton("chests", I.chest, Words.chests, total, 1)
+		tabButton("chests", I.chest, Words.unopened, total, 1) -- 題の Chests と同じ語にしない
 		local inboxTab = tabButton("inbox", I.inbox, Words.inbox, nil, 2)
 		if #inbox > 0 then
 			-- 受け取り箱に届いたものがあるときだけ「！」（D-208 ⑤）
@@ -315,8 +316,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local auto = WarehouseCommon.tool("AutoSell", { "@gold", Words.autoSell }, 170, function()
 			api.open("AutoSell")
 		end)
-		auto.Position = UDim2.fromOffset(40 + 4 + 250 + 4 + 180 + 4 + 28, band + 16)
-		auto.Parent = body
+		auto.LayoutOrder = 2
+		auto.Parent = header
 		if view.settings and view.settings.autoSell and view.settings.autoSell.enabled then
 			new("Frame", {
 				Name = "On",
@@ -361,6 +362,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			right.Parent = body
 			local leftList = list(leftContent)
 			local rightList = list(rightContent)
+			local anyDungeon = false
 			for i, c in view.chests or {} do
 				if c.count > 0 then
 					local info = ChestCommon.pileInfo(c.pileKey)
@@ -368,7 +370,23 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						openPiles({ c.pileKey }, false)
 					end)
 					row.Parent = if info.special then rightList else leftList
+					if not info.special then
+						anyDungeon = true
+					end
 				end
+			end
+			-- ダンジョンの宝箱がないとき：空の面のままにせず、どうすれば増えるかを1行（D-264）
+			if not anyDungeon then
+				local hint = Components.text({
+					text = Words.chestEmpty,
+					size = 23,
+					color = C.bronzeHi, -- 暗い面の上なので明るい色
+					font = Tokens.font.bodyStrong,
+				})
+				hint.Name = "Empty"
+				hint.AnchorPoint = Vector2.new(0.5, 0.5)
+				hint.Position = UDim2.fromScale(0.5, 0.5)
+				hint.Parent = leftContent
 			end
 
 			-- 倉庫がいっぱい：右上の警告の札と Sell（D-130・D-223 ②）

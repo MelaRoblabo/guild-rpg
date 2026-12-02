@@ -91,7 +91,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		size = UDim2.fromOffset(860, 574),
 		position = UDim2.new(1, -40, 0, band + 20),
 		anchor = Vector2.new(1, 0),
-		title = "@quest",
+		title = { "@quest", Words.quests }, -- 題に語（アイコンだけでは分からない：D-264 ②）
 	})
 	panel.Name = "Panel"
 	panel.Parent = frame

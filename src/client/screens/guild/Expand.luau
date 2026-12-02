@@ -29,7 +29,7 @@ local CHILDREN = Create.Children
 
 local ICON = {
 	partySlots = "@party",
-	candidateSlots = "📜",
+	candidateSlots = "@candidates",
 	rosterSize = "@roster",
 	warehouseSize = "@warehouse",
 	trainingLevel = "@train",
@@ -41,7 +41,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local band = Root.bandBottom()
 	local frame = Screen.scene("Expand")
 	Screen.backdrop(frame, "guild_hall", DIM)
-	Screen.title(frame, "🔨", Words.upgrades)
+	Screen.title(frame, "@expand", Words.upgrades)
 	local detachGold = GoldBand.attach(frame) -- D-327
 	local body: Frame = new("Frame", {
 		Name = "Body",
@@ -210,7 +210,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local buy = Components.button({
 			kind = if cur and cur.canBuy then "gold" else "disabled",
 			width = 320,
-			icon = "🔨",
+			icon = "@expand",
 			label = Words.upgrade,
 			cost = if cur and cur.step then HubState.formatNumber(cur.step.gold) else nil,
 			name = "Buy",

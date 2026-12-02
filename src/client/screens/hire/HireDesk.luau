@@ -312,7 +312,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			Parent = body,
 		})
 		labeled(strip, 1, "@roster", Words.members, members .. " / " .. roster, full)
-		labeled(strip, 2, "📜", Words.pickOneOf, tostring(v.expansions.candidateSlots))
+		labeled(strip, 2, "@candidates", Words.pickOneOf, tostring(v.expansions.candidateSlots))
 		labeled(strip, 3, Components.icon.reroll, Words.freeRerolls, tostring(K.hireFreeRerolls))
 
 		-- 右下：Back（茶）と Hire（金）

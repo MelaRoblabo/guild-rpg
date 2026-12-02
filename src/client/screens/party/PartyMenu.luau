@@ -656,7 +656,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					font = Tokens.font.number,
 					xAlign = Enum.TextXAlignment.Left,
 				})
-				Components.setParts(lv, { I.rebirth, tostring(adv.rebirthCount or 0), "Lv" .. adv.level })
+				-- Lv と転生の回数。転生していなければ Lv だけ。回数には語を添える（「⟳ 0」では分からない：D-264 ②）
+				local rebirths = adv.rebirthCount or 0
+				Components.setParts(
+					lv,
+					if rebirths > 0
+						then { "Lv " .. adv.level, I.rebirth, string.format(Words.rebirthCount, rebirths) }
+						else { "Lv " .. adv.level }
+				)
 				lv.LayoutOrder = 3
 				lv.Parent = info
 				-- ATK・DEF・MDEF（語つき。自動装備の差は ▲▼）

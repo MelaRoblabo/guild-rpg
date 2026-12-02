@@ -28,9 +28,10 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		BackgroundTransparency = 1,
 	})
 	local panel, content = Components.panel({
-		size = UDim2.fromOffset(912, 446),
+		size = UDim2.fromOffset(912, 456), -- 題の札の分（panelPadPlaque − panelPad）だけ高く
 		position = UDim2.fromScale(0.5, 0.5),
 		anchor = Vector2.new(0.5, 0.5),
+		title = { "@settings", Words.settings }, -- 題（D-264 ②）
 	})
 	panel.Name = "Panel"
 	panel.Parent = frame
@@ -161,20 +162,20 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				end
 			end)
 		end
-		slider(1, 1, "♪", "Music", "musicVolume")
-		slider(1, 2, "🔊", "Sound", "soundVolume")
+		slider(1, 1, "@music", "Music", "musicVolume")
+		slider(1, 2, "@sound", "Sound", "soundVolume")
 		switch(1, 3, "@chest_open", "Chest opening", "chestAnimation")
-		switch(1, 4, "⚡", "Less flashing", "lessFlashing")
-		switch(2, 1, "💬", "Return alerts", "returnToast")
+		switch(1, 4, "@flash", "Less flashing", "lessFlashing")
+		switch(2, 1, "@alert", "Return alerts", "returnToast")
 		switch(2, 2, "@special", "Cut-ins", "cutIns")
 		switch(2, 3, "@cart", "Other carts", "otherCarts")
-		local nr = row(2, 4, "🔔", "Notifications")
+		local nr = row(2, 4, "@call", "Notifications")
 		local ok = canNotify == true
 		local nb = Components.button({
 			kind = if ok then "brown" else "disabled",
 			width = 150,
 			height = 66,
-			icon = "🔔",
+			icon = "@call",
 			label = Words.allow,
 			name = "Notify",
 			onClick = function()

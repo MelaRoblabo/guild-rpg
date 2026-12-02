@@ -19,16 +19,16 @@ Components.icon = {
 	close = "X", -- ✖ は絵文字で描かれ文字色が効かない
 	check = "✓",
 	reroll = "@reroll",
-	undo = "⬅",
+	undo = "@back",
 	home = "@guild",
 	party = "@party",
 	ticket = "@ticket", -- ▭ は出ない
 	coin = "@gold",
-	plus = "✚",
+	plus = "@add",
 	star = "@special",
 	up = "@up",
 	down = "@down",
-	bell = "🔔",
+	bell = "@call",
 	search = "⊕",
 	stamp = "◎",
 }
@@ -141,9 +141,31 @@ local ICON_FALLBACK: { [string]: string } = {
 	pinch = "♥",
 	vanish = "✕",
 	unknown = "?",
-	-- D-258 で足すアイコン（絵がアップされるまでの記号）
+	-- D-258 で足したアイコン（絵は Images.ui。ここは文字の中に入れるとき・絵が読めないときの記号）
 	back = "⬅",
 	auto_equip = "🛡★",
+	check = "✓",
+	next = "▶",
+	close = "✕",
+	warning = "⚠",
+	add = "✚",
+	sort = "▦",
+	rename = "✎",
+	dismiss = "🚪",
+	call = "🔔",
+	job_change = "🧪",
+	modifier = "✦",
+	gift = "🎁",
+	expand = "🔨",
+	candidates = "📜",
+	dungeon = "◈",
+	male = "♂",
+	female = "♀",
+	music = "♪",
+	sound = "🔊",
+	alert = "💬",
+	flash = "⚡",
+	pointer = "👆",
 }
 
 local function iconKey(s: string?): string?

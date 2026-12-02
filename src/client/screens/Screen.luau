@@ -95,11 +95,10 @@ function Screen.closeTopRight(parent: Frame, onClick: () -> ()): TextButton
 	return close
 end
 
--- 左上の画面のタイトル（アイコンの丸＋1〜3語：D-264 ②）。帯のすぐ下
-function Screen.title(parent: Frame, icon: string, word: string): Frame
+-- 画面のタイトルの中身（アイコンの丸＋1〜3語）。置く場所は呼ぶ側が決める
+local function titleBlock(icon: string, word: string, wordSize: number?): Frame
 	local holder: Frame = new("Frame", {
 		Name = "Title",
-		Position = UDim2.fromOffset(40, Root.bandBottom() + 16),
 		Size = UDim2.fromOffset(0, 58),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundTransparency = 1,
@@ -112,7 +111,6 @@ function Screen.title(parent: Frame, icon: string, word: string): Frame
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
-		Parent = parent,
 	})
 	local disc: Frame = new("Frame", {
 		Name = "Icon",
@@ -128,11 +126,45 @@ function Screen.title(parent: Frame, icon: string, word: string): Frame
 	i.Size = UDim2.fromScale(1, 1)
 	i.ZIndex = 13
 	i.Parent = disc
-	local t = Components.text({ text = word, size = 32, color = C.inkLight, font = Tokens.font.display })
+	local t = Components.text({ text = word, size = wordSize or 32, color = C.inkLight, font = Tokens.font.display })
 	t.LayoutOrder = 2
 	t.ZIndex = 12
 	t.Parent = holder
 	return holder
+end
+
+-- 左上の画面のタイトル（アイコンの丸＋1〜3語：D-264 ②）。帯のすぐ下
+function Screen.title(parent: Frame, icon: string, word: string): Frame
+	local holder = titleBlock(icon, word)
+	holder.Position = UDim2.fromOffset(40, Root.bandBottom() + 16)
+	holder.Parent = parent
+	return holder
+end
+
+-- 左上の列：タイトル → タブ → 道具のボタン を横に並べる（タブのある画面：D-264 ②）。
+-- 戻り値の列に、タブや道具を LayoutOrder 1 から入れる（Position は付けない。縦は列の真ん中にそろう）
+function Screen.header(parent: Frame, icon: string, word: string): Frame
+	local row: Frame = new("Frame", {
+		Name = "Header",
+		Position = UDim2.fromOffset(40, Root.bandBottom() + 12),
+		Size = UDim2.fromOffset(0, 74),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		ZIndex = 10,
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 24),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = parent,
+	})
+	local title = titleBlock(icon, word, 28)
+	title.LayoutOrder = 0
+	title.Parent = row
+	return row
 end
 
 -- 金のメインのすぐ左の Back（茶のサブ。ゲームパッド B：D-326 ⑤）。actionRow に LayoutOrder 1 で入れる
@@ -140,7 +172,7 @@ function Screen.backButton(row: Frame, onClick: () -> ()): Frame
 	local b = Components.button({
 		kind = "brown",
 		width = 160,
-		icon = "⬅",
+		icon = "@back", -- D-258 の戻すの絵
 		label = Words.back,
 		name = "Back",
 		glyph = "B",
