@@ -1,6 +1,6 @@
 --!strict
 -- マップイベントの出発（レアダンジョン・レイド。D-152・D-179・D-187・D-208・D-231 ⑬⑰・D-234 ①②）。
---   マップの印を触ると、パーティの面と同じ位置（一覧の右 x276）に羊皮紙の面。上の札は種類のアイコン、× は面の角。
+--   マップの印を触ると、パーティの面と同じ位置（一覧の右 x276・幅460）に羊皮紙の面。上の札は種類のアイコン、× は面の角。
 --   - 上：残り時間（176×56 の札）。
 --   - レア：強さ＝踏破済みの一番深いダンジョンの番号に ✓ と攻撃の種類の割合／★の宝箱 ×倍率／
 --     選んだパーティの4人（有利な区分に緑の輪）と罠の避けやすさの棒（S-15 と同じ物差し：D-234 ①）。
@@ -34,6 +34,7 @@ local new = Create.new
 local CHILDREN = Create.Children
 
 local KIND_ICON = { rareDungeon = "@rare_dungeon", raid = "@raid", merchant = "@merchant" }
+local KIND_WORD = { rareDungeon = "rareDungeon", raid = "raidBoss", merchant = "merchant" } -- 題の語（Words の鍵。アイコンだけでは分からない：D-264 ②）
 local ROMAN = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII" }
 local deps = {
 	weights = AutoEquip.weights,
@@ -180,9 +181,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 
 		local panel, content = Components.panel({
-			size = UDim2.fromOffset(420, 560),
+			size = UDim2.fromOffset(460, 560), -- パーティの面・ダンジョンの面と同じ幅
 			position = UDim2.fromOffset(Tokens.spacing.sidePanelX, band + 20),
-			title = KIND_ICON[ev.kind] or "?",
+			title = { KIND_ICON[ev.kind] or "?", (Words :: any)[KIND_WORD[ev.kind] or ""] or "" },
 		})
 		panel.Name = "Panel"
 		panel.Parent = body
