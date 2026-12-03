@@ -26,6 +26,7 @@ local LevelUpMarks = require("../hub/LevelUpMarks")
 local LevelUpCelebration = require("../hub/LevelUpCelebration")
 local PickMode = require("../hub/PickMode")
 local LoginSequence = require("../hub/LoginSequence")
+local RaidWatch = require("../hub/RaidWatch")
 local RebirthResume = require("../hub/RebirthResume")
 local ReturnToast = require("../hub/ReturnToast")
 local Root = require("../ui/Root")
@@ -65,10 +66,11 @@ local levelUpBadge: TextLabel? = nil -- Adventurers のボタンの ▲（D-269 
 local lastGold: number? = nil -- 前に見た所持金（増えたら数え上がって弾む：D-269・D-355）
 local lastChestTotal: number? = nil -- 前に見た宝箱の数（増えたら馬車から宝箱が飛ぶ：D-268 ①）
 local claimingHaul = false -- 帰還の宝箱を受け取ってすぐ開けている間（宝箱ボタンへは飛ばさない：D-351）
-local chestNotice: Frame
 local chestButton: Frame
 local questButton: TextButton -- 誘導の最後の段で光らせる（D-246 ②）
 local questBadge: TextLabel -- 受け取れるクエストの数（D-286）
+local postHolder: Frame -- Post ボタン（受け取り箱に物があるときだけ出す：D-356）
+local postBadge: TextLabel -- Post ボタンの赤い丸（D-357）
 local playChip: Frame? = nil -- プレイ時間の次の報酬と残り（D-331 ①）
 local playText: TextLabel? = nil
 local playSeen = { seconds = -1, at = 0 } -- 最後に届いたプレイ時間の秒と、その時刻（届く間を手元で数える）
@@ -524,6 +526,25 @@ local function buildEdges(parent: Frame)
 		},
 		Parent = parent,
 	})
+	-- Post（受け取り箱：D-356）：受け取る物があるときだけ Quests の左に出す。赤い丸を付ける（数は出さない：D-218・D-357）
+	local postH, post = topButton("▤", Words.post.title, "inbox")
+	postH.Name = "Post"
+	postH.LayoutOrder = 0
+	postH.Visible = false
+	postH.Parent = topRight
+	postHolder = postH
+	post.Activated:Connect(function()
+		Nav.open("Post")
+	end)
+	postBadge = new("TextLabel", {
+		Name = "Notice",
+		Text = "",
+		BackgroundColor3 = C.notice,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		ZIndex = 25,
+		[CHILDREN] = { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Components.stroke(C.ch75, 2) },
+		Parent = post,
+	})
 	local questHolder, quest = topButton("✔", Words.quests, "quest")
 	questHolder.LayoutOrder = 1
 	questHolder.Parent = topRight
@@ -594,7 +615,7 @@ local function buildEdges(parent: Frame)
 	playChip = pc
 	-- 上の帯に合わせて大きさと位置を決める（D-308）。丸は Roblox の上の帯のボタンと同じ画面の大きさ（44px）、
 	-- 語は 13px。Canvas は UIScale で縮むので、画面の px を基準の単位に直して置く
-	local holders = { questHolder, friendHolder, gearHolder }
+	local holders = { postH, questHolder, friendHolder, gearHolder }
 	local function placeTopRow()
 		local scale = math.max(Root.frame.scale, 0.01)
 		local inset = GuiService.TopbarInset
@@ -623,6 +644,11 @@ local function buildEdges(parent: Frame)
 			if corner then
 				corner.CornerRadius = UDim.new(0.5, 0)
 			end
+		end
+		do
+			local bs = 14 / scale
+			postBadge.Size = UDim2.fromOffset(bs, bs)
+			postBadge.Position = UDim2.fromOffset(btn * 0.86, btn * 0.14)
 		end
 		topRight.Position = UDim2.new(1, -16 / scale, 0, centerY - btn / 2)
 		pc.Position = UDim2.new(1, -16 / scale, 0, centerY - btn / 2 + btn + labelH + 10 / scale)
@@ -653,22 +679,6 @@ local function buildEdges(parent: Frame)
 	chestCount.LayoutOrder = 5
 	chestCount.ZIndex = 3
 	chestCount.Parent = face
-	chestNotice = new("TextLabel", {
-		Name = "InboxNotice",
-		Text = "!",
-		TextSize = 25,
-		FontFace = Tokens.font.number,
-		TextColor3 = C.inkWhite,
-		BackgroundColor3 = C.notice,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -6, 0, 6),
-		Size = UDim2.fromOffset(34, 34),
-		ZIndex = 9,
-		Visible = false,
-		[CHILDREN] = { Components.corner(17), Components.stroke(C.ch75, 2) },
-		Parent = chest, -- 並びの外に置く（ボタンの右上の角）
-	})
-	chestNotice.Position = UDim2.new(1, -6, 0, 6)
 
 	-- 左下：下メニュー（ギルド・冒険者・倉庫。アイコン＋語：D-245。D-213 ⑩の「アイコンだけ」を置き換え）
 	local menu: Frame = new("Frame", {
@@ -821,7 +831,19 @@ local function refreshStatic(view: any)
 		hasInbox = true
 		break
 	end
-	chestNotice.Visible = hasInbox and total > 0 -- 宝箱が 0 のときは出さない（2026-11-27 ユーザー指示）
+	-- 受け取る物があれば Post ボタンを出す（D-356。宝箱ボタンの「!」はやめた）。現れたときは2回弾む
+	if hasInbox and not postHolder.Visible then
+		postHolder.Visible = true
+		local circle = postHolder:FindFirstChild("Circle") :: GuiObject?
+		if circle then
+			Motion.bump(circle, 0.2)
+			task.delay(0.35, function()
+				Motion.bump(circle, 0.2)
+			end)
+		end
+	elseif not hasInbox then
+		postHolder.Visible = false
+	end
 end
 
 -- 初回の誘導（D-244 ①）：馬車（待機の最初のパーティ）→ 帰還のあとの宝箱ボタン
@@ -1015,6 +1037,7 @@ function Hub.mount()
 	LoginSequence.mount() -- ログイン時のまとめ・カットイン・カレンダー（D-132・D-208、M8-6）
 	RebirthResume.mount() -- 転生の続きが残っていれば知らせて転生の画面へ（D-323）
 	Guide.mount() -- 初回の誘導（D-244 ①）
+	RaidWatch.mount() -- レイドの終わり：討伐のウィンドウ・失敗の札（D-356）
 	Art.preloadChests() -- 開封の演出の箱の絵を先に読み込む（D-267）
 	Session.changed:connect(function(view)
 		refreshStatic(view)
@@ -1050,6 +1073,8 @@ require("./chest/ChestReveal")
 require("./chest/ChestEquip")
 require("./reward/RewardGet")
 require("./reward/Playtime")
+require("./reward/Post")
+require("./event/RaidReward")
 require("./rebirth/RebirthRitual")
 require("./rebirth/RebirthTransform")
 require("./rebirth/RebirthFace")

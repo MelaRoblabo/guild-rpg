@@ -13,6 +13,8 @@
 --   resetData                      自分のデータを新規と同じ状態に戻す（乱数の元も引き直す）。すぐ保存する
 --   forceEvent { kind }            今の時間帯にマップイベントを出す（"raid" / "rareDungeon"）。そのプレイヤーだけ（MapEvent.force）
 --   readyRebirth                   パーティ1の先頭を上限レベルにし、見た目維持・変更ポーションを3個ずつ足す（転生の確かめ用：D-322）
+--   fillPost                       受け取り箱に見本の4件（Adventure・Raid・Friend・Login のユニーク）を入れる（Post の画面の確かめ用：D-356）
+--   raidResult { defeated }        参加したレイドを終わらせる。defeated なら受け取り待ちの宝箱を2つ（討伐のウィンドウ）、でなければ倒せなかった（失敗の札）（D-356）
 --   addPlaytime { minutes, fresh? } 今日のプレイ時間を minutes 分足し、届いた段を受け取れるようにする。fresh なら今日の分を0から（プレイ時間の画面の確かめ用：D-356）
 
 local Players = game:GetService("Players")
@@ -21,6 +23,7 @@ local RunService = game:GetService("RunService")
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local MapEvent = require("@game/ReplicatedStorage/Core/MapEvent")
+local Inbox = require("@game/ReplicatedStorage/Core/Inbox")
 local Playtime = require("@game/ReplicatedStorage/Core/Playtime")
 local Config = require("./Config")
 
@@ -71,6 +74,29 @@ ops.readyRebirth = function(session)
 	return { uid = uid, level = adv.level }
 end
 
+ops.fillPost = function(session, _req, sessions)
+	local st, now, m = session.state, os.time(), sessions.master
+	local function noRng(): any
+		error("fillPost：乱数は使わない")
+	end
+	local pile = m.dungeonList[1].id
+	Inbox.push(
+		st,
+		"expedition",
+		now,
+		{ chests = { { pileKey = pile, rank = 1, count = 12 }, { pileKey = pile, rank = 3, count = 2 } } },
+		noRng,
+		m
+	)
+	Inbox.push(st, "raid", now, { chests = { { pileKey = "special:raid", rank = 3, count = 1 } } }, noRng, m)
+	Inbox.push(st, "referral", now, m.K.referralRewards.inviter, noRng, m)
+	local u = m.loginUniques[1]
+	if u then
+		Inbox.push(st, "login", now, nil, noRng, m, u.id)
+	end
+	return { count = #st.inbox }
+end
+
 ops.addPlaytime = function(session, req, sessions)
 	local m = req.minutes
 	if type(m) ~= "number" or m ~= m or m <= 0 or m > 24 * 60 then
@@ -84,6 +110,17 @@ ops.addPlaytime = function(session, req, sessions)
 	st.playtime.seconds = math.min(st.playtime.seconds + math.floor(m * 60), sessions.master.K.playtimeDailyCapSeconds)
 	Playtime.advance(st, now, now, sessions.master, {})
 	return { seconds = st.playtime.seconds, reached = st.playtime.reachedSteps }
+end
+
+ops.raidResult = function(session, req, sessions)
+	local st, now = session.state, os.time()
+	local slot = MapEvent.currentSlot(now, sessions.master, st) - 1 -- 過ぎた時間帯（マップには出ていない）
+	st.raid = { eventSlot = slot, hp = 100, damage = 0, defeated = false, parties = { 1 }, arrived = 1 }
+	if req.defeated == true then
+		st.raid.damage, st.raid.defeated = 101, true
+		st.raidPending = { eventSlot = slot, count = 2 }
+	end
+	return { eventSlot = slot }
 end
 
 ops.forceEvent = function(session, req, sessions)

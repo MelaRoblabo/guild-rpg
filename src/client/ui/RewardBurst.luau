@@ -113,6 +113,15 @@ local function burst(parent: GuiObject, color: Color3, reduced: boolean)
 	end
 end
 
+-- メイン画面の部品（所持金 "Gold"・宝箱ボタン "ChestButton"）を、回収したときの行き先として探す
+function RewardBurst.hubTarget(name: string): () -> GuiObject?
+	return function(): GuiObject?
+		local hub = Root.canvas:FindFirstChild("Hub", true)
+		local g = hub and hub:FindFirstChild(name, true)
+		return if g and g:IsA("GuiObject") then g else nil
+	end
+end
+
 function RewardBurst.play(o: Opts)
 	local reduced = Motion.reduced()
 	local items = o.items

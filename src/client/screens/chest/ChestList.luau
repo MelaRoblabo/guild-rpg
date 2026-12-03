@@ -1,10 +1,9 @@
 --!strict
 -- S-30 宝箱（D-084・D-087・D-089・D-164・D-166・D-223 ②）。
---   - 左上のタブで宝箱の山と受け取り箱を切り替える（選んだ方が琥珀）。
+--   - 受け取り箱は Post の画面へ移した（D-356：ホームの右上の Post から開く）。
 --   - 宝箱：左に普通の山（ダンジョン）、右に特別な宝箱の山。行ごとに数と ×N（最大 chestBatchOpen 個）。
 --     レアリティは開けるまで見せない（D-087）。右下の金が All（山ごとに最大 chestBatchOpen 個：D-129）。
 --   - 倉庫がいっぱいで開けられないときだけ、警告の札と Sell（今の装備より弱いものを売る：D-167・D-207）。
---   - 受け取り箱：届いたものの行と、右下の金で受け取れるものを全部受け取る（D-164・D-176）。
 --   - タブの右に Auto Sell（自動売却の設定 S-51 を開く。倉庫から移した：D-303）。
 --   - 状態が変わったら中身を作り直す（開封の画面を閉じて戻ったとき、数が新しくなっている）。
 
@@ -28,35 +27,7 @@ local I = ChestCommon.icon
 local new = Create.new
 local CHILDREN = Create.Children
 
--- 数の札（暗い凹みにアイコンと数字）
 local OPEN_W = 160 -- 山ごとの「Open ×N」の幅（D-245）
-
-local function countPill(icon: string, n: number, iconColor: Color3?): Frame
-	local pill: Frame = new("Frame", {
-		Name = "Count",
-		Size = UDim2.fromOffset(0, 44),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = C.ch10,
-		[CHILDREN] = {
-			Components.corner(22),
-			Components.padding(0, 14, 0, 10),
-			new("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 8),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		},
-	})
-	local ic = Components.text({ text = icon, size = 23, color = iconColor or C.bronzeHi, font = Tokens.font.number })
-	ic.LayoutOrder = 1
-	ic.Parent = pill
-	local t =
-		Components.text({ text = HubState.formatNumber(n), size = 25, color = C.inkLight, font = Tokens.font.number })
-	t.LayoutOrder = 2
-	t.Parent = pill
-	return pill
-end
 
 -- 並びの行の入れ物（スクロールできる）
 local function list(parent: Frame): ScrollingFrame
@@ -166,8 +137,8 @@ local function pileRow(
 	return row
 end
 
-local function build(params: any?, api: Nav.Api): Nav.Built
-	local tab = if params and (params :: any).tab == "inbox" then "inbox" else "chests"
+local function build(_params: any?, api: Nav.Api): Nav.Built
+	local tab = "chests" -- 受け取り箱のタブはやめた（D-356）
 	Guide.done("chests") -- 初回の誘導：宝箱ボタン（一覧を開いた：D-244 ①）
 	local band = Root.bandBottom()
 	local frame = Screen.scene("ChestList")
@@ -181,7 +152,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		Parent = frame,
 	})
 	local busy = false
-	local gained: { gold: number, tickets: number }? = nil
 
 	local render: () -> ()
 
@@ -213,7 +183,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		for _, c in view.chests or {} do
 			total += c.count
 		end
-		local inbox = view.inbox or {}
 
 		-- 左上の列：題（D-264 ②）→ タブ（宝箱の数／受け取り箱。選んだ方が琥珀：D-223 ②）→ Auto Sell
 		local header = Screen.header(body, I.chest, Words.chests)
@@ -294,24 +263,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			return b
 		end
 		tabButton("chests", I.chest, Words.unopened, total, 1) -- 題の Chests と同じ語にしない
-		local inboxTab = tabButton("inbox", I.inbox, Words.inbox, nil, 2)
-		if #inbox > 0 then
-			-- 受け取り箱に届いたものがあるときだけ「！」（D-208 ⑤）
-			new("TextLabel", {
-				Name = "Notice",
-				Text = "!",
-				TextSize = 21,
-				FontFace = Tokens.font.number,
-				TextColor3 = C.inkWhite,
-				BackgroundColor3 = C.notice,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(1, -6, 0, 6),
-				Size = UDim2.fromOffset(30, 30),
-				ZIndex = 13,
-				[CHILDREN] = { Components.corner(15) },
-				Parent = inboxTab,
-			})
-		end
+		-- 受け取り箱のタブはやめた（D-356：ホームの右上の Post から開く）
 		-- 自動売却の設定（S-51）。宝箱を開けるときに働くので、倉庫からここへ移した（D-303）。オンなら緑の点
 		local auto = WarehouseCommon.tool("AutoSell", { "@gold", Words.autoSell }, 170, function()
 			api.open("AutoSell")
@@ -480,166 +432,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			all.LayoutOrder = 2
 			all.Parent = actions
 			Guide.mark(all, Guide.is("openAll") and not blocked and total > 0, 18, true) -- 初回の誘導：Open All
-		else
-			-- 受け取り箱
-			local panel, content = Components.panel({
-				size = UDim2.new(1, -80, 0, 392),
-				position = UDim2.fromOffset(40, band + 98),
-				dark = true,
-			})
-			panel.Name = "Inbox"
-			panel.Parent = body
-			local rows = list(content)
-			local roster = 0
-			for _ in view.adventurers or {} do
-				roster += 1
-			end
-			for i, entry in inbox do
-				local row: Frame = new("Frame", {
-					Name = "Entry_" .. tostring(entry.uid),
-					LayoutOrder = i,
-					Size = UDim2.new(1, 0, 0, 72),
-					BackgroundColor3 = C.ch16,
-					[CHILDREN] = {
-						Components.corner(8),
-						Components.padding(0, 14, 0, 14),
-						new("UIListLayout", {
-							FillDirection = Enum.FillDirection.Horizontal,
-							VerticalAlignment = Enum.VerticalAlignment.Center,
-							Padding = UDim.new(0, 14),
-							SortOrder = Enum.SortOrder.LayoutOrder,
-						}),
-					},
-					Parent = rows,
-				})
-				local src = Components.text({
-					text = ChestCommon.sourceIcon[entry.source] or I.inbox,
-					size = 30,
-					color = C.bronzeHi,
-					font = Tokens.font.number,
-				})
-				src.AutomaticSize = Enum.AutomaticSize.None
-				src.Size = UDim2.fromOffset(48, 48)
-				src.LayoutOrder = 0
-				src.Parent = row
-				-- どこからの報酬かを語で（D-251 ①）
-				local srcWord = ChestCommon.sourceWord[entry.source]
-				if srcWord then
-					local w = Components.text({
-						text = srcWord,
-						size = 21,
-						color = C.inkLight,
-						font = Tokens.font.display,
-					})
-					w.AutomaticSize = Enum.AutomaticSize.None
-					w.Size = UDim2.fromOffset(110, 48)
-					w.TextXAlignment = Enum.TextXAlignment.Left
-					w.LayoutOrder = 1
-					w.Name = "SourceWord"
-					w.Parent = row
-				end
-				local order = 2
-				local function put(inst: GuiObject)
-					inst.LayoutOrder = order
-					order += 1
-					inst.Parent = row
-				end
-				if entry.uniqueId then
-					-- ユニークは所属枠に空きがないと受け取れず残る（D-176）
-					local full = roster >= view.expansions.rosterSize
-					put(countPill(I.unique, 1, if full then C.warnDark else C.rewardGlow))
-					if full then
-						put(
-							Components.text({ text = I.warn, size = 25, color = C.warnDark, font = Tokens.font.number })
-						)
-					end
-				end
-				if entry.gold then
-					put(countPill(I.gold, entry.gold, C.coinGold))
-				end
-				for _, c in entry.chests or {} do
-					put(countPill(ChestCommon.pileInfo(c.pileKey).icon, c.count))
-				end
-				for itemId, n in entry.items or {} do
-					local item = master.items[itemId]
-					put(countPill(if item and item.kind == "ticket" then I.ticket else "◆", n))
-				end
-			end
-
-			-- 受け取った瞬間だけ、増えた分を右上に出す（D-218 ⑥）
-			if gained then
-				local g = gained :: { gold: number, tickets: number }
-				local row: Frame = new("Frame", {
-					Name = "Gained",
-					AnchorPoint = Vector2.new(1, 0),
-					Position = UDim2.new(1, -120, 0, band + 19),
-					Size = UDim2.fromOffset(0, 52),
-					AutomaticSize = Enum.AutomaticSize.X,
-					BackgroundTransparency = 1,
-					ZIndex = 12,
-					[CHILDREN] = {
-						new("UIListLayout", {
-							FillDirection = Enum.FillDirection.Horizontal,
-							Padding = UDim.new(0, 12),
-							SortOrder = Enum.SortOrder.LayoutOrder,
-						}),
-					},
-					Parent = body,
-				})
-				if g.tickets > 0 then
-					local chip = Components.chip(I.ticket, "+" .. HubState.formatNumber(g.tickets), C.bronzeHi)
-					chip.LayoutOrder = 1
-					chip.Parent = row
-				end
-				if g.gold > 0 then
-					local chip = Components.chip(I.gold, "+" .. HubState.formatNumber(g.gold))
-					chip.LayoutOrder = 2
-					chip.Parent = row
-				end
-			end
-
-			local claim = Components.button({
-				kind = if #inbox == 0 then "disabled" else "gold",
-				width = 320,
-				icon = I.claim,
-				label = Words.claim,
-				name = "Claim",
-				glyph = "A",
-				onClick = function()
-					if busy then
-						return
-					end
-					busy = true
-					local r = Session.sendAndWait({ type = "ClaimInbox" })
-					busy = false
-					if r and r.ok then
-						local g = { gold = 0, tickets = 0 }
-						for _, e in r.events or {} do
-							if e.type == "InboxClaimed" then
-								g.gold += e.gold or 0
-								for itemId, n in e.items or {} do
-									local item = master.items[itemId]
-									if item and item.kind == "ticket" then
-										g.tickets += n
-									end
-								end
-							end
-						end
-						gained = g
-						task.delay(2.5, function()
-							if gained == g then
-								gained = nil
-								if body.Parent then
-									render()
-								end
-							end
-						end)
-					end
-					render()
-				end,
-			})
-			claim.LayoutOrder = 2
-			claim.Parent = actions
 		end
 	end
 

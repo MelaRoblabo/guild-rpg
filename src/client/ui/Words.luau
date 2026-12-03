@@ -225,6 +225,21 @@ Words.playtime = {
 	resets = "Resets in",
 	lost = "Unclaimed rewards end at day reset", -- 日の区切りで消える（D-356）
 }
+-- Post の画面（受け取り箱：D-164・D-356）。ホームの右上のボタンも同じ語
+Words.post = {
+	title = "Post",
+	claimAll = "Claim All",
+	rosterFull = "Roster full",
+	rosterFullReason = "Roster full. Make room in Guild", -- 受け取れる物がユニークだけで枠がいっぱい（D-264 ②）
+}
+-- レイドの終わり（D-356：screens/event/RaidReward・hub/RaidWatch）
+Words.raidEnd = {
+	title = "Raid Boss",
+	defeated = "Clear!", -- 討伐のハンコ（ダンジョンの踏破と同じ絵：Images.stamps.clear）
+	claim = "Claim",
+	escaped = "Raid Boss escaped", -- 倒せなかったときの一時的な札
+	failed = "Fail", -- 倒せなかったときのハンコ（Images.stamps.fail）
+}
 -- 獲得の演出（D-356：ui/RewardBurst）
 Words.rewardBurst = { title = "Rewards!", collect = "Tap to collect" }
 Words.reason.keepPlaying = "Keep playing to reach %s" -- 届いた段がないときの Claim（D-264 ②）

@@ -772,13 +772,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	-------------------------------------------------------------------------
 	-- Claim：その場で受け取る（D-356）。受け取った物は獲得の演出（ui/RewardBurst）で真ん中に大きく見せ、
 	-- 触ると画面を閉じて、ゴールドは右上の所持金へ、宝箱は右下の Chests へ飛ぶ
-	local function hubPart(name: string): () -> GuiObject?
-		return function(): GuiObject?
-			local hub = Root.canvas:FindFirstChild("Hub", true)
-			local g = hub and hub:FindFirstChild(name, true)
-			return if g and g:IsA("GuiObject") then g else nil
-		end
-	end
+	local hubPart = RewardBurst.hubTarget
 	local function claim()
 		if claiming or not ready then
 			return
