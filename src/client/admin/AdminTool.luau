@@ -289,7 +289,7 @@ function AdminTool.mount()
 				equipmentUids = { item.uid },
 				fxUid = item.uid,
 				fxLevel = lv,
-				fxRate = 0,
+				fxMargin = 0,
 				fxScript = ChestFx.script(
 					lv,
 					item.rarity,

@@ -189,7 +189,7 @@ export type Batch = {
 	all: boolean, -- All で開けたか
 	normal: { any }, -- 演出なし（Chest.open の結果に effect・fxLevel・order・autoSold などが付いたもの。
 	--                fxLevel が一覧の段（ChestFx.LIST）の箱は、宝箱一覧の行を光らせてから開封の画面へ：D-363）
-	special: { any }, -- 演出あり（段の低い順。最後が一番派手：D-317。fxLevel・fxRate・fxUid を持つ）
+	special: { any }, -- 演出あり（段の低い順。最後が一番派手：D-317。fxLevel・fxMargin・fxUid を持つ）
 	opened: number,
 	gold: number, -- 宝箱のゴールド＋素材の売却＋自動売却
 	autoSold: number, -- 自動売却した装備の数

@@ -44,7 +44,7 @@
 
 - `id` の重複がない。参照先の `id` が存在する。
 - 確率の表は合計が 1（許容誤差 1e-9）。重み表は全部 0 以上で合計 > 0。
-- 開封演出（D-317・D-318）：エンチャントの行ごとに、行の `fxScore` か `Constants.chestFxEnchantScore[効果の種類][ランク]` の点があること（効果の種類を足したら点も決める）。`chestFxLevelRates` は確率で、上の段ほど小さいこと（4本：小・中・大・最大の線。どれにも届かない品は一覧の段：D-363）。廃止した演出ラインの項目（Dungeons の `chestEffectMinRarity`・`rareChestEffectMinRarity`、SpecialChests の `effectMinRarity`・`effectRateMin`・`effectRateMax`、Constants の `chestEffectRate`・`rareDungeonEffectRate`）が残っていたらエラー。
+- 開封演出（D-317・D-318）：エンチャントの行ごとに、行の `fxScore` か `Constants.chestFxEnchantScore[効果の種類][ランク]` の点があること（効果の種類を足したら点も決める）。`chestFxLevelMargins` は 0 より大きく、上の段ほど大きいこと（4本：小・中・大・最大の線。どれにも届かない品は一覧の段：D-363・D-364）。珍しさで段を決めていたころの `chestFxLevelRates`・`chestFxBigMinMargin` が残っていたらエラー（D-364）。廃止した演出ラインの項目（Dungeons の `chestEffectMinRarity`・`rareChestEffectMinRarity`、SpecialChests の `effectMinRarity`・`effectRateMin`・`effectRateMax`、Constants の `chestEffectRate`・`rareDungeonEffectRate`）が残っていたらエラー。
 - 専用ギフト（`exclusive = true`）は、持ち主のユニークが1人だけ参照している（D-165）。ログインボーナス用のユニーク（`acquire = "login"`）は今週の訪問者の候補に入らない（D-155, D-158）。
 - 必須項目が揃っている。数値の範囲（確率は 0〜1、レアリティは 1〜5 など）。
 - 英語名（D-231 ⑥）：上の表の行に `nameEn` があり、冒険者の名前とあわせて ASCII の空でない文字列である。
@@ -105,8 +105,7 @@
 | `chestBatchOpen` | 100（まとめて開く個数） | D-089 |
 | `chestFxScorePerTier` | 10（価値点の強さの点で、アイテムレベル1つ分＝×equipTierMult を何点にするか。仮） | D-317 |
 | `chestFxEnchantScore` | エンチャントの点（効果の種類×ランク）。能力・防御・特効・回復 3/10/20、吸収・連撃・会心・挑発と影・反撃 5/15/30、不死 40（仮） | D-317, D-318 |
-| `chestFxLevelRates` | `{ 0.10, 0.02, 0.003, 0.0005 }`（段の線：その山の中での上位割合。小・中・大・最大。届かない品は一覧の段。仮） | D-317, D-363 |
-| `chestFxBigMinMargin` | 10（基準点をこの点数未満しか上回らない品は「中」まで。仮） | D-317 |
+| `chestFxLevelMargins` | `{ 19, 29, 38, 53 }`（段の線：基準点を上回った点。小・中・大・最大。届かない品は一覧の段。自動プレイで なし＞一覧＞小＞中＞大＞最大 になる値。仮） | D-364 |
 | `chestFxMaxReveal` | 5（1回の開封でレア演出を見せる最大の数。一番派手な5つを低い順に。山をまたいだ All でも全体で5つ。残りは演出なしの一覧へ） | D-340 |
 | `offlineTimeMult` | 10.5（留守番の探索1回の時間の倍率。D-348 で 10 から：レイド・商人などオンラインだけの行動の分、オンラインの効率が10倍を少し割っていた） | D-161, D-348 |
 | `offlineMaxSeconds` | 21600（1回の留守で6時間まで。拡張しない） | D-161 |
@@ -174,7 +173,7 @@
 
 - 表は D-188 で作り直した（M7b-6）。古い墓地・罠の遺跡・騎士の古城・地下大迷宮・竜の巣・魔界の門の6つを変え、当時は演出ライン（D-089・D-090・D-171）に合わせたが、演出ラインは D-317 で廃止し、表だけ残している。
 
-- 開封演出（D-317）：表では決めない。今の装備との比べ方（門）と、この表から出る品の中での上位割合（段）で決まる（06章 §25）。
+- 開封演出（D-317）：表では決めない。今の装備との比べ方（門）と、基準点を上回った点（段）で決まる（06章 §25、D-364）。
 - 上位のレアリティの出やすさ（そのレアリティ以上が出る割合）は、深いダンジョンほど増える（または同じ）。
 
 - **レアリティを増やすとき（D-085）**：`Rarities.luau` の末尾に行を足し、`equipRarityMult`・`sellRarityMult` を同じ長さに伸ばし、出したいダンジョンの `chestRarityWeights` に値を足し。開封演出の判定は `equipRarityMult` から自動で付いてくる（D-318）。検証が長さの食い違いをエラーにする。
@@ -290,7 +289,7 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 | `spc_login` | `special:login` | ログインボーナス（D-155） |
 | `spc_playtime` | `special:playtime` | プレイ時間報酬（D-154） |
 
-- 出現率（`rarityWeights`）は仮（M7b-6）。開封演出の線は持たない（D-317：今の装備との比べ方と、この表の中での上位割合で決まる）。
+- 出現率（`rarityWeights`）は仮（M7b-6）。開封演出の線は持たない（D-317・D-364：今の装備との比べ方と、基準点を上回った点で決まる）。
 - M7b-4 で置いた仮の値：
 
 | id | rarityWeights（%） |
@@ -308,7 +307,7 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 
 | 項目 | 内容 |
 | --- | --- |
-| `levels[段]` | 段（1 一覧・2 小〜5 最大。`chestFxLevelRates` の線の数＋1）ごとの行。1 一覧は 3D の台本を使わない空の語彙（D-363）：`omen`（予告の確率）・`seals`（封印の数 1〜4 の重み）・`falseStarts`（擬似連の回数の重み）・`cutIn`（none・bronze・silver・gold の重み）・`chanceButton`・`lock`（確定演出の確率）・`climb`（昇格で上がる段数）・`hold`（取り置きの光 0〜4 の重み）・`holdChange`（保留変化の確率）・`seconds`（長さの目安） |
+| `levels[段]` | 段（1 一覧・2 小〜5 最大。`chestFxLevelMargins` の線の数＋1）ごとの行。1 一覧は 3D の台本を使わない空の語彙（D-363）：`omen`（予告の確率）・`seals`（封印の数 1〜4 の重み）・`falseStarts`（擬似連の回数の重み）・`cutIn`（none・bronze・silver・gold の重み）・`chanceButton`・`lock`（確定演出の確率）・`climb`（昇格で上がる段数）・`hold`（取り置きの光 0〜4 の重み）・`holdChange`（保留変化の確率）・`seconds`（長さの目安） |
 | `batch.foreshadow` / `batch.swarm` | 束で一番良い段ごとの、先読み・群予告の確率 |
 
 - 値はすべて仮（M8-FX で自動プレイと実機で調整する）。

@@ -839,9 +839,10 @@ handlers.OpenChests = function(state, cmd, ctx)
 		AutoSell.beginBatch(state)
 	end
 	local pickRng = takeRng(state)
-	-- 開封演出の基準点と分布（D-317）。開け始めに1回だけ出す
+	-- 開封演出の基準点（D-317・D-364）。開け始めに1回だけ出す
 	local fx = ChestFx.context(state, source, master)
 	local normal, special = {}, {}
+	local results = {} -- 開けた順の箱（段は最後にまとめて決める：D-364）
 	local opened = 0
 	local stoppedBy = nil
 	for _ = 1, n do
@@ -865,34 +866,37 @@ handlers.OpenChests = function(state, cmd, ctx)
 				res.firstUpgrade = extra.uid
 			end
 		end
-		-- D-317：門を通った品があれば演出あり。段は上位割合で決まる（自動売却した品は数えない）
-		local level, fxUid, fxRate = ChestFx.evaluate(state, res.equipmentUids, fx, master)
+		opened += 1
+		res.order = opened
+		res.fxCounter = state.stats.chestsOpened or 0 -- 演出の台本の乱数の番号（開けた時点の数）
+		table.insert(results, res)
+		bump(state, "chestsOpened")
+	end
+	-- D-317・D-364：箱ごとの段を、1回の開封の品をまとめて決める（同じ束で同じ人を何度も強くする品は数えない）
+	ChestFx.assign(state, results, fx, master)
+	for _, res in results do
+		local level = res.fxLevel
 		if res.firstUpgrade and level < ChestFx.SMALL then
 			-- 初めての開封の確定の装備（D-246 ①）は少なくとも小で見せる（Equip の誘導があるため）
-			local item = state.equipment[res.firstUpgrade]
-			level, fxUid = ChestFx.SMALL, res.firstUpgrade
-			fxRate = ChestFx.tailRate(fx.dist, ChestFx.value(item, master))
+			level = ChestFx.SMALL
+			res.fxLevel, res.fxUid = level, res.firstUpgrade
+			res.fxMargin = res.fxMargin or 0
 		end
-		res.fxLevel = level
-		res.fxUid = fxUid
-		res.fxRate = fxRate
 		res.effect = ChestFx.uses3D(level) -- 3D の舞台で明かす（一覧の段は宝箱一覧の GUI だけ：D-363）
 		-- 演出の台本（D-321）。専用の乱数で選ぶので、中身の抽選の並びは変わらない
-		local fxItem = if fxUid then state.equipment[fxUid] else nil
+		local fxItem = if res.fxUid then state.equipment[res.fxUid] else nil
 		if fxItem then
 			local mod = if fxItem.modifierId then master.modifiers[fxItem.modifierId] else nil
 			res.fxScript = ChestFx.script(
 				level,
 				fxItem.rarity,
 				if mod then mod.tier else 0,
-				ChestFx.scriptRng(state.seed, state.stats.chestsOpened or 0),
+				ChestFx.scriptRng(state.seed, res.fxCounter),
 				master
 			)
 		end
-		opened += 1
-		res.order = opened
+		res.fxCounter = nil
 		table.insert(if res.effect then special else normal, res)
-		bump(state, "chestsOpened")
 	end
 	if opened == 0 then
 		return fail("WAREHOUSE_FULL")
@@ -900,7 +904,7 @@ handlers.OpenChests = function(state, cmd, ctx)
 	if state.stats.firstChestOpenedAt == nil then
 		state.stats.firstChestOpenedAt = ctx.now
 	end
-	-- 表示の順（D-089・D-317）：演出なしをまとめて一覧 → 演出ありを段の低い順、同じ段は珍しくない順に1つずつ（最後が一番派手）
+	-- 表示の順（D-089・D-317）：演出なしをまとめて一覧 → 演出ありを段の低い順、同じ段は上回った点の小さい順に1つずつ（最後が一番派手）
 	table.sort(special, ChestFx.revealOrder)
 	-- レア演出は最大 chestFxMaxReveal 回（D-340）：一番派手なものから数えて残し、低い順に開ける
 	ChestFx.capReveal(special, normal, master.K.chestFxMaxReveal)

@@ -198,20 +198,29 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	if k.chestFxScorePerTier ~= nil and k.chestFxScorePerTier <= 0 then
 		c:error(p .. ".chestFxScorePerTier", "0より大きいことが必要")
 	end
-	c:number(p .. ".chestFxBigMinMargin", k.chestFxBigMinMargin, 0)
 	c:integer(p .. ".chestFxMaxReveal", k.chestFxMaxReveal, 1) -- レア演出の最大の数（D-340）
-	if c:array(p .. ".chestFxLevelRates", k.chestFxLevelRates) then
-		local prev = 1
-		for i, r in k.chestFxLevelRates do
-			if c:probability(`{p}.chestFxLevelRates[{i}]`, r) then
-				if r >= prev then
+	-- 段の線（D-364）：基準点を上回った点。0 より大きく、上の段ほど大きい
+	if c:array(p .. ".chestFxLevelMargins", k.chestFxLevelMargins) then
+		local prev = 0
+		for i, m in k.chestFxLevelMargins do
+			if c:number(`{p}.chestFxLevelMargins[{i}]`, m, 0) then
+				if m <= prev then
 					c:error(
-						`{p}.chestFxLevelRates[{i}]`,
-						"前の線より小さいことが必要（上の段ほど珍しい）"
+						`{p}.chestFxLevelMargins[{i}]`,
+						"前の線より大きいことが必要（上の段ほど大きく強くなる）"
 					)
 				end
-				prev = r
+				prev = m
 			end
+		end
+	end
+	-- 珍しさで段を決めていたころの項目（D-317・D-363 → D-364）。残っていたら止める
+	for _, old in { "chestFxLevelRates", "chestFxBigMinMargin" } do
+		if k[old] ~= nil then
+			c:error(
+				p .. "." .. old,
+				"廃止（D-364：段は基準点を上回った点 chestFxLevelMargins で決める）"
+			)
 		end
 	end
 	if type(k.chestFxEnchantScore) ~= "table" then
@@ -1850,7 +1859,9 @@ local function validateChestFxScripts(c: Checker, d: any)
 		return
 	end
 	local K = d.Constants
-	local nLevels = if type(K) == "table" and type(K.chestFxLevelRates) == "table" then #K.chestFxLevelRates + 1 else 5
+	local nLevels = if type(K) == "table" and type(K.chestFxLevelMargins) == "table"
+		then #K.chestFxLevelMargins + 1
+		else 5
 	local BIG, MAX = 4, nLevels -- 段の番号は ChestFx（1 一覧・2 小・3 中・4 大・5 最大：D-363）
 	if c:array("ChestFxScripts.levels", t.levels, nLevels) then
 		for lv, row in t.levels do

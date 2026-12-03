@@ -25,7 +25,7 @@ local CHILDREN = Create.Children
 export type StageCtx = {
 	holder: Frame, -- 1拍目を描く全画面の面（ChestReveal が用意し、明かすときに隠す）
 	band: number, -- 上の帯の下端（Root.bandBottom）
-	res: any, -- 開封の結果（rank・fxLevel・fxRate・fxUid・equipmentUids）
+	res: any, -- 開封の結果（rank・fxLevel・fxMargin・fxUid・equipmentUids）
 	item: any?, -- 見せる品（res.fxUid の装備。なければ nil）
 	level: number, -- 段（ChestFx.SMALL〜ChestFx.MAX。一覧の段は宝箱一覧の GUI で見せ、ここへは来ない：D-363）
 	full: boolean, -- フル（true）か短い版（false）
