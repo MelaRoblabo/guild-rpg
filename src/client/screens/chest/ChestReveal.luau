@@ -11,6 +11,7 @@
 local UserInputService = game:GetService("UserInputService")
 
 local ChestCommon = require("./ChestCommon")
+local ChestFx = require("@game/ReplicatedStorage/Core/ChestFx")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local Art = require("../../ui/Art")
@@ -406,7 +407,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		band = band,
 		res = res,
 		item = if view0 and fxUid then view0.equipment[fxUid] else nil,
-		level = res.fxLevel or 1,
+		level = res.fxLevel or ChestFx.SMALL,
 		full = batch.first == true or prefs == nil or prefs.chestAnimation ~= false,
 		speed = function(): number
 			return speed

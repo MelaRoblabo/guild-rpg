@@ -4,6 +4,7 @@
 --                      ② 付けられるパーティの誰かの、同じ枠の今の装備より価値点が高い（枠が空なら満たす）
 --   段（どれだけ派手か）：その宝箱の山から出る品の中での上位割合（chestFxLevelRates）。
 --                      基準点を chestFxBigMinMargin 未満しか上回らなければ「中」まで。
+--                      一番下の「一覧」は宝箱一覧の GUI だけで見せ、3D の舞台（明かす画面）へは行かない（D-363）
 --   価値点 = chestFxScorePerTier × log(性能の倍率) / log(equipTierMult) + エンチャントの点（chestFxEnchantScore）
 -- 漏れ防止（D-318）：分布はマスターデータの表（レアリティ・gradeWeights・enchantRankWeights・modifiersByTier）から
 --   その場で組み立てる。行を足すだけで入る。エンチャントの効果の種類に点がなければ MasterData の検査で止まる。
@@ -16,11 +17,12 @@ local Rng = require("./Rng")
 local ChestFx = {}
 
 -- 段（開封の結果の fxLevel）
-ChestFx.NONE = 0 -- 演出なし（一覧だけ）
-ChestFx.SMALL = 1
-ChestFx.MEDIUM = 2
-ChestFx.BIG = 3
-ChestFx.MAX = 4
+ChestFx.NONE = 0 -- 演出なし（開封の画面の一覧だけ）
+ChestFx.LIST = 1 -- 一覧：宝箱一覧の行の宝箱が光って開き、画面が一瞬揺れる。3D の舞台へは行かない（D-363）
+ChestFx.SMALL = 2 -- ここから上が 3D の舞台のレア演出（明かす画面：D-321）
+ChestFx.MEDIUM = 3
+ChestFx.BIG = 4
+ChestFx.MAX = 5
 
 local EPS = 1e-9
 
@@ -30,6 +32,11 @@ export type Context = { baselines: { [string]: number }, dist: Dist }
 -- 段の数（最上位の段）。chestFxLevelRates の線の数 + 1
 function ChestFx.maxLevel(K: any): number
 	return #K.chestFxLevelRates + 1
+end
+
+-- 3D の舞台で見せる段か（D-363：一覧の段は宝箱一覧の GUI だけ）
+function ChestFx.uses3D(level: number): boolean
+	return level >= ChestFx.SMALL
 end
 
 -- 強さの点（10点 ＝ アイテムレベル1つ分。06章 §2 の性能の倍率から出す）
@@ -213,9 +220,9 @@ function ChestFx.tailRate(dist: Dist, value: number): number
 	return rate
 end
 
--- 段：上位割合の線で決め、基準点を少ししか上回らなければ「中」まで
+-- 段：上位割合の線で決め、基準点を少ししか上回らなければ「中」まで。どの線にも届かなければ一覧（D-363）
 function ChestFx.level(rate: number, margin: number, K: any): number
-	local level = ChestFx.SMALL
+	local level = ChestFx.LIST
 	for i, r in K.chestFxLevelRates do
 		if rate <= r + EPS then
 			level = i + 1
@@ -270,7 +277,7 @@ function ChestFx.revealOrder(x: any, y: any): boolean
 	return (x.order or 0) < (y.order or 0)
 end
 
--- レア演出は1回の開封で最大 max 回（D-340）。special は revealOrder で並べ済み（最後が一番派手）。
+-- レア演出（3D の舞台）は1回の開封で最大 max 回（D-340）。一覧の段は special に入らないので数えない（D-363）。special は revealOrder で並べ済み（最後が一番派手）。
 -- 一番派手な max 個を残して低い順に開け、それより前（弱いほう）は演出なしの一覧（normal）へ回す（effect を外し、段は 0）
 function ChestFx.capReveal(special: { any }, normal: { any }, max: number)
 	local extra = #special - max
@@ -314,8 +321,8 @@ local function pickV(rng: Rng.Rng, list: { any }): any
 end
 
 function ChestFx.script(level: number, rank: number, enchantTier: number, rng: Rng.Rng, master: any): Script?
-	if level <= ChestFx.NONE then
-		return nil
+	if not ChestFx.uses3D(level) then
+		return nil -- 演出なし・一覧の段は台本を使わない（D-363）
 	end
 	local maxLevel = ChestFx.maxLevel(master.K)
 	level = math.min(level, maxLevel)
@@ -354,7 +361,7 @@ end
 function ChestFx.batchScript(topLevel: number, rng: Rng.Rng, master: any): { foreshadow: boolean, swarm: boolean }
 	local b = master.chestFxScripts.batch
 	local lv = math.min(topLevel, #b.foreshadow)
-	if lv <= 0 then
+	if not ChestFx.uses3D(lv) then
 		return { foreshadow = false, swarm = false }
 	end
 	return { foreshadow = rng:chance(b.foreshadow[lv]), swarm = rng:chance(b.swarm[lv]) }

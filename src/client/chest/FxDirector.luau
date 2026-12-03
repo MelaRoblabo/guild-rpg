@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 
 local Art = require("../ui/Art")
 local ChestCommon = require("../screens/chest/ChestCommon")
+local ChestFx = require("@game/ReplicatedStorage/Core/ChestFx")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
 local FxCamera = require("./FxCamera")
@@ -1258,6 +1259,9 @@ function FxDirector.play(ctx: Ctx, done: () -> ())
 			holdFrom = 0,
 		}
 	end
+	-- 3D の強さは「小」を 1 として数える（段の番号は一覧の段の分だけ1つ上：D-363）
+	sc = table.clone(sc)
+	sc.level = math.max(1, sc.level - (ChestFx.SMALL - 1))
 	local old = stage
 	if old then
 		cleanup(old)

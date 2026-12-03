@@ -186,15 +186,19 @@ return function(t)
 
 	describe("D-317 段（どれだけ嬉しいか）", function()
 		it(
-			"D-317 上位割合の線で段が決まり、基準点を少ししか上回らなければ中まで",
+			"D-317 D-363 上位割合の線で段が決まり（どの線にも届かなければ一覧）、基準点を少ししか上回らなければ中まで",
 			function()
 				local rates = K.chestFxLevelRates
 				local big = K.chestFxBigMinMargin + 1
-				expect(ChestFx.level(0.5, big, K)).toBe(ChestFx.SMALL)
-				expect(ChestFx.level(rates[1], big, K)).toBe(ChestFx.MEDIUM)
-				expect(ChestFx.level(rates[2], big, K)).toBe(ChestFx.BIG)
-				expect(ChestFx.level(rates[3], big, K)).toBe(ChestFx.MAX)
-				expect(ChestFx.level(rates[3], K.chestFxBigMinMargin - 0.1, K)).toBe(ChestFx.MEDIUM)
+				expect(#rates).toBe(4) -- 線は4本：小・中・大・最大（D-363）
+				expect(ChestFx.level(0.5, big, K)).toBe(ChestFx.LIST)
+				expect(ChestFx.level(rates[1] + 0.001, big, K)).toBe(ChestFx.LIST)
+				expect(ChestFx.level(rates[1], big, K)).toBe(ChestFx.SMALL)
+				expect(ChestFx.level(rates[2], big, K)).toBe(ChestFx.MEDIUM)
+				expect(ChestFx.level(rates[3], big, K)).toBe(ChestFx.BIG)
+				expect(ChestFx.level(rates[4], big, K)).toBe(ChestFx.MAX)
+				expect(ChestFx.level(rates[4], K.chestFxBigMinMargin - 0.1, K)).toBe(ChestFx.MEDIUM)
+				expect(ChestFx.level(rates[1], K.chestFxBigMinMargin - 0.1, K)).toBe(ChestFx.SMALL)
 				expect(ChestFx.maxLevel(K)).toBe(ChestFx.MAX)
 			end
 		)
@@ -311,7 +315,7 @@ return function(t)
 			function()
 				local maxLevel = ChestFx.maxLevel(K)
 				local seenLock, seenFour = false, false
-				for level = 1, maxLevel do
+				for level = ChestFx.SMALL, maxLevel do
 					for rank = 1, master.rarityCount do
 						for seed = 1, 60 do
 							local sc = ChestFx.script(
@@ -343,6 +347,7 @@ return function(t)
 				expect(seenLock).toBe(true)
 				expect(seenFour).toBe(true)
 				expect(ChestFx.script(0, 3, 0, ChestFx.scriptRng(1, 1), master)).toBe(nil)
+				expect(ChestFx.script(ChestFx.LIST, 3, 0, ChestFx.scriptRng(1, 1), master)).toBe(nil) -- D-363
 			end
 		)
 		it("D-321 D-141 確定演出・封印4つを下の段に置いた表は検査で止まる", function()
@@ -410,6 +415,65 @@ return function(t)
 					end
 				end)
 				expect(openWith(master)).toEqual(openWith(plain))
+			end
+		)
+	end)
+
+	describe("D-363 一覧の段（宝箱一覧の GUI だけ。3D の舞台へ行かない）", function()
+		it("D-363 一覧の段は 3D を使わず、台本も束の先読み・群予告も出ない", function()
+			expect(ChestFx.uses3D(ChestFx.NONE)).toBe(false)
+			expect(ChestFx.uses3D(ChestFx.LIST)).toBe(false)
+			for lv = ChestFx.SMALL, ChestFx.maxLevel(K) do
+				expect(ChestFx.uses3D(lv)).toBe(true)
+			end
+			for seed = 1, 50 do
+				local b = ChestFx.batchScript(ChestFx.LIST, ChestFx.scriptRng(seed, -1), master)
+				expect(b.foreshadow).toBe(false)
+				expect(b.swarm).toBe(false)
+			end
+		end)
+		it(
+			"D-363 開封：一覧の段の箱は effect = false で一覧（normal）に入り、台本を持たず、レア演出の上限に数えない",
+			function()
+				local seen = 0
+				for seed = 1, 6 do
+					local s = Game.newState(master, seed, T0)
+					s.settings.autoSell.enabled = false
+					s.stats.firstChestOpenedAt = T0 -- 初回の確定の装備を入れない
+					Chest.add(s, "dng_castle", 2, 100)
+					local r = Game.execute(s, { type = "OpenChests", pileKey = "dng_castle" }, ctx())
+					expect(r.ok).toBe(true)
+					local ev = r.events[1]
+					expect(#ev.special <= K.chestFxMaxReveal).toBe(true)
+					for _, x in ev.special do
+						expect(x.fxLevel >= ChestFx.SMALL).toBe(true)
+						expect(x.fxScript ~= nil).toBe(true)
+					end
+					for _, x in ev.normal do
+						expect(x.effect).toBe(false)
+						expect(x.fxScript).toBe(nil)
+						if x.fxLevel == ChestFx.LIST then
+							seen += 1
+							expect(table.find(x.equipmentUids, x.fxUid) ~= nil).toBe(true) -- 光らせる元の品は開けた品
+						end
+					end
+				end
+				expect(seen > 0).toBe(true)
+			end
+		)
+		it(
+			"D-363 段の線を足すと、台本の表と束の表もその数だけ要る（検査で止まる）",
+			function()
+				local d = Fixtures.clone(require("../src/data"))
+				table.insert(d.Constants.chestFxLevelRates, 0.0001)
+				local paths = {}
+				for _, i in MasterData.validate(d) do
+					if i.level == "error" then
+						paths[i.path] = true
+					end
+				end
+				expect(paths["ChestFxScripts.levels"]).toBe(true)
+				expect(paths["ChestFxScripts.batch.foreshadow"]).toBe(true)
 			end
 		)
 	end)

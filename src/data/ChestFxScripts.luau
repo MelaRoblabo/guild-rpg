@@ -1,6 +1,7 @@
 --!strict
 -- 開封演出の台本の信頼度の表（D-321・D-140。06章 §25b）。値はすべて仮（M8-FX で自動プレイと実機で調整する）
--- levels[段]：段（D-317：1 小・2 中・3 大・4 最大）ごとの語彙の出方。段の数は Constants.chestFxLevelRates の線の数 + 1
+-- levels[段]：段（D-317・D-363：1 一覧・2 小・3 中・4 大・5 最大）ごとの語彙の出方。段の数は Constants.chestFxLevelRates の線の数 + 1
+--   1 一覧は宝箱一覧の GUI だけで見せ、3D の台本を使わない（ChestFx.script は nil）。行は段の番号をそろえるための空の語彙
 --   omen         予告（暗転と地鳴り）が出る確率
 --   seals        封印の石が割れる数（1〜4）の重み。4 は大以上だけ（D-141：4つ目は大以上の確定。検査で止める）
 --   falseStarts  擬似連（ふたが少し開いて閉じる）の回数の重み
@@ -24,6 +25,18 @@ end
 
 return {
 	levels = {
+		{ -- 一覧（D-363。3D の台本は使わない）
+			omen = 0,
+			seals = w({ { 1, 1 } }),
+			falseStarts = w({ { 0, 1 } }),
+			cutIn = w({ { "none", 1 } }),
+			chanceButton = false,
+			lock = 0,
+			climb = 0,
+			hold = w({ { 0, 1 } }),
+			holdChange = 0,
+			seconds = 0,
+		},
 		{ -- 小
 			omen = 0,
 			seals = w({ { 1, 1 } }),
@@ -74,7 +87,7 @@ return {
 		},
 	},
 	batch = {
-		foreshadow = { 0, 0.10, 0.60, 0.90 },
-		swarm = { 0, 0.02, 0.15, 0.50 },
+		foreshadow = { 0, 0, 0.10, 0.60, 0.90 }, -- [1] 一覧は 3D へ行かないので 0（D-363）
+		swarm = { 0, 0, 0.02, 0.15, 0.50 },
 	},
 }

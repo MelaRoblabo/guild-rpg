@@ -180,19 +180,20 @@ return function(t)
 			end
 		)
 		it(
-			"D-089 D-317 演出なしの一覧 → 演出ありは段の低い順（同じ段は珍しくない順）。演出ありだけ段を持つ",
+			"D-089 D-317 D-363 演出なしの一覧 → 演出ありは段の低い順（同じ段は珍しくない順）。一覧は段 0 か一覧の段、演出ありは小以上",
 			function()
 				local d = master.dungeons.dng_castle
 				local s = pile(d.id, { 20, 20, 20, 20, 20, 20 })
 				local r = ev(exec(s, { type = "OpenChests", pileKey = d.id }))
 				expect(#r.normal + #r.special).toBe(100)
+				local ChestFx = require("../src/core/ChestFx")
 				for _, x in r.normal do
 					expect(x.effect).toBe(false)
-					expect(x.fxLevel).toBe(0)
+					expect(x.fxLevel == ChestFx.NONE or x.fxLevel == ChestFx.LIST).toBeTruthy()
 				end
 				for i, x in r.special do
 					expect(x.effect).toBe(true)
-					expect(x.fxLevel >= 1).toBeTruthy()
+					expect(x.fxLevel >= ChestFx.SMALL).toBeTruthy()
 					expect(x.fxUid ~= nil).toBeTruthy()
 					if i > 1 then
 						expect(require("../src/core/ChestFx").revealOrder(r.special[i], r.special[i - 1])).toBe(false)

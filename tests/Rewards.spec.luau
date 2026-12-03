@@ -276,7 +276,7 @@ return function(t)
 
 	describe("特別な宝箱（D-166, D-171, D-185）", function()
 		it(
-			"D-166 D-317 special:quest・login・playtime・raid の山を開けられる。演出は表の線でなく門と段で決まる",
+			"D-166 D-317 D-363 special:quest・login・playtime・raid の山を開けられる。演出は表の線でなく門と段で決まる",
 			function()
 				for _, key in { "special:quest", "special:login", "special:playtime", "special:raid" } do
 					local s = newState()
@@ -289,10 +289,10 @@ return function(t)
 					expect(ev.opened).toBe(2)
 					expect(#ev.special + #ev.normal).toBe(2)
 					for _, x in ev.special do
-						expect(x.fxLevel >= 1).toBeTruthy()
+						expect(x.fxLevel >= 2).toBeTruthy() -- 小以上（D-363：1 は一覧の段）
 					end
 					for _, x in ev.normal do
-						expect(x.fxLevel).toBe(0)
+						expect(x.fxLevel <= 1).toBeTruthy() -- 演出なしか一覧の段（D-363）
 					end
 					expect(ev.remaining).toBe(0)
 				end

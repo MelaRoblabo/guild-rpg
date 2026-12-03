@@ -405,7 +405,7 @@ rng = Rng.new(Rng.derive(calendarSeed, weekIndex))           -- 全員共通。�
 - 補助・修飾語は見ない。他の冒険者が付けている品は使わない。探索中のパーティはできない（PARTY_BUSY）。
 - 画面は提案（`Game.query.autoEquipPlan`）の前後の差を見せてから、人が Equip／Cancel で決める（D-231 ⑨）。実装は `AutoEquip.plan`・`AutoEquip.apply`。
 
-## 25. 開封演出の出し分け（D-317・D-318）
+## 25. 開封演出の出し分け（D-317・D-318・D-363）
 
 ```
 価値点(x)   = chestFxScorePerTier × log(性能の倍率(x)) / log(equipTierMult) + エンチャントの点(x)
@@ -420,24 +420,27 @@ rng = Rng.new(Rng.derive(calendarSeed, weekIndex))           -- 全員共通。�
               分布 = 山のレアリティの表 × gradeWeights × enchantRankWeights × ランクの中の行（等確率）。アイテムレベルは山のもの
               （普通の山とレアダンジョンの山は chestRarityWeights、特別な宝箱は行の rarityWeights：§19）
 段          = 門を通らなければ 0（演出なし）
-              p ≤ chestFxLevelRates[1] で 2（中）、≤ [2] で 3（大）、≤ [3] で 4（最大）、ほかは 1（小）
-              価値点(x) − 基準点 < chestFxBigMinMargin なら 2（中）まで
+              p ≤ chestFxLevelRates[1] で 2（小）、≤ [2] で 3（中）、≤ [3] で 4（大）、≤ [4] で 5（最大）、ほかは 1（一覧）   -- D-363
+              価値点(x) − 基準点 < chestFxBigMinMargin なら 3（中）まで
+              1（一覧）は宝箱一覧（S-30）の行の宝箱が光って開き、画面が一瞬揺れるだけ。3D の舞台（明かす画面）へは行かない（D-363）
 1箱の段     = その箱の装備（自動売却した品を除く）のうち、門を通った品の段の最大。同じ段なら p の小さい品（fxUid）
-              初めての開封の確定の装備（D-246 ①）は少なくとも 1（小）
-見せる数     = 演出ありを revealOrder（段の低い順・同じ段は珍しくない順）に並べ、最後の chestFxMaxReveal 個だけ演出で開ける（D-340）。
+              初めての開封の確定の装備（D-246 ①）は少なくとも 2（小）
+effect      = 段 ≥ 2（3D の舞台で明かす）。1（一覧）と 0 は演出なしの一覧（normal）に入る   -- D-363
+見せる数     = 演出あり（段 ≥ 2）を revealOrder（段の低い順・同じ段は珍しくない順）に並べ、最後の chestFxMaxReveal 個だけ演出で開ける（D-340）。
               それより前は演出なしの一覧へ（effect = false・段 0）。山をまたいだ All も全体で chestFxMaxReveal 個
 ```
 
 - 基準点と分布は開封のコマンドの最初に1回だけ出し、開けている途中で付け替えても変えない。
 - 結果の `special` は段の低い順、同じ段は p の大きい順（珍しくない順）、同じなら開けた順。最後が一番派手（`ChestFx.revealOrder`。画面で山をまたいで並べるときも同じ）。
 - 漏れ防止（D-318）：分布はマスターデータの表からその場で組み立てるので、レアリティ・グレード・基本アイテム・エンチャントの行を足すだけで入る。効果の種類×ランクに点がなければマスターデータの検査で止まる。
-- 演出の見せ方は段ごとの部品（`src/client/chest/FxStages.luau` の `byLevel`）。差し替えても core の判定は変わらない。
+- 演出の見せ方は段ごとの部品（`src/client/chest/FxStages.luau` の `byLevel`。2〜5）。差し替えても core の判定は変わらない。1（一覧）は `ChestList` の行の動き（`Motion.shake` と光）。
+- 3D の台本（§25b）は段 2 以上だけ（`ChestFx.uses3D`）。再生の強さ（FxDirector）は「小」を 1 として数える。
 - 実装は `src/core/ChestFx.luau`（`value`・`baselines`・`passes`・`distribution`・`tailRate`・`level`・`evaluate`）。
 
 ## 25b. 開封演出の台本（D-321）
 
 ```
-台本 = ChestFx.script(段, 実際のレアリティ, エンチャントのランク, 台本専用の乱数)
+台本 = ChestFx.script(段, 実際のレアリティ, エンチャントのランク, 台本専用の乱数)    -- 段 2（小）以上だけ。1（一覧）は nil（D-363）
        段ごとの行（ChestFxScripts.levels[段]）から：予告（確率）・封印の数（重み）・擬似連の回数（重み）・カットインの枠（重み）
        ・チャンスボタン・確定演出（確率）・取り置きの光（重み）と保留変化（確率）
 昇格の始まり = clamp(実際のレアリティ − climb, 1, 実際のレアリティ)。実際のレアリティで止まる

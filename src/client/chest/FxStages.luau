@@ -12,6 +12,7 @@
 local TweenService = game:GetService("TweenService")
 
 local ChestCommon = require("../screens/chest/ChestCommon")
+local ChestFx = require("@game/ReplicatedStorage/Core/ChestFx")
 local FxDirector = require("./FxDirector")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
@@ -26,7 +27,7 @@ export type StageCtx = {
 	band: number, -- 上の帯の下端（Root.bandBottom）
 	res: any, -- 開封の結果（rank・fxLevel・fxRate・fxUid・equipmentUids）
 	item: any?, -- 見せる品（res.fxUid の装備。なければ nil）
-	level: number, -- 段（1〜4。ChestFx.SMALL〜ChestFx.MAX）
+	level: number, -- 段（ChestFx.SMALL〜ChestFx.MAX。一覧の段は宝箱一覧の GUI で見せ、ここへは来ない：D-363）
 	full: boolean, -- フル（true）か短い版（false）
 	speed: () -> number,
 	skipped: () -> boolean,
@@ -119,12 +120,12 @@ function FxStages.release()
 	FxDirector.release()
 end
 
--- 段 → 部品。演出を作ったらここを入れ替える（キーは ChestFx.SMALL〜ChestFx.MAX の数）
+-- 段 → 部品。演出を作ったらここを入れ替える（キーは ChestFx.SMALL〜ChestFx.MAX の数。一覧の段は ChestList：D-363）
 FxStages.byLevel = {
-	[1] = FxStages.stage3D, -- 小
-	[2] = FxStages.stage3D, -- 中
-	[3] = FxStages.stage3D, -- 大
-	[4] = FxStages.stage3D, -- 最大（確定演出は台本の lock）
+	[ChestFx.SMALL] = FxStages.stage3D, -- 小
+	[ChestFx.MEDIUM] = FxStages.stage3D, -- 中
+	[ChestFx.BIG] = FxStages.stage3D, -- 大
+	[ChestFx.MAX] = FxStages.stage3D, -- 最大（確定演出は台本の lock）
 } :: { [number]: Stage }
 
 -- 段に合った部品で1拍目を演じる。段に部品がなければ、それより下でいちばん近い段の部品（段を足しても止まらない：D-318）

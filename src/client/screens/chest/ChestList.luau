@@ -6,12 +6,17 @@
 --   - 倉庫がいっぱいで開けられないときだけ、警告の札と Sell（今の装備より弱いものを売る：D-167・D-207）。
 --   - タブの右に Auto Sell（自動売却の設定 S-51 を開く。倉庫から移した：D-303）。
 --   - 状態が変わったら中身を作り直す（開封の画面を閉じて戻ったとき、数が新しくなっている）。
+--   - 行の左に宝箱のアイコン。開けた中に一覧の段（D-363：門を通ったが上位割合の線に届かない品）があれば、
+--     その山の行の宝箱が光って開いた宝箱に変わり、画面が一瞬揺れてから開封の画面へ（3D の舞台へは行かない）。
+
+local TweenService = game:GetService("TweenService")
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local ChestCommon = require("./ChestCommon")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local HubState = require("../../hub/HubState")
+local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
@@ -28,6 +33,11 @@ local new = Create.new
 local CHILDREN = Create.Children
 
 local OPEN_W = 160 -- 山ごとの「Open ×N」の幅（D-245）
+local CHEST_ICON = 40 -- 行の宝箱のアイコンの大きさ
+local NAME_X = 16 + CHEST_ICON + 4 + 12 -- 名前の左端（アイコンの右）
+-- 一覧の段の動きの秒（画面の動きの値。ゲームの数値ではない。D-269 ⑤：1つ 0.3〜0.6 秒）
+local GLINT_RISE = 0.15 -- 光が満ちて宝箱が開くまで
+local GLINT_HOLD = 0.45 -- 開いた宝箱を見せてから開封の画面へ
 
 -- 並びの行の入れ物（スクロールできる）
 local function list(parent: Frame): ScrollingFrame
@@ -64,6 +74,23 @@ local function pileRow(
 		BackgroundColor3 = C.ch16,
 		[CHILDREN] = { Components.corner(8) },
 	})
+	-- 左に宝箱のアイコン（一覧の段で光って開く：D-363）。後ろの光は普段は見えない
+	new("Frame", {
+		Name = "Glow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 16 + (CHEST_ICON + 4) / 2, 0.5, 0),
+		Size = UDim2.fromOffset(CHEST_ICON + 28, CHEST_ICON + 28),
+		BackgroundColor3 = C.rewardGlow,
+		BackgroundTransparency = 1,
+		[CHILDREN] = { Components.corner((CHEST_ICON + 28) / 2) },
+		Parent = row,
+	})
+	local chest = Components.text({ text = I.chest, size = CHEST_ICON, color = C.bronzeHi, font = Tokens.font.number })
+	chest.Name = "ChestIcon"
+	chest.AnchorPoint = Vector2.new(0, 0.5)
+	chest.Position = UDim2.new(0, 16, 0.5, 0)
+	chest.ZIndex = 2
+	chest.Parent = row
 	-- 右に ×N のボタン、名前は残りの幅（数の札と積んだ箱の絵はボタンと重なるのでやめた）（普通の山はダンジョン名。特別な宝箱はアイコンを頭に）
 	local n = math.min(count, master.K.chestBatchOpen)
 	local open = Components.button({
@@ -92,8 +119,8 @@ local function pileRow(
 	})
 	name.AutomaticSize = Enum.AutomaticSize.None
 	name.AnchorPoint = Vector2.new(0, 0.5)
-	name.Position = UDim2.new(0, 16, 0.5, 0)
-	name.Size = UDim2.new(1, -(16 + 6 + OPEN_W + 12), 0, 40)
+	name.Position = UDim2.new(0, NAME_X, 0.5, 0)
+	name.Size = UDim2.new(1, -(NAME_X + 6 + OPEN_W + 12), 0, 40)
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	if info.special then
 		Components.setParts(name, { info.icon, word })
@@ -102,6 +129,55 @@ local function pileRow(
 	end
 	name.Parent = row
 	return row
+end
+
+-- 一覧の段（D-363）：行の宝箱が光り、開いた宝箱に変わる。同時に画面が一瞬揺れる。終わるまで待つ
+local function glint(rows: { Frame }, shakeTarget: GuiObject)
+	if #rows == 0 then
+		return
+	end
+	for _, row in rows do
+		local glow = row:FindFirstChild("Glow") :: Frame?
+		local closed = row:FindFirstChild("ChestIcon") :: TextLabel?
+		if glow then
+			glow.BackgroundTransparency = 1
+			TweenService:Create(
+				glow,
+				TweenInfo.new(GLINT_RISE, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ BackgroundTransparency = 0.35 }
+			):Play()
+		end
+		if closed then
+			local opened = Components.text({
+				text = I.chestOpen,
+				size = CHEST_ICON,
+				color = C.rewardGlow,
+				font = Tokens.font.number,
+			})
+			opened.Name = "ChestIcon"
+			opened.AnchorPoint = closed.AnchorPoint
+			opened.Position = closed.Position
+			opened.ZIndex = closed.ZIndex
+			task.delay(GLINT_RISE, function()
+				if row.Parent then
+					closed:Destroy()
+					opened.Parent = row
+					Motion.bump(opened, 0.3)
+					if glow then
+						TweenService:Create(
+							glow,
+							TweenInfo.new(GLINT_HOLD, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+							{ BackgroundTransparency = 1 }
+						):Play()
+					end
+				end
+			end)
+		end
+	end
+	task.delay(GLINT_RISE, function()
+		Motion.shake(shakeTarget, 1.5)
+	end)
+	task.wait(GLINT_RISE + GLINT_HOLD)
 end
 
 local function build(_params: any?, api: Nav.Api): Nav.Built
@@ -119,6 +195,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		Parent = frame,
 	})
 	local busy = false
+	local rows: { [string]: Frame } = {} -- 山 → 行（一覧の段で光らせる：D-363）
 
 	local render: () -> ()
 
@@ -131,6 +208,17 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		Guide.done("openAll") -- 初回の誘導：開けた（Open All でも山ごとでも）
 		busy = true
 		local batch = ChestCommon.open(piles, all)
+		if batch then
+			-- 一覧の段（D-363）：開封の画面の前に、その山の行の宝箱を光らせて開く
+			local lit = {}
+			for key in ChestCommon.glintPiles(batch) do
+				local row = rows[key]
+				if row and row.Parent then
+					table.insert(lit, row)
+				end
+			end
+			glint(lit, body)
+		end
 		busy = false
 		if batch then
 			batch.first = first
@@ -142,6 +230,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 
 	render = function()
 		body:ClearAllChildren()
+		table.clear(rows)
 		local view = Session.view
 		if view == nil then
 			return
@@ -289,6 +378,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 						openPiles({ c.pileKey }, false)
 					end)
 					row.Parent = if info.special then rightList else leftList
+					rows[c.pileKey] = row
 					if not info.special then
 						anyDungeon = true
 					end

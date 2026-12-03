@@ -33,6 +33,7 @@ ChestCommon.deps = { value = Formulas.bulkSellValue, canEquip = Inventory.canEqu
 ChestCommon.icon = {
 	chest = "@chest",
 	all = "@chest_open",
+	chestOpen = "@chest_open", -- 開いた宝箱（一覧の段：D-363）
 	inbox = "@inbox",
 	claim = "✓",
 	sword = "@slot_weapon",
@@ -186,7 +187,8 @@ end
 export type Batch = {
 	piles: { string }, -- 開けた山（続けて開けるときに使う）
 	all: boolean, -- All で開けたか
-	normal: { any }, -- 演出なし（Chest.open の結果に effect・fxLevel・order・autoSold などが付いたもの）
+	normal: { any }, -- 演出なし（Chest.open の結果に effect・fxLevel・order・autoSold などが付いたもの。
+	--                fxLevel が一覧の段（ChestFx.LIST）の箱は、宝箱一覧の行を光らせてから開封の画面へ：D-363）
 	special: { any }, -- 演出あり（段の低い順。最後が一番派手：D-317。fxLevel・fxRate・fxUid を持つ）
 	opened: number,
 	gold: number, -- 宝箱のゴールド＋素材の売却＋自動売却
@@ -262,6 +264,7 @@ function ChestCommon.open(piles: { string }, all: boolean, counts: { [string]: n
 					batch.stoppedBy = batch.stoppedBy or e.stoppedBy
 					for _, list in { e.normal, e.special } do
 						for _, res in list do
+							res.pileKey = res.pileKey or pileKey -- どの山の行を光らせるか（一覧の段：D-363）
 							batch.gold += (res.gold or 0) + (res.soldItemsGold or 0) + (res.autoSoldGold or 0)
 							batch.autoSold += if res.autoSold then #res.autoSold else 0
 							ResultSummary.add(batch.summary, res)
@@ -304,6 +307,17 @@ function ChestCommon.open(piles: { string }, all: boolean, counts: { [string]: n
 end
 
 -- 開けられる山の一覧（All：山ごとに最大 chestBatchOpen 個：D-129）
+-- 一覧の段（D-363）の箱が出た山。宝箱一覧の行の宝箱を光らせて開く（3D の舞台へは行かない）
+function ChestCommon.glintPiles(batch: Batch): { [string]: boolean }
+	local out = {}
+	for _, res in batch.normal do
+		if res.fxLevel == ChestFx.LIST and res.pileKey then
+			out[res.pileKey] = true
+		end
+	end
+	return out
+end
+
 function ChestCommon.allPiles(view: any): { string }
 	local out = {}
 	for _, c in view.chests or {} do

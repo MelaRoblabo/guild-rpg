@@ -44,7 +44,7 @@
 
 - `id` の重複がない。参照先の `id` が存在する。
 - 確率の表は合計が 1（許容誤差 1e-9）。重み表は全部 0 以上で合計 > 0。
-- 開封演出（D-317・D-318）：エンチャントの行ごとに、行の `fxScore` か `Constants.chestFxEnchantScore[効果の種類][ランク]` の点があること（効果の種類を足したら点も決める）。`chestFxLevelRates` は確率で、上の段ほど小さいこと。廃止した演出ラインの項目（Dungeons の `chestEffectMinRarity`・`rareChestEffectMinRarity`、SpecialChests の `effectMinRarity`・`effectRateMin`・`effectRateMax`、Constants の `chestEffectRate`・`rareDungeonEffectRate`）が残っていたらエラー。
+- 開封演出（D-317・D-318）：エンチャントの行ごとに、行の `fxScore` か `Constants.chestFxEnchantScore[効果の種類][ランク]` の点があること（効果の種類を足したら点も決める）。`chestFxLevelRates` は確率で、上の段ほど小さいこと（4本：小・中・大・最大の線。どれにも届かない品は一覧の段：D-363）。廃止した演出ラインの項目（Dungeons の `chestEffectMinRarity`・`rareChestEffectMinRarity`、SpecialChests の `effectMinRarity`・`effectRateMin`・`effectRateMax`、Constants の `chestEffectRate`・`rareDungeonEffectRate`）が残っていたらエラー。
 - 専用ギフト（`exclusive = true`）は、持ち主のユニークが1人だけ参照している（D-165）。ログインボーナス用のユニーク（`acquire = "login"`）は今週の訪問者の候補に入らない（D-155, D-158）。
 - 必須項目が揃っている。数値の範囲（確率は 0〜1、レアリティは 1〜5 など）。
 - 英語名（D-231 ⑥）：上の表の行に `nameEn` があり、冒険者の名前とあわせて ASCII の空でない文字列である。
@@ -105,7 +105,7 @@
 | `chestBatchOpen` | 100（まとめて開く個数） | D-089 |
 | `chestFxScorePerTier` | 10（価値点の強さの点で、アイテムレベル1つ分＝×equipTierMult を何点にするか。仮） | D-317 |
 | `chestFxEnchantScore` | エンチャントの点（効果の種類×ランク）。能力・防御・特効・回復 3/10/20、吸収・連撃・会心・挑発と影・反撃 5/15/30、不死 40（仮） | D-317, D-318 |
-| `chestFxLevelRates` | `{ 0.10, 0.02, 0.003 }`（段の線：その山の中での上位割合。中・大・最大。仮） | D-317 |
+| `chestFxLevelRates` | `{ 0.10, 0.02, 0.003, 0.0005 }`（段の線：その山の中での上位割合。小・中・大・最大。届かない品は一覧の段。仮） | D-317, D-363 |
 | `chestFxBigMinMargin` | 10（基準点をこの点数未満しか上回らない品は「中」まで。仮） | D-317 |
 | `chestFxMaxReveal` | 5（1回の開封でレア演出を見せる最大の数。一番派手な5つを低い順に。山をまたいだ All でも全体で5つ。残りは演出なしの一覧へ） | D-340 |
 | `offlineTimeMult` | 10.5（留守番の探索1回の時間の倍率。D-348 で 10 から：レイド・商人などオンラインだけの行動の分、オンラインの効率が10倍を少し割っていた） | D-161, D-348 |
@@ -308,7 +308,7 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 
 | 項目 | 内容 |
 | --- | --- |
-| `levels[段]` | 段（1 小〜4 最大。`chestFxLevelRates` の線の数＋1）ごとの行：`omen`（予告の確率）・`seals`（封印の数 1〜4 の重み）・`falseStarts`（擬似連の回数の重み）・`cutIn`（none・bronze・silver・gold の重み）・`chanceButton`・`lock`（確定演出の確率）・`climb`（昇格で上がる段数）・`hold`（取り置きの光 0〜4 の重み）・`holdChange`（保留変化の確率）・`seconds`（長さの目安） |
+| `levels[段]` | 段（1 一覧・2 小〜5 最大。`chestFxLevelRates` の線の数＋1）ごとの行。1 一覧は 3D の台本を使わない空の語彙（D-363）：`omen`（予告の確率）・`seals`（封印の数 1〜4 の重み）・`falseStarts`（擬似連の回数の重み）・`cutIn`（none・bronze・silver・gold の重み）・`chanceButton`・`lock`（確定演出の確率）・`climb`（昇格で上がる段数）・`hold`（取り置きの光 0〜4 の重み）・`holdChange`（保留変化の確率）・`seconds`（長さの目安） |
 | `batch.foreshadow` / `batch.swarm` | 束で一番良い段ごとの、先読み・群予告の確率 |
 
 - 値はすべて仮（M8-FX で自動プレイと実機で調整する）。

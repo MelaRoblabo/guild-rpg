@@ -867,7 +867,7 @@ handlers.OpenChests = function(state, cmd, ctx)
 		end
 		-- D-317：門を通った品があれば演出あり。段は上位割合で決まる（自動売却した品は数えない）
 		local level, fxUid, fxRate = ChestFx.evaluate(state, res.equipmentUids, fx, master)
-		if res.firstUpgrade and level == ChestFx.NONE then
+		if res.firstUpgrade and level < ChestFx.SMALL then
 			-- 初めての開封の確定の装備（D-246 ①）は少なくとも小で見せる（Equip の誘導があるため）
 			local item = state.equipment[res.firstUpgrade]
 			level, fxUid = ChestFx.SMALL, res.firstUpgrade
@@ -876,7 +876,7 @@ handlers.OpenChests = function(state, cmd, ctx)
 		res.fxLevel = level
 		res.fxUid = fxUid
 		res.fxRate = fxRate
-		res.effect = level > ChestFx.NONE
+		res.effect = ChestFx.uses3D(level) -- 3D の舞台で明かす（一覧の段は宝箱一覧の GUI だけ：D-363）
 		-- 演出の台本（D-321）。専用の乱数で選ぶので、中身の抽選の並びは変わらない
 		local fxItem = if fxUid then state.equipment[fxUid] else nil
 		if fxItem then

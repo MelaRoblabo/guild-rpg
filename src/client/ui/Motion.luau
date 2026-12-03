@@ -4,6 +4,7 @@
 --   CountUp      数字がカウントアップし、「+N」が浮かんで消える
 --   Pulse        押せる・落とせる物がゆっくり脈打つ
 --   Stamp        ハンコを押す（Hired・Closed など）
+--   Shake        画面（部品）が一瞬揺れて元の位置へ戻る（ハンコを押したときと、宝箱一覧の一覧の段：D-363）
 --   ReasonBubble 押せない理由の吹き出し（2秒）。操作を止めるときは中央に出すアラート（D-265 ②）
 -- 1つの動きは 0.3〜0.6 秒。続けて操作したら残りの動きは早送りする（D-269 ⑤）。
 -- 「点滅を減らす」がオンなら、飛ぶ・弾むは短く弱くする（D-145）。
@@ -300,6 +301,23 @@ function Motion.pulse(g: GuiObject): () -> ()
 	end
 end
 
+-- 部品が一瞬揺れて元の位置へ戻る（ハンコの叩きつけ・宝箱一覧の一覧の段：D-363）。power は 1 で ±6 px ほど。
+-- 「点滅を減らす」なら半分の揺れ
+function Motion.shake(g: GuiObject, power: number?)
+	local k = (power or 1) * (if Motion.reduced() then 0.5 else 1)
+	local home = g.Position
+	task.spawn(function()
+		for _, o in { { 6, -4 }, { -5, 3 }, { 3, -2 }, { -1, 1 } } do
+			if g.Parent == nil then
+				return
+			end
+			g.Position = home + UDim2.fromOffset(o[1] * k, o[2] * k)
+			task.wait(0.03)
+		end
+		g.Position = home
+	end)
+end
+
 -- ハンコ（Hired・Clear!・REBORN など：D-269）。parent の中央に押す。
 --   絵（Images.stamps：かすれのあるゴム印）があれば絵、なければ丸の枠と語。
 --   動き：影が縮みながら濃くなる → 上から振り下ろして叩きつける（少し潰れて戻る）→ 下の画面が揺れ、
@@ -453,17 +471,7 @@ function Motion.stamp(parent: GuiObject, text: string, color: Color3?, size: num
 			end
 		end)
 		-- 下の画面が揺れる（parent を短く揺らして元の位置へ）
-		local home = parent.Position
-		task.spawn(function()
-			for _, o in { { 6, -4 }, { -5, 3 }, { 3, -2 }, { -1, 1 } } do
-				if parent.Parent == nil then
-					return
-				end
-				parent.Position = home + UDim2.fromOffset(o[1] * sz / 320, o[2] * sz / 320)
-				task.wait(0.03)
-			end
-			parent.Position = home
-		end)
+		Motion.shake(parent, sz / 320)
 		-- 輪が広がって消える
 		local ring: Frame = new("Frame", {
 			Name = "Shock",

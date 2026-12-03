@@ -1850,8 +1850,8 @@ local function validateChestFxScripts(c: Checker, d: any)
 		return
 	end
 	local K = d.Constants
-	local nLevels = if type(K) == "table" and type(K.chestFxLevelRates) == "table" then #K.chestFxLevelRates + 1 else 4
-	local BIG, MAX = 3, nLevels
+	local nLevels = if type(K) == "table" and type(K.chestFxLevelRates) == "table" then #K.chestFxLevelRates + 1 else 5
+	local BIG, MAX = 4, nLevels -- 段の番号は ChestFx（1 一覧・2 小・3 中・4 大・5 最大：D-363）
 	if c:array("ChestFxScripts.levels", t.levels, nLevels) then
 		for lv, row in t.levels do
 			local p = `ChestFxScripts.levels[{lv}]`

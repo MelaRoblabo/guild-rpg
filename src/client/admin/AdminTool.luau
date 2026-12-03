@@ -267,7 +267,8 @@ function AdminTool.mount()
 		},
 		Parent = panel,
 	})
-	for lv, name in { "FX S", "FX M", "FX L", "FX Max" } do
+	for i, name in { "FX S", "FX M", "FX L", "FX Max" } do
+		local lv = ChestFx.SMALL + i - 1 -- 3D の段（一覧の段の分だけ番号が1つ上：D-363）
 		local b = plainButton(name, C.bronze, 94, function()
 			local view = Session.view
 			local item = nil
