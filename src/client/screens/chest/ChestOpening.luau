@@ -1003,6 +1003,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	return {
 		frame = frame,
 		scrim = 1,
+		noGold = true, -- 自前の所持金（開ける前の数から数え上がる）を下に出す（D-365）
 		destroy = function()
 			alive = false
 			holding = false

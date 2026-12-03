@@ -128,6 +128,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	return {
 		frame = frame,
 		scrim = 1,
+		noGold = true, -- 3D の演出（D-365）
 		locked = true,
 		destroy = function()
 			alive = false

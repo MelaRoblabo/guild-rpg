@@ -31,6 +31,7 @@ local RaidWatch = require("../hub/RaidWatch")
 local RebirthResume = require("../hub/RebirthResume")
 local ReturnToast = require("../hub/ReturnToast")
 local Root = require("../ui/Root")
+local GoldBand = require("../ui/GoldBand")
 local ChestCommon = require("./chest/ChestCommon")
 local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
 local Session = require("../Session")
@@ -61,10 +62,8 @@ local rows: {
 } =
 	{}
 local newFaceBoard: BillboardGui? = nil -- ギルドの上の、全員が冒険中に雇った人の NEW の顔（D-265 ②）
-local goldText: TextLabel
 local chestCount: TextLabel
 local levelUpBadge: TextLabel? = nil -- Adventurers のボタンの ▲（D-269 ③）
-local lastGold: number? = nil -- 前に見た所持金（増えたら数え上がって弾む：D-269・D-355）
 local lastChestTotal: number? = nil -- 前に見た宝箱の数（増えたら馬車から宝箱が飛ぶ：D-268 ①）
 local claimingHaul = false -- 帰還の宝箱を受け取ってすぐ開けている間（宝箱ボタンへは飛ばさない：D-351）
 local chestButton: Frame
@@ -508,8 +507,6 @@ local function edgeButton(icon: string, word: string, uiKey: string?): TextButto
 	})
 end
 
-local TOP_ROW_DROP = 8 -- 右上の列を帯の真ん中から下げる画面の px（見せ方の値）
-
 local function buildEdges(parent: Frame)
 	-- 右上（D-308）：Quests・Friends・Settings と所持ゴールドを、Roblox の上の帯（左の Roblox のボタン・Admin の ⚙）と
 	-- 同じ高さの1列に並べる。ボタンはアイコンだけの丸で、下に小さく語。ゴールドは常に出す（D-225 ④）
@@ -602,25 +599,12 @@ local function buildEdges(parent: Frame)
 	gear.Activated:Connect(function()
 		Nav.open("Settings") -- S-61（M8-6）
 	end)
-	local gold = Components.chip(I.coin, "0")
-	gold.Name = "Gold" -- 獲得の演出でゴールドが飛ぶ先（ui/RewardBurst）
+	-- 所持金（D-308・D-365）：ゲーム全体で1つの札（ui/GoldBand）を、すべての画面の上の帯の右端に出す。
+	-- この列には札と同じ幅の空きを置き、ほかのボタンを札の左へ並べる
+	GoldBand.mount()
+	local gold = GoldBand.slot()
 	gold.LayoutOrder = 4
-	gold.ZIndex = 20
 	gold.Parent = topRight
-	for _, d in gold:GetDescendants() do
-		if d:IsA("TextLabel") and d.Text == "0" then
-			goldText = d
-		end
-	end
-	-- ゴールドを触るとショップ（S-60、D-213 ②）
-	-- （札の中に全面のボタンを置くと自動の幅が伸びるので、札そのものの入力で開く）
-	gold.Active = true
-	gold.InputEnded:Connect(function(input: InputObject)
-		local t = input.UserInputType
-		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
-			Nav.open("Shop")
-		end
-	end)
 	-- プレイ時間（D-331 ①・D-356）：右上の並びのすぐ下に、時計＋次の段までの残り「11m」。
 	-- 届いた段があれば金の「Claim」で脈打つ。触るとプレイ時間の画面。全部受け取ったら出さない
 	local pc = Components.chip("@time", "", C.bronzeHi)
@@ -641,12 +625,11 @@ local function buildEdges(parent: Frame)
 	-- 語は 13px。Canvas は UIScale で縮むので、画面の px を基準の単位に直して置く
 	local holders = { loginH, postH, questHolder, friendHolder, gearHolder }
 	local function placeTopRow()
-		local scale = math.max(Root.frame.scale, 0.01)
-		local inset = GuiService.TopbarInset
-		local barH = if inset.Height > 0 then inset.Height else 58
-		local btn = 44 / scale
-		-- 帯の真ん中より少し下げる（クエストの札が画面の上の端からはみ出さないように）
-		local centerY = (inset.Min.Y + barH / 2 + TOP_ROW_DROP) / scale
+		-- 大きさ・高さは所持金の札と同じ値（帯の真ん中より少し下げる：クエストの札が画面の上の端からはみ出さないように）
+		local m = GoldBand.metrics()
+		local scale = m.scale
+		local btn = m.button
+		local centerY = m.centerY
 		local labelH = 16 / scale
 		for _, h in holders do
 			local circle = h:FindFirstChild("Circle") :: TextButton
@@ -657,7 +640,6 @@ local function buildEdges(parent: Frame)
 			word.TextSize = 13 / scale
 			h.Size = UDim2.fromOffset(btn + 6 / scale, btn + labelH)
 		end
-		gold.Size = UDim2.fromOffset(0, btn)
 		-- 受け取れるクエストがあるときの印：数字を入れない小さな丸を、ボタンの右上の縁に触れるように置く（D-338）
 		if questBadge then
 			local badge = questBadge :: TextLabel
@@ -676,8 +658,8 @@ local function buildEdges(parent: Frame)
 				b.Position = UDim2.fromOffset(btn * 0.86, btn * 0.14)
 			end
 		end
-		topRight.Position = UDim2.new(1, -16 / scale, 0, centerY - btn / 2)
-		pc.Position = UDim2.new(1, -16 / scale, 0, centerY - btn / 2 + btn + labelH + 10 / scale)
+		topRight.Position = UDim2.new(1, -m.right, 0, centerY - btn / 2)
+		pc.Position = UDim2.new(1, -m.right, 0, centerY - btn / 2 + btn + labelH + 10 / scale)
 	end
 	placeTopRow()
 	Root.changed:connect(placeTopRow)
@@ -777,27 +759,7 @@ local function refreshStatic(view: any)
 	if view == nil then
 		return
 	end
-	-- 所持金：増えたときは黙って変えず、数え上がって弾む（クエストのゴールドなど：D-269・D-355）。減ったときはそのまま
-	local gold = view.gold or 0
-	-- 獲得の演出でゴールドが飛んでいる間は前の数のまま（着いたら数え上がる：D-356）
-	local goldHeld = HubState.held.gold
-	local goldBack = HubState.heldBack.gold
-	if goldHeld and goldBack then
-		-- ログインのまとめ：留守の間のゴールドを引いた数を見せ、着いたら数え上がる（S-01）
-		lastGold = math.max(0, gold - goldBack)
-		goldText.Text = HubState.formatNumber(lastGold :: number)
-	elseif not goldHeld and lastGold ~= nil and gold > lastGold then
-		Motion.countUp(goldText, lastGold, gold, { float = false, format = HubState.formatNumber })
-		local chip = goldText:FindFirstAncestorWhichIsA("Frame")
-		if chip then
-			Motion.bump(chip, 0.12)
-		end
-	elseif not goldHeld and lastGold ~= gold then
-		goldText.Text = HubState.formatNumber(gold)
-	end
-	if not goldHeld then
-		lastGold = gold
-	end
+	GoldBand.refresh() -- 所持金（数え方は ui/GoldBand にまとめた）
 	-- 受け取れるクエスト（達成して受け取っていない行とボーナス：D-286）
 	local claimable = 0
 	for _, period in { "daily", "weekly" } do

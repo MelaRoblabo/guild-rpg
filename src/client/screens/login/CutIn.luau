@@ -115,7 +115,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 			go()
 		end
 	end)
-	return { frame = frame, scrim = 0.2 }
+	return { frame = frame, scrim = 0.2, noGold = true } -- 演出（D-365）
 end
 
 Nav.register("CutIn", build)

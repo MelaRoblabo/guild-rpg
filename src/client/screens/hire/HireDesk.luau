@@ -14,7 +14,6 @@ local Game = require("@game/ReplicatedStorage/Core/Game")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
-local GoldBand = require("../../ui/GoldBand")
 local HireCommon = require("./HireCommon")
 local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
@@ -101,7 +100,6 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	local band = Root.bandBottom()
 	local frame = HireCommon.scene("HireDesk")
 	Screen.backdrop(frame, "guild_hall", 0.55) -- 背景の絵の上に暗い膜（札を読みやすく）
-	local detachGold = GoldBand.attach(frame) -- D-327
 	local body: Frame = new("Frame", {
 		Name = "Body",
 		Size = UDim2.fromScale(1, 1),
@@ -369,7 +367,6 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		scrim = 1,
 		destroy = function()
 			conn.disconnect()
-			detachGold()
 		end,
 	}
 end

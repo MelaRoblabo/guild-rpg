@@ -22,7 +22,6 @@ local Training = require("@game/ReplicatedStorage/Core/Training")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local ExpandInfo = require("../../guild/ExpandInfo")
-local GoldBand = require("../../ui/GoldBand")
 local HireCommon = require("../hire/HireCommon")
 local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
@@ -195,7 +194,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local frame = Screen.scene("GuildTraining")
 	Screen.backdrop(frame, "guild_hall", DIM)
 	Screen.title(frame, "@train", Words.training)
-	local detachGold = GoldBand.attach(frame) -- D-327
 	local body: Frame = new("Frame", {
 		Name = "Body",
 		Size = UDim2.fromScale(1, 1),
@@ -760,7 +758,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		scrim = 1,
 		destroy = function()
 			conn.disconnect()
-			detachGold()
 			holding = false
 		end,
 	}

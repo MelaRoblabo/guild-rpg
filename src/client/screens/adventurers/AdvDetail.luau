@@ -82,7 +82,7 @@ end
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local uid = (params :: any).uid
 	local band = Root.bandBottom()
-	local frame = Screen.scene("AdvDetail")
+	local frame, showBelow = Screen.mapScene("AdvDetail") -- 背景は一覧と同じ、ギルドの街を映した 3D マップ（D-365）
 	Screen.closeTopRight(frame, api.close)
 	local body: Frame = new("Frame", {
 		Name = "Body",
@@ -795,6 +795,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		destroy = function()
 			holding = false
 			conn.disconnect()
+			showBelow()
 		end,
 	}
 end

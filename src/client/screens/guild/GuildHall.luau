@@ -15,7 +15,6 @@ local Art = require("../../ui/Art")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local ExpandInfo = require("../../guild/ExpandInfo")
-local GoldBand = require("../../ui/GoldBand")
 local HallInfo = require("../../guild/HallInfo")
 local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
@@ -190,7 +189,6 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	local frame = Screen.scene("GuildHall")
 	Screen.title(frame, "@guild", Words.guild)
 	Screen.closeTopRight(frame, api.close)
-	local detachGold = GoldBand.attach(frame) -- D-327
 
 	-- 画面いっぱいの背景：ギルドの受付（カウンター越し）。受付嬢は奥の絵と手前のカウンターの間に立つ
 	Screen.backdrop(frame, "guild_hall")
@@ -290,7 +288,6 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		scrim = 1,
 		destroy = function()
 			conn.disconnect()
-			detachGold()
 		end,
 	}
 end

@@ -124,16 +124,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				end
 			end
 		end
-		-- 右上：手持ちのゴールド（ずっと出す）
+		-- 右上の手持ちのゴールドは、全画面で共有の札（ui/GoldBand：D-365）
 		local cur = items[pick]
 		local poor = cur ~= nil and view.gold < cur.price
-		local gold = Components.chip(Components.icon.coin, HubState.formatNumber(view.gold))
-		gold.AnchorPoint = Vector2.new(1, 0)
-		gold.Position = UDim2.new(1, -40, 0, band + 12)
-		if poor then
-			Components.stroke(C.warnDark, 2).Parent = gold
-		end
-		gold.Parent = body
 		-- 旅の商人の絵（D-239。受付嬢と同じ暗い枠：S-20）。絵がなければ品の面を全幅に
 		local left = 40
 		local npc = Art.npc("npc_merchant")

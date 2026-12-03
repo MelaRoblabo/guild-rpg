@@ -87,8 +87,15 @@ function Screen.hideBelow(frame: GuiObject): () -> ()
 			return
 		end
 		for _, c in canvas:GetChildren() do
-			-- 吹き出し・飛ぶ物の層（Motion.layer）は残す（この画面の理由の吹き出しが見えなくなる）
-			if c ~= holder and c:IsA("GuiObject") and c.Visible and c.Name ~= "MotionLayer" then
+			-- 吹き出し・飛ぶ物の層（Motion.layer）は残す（この画面の理由の吹き出しが見えなくなる）。
+			-- 所持金の札（ui/GoldBand）も残す（出す・隠すは Nav の noGold で決める：D-365）
+			if
+				c ~= holder
+				and c:IsA("GuiObject")
+				and c.Visible
+				and c.Name ~= "MotionLayer"
+				and c.Name ~= "GoldBand"
+			then
 				c.Visible = false
 				table.insert(hidden, c)
 			end

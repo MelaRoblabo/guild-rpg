@@ -178,7 +178,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local frame = Screen.scene("RebirthRitual")
 	Screen.closeTopRight(frame, api.close)
 	if not adv then
-		return { frame = frame, scrim = 1 }
+		return { frame = frame, scrim = 1, noGold = true }
 	end
 	local K = master.K
 	RebirthCommon.portrait(
@@ -389,7 +389,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	rebirth.LayoutOrder = 2
 	rebirth.Parent = actions
-	return { frame = frame, scrim = 1 }
+	return { frame = frame, scrim = 1, noGold = true } -- 演出（D-365）
 end
 
 Nav.register("RebirthRitual", build)

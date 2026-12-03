@@ -18,6 +18,7 @@ local Components = require("./Components")
 local Create = require("./Create")
 local Motion = require("./Motion")
 local Root = require("./Root")
+local GoldBand = require("./GoldBand")
 local Tokens = require("./Tokens")
 local Words = require("./Words")
 
@@ -117,9 +118,14 @@ local function burst(parent: GuiObject, color: Color3, reduced: boolean)
 	end
 end
 
--- メイン画面の部品（所持金 "Gold"・宝箱ボタン "ChestButton"）を、回収したときの行き先として探す
+-- メイン画面の部品（所持金 "Gold"・宝箱ボタン "ChestButton"）を、回収したときの行き先として探す。
+-- 所持金はゲーム全体で1つの札（ui/GoldBand）
 function RewardBurst.hubTarget(name: string): () -> GuiObject?
 	return function(): GuiObject?
+		if name == "Gold" then
+			local g = GoldBand.chip()
+			return if g and g.Visible then g else nil
+		end
 		local hub = Root.canvas:FindFirstChild("Hub", true)
 		local g = hub and hub:FindFirstChild(name, true)
 		return if g and g:IsA("GuiObject") then g else nil

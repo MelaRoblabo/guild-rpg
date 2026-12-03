@@ -9,9 +9,13 @@ local ContextActionService = game:GetService("ContextActionService")
 local Create = require("./Create")
 local NavStack = require("./NavStack")
 local Root = require("./Root")
+local Signal = require("./Signal")
 local Tokens = require("./Tokens")
 
 local Nav = {}
+
+-- 画面を開いた・閉じたとき（いちばん上の画面が変わったとき）。所持金の札の出し入れ（ui/GoldBand）が聞く
+Nav.changed = Signal.new() :: Signal.Signal<string?>
 
 export type Api = {
 	close: () -> (),
@@ -21,7 +25,15 @@ export type Api = {
 }
 -- passThrough：画面の外（暗幕）を押しても下へ通す（3D マップのカメラを動かせるように：D-270）
 -- locked：B・Esc で閉じない（転生の途中：D-323。画面の中のボタンからは閉じられる）
-export type Built = { frame: GuiObject, scrim: number?, destroy: (() -> ())?, passThrough: boolean?, locked: boolean? }
+-- noGold：右上の所持金の札（ui/GoldBand）を隠す（3D・演出の画面だけ：D-365）
+export type Built = {
+	frame: GuiObject,
+	scrim: number?,
+	destroy: (() -> ())?,
+	passThrough: boolean?,
+	locked: boolean?,
+	noGold: boolean?,
+}
 export type Builder = (params: any?, api: Api) -> Built
 
 local builders: { [string]: Builder } = {}
@@ -78,6 +90,7 @@ function Nav.open(id: string, params: any?)
 		destroyLayer(table.remove(layers, 1) :: any)
 	end
 	table.insert(layers, makeLayer(id, params))
+	Nav.changed:fire(Nav.topId())
 end
 
 function Nav.replace(id: string, params: any?)
@@ -87,6 +100,7 @@ function Nav.replace(id: string, params: any?)
 		destroyLayer(top)
 	end
 	table.insert(layers, makeLayer(id, params))
+	Nav.changed:fire(Nav.topId())
 end
 
 function Nav.close()
@@ -95,6 +109,7 @@ function Nav.close()
 		if top then
 			destroyLayer(top)
 		end
+		Nav.changed:fire(Nav.topId())
 	end
 end
 
@@ -103,6 +118,7 @@ function Nav.home()
 	while #layers > 0 do
 		destroyLayer(table.remove(layers) :: any)
 	end
+	Nav.changed:fire(nil)
 end
 
 function Nav.depth(): number
@@ -119,6 +135,12 @@ end
 function Nav.topPassThrough(): boolean
 	local top = layers[#layers]
 	return top ~= nil and top.built.passThrough == true
+end
+
+-- いちばん上の画面が、所持金の札を隠す画面か（D-365）
+function Nav.topNoGold(): boolean
+	local top = layers[#layers]
+	return top ~= nil and top.built.noGold == true
 end
 
 api = {

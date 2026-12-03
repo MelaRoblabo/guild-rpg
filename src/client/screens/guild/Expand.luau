@@ -12,7 +12,6 @@
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local ExpandInfo = require("../../guild/ExpandInfo")
-local GoldBand = require("../../ui/GoldBand")
 local HubState = require("../../hub/HubState")
 local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
@@ -42,7 +41,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local frame = Screen.scene("Expand")
 	Screen.backdrop(frame, "guild_hall", DIM)
 	Screen.title(frame, "@expand", Words.upgrades)
-	local detachGold = GoldBand.attach(frame) -- D-327
 	local body: Frame = new("Frame", {
 		Name = "Body",
 		Size = UDim2.fromScale(1, 1),
@@ -243,7 +241,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		scrim = 1,
 		destroy = function()
 			conn.disconnect()
-			detachGold()
 		end,
 	}
 end
