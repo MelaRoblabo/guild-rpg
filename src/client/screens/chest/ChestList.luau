@@ -64,52 +64,19 @@ local function pileRow(
 		BackgroundColor3 = C.ch16,
 		[CHILDREN] = { Components.corner(8) },
 	})
-	-- 右から：×N のボタン、数の札。名前は残りの幅（普通の山はダンジョン名。特別な宝箱はアイコンを頭に）
+	-- 右に ×N のボタン、名前は残りの幅（数の札と積んだ箱の絵はボタンと重なるのでやめた）（普通の山はダンジョン名。特別な宝箱はアイコンを頭に）
 	local n = math.min(count, master.K.chestBatchOpen)
 	local open = Components.button({
 		kind = if enabled then "brown" else "disabled",
 		width = OPEN_W,
 		height = 66,
-		label = Words.open .. " ×" .. n, -- 山の印は左の数の札にあるので、ボタンは語と数だけ（D-245）
+		label = Words.open .. " ×" .. n, -- ボタンは語と数だけ（D-245）
 		name = "Open",
 		onClick = onOpen,
 	})
 	open.AnchorPoint = Vector2.new(1, 0.5)
 	open.Position = UDim2.new(1, -6, 0.5, 0)
 	open.Parent = row
-	-- 閉じた箱の絵を積んだ形（数に応じて1〜3個）と、上に数の札（D-268 ②）。
-	-- 箱はレアリティを表さないふつうの宝箱のアイコン（開けるまでレアリティは見せない：D-087）
-	local stack: Frame = new("Frame", {
-		Name = "Stack",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -(6 + OPEN_W + 12), 0.5, 0),
-		Size = UDim2.fromOffset(100, 70),
-		BackgroundTransparency = 1,
-		Parent = row,
-	})
-	local boxes = if count >= 10 then 3 elseif count >= 2 then 2 else 1
-	for k = 1, boxes do
-		local b = Components.text({ text = I.chest, size = 34, color = C.bronzeHi, font = Tokens.font.number })
-		b.Name = "Box" .. k
-		b.AutomaticSize = Enum.AutomaticSize.None
-		b.AnchorPoint = Vector2.new(0.5, 1)
-		b.Size = UDim2.fromOffset(38, 38)
-		b.Position = UDim2.new(1, -19 - (k - 1) * 20, 1, -4) -- 右寄せ（名前と重ならないように）
-		b.ZIndex = 3 + k
-		b.Parent = stack
-	end
-	local badge = Components.text({
-		text = "×" .. HubState.formatNumber(count),
-		size = 21,
-		color = C.inkLight,
-		font = Tokens.font.number,
-		stroke = true,
-	})
-	badge.Name = "Count"
-	badge.AnchorPoint = Vector2.new(1, 0)
-	badge.Position = UDim2.new(1, 0, 0, -2)
-	badge.ZIndex = 8
-	badge.Parent = stack
 	-- 特別な宝箱はアイコン＋語（「@login」の記号を文字のまま出していたのを直す）
 	local word = info.name
 	if info.special and word == "" then
@@ -126,7 +93,7 @@ local function pileRow(
 	name.AutomaticSize = Enum.AutomaticSize.None
 	name.AnchorPoint = Vector2.new(0, 0.5)
 	name.Position = UDim2.new(0, 16, 0.5, 0)
-	name.Size = UDim2.new(1, -(16 + 6 + OPEN_W + 12 + 110), 0, 40)
+	name.Size = UDim2.new(1, -(16 + 6 + OPEN_W + 12), 0, 40)
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	if info.special then
 		Components.setParts(name, { info.icon, word })
