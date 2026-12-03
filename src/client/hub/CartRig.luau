@@ -1,8 +1,8 @@
 --!strict
 -- 馬車の模型を部品ごとに動かす（D-358）。動きの数は CartGait、ここは部品を置くだけ。
 --   見本 ReplicatedStorage.MapModels.PartyCart（属性 Rigged）は、Studio で馬車のメッシュを部品に分けたもの：
---     Base（台座）・Wagon（車）・WheelsFront・WheelsRear（車輪）・Body（胴）・Neck（首）・Head（頭）・Tail（尾）・
---     LegFL・LegFR・LegHL・LegHR（脚。F＝前・H＝後ろ、L＝左・R＝右）。基準点は台座の底の真ん中、馬は +X。
+--     Wagon（車。主の部品で、PivotOffset で基準点を地面に置く）・WheelsFront・WheelsRear（車輪）・Body（胴）・Neck（首）・Head（頭）・Tail（尾）・
+--     LegFL・LegFR・LegHL・LegHR（脚。F＝前・H＝後ろ、L＝左・R＝右）。基準点は地面の真ん中、馬は +X（大理石の台座は D-359 で外した）。
 --   関節の位置は Studio でメッシュの頂点から測り、部品の属性に入れてある（基準点からの位置）：
 --     脚の Joint（付け根）・Hoof（蹄）、Neck・Head・Tail の Joint。
 --   骨（Motor6D）は使わず、毎フレーム基準点からの位置を計算して BulkMoveTo でまとめて置く（物理を使わないので軽い）。
@@ -161,7 +161,7 @@ function CartRig.pose(rig: Rig, cf: CFrame, dist: number, t: number, idle: numbe
 		put(w.part, about(w.center, CFrame.Angles(0, 0, CartGait.wheel(dist, w.radius))))
 		done[w.part] = true
 	end
-	-- 残り（台座・車）はそのまま
+	-- 残り（車）はそのまま
 	for _, p in rig.parts do
 		if not done[p] then
 			put(p, CFrame.identity)

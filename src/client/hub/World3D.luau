@@ -3,7 +3,7 @@
 --   - Guild・Dungeon01〜12・EventPlace01〜14 の位置は Studio で動かす。ここは名前で探して位置を読む。
 --   - ダンジョン：解放済みは表示、次に解放するものは Highlight で半透明の黒、その先は出さない（D-270 ③）。
 --   - 馬車：移動中・帰り道だけ地図の上を動く。速さは距離に関係なく探索の移動秒数で往復（D-270 ②）。目的地へ Beam の点線。
---     見本は ReplicatedStorage.MapModels.PartyCart（Studio で置いた駒。台座の底の真ん中が基準点、馬は +X）。
+--     見本は ReplicatedStorage.MapModels.PartyCart（Studio で置いた模型。地面の真ん中が基準点、馬は +X。大理石の台座は D-359 で外し、車輪と蹄が地図に着く）。
 --     見本は部品に分けてあり、馬は速歩で走り・キャンプ中は待機し、車輪は進んだ距離で回る（D-358：CartRig・CartGait）。
 --     ギルド・ダンジョン・商人・レイドボスの模型に触れている間は出さない（模型にめり込むため：D-277）。
 --   - 中でパーティが探索中のダンジョンは、模型がボードゲームの駒のように小さく跳ねる。
@@ -54,9 +54,9 @@ export type Handlers = {
 local DOT_TEXTURE = "rbxasset://textures/ui/traildot.png" -- Beam の点線（D-270 ②）
 local CART_LIFT = 0.7 -- 地図の上から馬車の中心までの高さ（見本がないときの仮の Part の馬車）
 local CART_TEMPLATE = "PartyCart" -- ReplicatedStorage.MapModels の馬車の見本
-local BEAM_FROM_HEIGHT = 1 -- 見本の馬車の点線の出る高さ（台座の底から）
+local BEAM_FROM_HEIGHT = 1 -- 見本の馬車の点線の出る高さ（地面から）
 local CART_ICON_LIFT = 3 -- 馬車の上のアイコンを点線の点からどれだけ上に出すか（スタッド。D-290。画面の配置の値）
--- 馬車を隠し始める近さ。0 で馬車の真ん中が模型の足もとに入ったとき、1 で台座の縁が触れたとき（1 だと道の途中で消えた）
+-- 馬車を隠し始める近さ。0 で馬車の真ん中が模型の足もとに入ったとき、1 で馬車の端（基準点から最も遠い所）が触れたとき（1 だと道の途中で消えた）
 local CART_HIDE_REACH = 0.25
 -- 探索中のダンジョンの模型の跳ね（ボードゲームの駒を指で持ち上げてトンと置くくらい）
 local HOP_HEIGHT = 0.3 -- 1回目の跳ねの高さ（2回目はその HOP_SECOND 倍）
@@ -68,7 +68,7 @@ local HOP_ROCK_TIME = 0.26
 local HOP_PAUSE_MIN, HOP_PAUSE_MAX = 0.6, 1.6 -- 跳ねと跳ねの間（秒）
 local ICON_SIZE = 54 -- ギルド・ダンジョンの上のリーダーのアイコン
 -- 道の途中のキャンプ（D-344）：馬車の横にテントと焚き火を出す（画面の配置の値）
-local CAMP_SIDE = 3.6 -- 道から横へずらす距離（スタッド。馬車の台座と重ならない）
+local CAMP_SIDE = 3.6 -- 道から横へずらす距離（スタッド。馬車と重ならない）
 local TENT_SIZE = Vector3.new(2.6, 2, 3) -- 幅・高さ・奥行き（地図の上で馬車と同じくらいに見える大きさ）
 local TENT_COLOR = Color3.fromRGB(214, 196, 158)
 local FIRE_COLOR = Color3.fromRGB(255, 150, 60)
@@ -92,7 +92,7 @@ local cartRigs: { [number]: CartRig.Rig? } = {} -- 部品に分けた馬車の�
 local cartIdle: { [number]: number } = {} -- 馬の待機の度合い（0＝移動、1＝キャンプ中の待機）
 local lastStepAt: number? = nil
 local cartTemplate: Model? = nil
-local cartRadius = 1.6 -- 馬車の足もとの半径（見本を読んだら見本の台座から出す）
+local cartRadius = 1.6 -- 馬車の足もとの半径（見本を読んだら見本の広がりから出す）
 local beams: { [number]: Beam } = {}
 local destAttach: { [BasePart]: Attachment } = {}
 local boards: { [BasePart]: BillboardGui } = {}
@@ -1051,7 +1051,7 @@ local function blockerShapes(): { Blocker }
 	return list
 end
 
--- 馬車（pos）が、どれかの模型の足もとに入っているか（台座の半径の CART_HIDE_REACH 倍まで手前で入ったとみなす）
+-- 馬車（pos）が、どれかの模型の足もとに入っているか（馬車の足もとの半径の CART_HIDE_REACH 倍まで手前で入ったとみなす）
 local function touchesAny(pos: Vector3, list: { Blocker }): boolean
 	local reach = cartRadius * CART_HIDE_REACH
 	for _, b in list do
@@ -1248,7 +1248,7 @@ function World3D.step()
 				local returning = pr.phase == "inbound" or pr.phase == "returned"
 				local g = groundOf(guildObj :: BasePart)
 				local p = groundOf(d)
-				local lift = if cartTemplate then 0 else CART_LIFT -- 見本は台座の底が基準点
+				local lift = if cartTemplate then 0 else CART_LIFT -- 見本は地面が基準点
 				local pos = g:Lerp(p, math.clamp(along, 0, 1)) + Vector3.new(0, lift, 0)
 				local toward = if returning then g else p
 				local dir = Vector3.new(toward.X - pos.X, 0, toward.Z - pos.Z)
