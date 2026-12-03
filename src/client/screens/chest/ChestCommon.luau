@@ -188,7 +188,7 @@ export type Batch = {
 	piles: { string }, -- 開けた山（続けて開けるときに使う）
 	all: boolean, -- All で開けたか
 	normal: { any }, -- 演出なし（Chest.open の結果に effect・fxLevel・order・autoSold などが付いたもの。
-	--                fxLevel が一覧の段（ChestFx.LIST）の箱は、宝箱一覧の行を光らせてから開封の画面へ：D-363）
+	--                fxLevel が一覧の段（ChestFx.LIST）の箱は、開封の画面でそのマスが光って開く：D-363）
 	special: { any }, -- 演出あり（段の低い順。最後が一番派手：D-317。fxLevel・fxMargin・fxUid を持つ）
 	opened: number,
 	gold: number, -- 宝箱のゴールド＋素材の売却＋自動売却
@@ -307,17 +307,6 @@ function ChestCommon.open(piles: { string }, all: boolean, counts: { [string]: n
 end
 
 -- 開けられる山の一覧（All：山ごとに最大 chestBatchOpen 個：D-129）
--- 一覧の段（D-363）の箱が出た山。宝箱一覧の行の宝箱を光らせて開く（3D の舞台へは行かない）
-function ChestCommon.glintPiles(batch: Batch): { [string]: boolean }
-	local out = {}
-	for _, res in batch.normal do
-		if res.fxLevel == ChestFx.LIST and res.pileKey then
-			out[res.pileKey] = true
-		end
-	end
-	return out
-end
-
 function ChestCommon.allPiles(view: any): { string }
 	local out = {}
 	for _, c in view.chests or {} do

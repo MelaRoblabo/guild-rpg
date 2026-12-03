@@ -4,7 +4,7 @@
 --     ここでは何も決めない（ボタンを無理に出しても、サーバーが毎回拒む）。
 --   - 面：所持金の編集・マップイベント（レイドボス・レアダンジョン）を出す・開封演出の確認・自分のデータの初期化（2回押し）。
 --   - 開封演出の確認（D-321・D-147 ④）：段を選んで、倉庫の品1つで演出を再生する。この端末だけで動き、サーバーには何も送らない。
---     FX List は、開いている宝箱一覧の一番上の行で一覧の段（D-363）の動きを再生する。
+--     FX List は、開封の画面の宝箱のマスと同じ形の見本を真ん中に出し、一覧の段（D-363）の動きを再生する。
 --     FX Back は、見本の報酬でログインのまとめ（S-01「Welcome Back!」）を再生する。
 --   - 開発の道具なので、ゲームの画面（Guild UI）とは別の小さな面にする。語は英語。
 --   操作を足すときは、サーバーの Admin の ops と、ここの行を1つずつ足す。
@@ -324,14 +324,42 @@ function AdminTool.mount()
 		b.LayoutOrder = lv
 		b.Parent = fxRow
 	end
-	-- 一覧の段（D-363）：宝箱一覧を開いているとき、一番上の行で宝箱が光って開く動きを再生する（開封はしない）
+	-- 一覧の段（D-363）：開封の画面の宝箱のマスと同じ形の見本を画面の真ん中に出し、光って開く動きを再生する（開封はしない）
 	local listBtn = plainButton("FX List", C.bronze, 74, function()
-		local ChestList = require("../screens/chest/ChestList") :: any
-		if not ChestList.previewGlint() then
-			say("Open the chest list first", false)
-			return
-		end
 		panel.Visible = false
+		local Art = require("../ui/Art") :: any
+		local ListGlint = require("../chest/ListGlint") :: any
+		local Root = require("../ui/Root") :: any
+		local cell: Frame = new("Frame", {
+			Name = "GlintPreview",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(76, 76), -- 開封の画面のマスの大きさ（ChestOpening の CELL）
+			BackgroundColor3 = C.ch16,
+			ZIndex = 900,
+			[CHILDREN] = { Components.corner(10), Components.stroke(C.ch28, 2) },
+			Parent = Root.canvas,
+		})
+		local function put(opened: boolean)
+			for _, d in cell:GetChildren() do
+				if d:IsA("ImageLabel") then
+					d:Destroy()
+				end
+			end
+			local img = Art.put(cell, Art.chest(1, opened), { inset = 4 })
+			if img then
+				img.ZIndex = 901
+			end
+		end
+		put(false)
+		task.spawn(function()
+			task.wait(0.4)
+			ListGlint.play(cell, function()
+				put(true)
+			end, Root.canvas)
+			task.wait(0.4)
+			cell:Destroy()
+		end)
 	end)
 	listBtn.LayoutOrder = ChestFx.LIST
 	listBtn.Parent = fxRow

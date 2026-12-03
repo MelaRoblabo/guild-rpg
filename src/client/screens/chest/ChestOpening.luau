@@ -5,6 +5,7 @@
 --   開く順：レアリティの低い宝箱から。中身が自動売却だけの宝箱は速く開き、右の詳細に品の名前だけ流す（絵は読まない）。
 --       倉庫へ行く品が出た宝箱は遅くし、右に絵つきで出し、マスもその装備の絵に変わる。1箱の中身の数だけマスが分かれる。
 --       演出つき（D-317 の門を通った品）の宝箱は最後に回し、レア演出（ChestReveal）を1つずつ見せてから戻る。ここでは Equip を出さない。
+--       一覧の段（D-363）の品が出た宝箱は、開く番にそのマスが光って揺れながら大きくなり、開いた絵に変わって画面が揺れる（chest/ListGlint）。
 --   開き終わったら：自動売却の品はその場でゴールドのマス（上に売値）になり、空の宝箱は消える。ゴールドのマスを押すと
 --       右にその装備の詳細と Keep。Keep でマスがその装備の絵に戻る（倉庫へ）。ゴールドに変わるのは Done を押したとき。
 --       付けると強くなる装備のマスには ▲ の印。装備のマスを押すと右に詳細と Equip。Equip で「だれに付けるか」（ChestEquip）。
@@ -13,11 +14,13 @@
 
 local UserInputService = game:GetService("UserInputService")
 
+local ChestFx = require("@game/ReplicatedStorage/Core/ChestFx")
 local ChestCommon = require("./ChestCommon")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local Art = require("../../ui/Art")
 local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
+local ListGlint = require("../../chest/ListGlint")
 local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
@@ -467,6 +470,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local slow = keptN > 0 and not skip
 		if feedHead then
 			(feedHead :: TextLabel).Text = string.format(W.opening, k, total)
+		end
+		-- 一覧の段（D-363）：門を通ったが 3D の舞台へ行かない品が出た宝箱は、マスが光って開いてから中身に分かれる
+		if c and r.fxLevel == ChestFx.LIST and not skip then
+			scrollTo(c)
+			ListGlint.play(c.frame, function()
+				cellImage(c, Art.chest(r.rank, true), 4)
+			end, frame)
 		end
 		if c then
 			removeCell(c)

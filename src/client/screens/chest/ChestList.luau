@@ -7,18 +7,13 @@
 --   - 倉庫がいっぱいで開けられないときだけ、警告の札と Sell（今の装備より弱いものを売る：D-167・D-207）。
 --   - タブの右に Auto Sell（自動売却の設定 S-51 を開く。倉庫から移した：D-303）。
 --   - 状態が変わったら中身を作り直す（開封の画面を閉じて戻ったとき、数が新しくなっている）。
---   - 行の左に宝箱のアイコン。開けた中に一覧の段（D-363：門を通ったが上位割合の線に届かない品）があれば、
---     その山の行の縁が金になり、宝箱が揺れながら大きくなって開き、光の筋と粒が飛んで画面全体が揺れてから開封の画面へ
---     （約1.3秒。3D の舞台へは行かない）。
-
-local TweenService = game:GetService("TweenService")
+--   - 行の左に宝箱のアイコン。一覧の段（D-363）の演出は、ここではなく開封の画面（ChestOpening）の宝箱のマスで行う。
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local ChestCommon = require("./ChestCommon")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local HubState = require("../../hub/HubState")
-local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
@@ -37,14 +32,6 @@ local CHILDREN = Create.Children
 local OPEN_W = 160 -- 山ごとの「Open ×N」の幅（D-245）
 local CHEST_ICON = 40 -- 行の宝箱のアイコンの大きさ
 local NAME_X = 16 + CHEST_ICON + 4 + 12 -- 名前の左端（アイコンの右）
--- 一覧の段の動きの秒（画面の動きの値。ゲームの数値ではない。D-269 ⑤：1つ 0.3〜0.6 秒）
-local GLINT_RISE = 0.35 -- 溜め：宝箱が揺れながら大きくなり、開くまで
-local GLINT_HOLD = 0.95 -- 開いてから開封の画面へ移るまで（光の筋と粒・余韻）
-local GLINT_EDGE = 0.25 -- 行の金の縁が出る・消える秒
-local GLINT_GROW = 1.45 -- 溜めで宝箱が大きくなる倍率
-local GLINT_SHAKE = 2.5 -- 開いた瞬間の画面全体の揺れ（Motion.shake の強さ。1 で ±6 px ほど）
-local GLINT_ROW = C.ch16:Lerp(C.rewardGlow, 0.15) -- 光っている間の行の色（行の色を金へ少し寄せる）
-
 -- 並びの行の入れ物（スクロールできる）
 local function list(parent: Frame): ScrollingFrame
 	return new("ScrollingFrame", {
@@ -80,17 +67,7 @@ local function pileRow(
 		BackgroundColor3 = C.ch16,
 		[CHILDREN] = { Components.corner(8) },
 	})
-	-- 左に宝箱のアイコン（一覧の段で光って開く：D-363）。後ろの光は普段は見えない
-	new("Frame", {
-		Name = "Glow",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, 16 + (CHEST_ICON + 4) / 2, 0.5, 0),
-		Size = UDim2.fromOffset(CHEST_ICON + 28, CHEST_ICON + 28),
-		BackgroundColor3 = C.rewardGlow,
-		BackgroundTransparency = 1,
-		[CHILDREN] = { Components.corner((CHEST_ICON + 28) / 2) },
-		Parent = row,
-	})
+	-- 左に宝箱のアイコン
 	local chest = Components.text({ text = I.chest, size = CHEST_ICON, color = C.bronzeHi, font = Tokens.font.number })
 	chest.Name = "ChestIcon"
 	chest.AnchorPoint = Vector2.new(0, 0.5)
@@ -162,111 +139,6 @@ local function pileRow(
 	return row
 end
 
--- 一覧の段（D-363）：行の宝箱が光って開く。終わるまで待つ（見本どおり 約1.3秒）
---   溜め（GLINT_RISE）：行の縁が金になり少し明るくなる。宝箱が左右に揺れながら大きくなり、後ろの光の輪が広がる
---   開く：開いた宝箱の絵に変わって弾み、光の筋と粒が飛び（Motion.burst）、行が一瞬白く光り、画面全体が揺れる
---   余韻（GLINT_HOLD）：光の輪と金の縁が消える
-local function tween(o: Instance, t: number, props: { [string]: any }, dir: Enum.EasingDirection?)
-	TweenService:Create(o, TweenInfo.new(t, Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props):Play()
-end
-
-local function glint(rows: { Frame }, shakeTarget: GuiObject)
-	if #rows == 0 then
-		return
-	end
-	local reduced = Motion.reduced()
-	for _, row in rows do
-		local glow = row:FindFirstChild("Glow") :: Frame?
-		local closed = row:FindFirstChild("ChestIcon") :: GuiObject?
-		local edge: UIStroke = new("UIStroke", {
-			Name = "GlintEdge",
-			Color = C.rewardGlow,
-			Thickness = 3,
-			Transparency = 1,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Parent = row,
-		})
-		tween(edge, GLINT_EDGE, { Transparency = 0 })
-		tween(row, GLINT_EDGE, { BackgroundColor3 = GLINT_ROW })
-		if glow then
-			glow.BackgroundTransparency = 1
-			glow.Size = UDim2.fromOffset(CHEST_ICON, CHEST_ICON)
-			tween(glow, GLINT_RISE, {
-				BackgroundTransparency = 0.25,
-				Size = UDim2.fromOffset(CHEST_ICON * 1.6, CHEST_ICON * 1.6),
-			})
-		end
-		local grow: UIScale? = nil
-		if closed then
-			grow = new("UIScale", { Name = "GlintScale", Parent = closed })
-			if not reduced then
-				-- 左右に揺れながら大きくなる
-				task.spawn(function()
-					local t0 = os.clock()
-					while closed.Parent and os.clock() - t0 < GLINT_RISE do
-						local k = (os.clock() - t0) / GLINT_RISE
-						closed.Rotation = math.sin(k * math.pi * 5) * 8 * k
-						task.wait()
-					end
-					if closed.Parent then
-						closed.Rotation = 0
-					end
-				end)
-			end
-			tween(grow :: UIScale, GLINT_RISE, { Scale = if reduced then 1.15 else GLINT_GROW })
-		end
-		task.delay(GLINT_RISE, function()
-			if row.Parent == nil then
-				return
-			end
-			if closed then
-				local opened = Components.text({
-					text = I.chestOpen,
-					size = CHEST_ICON,
-					color = C.rewardGlow,
-					font = Tokens.font.number,
-				})
-				opened.Name = "ChestIcon"
-				opened.AnchorPoint = closed.AnchorPoint
-				opened.Position = closed.Position
-				opened.ZIndex = closed.ZIndex
-				local pop: UIScale =
-					new("UIScale", { Name = "GlintScale", Scale = if reduced then 1.15 else 1.8, Parent = opened })
-				closed:Destroy()
-				opened.Parent = row
-				tween(pop, 0.35, { Scale = 1.15 }, Enum.EasingDirection.Out)
-				Motion.burst(opened, C.rewardGlow, CHEST_ICON * 1.4)
-			end
-			if glow then
-				glow.BackgroundTransparency = if reduced then 0.4 else 0.05
-				tween(glow, 0.6, {
-					BackgroundTransparency = 1,
-					Size = UDim2.fromOffset(CHEST_ICON * 2.6, CHEST_ICON * 2.6),
-				})
-			end
-			if not reduced then
-				-- 行が一瞬白く光る
-				row.BackgroundColor3 = C.inkLight
-				tween(row, 0.2, { BackgroundColor3 = GLINT_ROW })
-			end
-			-- 余韻のあと、金の縁と明るさを戻す
-			task.delay(GLINT_HOLD - GLINT_EDGE, function()
-				if row.Parent then
-					tween(edge, GLINT_EDGE, { Transparency = 1 })
-					tween(row, GLINT_EDGE, { BackgroundColor3 = C.ch16 })
-				end
-			end)
-		end)
-	end
-	task.delay(GLINT_RISE, function()
-		Motion.shake(shakeTarget, GLINT_SHAKE) -- 画面全体（「点滅を減らす」なら Motion が半分にする）
-	end)
-	task.wait(GLINT_RISE + GLINT_HOLD)
-end
-
--- 開いている一覧（管理者の演出の確認で、一覧の段を再生するのに使う）
-local current: { frame: Frame, rows: { [string]: Frame } }? = nil
-
 local function build(_params: any?, api: Nav.Api): Nav.Built
 	local tab = "chests" -- 受け取り箱のタブはやめた（D-356）
 	Guide.done("chests") -- 初回の誘導：宝箱ボタン（一覧を開いた：D-244 ①）
@@ -282,8 +154,6 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		Parent = frame,
 	})
 	local busy = false
-	local rows: { [string]: Frame } = {} -- 山 → 行（一覧の段で光らせる：D-363）
-	current = { frame = frame, rows = rows }
 
 	local render: () -> ()
 
@@ -296,17 +166,6 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		Guide.done("openAll") -- 初回の誘導：開けた（Open All でも山ごとでも）
 		busy = true
 		local batch = ChestCommon.open(piles, all)
-		if batch then
-			-- 一覧の段（D-363）：開封の画面の前に、その山の行の宝箱を光らせて開く
-			local lit = {}
-			for key in ChestCommon.glintPiles(batch) do
-				local row = rows[key]
-				if row and row.Parent then
-					table.insert(lit, row)
-				end
-			end
-			glint(lit, frame) -- 揺れは画面全体
-		end
 		busy = false
 		if batch then
 			batch.first = first
@@ -318,7 +177,6 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 
 	render = function()
 		body:ClearAllChildren()
-		table.clear(rows)
 		local view = Session.view
 		if view == nil then
 			return
@@ -466,7 +324,6 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 						openPiles({ c.pileKey }, false)
 					end)
 					row.Parent = if info.special then rightList else leftList
-					rows[c.pileKey] = row
 					if not info.special then
 						anyDungeon = true
 					end
@@ -592,51 +449,10 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		destroy = function()
 			conn.disconnect()
 			showBelow()
-			current = nil
 		end,
 	}
 end
 
 Nav.register("ChestList", build)
 
-local ChestList = {}
-
--- 管理者の演出の確認（D-306）：開いている一覧の一番上の行で、一覧の段の動きを再生する（開封はしない）。一覧が開いていなければ false
-function ChestList.previewGlint(): boolean
-	local cur = current
-	if cur == nil then
-		return false
-	end
-	local top: Frame? = nil
-	for _, row in cur.rows do
-		if row.Parent and (top == nil or row.AbsolutePosition.Y < top.AbsolutePosition.Y) then
-			top = row
-		end
-	end
-	if top == nil then
-		return false
-	end
-	local row = top :: Frame
-	task.spawn(function()
-		glint({ row }, cur.frame)
-		-- 開いた宝箱の絵を閉じた絵に戻す（本番は開封の画面へ移るので戻さない）
-		local icon = row:FindFirstChild("ChestIcon")
-		if icon and row.Parent then
-			local closed =
-				Components.text({ text = I.chest, size = CHEST_ICON, color = C.bronzeHi, font = Tokens.font.number })
-			closed.Name = "ChestIcon"
-			closed.AnchorPoint = (icon :: GuiObject).AnchorPoint
-			closed.Position = (icon :: GuiObject).Position
-			closed.ZIndex = (icon :: GuiObject).ZIndex
-			icon:Destroy()
-			closed.Parent = row
-		end
-		local edge = row:FindFirstChild("GlintEdge")
-		if edge then
-			edge:Destroy()
-		end
-	end)
-	return true
-end
-
-return ChestList
+return {}
