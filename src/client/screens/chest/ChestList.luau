@@ -1,7 +1,8 @@
 --!strict
 -- S-30 宝箱（D-084・D-087・D-089・D-164・D-166・D-223 ②）。
 --   - 受け取り箱は Post の画面へ移した（D-356：ホームの右上の Post から開く）。
---   - 宝箱：左に普通の山（ダンジョン）、右に特別な宝箱の山。行ごとに数と ×N（最大 chestBatchOpen 個）。
+--   - 宝箱：左に普通の山（ダンジョン）、右に特別な宝箱の山。行ごとに ×N（最大 chestBatchOpen 個）。
+--     持っている数が chestBatchOpen を超える山だけ、宝箱のアイコンの下に持っている数の札を重ねる。
 --     レアリティは開けるまで見せない（D-087）。右下の金が All（山ごとに最大 chestBatchOpen 個：D-129）。
 --   - 倉庫がいっぱいで開けられないときだけ、警告の札と Sell（今の装備より弱いものを売る：D-167・D-207）。
 --   - タブの右に Auto Sell（自動売却の設定 S-51 を開く。倉庫から移した：D-303）。
@@ -96,6 +97,31 @@ local function pileRow(
 	chest.Position = UDim2.new(0, 16, 0.5, 0)
 	chest.ZIndex = 2
 	chest.Parent = row
+	-- 持っている数の札：ボタンの ×N（1回で開ける数）より多いときだけ、宝箱のアイコンの下に重ねる（持ち物の個数と同じ置き方）。
+	-- 名前・ボタンとは重ならない（前に外した積んだ箱の札はボタンと重なっていた）
+	if count > master.K.chestBatchOpen then
+		local badge: Frame = new("Frame", {
+			Name = "Count",
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0, 16 + CHEST_ICON / 2, 1, -3),
+			Size = UDim2.fromOffset(0, 22),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundColor3 = C.ch10,
+			ZIndex = 6,
+			[CHILDREN] = { Components.corner(11), Components.stroke(C.bronze, 1.5), Components.padding(0, 7, 0, 7) },
+			Parent = row,
+		})
+		local num = Components.text({
+			text = HubState.formatNumber(count),
+			size = 17,
+			color = C.numHi,
+			font = Tokens.font.number,
+		})
+		num.AutomaticSize = Enum.AutomaticSize.X
+		num.Size = UDim2.fromOffset(0, 22)
+		num.ZIndex = 7
+		num.Parent = badge
+	end
 	-- 右に ×N のボタン、名前は残りの幅（数の札と積んだ箱の絵はボタンと重なるのでやめた）（普通の山はダンジョン名。特別な宝箱はアイコンを頭に）
 	local n = math.min(count, master.K.chestBatchOpen)
 	local open = Components.button({
