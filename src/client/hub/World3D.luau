@@ -21,6 +21,8 @@ local Workspace = game:GetService("Workspace")
 local Chest = require("@game/ReplicatedStorage/Core/Chest")
 local Expedition = require("@game/ReplicatedStorage/Core/Expedition")
 local Game = require("@game/ReplicatedStorage/Core/Game")
+local CampRig = require("./CampRig")
+local CampTimeline = require("../world/CampTimeline")
 local CartGait = require("../world/CartGait")
 local CartRig = require("./CartRig")
 local Components = require("../ui/Components")
@@ -88,6 +90,7 @@ local cartIcons: { [number]: Frame } = {}
 local cartIconOn: { [number]: boolean } = {}
 local cartMoving: { [number]: boolean } = {} -- 移動中・帰り道（模型に触れて隠れている間も true）
 local camps: { [number]: Model } = {} -- キャンプ中の馬車の横のテントと焚き火（D-344）
+local campRigs: { [number]: CampRig.Rig } = {} -- 組み立てて片付ける動きのあるキャンプ（D-362。見本 CampTent があるとき）
 local cartRigs: { [number]: CartRig.Rig? } = {} -- 部品に分けた馬車の動かし方（D-358。見本が分けていなければ nil）
 local cartIdle: { [number]: number } = {} -- 馬の待機の度合い（0＝移動、1＝キャンプ中の待機）
 local lastStepAt: number? = nil
@@ -1197,16 +1200,32 @@ local function makeCamp(): Model
 	return m
 end
 
-local function placeCamp(i: number, pos: Vector3, dir: Vector3?)
+-- e：キャンプが始まってからの秒、campSeconds：キャンプの秒（D-362。分かるときは組み立てて片付ける動きを見せる）
+local function placeCamp(i: number, pos: Vector3, dir: Vector3?, e: number?, campSeconds: number?, clock: number)
+	local ground = Vector3.new(pos.X, topY(), pos.Z)
+	local fwd = if dir and dir.Magnitude > 0.01 then dir.Unit else Vector3.new(0, 0, 1)
+	local side = Vector3.new(-fwd.Z, 0, fwd.X) -- 道の横
+	local at = ground + side * CAMP_SIDE
+	if e and campSeconds then
+		local rig = campRigs[i]
+		if rig == nil then
+			rig = CampRig.build() :: any
+			campRigs[i] = rig
+		end
+		if rig then
+			-- 入口（-Z）を進む向きへ向け、焚き火は入口の前（道の横。馬車の陰に隠れない）
+			CampRig.pose(rig, CFrame.lookAt(at, at + fwd), e, campSeconds, clock)
+			if rig.model.Parent ~= cartFolder then
+				rig.model.Parent = cartFolder
+			end
+			return
+		end
+	end
 	local camp = camps[i]
 	if camp == nil then
 		camp = makeCamp()
 		camps[i] = camp
 	end
-	local ground = Vector3.new(pos.X, topY(), pos.Z)
-	local fwd = if dir and dir.Magnitude > 0.01 then dir.Unit else Vector3.new(0, 0, 1)
-	local side = Vector3.new(-fwd.Z, 0, fwd.X) -- 道の横
-	local at = ground + side * CAMP_SIDE
 	camp:PivotTo(CFrame.lookAt(at, at + fwd))
 	if camp.Parent ~= cartFolder then
 		camp.Parent = cartFolder
@@ -1217,6 +1236,10 @@ local function hideCamp(i: number)
 	local camp = camps[i]
 	if camp and camp.Parent then
 		camp.Parent = nil
+	end
+	local rig = campRigs[i]
+	if rig and rig.model.Parent then
+		rig.model.Parent = nil
 	end
 end
 
@@ -1257,7 +1280,8 @@ function World3D.step()
 					else CFrame.new(pos)
 				if pr.camping then
 					camping[i] = true
-					placeCamp(i, pos, Vector3.new(p.X - g.X, 0, p.Z - g.Z))
+					local ce, cs = CampTimeline.elapsed(e.log, now)
+					placeCamp(i, pos, Vector3.new(p.X - g.X, 0, p.Z - g.Z), ce, cs, clock)
 				end
 				if blockers == nil then
 					blockers = blockerShapes()
@@ -1291,6 +1315,11 @@ function World3D.step()
 		end
 	end
 	for i in camps do
+		if not camping[i] then
+			hideCamp(i)
+		end
+	end
+	for i in campRigs do
 		if not camping[i] then
 			hideCamp(i)
 		end
