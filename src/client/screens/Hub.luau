@@ -34,6 +34,7 @@ local Root = require("../ui/Root")
 local GoldBand = require("../ui/GoldBand")
 local ChestCommon = require("./chest/ChestCommon")
 local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
+local ExpandInfo = require("../guild/ExpandInfo")
 local Session = require("../Session")
 local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
@@ -64,6 +65,7 @@ local rows: {
 local newFaceBoard: BillboardGui? = nil -- ギルドの上の、全員が冒険中に雇った人の NEW の顔（D-265 ②）
 local chestCount: TextLabel
 local levelUpBadge: TextLabel? = nil -- Adventurers のボタンの ▲（D-269 ③）
+local guildBadge: Frame? = nil -- Guild のボタンの赤い丸（買える Upgrades があるとき：D-366）
 local lastChestTotal: number? = nil -- 前に見た宝箱の数（増えたら馬車から宝箱が飛ぶ：D-268 ①）
 local claimingHaul = false -- 帰還の宝箱を受け取ってすぐ開けている間（宝箱ボタンへは飛ばさない：D-351）
 local chestButton: Frame
@@ -466,6 +468,10 @@ local function topButton(icon: string, word: string, uiKey: string?): (Frame, Te
 end
 
 -- 縁のボタン：アイコン＋語（D-245。アイコンだけでは分からないので、大きさを変えて語を入れる）
+-- 左下のボタンの右上の角に重ねる印の位置。ボタンの中は横並びなので、並びの外の語の札に付けて、
+-- 語の右端＋右の余白（16）・ボタンの高さの半分（33）から角へ戻す（ボタンに直接付けると並びに入って左に出る）
+local CORNER_ON_WORD = UDim2.new(1, 16 - 6, 0.5, -33 + 6)
+
 local function edgeButton(icon: string, word: string, uiKey: string?): TextButton
 	-- UIアイコンの絵があれば記号の代わりに使う（白1色を文字の色で塗る：D-149）
 	local iconImage = if uiKey then Art.ui(uiKey) else nil
@@ -717,6 +723,18 @@ local function buildEdges(parent: Frame)
 			b.Activated:Connect(function()
 				Nav.open("GuildHall") -- S-20 分かれ道（D-326）
 			end)
+			-- 買える Upgrades があれば赤い丸（ギルドの中の NEW と同じ条件・同じ赤。数字は入れない：D-357・D-366）
+			guildBadge = new("Frame", {
+				Name = "Notice",
+				BackgroundColor3 = C.notice,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = CORNER_ON_WORD,
+				Size = UDim2.fromOffset(28, 28),
+				Visible = false,
+				ZIndex = 22,
+				[CHILDREN] = { Components.corner(14), Components.stroke(C.ch75, 2) },
+				Parent = b:FindFirstChild("Word"),
+			})
 		end
 		if i == 3 then
 			-- 倉庫（S-50、M8-6）
@@ -738,12 +756,12 @@ local function buildEdges(parent: Frame)
 				TextColor3 = C.inkDark,
 				BackgroundColor3 = C.okGreen,
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(1, -6, 0, 6),
+				Position = CORNER_ON_WORD,
 				Size = UDim2.fromOffset(32, 32),
 				Visible = false,
-				ZIndex = 8,
+				ZIndex = 22,
 				[CHILDREN] = { Components.corner(16), Components.stroke(C.ch13, 2) },
-				Parent = b,
+				Parent = b:FindFirstChild("Word"),
 			})
 			Components.setText(up, "@up")
 			levelUpBadge = up
@@ -760,6 +778,15 @@ local function refreshStatic(view: any)
 		return
 	end
 	GoldBand.refresh() -- 所持金（数え方は ui/GoldBand にまとめた）
+	-- Guild の赤い丸：買える Upgrades があるとき（D-366）。出た瞬間だけ弾む
+	if guildBadge then
+		local gb = guildBadge :: Frame
+		local on = ExpandInfo.buyableCount(view, master, ExpandInfo.UPGRADE_KINDS) > 0
+		if on and not gb.Visible then
+			Motion.bump(gb)
+		end
+		gb.Visible = on
+	end
 	-- 受け取れるクエスト（達成して受け取っていない行とボーナス：D-286）
 	local claimable = 0
 	for _, period in { "daily", "weekly" } do

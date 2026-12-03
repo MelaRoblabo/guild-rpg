@@ -162,8 +162,8 @@ local function card(parent: Frame, order: number, o: any): TextButton
 			Text = "NEW",
 			TextSize = 21,
 			FontFace = Tokens.font.number,
-			TextColor3 = C.inkDark,
-			BackgroundColor3 = C.okGreen,
+			TextColor3 = C.inkWhite,
+			BackgroundColor3 = C.notice, -- メイン画面の Guild の赤い丸と同じ赤（D-357・D-366）
 			-- 札の中は横並び（UIListLayout）なので、並びの外の絵の枠の左上の角に重ねる
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(8, 8),
