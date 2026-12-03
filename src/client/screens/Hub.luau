@@ -196,6 +196,7 @@ local function mount3D()
 			for _, p in Game.query.merchantPresence(view, Session.now(), master) do
 				if p.eventSlot == slot then
 					PickMode.stop()
+					World3D.focusEvent("merchant", slot) -- ほかの物と同じく、触った商人へ寄る
 					if p.phase == "open" then
 						Nav.open("EventDepart", { slot = slot })
 					else
