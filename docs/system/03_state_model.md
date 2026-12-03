@@ -71,11 +71,12 @@ export type Expedition = {
 	chestPile: string?,               -- レアダンジョンへの派遣なら、宝箱の山の鍵 special:rare:<相当するダンジョン>（D-171, D-185）
 }
 
--- 受け取り箱（D-164）：クエスト・プレイ時間・ログインボーナス・レイドなどの報酬の受け取り口。フレンドボタンの報酬は入れない（D-157）
+-- 受け取り箱（D-164・D-356）：受け取りそびれた物だけが入る。留守中・受け取らずに閉じたレイドの宝箱、紹介の報酬、開けずに次の冒険へ出たパーティの宝箱（expedition）、
+--   所属枠がいっぱいで入れなかったログインのユニーク。プレイ時間・ログインボーナス・クエストはそれぞれの画面でその場で受け取る（D-356）。フレンドボタンの報酬は入れない（D-157）
 -- 受け取れない報酬（所属枠・倉庫がいっぱいなど）は受け取り箱に残す。期限はない（D-176）
 export type InboxEntry = {           -- version 8（M7b-4）
 	uid: string,                      -- "inb_<連番>"（nextUid から）
-	source: "quest" | "playtime" | "login" | "raid" | "referral",  -- referral は紹介の届け物（D-180）
+	source: "quest" | "playtime" | "login" | "raid" | "referral" | "expedition",  -- referral は紹介の届け物（D-180）、expedition は開けずに出発したパーティの宝箱（D-302）。quest・playtime は D-356 の前のセーブにだけ残る
 	at: number,                       -- 届いた時刻（ctx.now。クエストは達成した行動の時刻）
 	rewards: {
 		gold: number?,                 -- 額。マスターデータの goldMult から届いたときの踏破で決める（D-190、06章 §22）
@@ -93,7 +94,7 @@ export type QuestEntry = {           -- D-153。version 8（M7b-4）
 	target: number,                   -- 量（パーティ数から決めた値。06章 §15）
 	progress: number,
 	done: boolean,                    -- 達成済み（受け取れる。D-286）
-	claimed: boolean?,                -- 受け取り済み（クエストの面の Claim。受け取らないまま期間が終わったら受け取り箱へ入れて true：D-286）。version 14
+	claimed: boolean?,                -- 受け取り済み（クエストの面の Claim。受け取らないまま期間が終わったら破棄：D-356）。version 14
 }
 -- 期間の帳（daily / weekly）は entries・bonusDone（全部達成）に加え、bonusClaimed（ボーナスを受け取った：D-286。version 14）を持つ
 
@@ -174,14 +175,16 @@ export type PlayerState = {
 		weekly: { weekIndex: number, entries: { QuestEntry }, bonusDone: boolean },
 	},                                -- 入れ替えるまでは dayIndex / weekIndex = -1、entries = 空
 	login: {                          -- ログインボーナス（D-155・D-332）。version 8
-		lastDayIndex: number,         -- 最後に進めた日の番号（同じ日に二度進めない）
+		lastDayIndex: number,         -- 最後に受け取った日の番号（同じ日に二度受け取らない。受け取るまでは次の日に繰り越す：D-356）
+		notifiedDayIndex: number?,    -- 受け取れることを知らせた（LoginBonus を出した）日の番号（D-356）
 		day: number,                  -- 次に受け取るカレンダーの位置 1〜7（受け取ったら1つ進める。途切れても戻らない）
 		cycle: number,                -- 1 = 受け取り中、2 = 7日目まで受け取り終えた（最初の7日だけ：D-332。後は進めない。D-332 の前のセーブで 2 以上も終わり）
 	},
 	playtime: {                       -- 今日のプレイ時間（D-154）。version 8
 		dayIndex: number,             -- 日の区切りで 0 に戻す（ログアウトでは戻さない）
 		seconds: number,              -- 今日のオンラインの合計秒（上限 playtimeDailyCapSeconds）
-		claimedSteps: number,         -- 受け取り箱へ送った段階の数
+		reachedSteps: number,         -- 今日届いた段階の数（D-356）
+		claimedSteps: number,         -- 今日受け取った段階の数（reachedSteps 以下。受け取らなかった段は日の区切りで破棄：D-356）
 	},
 	friend: {                         -- フレンドボタン（D-157）。version 9
 		nextAt: number,               -- 次に押せる時刻
@@ -200,6 +203,7 @@ export type PlayerState = {
 	                                  -- bought は品の数だけの配列（穴なし）。dungeonIds は最初に買ったときの候補のダンジョン（3分間のうちに踏破が進んでも品ぞろえを変えない：06章 §12）
 	rareDrop: { day: number, count: number }?,  -- レアダンジョンのレアドロップ（D-329）：その日（Calendar.dayIndex）に出た数。1日 rareDungeonMirror.dailyCap まで。version 20
 	raid: { eventSlot: number, hp: number, damage: number, defeated: boolean, parties: { number }, arrived: number }?,  -- 今のレイドボスの進み具合（D-152。自分専用）。version 10
+	raidPending: { eventSlot: number, count: number }?,  -- オンライン中に届いたレイドの宝箱の受け取り待ち（討伐のウィンドウの Claim で受け取る。閉じた・ログアウトで受け取り箱へ：D-356）
 	                                  -- hp は最初に出発したときに決める。parties は出発したパーティ（1パーティ1回まで）、arrived は到着した数（宝箱の数に使う：D-179）
 	rareDungeonSlots: { [string]: number }?,  -- レアダンジョンに出発したパーティ（partyIndex → eventSlot。1パーティ1回まで：D-152）。version 10
 	inbox: { InboxEntry },            -- 受け取り箱（D-164）。version 8

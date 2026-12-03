@@ -188,7 +188,8 @@ eventSlot(now) = floor(now / mapEventIntervalSeconds)              -- 5分ごと
 レイド       ：その時間帯に出発したパーティのダメージ（出発時に計算）の合計 > HP なら討伐。宝箱は参加したパーティごとに1つ   -- D-179
               参加は1パーティ1回まで（帰ってきても同じ時間帯には出られない）。討伐の後に到着したパーティにも宝箱を1つ   -- D-187
               到着 = 出発 + raidTravelSeconds（ここでダメージを入れる）、帰還 = 到着 + raidTravelSeconds（仮）
-              討伐の時点で到着しているパーティの分はそのとき、後から到着したパーティの分は到着のときに受け取り箱へ（special:raid を1つずつ）
+              討伐の時点で到着しているパーティの分はそのとき、後から到着したパーティの分は到着のときに渡す（special:raid を1つずつ）。
+              オンライン中は受け取り待ち（raidPending）にため、討伐のウィンドウの Claim で受け取る。閉じた・ログアウト・留守中は受け取り箱へ（D-356）
               HP とダメージの式は M7b-4 の仮の式のまま（式の形は変えていない）。値は M7b-6 で合わせた（04章 §3：raidHpMult 3・raidHpSpread 0.6〜1.4。D-342 で raidHpMult 1.2、D-347 で 1.6）：
                 HP     = floor(基準のダンジョン（踏破済みの一番深いダンジョン。未踏破なら古い墓地：D-187）の base.hp × raidHpMult × (raidHpSpread.min + u × (max − min)))
                          u は Rng.derive(state.seed, eventSlot) の一様乱数
@@ -248,7 +249,7 @@ D-280 で廃止した（留守番の探索は経験値を得ない。セーブ�
              その期間のお題が全部 done になったら bonusDone（ボーナスを受け取れる）
 受け取り   = ClaimQuest でその行の rewards を、ClaimQuestBonus で questDailyBonus / questWeeklyBonus を、その場で渡す（受け取り箱を通さない：D-286）
              ゴールド・宝箱のランクは受け取り箱と同じ決め方（受け取った時点の基準のダンジョン。§22、D-166）
-             受け取らないまま日・週が変わったら、入れ替えの前にその行・ボーナスの報酬を受け取り箱へ入れる（失わない：D-286）
+             受け取らないまま日・週が変わったら、その行・ボーナスの報酬は破棄する（受け取り箱へ入れない：D-356）
 ```
 
 量の式・候補は未決（M7b-6）。advance の中では帰還・自動再派遣を先に処理し、そのあとで日・週の切り替えを行う（05章 §3 の順）。
@@ -325,8 +326,8 @@ rng = Rng.new(Rng.derive(calendarSeed, weekIndex))           -- 全員共通。�
 ## 20. プレイ時間・ログインボーナス・フレンドボタン・紹介（D-154, D-155, D-332, D-157, D-190, D-192, D-195）
 
 ```
-プレイ時間  ：playtime.seconds = min(seconds + オンラインの経過秒, playtimeDailyCapSeconds)。PlaytimeRewards の minutes × 60 に届いた段階の報酬を受け取り箱へ
-ログイン    ：login.cycle = 1 かつ login.lastDayIndex < dayIndex なら、day の報酬を受け取り箱へ入れてから1日進める（途切れても戻らない）
+プレイ時間  ：playtime.seconds = min(seconds + オンラインの経過秒, playtimeDailyCapSeconds)。PlaytimeRewards の minutes × 60 に届いた段階を「受け取れる」にし、プレイ時間の画面の ClaimPlaytime でまとめて受け取る。受け取らなかった段は日の区切りで破棄（D-356）
+ログイン    ：login.cycle = 1 かつ login.lastDayIndex < dayIndex なら受け取れる（その日の最初のオンラインで LoginBonus を知らせる）。ClaimLogin で day の報酬をその場で渡し、1日進める（途切れても戻らない。受け取らなかった日は次の日に繰り越し、1日に進むのは1日分：D-356）
               7日目を受け取ったら cycle = 2（終わり）。最初の7日だけで、それより後は進めない（D-332）
               7日目：master の loginOrder の一番小さいログイン用ユニーク（1人だけ：D-332）。いない・持っている（受け取り箱に届いている）なら fallback
 プレイ時間の足し方：オンラインの advance ごとに 経過秒 = ctx.now − 前回の advance の時刻（ログイン時の留守の計算で前回の時刻は ctx.now になるので、ログイン直後の最初の advance は 0）

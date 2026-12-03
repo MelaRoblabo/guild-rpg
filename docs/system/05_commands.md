@@ -64,7 +64,8 @@ result  = { ok = false, error = "PARTY_BUSY" }      -- 失敗（state は不変�
 | M9 | `GrantPurchase` | productId | Robux購入の付与（サーバー専用） | — | 10章 |
 
 - マップイベントのイベント：`EventDispatched`（kind・eventSlot・partyIndex。レアダンジョンは dungeonId・pileKey、レイドは damage・hp・arriveAt）、`RaidHit`（damage・total・hp・defeated）、`RaidDefeated`、`RaidReward`（inboxUid）、`RaidReturned`、`MerchantBought`（itemIndex・equipmentUid・price）。レアダンジョンからの帰還は `ExpeditionReturned` に eventSlot・pileKey が付く。
-- 受け取り箱へ入れたときのイベント：`LoginBonus`（day・uniqueId。最初の7日だけ：D-332）、`PlaytimeReward`（minutes）。どれも `inboxUid` を持つ。
+- 受け取れることを知らせるイベント（D-356。受け取り箱へは入れない）：`LoginBonus`（day・uniqueId。最初の7日だけ：D-332）、`PlaytimeReward`（minutes）。レイドの `RaidReward` はオンライン中なら受け取り待ち（count・pending）、留守中なら受け取り箱へ（inboxUid）。
+- その場で受け取るコマンド（D-356。どれも引数なし）：`ClaimLogin`（→ `LoginClaimed`。7日目のユニークは `UniqueJoined` か受け取り箱へ）、`ClaimPlaytime`（→ `PlaytimeClaimed`）、`ClaimRaidReward`（→ `RaidRewardClaimed`）、`DismissRaidReward`（受け取り待ちを受け取り箱へ → `RaidRewardToInbox`）。
 - クエストの達成：`QuestCompleted`（period・questId）、`QuestBonus`（period）。報酬は渡さない（受け取れる印だけ：D-286）。
 - クエストの進み具合（D-153）は、オンライン中のコマンドの結果（探索の出発・開封・雇用・トレーニング・踏破・転生）で数える。探索回数はオンライン中の出発（Dispatch・自動再派遣・DispatchEvent）で数える（D-179）。トレーニングは行った回数、踏破はレアダンジョンの踏破も数えレイドは数えない（D-191）。留守番の探索（`offline = true`）は数えない（D-161）。達成したら受け取れる印を付け、報酬は ClaimQuest・ClaimQuestBonus で受け取る（D-286）。
 
