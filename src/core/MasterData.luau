@@ -1045,6 +1045,35 @@ local function validateHiringData(c: Checker, d: any)
 			end
 		end
 	end
+	-- 外した見た目の置き換え先（D-369）：外した ID は表にない、置き換え先は表にあり同じカテゴリ
+	local repl = d.Constants and d.Constants.appearanceReplacements
+	if repl ~= nil then
+		if type(repl) ~= "table" then
+			c:error("Constants.appearanceReplacements", "テーブルが必要")
+		else
+			local byId: { [string]: any } = {}
+			for _, a in (if type(d.Appearances) == "table" then d.Appearances else {}) do
+				if type(a) == "table" and type(a.id) == "string" then
+					byId[a.id] = a
+				end
+			end
+			for from, to in repl do
+				local p = `Constants.appearanceReplacements.{tostring(from)}`
+				if byId[from] then
+					c:error(p, "外した見た目がまだ Appearances にある")
+				end
+				local dest = byId[to]
+				if dest == nil then
+					c:error(p, `置き換え先 {tostring(to)} が Appearances にない`)
+				elseif type(from) == "string" then
+					local g, l, o = string.match(from, "^chr_(%a)_(%a+)_(%a+)_%d+$")
+					if g ~= dest.gender or l ~= dest.looks or o ~= dest.outfitClass then
+						c:error(p, `置き換え先 {tostring(to)} のカテゴリが違う`)
+					end
+				end
+			end
+		end
+	end
 	local _ = appearanceIds
 
 	-- 装備の見た目（D-254）：基本アイテムごとに、段 1〜(最深の段÷まとめる数) の普通の見た目と、武器・防具・盾は銘入りがそろうこと

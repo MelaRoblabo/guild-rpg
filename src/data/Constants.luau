@@ -151,6 +151,11 @@ return {
 		{ id = "ugl", weight = 0.20 },
 		{ id = "dem", weight = 0.15 },
 	},
+	-- 外した見た目（D-369）：外した ID → 同じカテゴリ（性別・タイプ・職業区分）の置き換え先。
+	-- セーブの移行（v21 → v22）で、冒険者・候補・転生の途中に残った ID を置き換える
+	appearanceReplacements = {
+		chr_m_ugl_phy_18 = "chr_m_ugl_phy_20", -- 酒樽の傭兵：酔った顔でジョッキを掲げる絵（Roblox の決まりで酒は描かない）
+	},
 
 	-- 宝箱の中身（06章, Q-011, Q-020）
 	gradeWeights = {

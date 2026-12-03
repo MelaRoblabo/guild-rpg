@@ -3,6 +3,7 @@ local Appearance = require("../src/core/Appearance")
 local Game = require("../src/core/Game")
 local Hiring = require("../src/core/Hiring")
 local Inventory = require("../src/core/Inventory")
+local Migration = require("../src/core/Migration")
 local Rng = require("../src/core/Rng")
 local Fixtures = require("./helpers/Fixtures")
 
@@ -349,5 +350,43 @@ return function(t)
 			exec(s, { type = "Dispatch", partyIndex = 1, dungeonId = "dng_graveyard" })
 			expect(exec(s, { type = "Dismiss", adventurerUid = uid }).error).toBe("ADVENTURER_ON_EXPEDITION")
 		end)
+	end)
+
+	describe("D-369 外した見た目", function()
+		it("D-369 外した見た目は表になく、抽選にも出ない", function()
+			for from, to in K.appearanceReplacements do
+				expect(master.appearances[from]).toBe(nil)
+				expect(master.appearances[to] ~= nil).toBeTruthy()
+			end
+			expect(master.appearances["chr_m_ugl_phy_18"]).toBe(nil)
+			local rng = Rng.new(369)
+			for _ = 1, 3000 do
+				local a = Appearance.roll("m", "phy", rng, master, nil)
+				expect(a.appearanceId ~= "chr_m_ugl_phy_18").toBeTruthy()
+			end
+		end)
+
+		it(
+			"D-369 v21 → v22：セーブの冒険者・候補・転生の途中に残った ID を同じカテゴリの置き換え先に替える",
+			function()
+				local s = newState()
+				local uid = next(s.adventurers)
+				s.adventurers[uid].appearanceId = "chr_m_ugl_phy_18"
+				s.adventurers[uid].rebirthPending =
+					{ appearance = { originalId = "chr_m_ugl_phy_18", currentId = "chr_m_ugl_phy_18" } }
+				s.hireTest =
+					{ candidates = { { appearanceId = "chr_m_ugl_phy_18" }, { appearanceId = "chr_m_ugl_phy_17" } } }
+				s.version = 21
+				Migration.migrate(s, master)
+				expect(s.version).toBe(Migration.CURRENT)
+				local to = K.appearanceReplacements.chr_m_ugl_phy_18
+				expect(s.adventurers[uid].appearanceId).toBe(to)
+				expect(s.adventurers[uid].rebirthPending.appearance.originalId).toBe(to)
+				expect(s.adventurers[uid].rebirthPending.appearance.currentId).toBe(to)
+				expect(s.hireTest.candidates[1].appearanceId).toBe(to)
+				expect(s.hireTest.candidates[2].appearanceId).toBe("chr_m_ugl_phy_17") -- ほかの見た目はそのまま
+				expect(Appearance.looksOf(to, master)).toBe("ugl")
+			end
+		)
 	end)
 end

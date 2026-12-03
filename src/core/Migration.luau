@@ -8,7 +8,7 @@ local ExclusiveGift = require("./ExclusiveGift")
 
 local Migration = {}
 
-Migration.CURRENT = 21
+Migration.CURRENT = 22
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -293,6 +293,28 @@ local STEPS: { [number]: (any, any) -> () } = {
 			a.sellWeaker = true
 		end
 		state.version = 21
+	end,
+	-- v21 → v22：外した見た目（D-369）。セーブの中の見た目の ID（冒険者・雇用の候補・転生の途中など）を置き換え先に替える
+	[21] = function(state, master)
+		assert(master, "version 21 → 22 の移行には master が要る")
+		local repl = master.K.appearanceReplacements or {}
+		local KEYS = { appearanceId = true, originalId = true, currentId = true, previousAppearanceId = true }
+		local seen: { [any]: boolean } = {}
+		local function walk(t: any)
+			if seen[t] then
+				return
+			end
+			seen[t] = true
+			for k, v in t do
+				if type(v) == "table" then
+					walk(v)
+				elseif type(v) == "string" and KEYS[k] and repl[v] then
+					t[k] = repl[v]
+				end
+			end
+		end
+		walk(state)
+		state.version = 22
 	end,
 }
 

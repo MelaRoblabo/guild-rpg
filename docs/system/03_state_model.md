@@ -314,6 +314,12 @@ D-152〜D-168 で足す状態は、まとめて1つの版にせず、**M7b の�
 | `rareDrop` | nil（最初のレアドロップの判定で書く） | D-329 |
 | `expeditions[*].bought` | そのまま。数量限定の品の行の `true`（D-325 の版）は在庫を全部買ったものとして読む | D-328 |
 
+### version 21 → 22（D-369）　`Migration.CURRENT = 22`
+
+| 項目 | 旧版からの変換 | 根拠 |
+| --- | --- | --- |
+| 見た目の ID（`appearanceId`・`originalId`・`currentId`・`previousAppearanceId`。冒険者・雇用の候補・転生の途中・記録のどこでも） | `Constants.appearanceReplacements` にある外した ID を置き換え先に替える | D-369 |
+
 ### version 13 → 14 以降
 
 まだ足していない項目は今はない。次の段階で状態を足すときは、ここに表（項目・旧版からの変換・根拠・足す段階）を作ってから version を上げ、足した段階でこの表を「version n → n+1」の節に移す。

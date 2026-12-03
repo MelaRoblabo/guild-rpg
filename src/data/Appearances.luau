@@ -1,6 +1,7 @@
 --!strict
 -- 見た目（D-042, D-050, D-062, D-368）。16カテゴリ × 15種 ＝ 240種に、普通・ブサイクの追加（D-368）を各カテゴリの _16 から足す
--- （民族色の服の8人はスタッフの確認後、山賊の女頭目 chr_f_ugl_phy_19 は描き直してから足すので、番号に抜けがある）
+-- （民族色の服の8人はスタッフの確認後、山賊の女頭目 chr_f_ugl_phy_19 は描き直してから足すので、番号に抜けがある。
+-- 酒樽の傭兵 chr_m_ugl_phy_18 は酒を描いていたので D-369 で外した。セーブに残った分は Constants.appearanceReplacements で置き換える）
 -- id = chr_<性別 m/f>_<タイプ bea/nor/ugl/dem>_<職業区分 phy/mag>_<連番>（15章のファイル名規則と同じ）
 -- race は亜人のみ（5種族 × 3種）。画像（imageId）は Roblox に登録したアセット（アセット制作リストの「RobloxアセットID」、15章 §4）
 
@@ -620,13 +621,6 @@ return {
 		looks = "ugl",
 		outfitClass = "phy",
 		imageId = "rbxassetid://107503561719294",
-	},
-	{
-		id = "chr_m_ugl_phy_18",
-		gender = "m",
-		looks = "ugl",
-		outfitClass = "phy",
-		imageId = "rbxassetid://120454087757967",
 	},
 	{
 		id = "chr_m_ugl_phy_19",
