@@ -126,6 +126,8 @@ Words.slotWidth = { weapon = 160, armor = 140, sub = 190, items = 130 }
 
 -- ログイン時のまとめ（S-01、D-281）：題の札と、組の見出し
 Words.title.welcomeBack = "Welcome Back!" -- ログインのまとめの帯（獲得の演出の「Rewards!」とそろえる）
+Words.bonus = "Bonus" -- クエストの全部済んだときのボーナスの札
+Words.questLockedHint = "Unlocks at max Lv" -- クエストの鍵の行（転生：D-250 ⑦）の下の1行
 Words.gold = "Gold"
 
 -- 拡張（S-22 Upgrades）の押せない理由（D-264 ②。%s＝ダンジョン名。ギルドLvは D-325 で廃止）
