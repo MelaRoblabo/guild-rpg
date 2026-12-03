@@ -1,6 +1,6 @@
 --!strict
 -- ログインの流れ（D-132・D-208・D-281）。ログイン（reason "load"）で届いた出来事から、
---   S-01 まとめ（受け取った報酬があるとき：D-281）
+--   S-01 まとめ（受け取った報酬があるとき：D-281。獲得の演出でメイン画面の上に出す：screens/login/LoginSummary）
 --   → 留守の間に帰ったパーティの獲得演出（パーティごとに左の帰還のトースト。画面を閉じてから出す：D-281）
 --   → カットイン（最大1回。設定でオフなら出さない）→ カレンダー（ログインボーナスが届いた日）
 --   の順に1枚ずつ出す。次へで差し替え、最後の次へで閉じる。B・Esc で閉じたら残りは出さない。
@@ -12,6 +12,7 @@
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Guide = require("./Guide")
 local LoginFlow = require("../login/LoginFlow")
+local LoginSummary = require("../screens/login/LoginSummary")
 local Nav = require("../ui/Nav")
 local ReturnToast = require("./ReturnToast")
 local Session = require("../Session")
@@ -29,7 +30,7 @@ local calendarShown = false
 local startDone = false -- ログインのまとめを出し終えたか（それより先に届いたログインボーナスは、まとめの後ろにつなぐ）
 local pendingCalendar: Step? = nil
 local opened = false -- 流れの画面が開いているか（トーストの間は閉じている）
-local inToasts = false -- 帰還のトーストを出している間（D-281）
+local inToasts = false -- まとめの獲得の演出・帰還のトーストを出している間（D-281）
 local heldCalendar: Step? = nil -- 誘導を終えるまで待たせているカレンダー（D-289）
 
 local function step()
@@ -41,6 +42,19 @@ local function step()
 			opened = false
 			Nav.close()
 		end
+		return
+	end
+	if s.id == "LoginSummary" then
+		-- まとめは獲得の演出でメイン画面の上に出す（宝箱が Chests ボタンへ飛ぶのを見せるため、画面は閉じておく：S-01）
+		if opened then
+			opened = false
+			Nav.close()
+		end
+		inToasts = true
+		LoginSummary.play(s.params.summary, function()
+			inToasts = false
+			step()
+		end)
 		return
 	end
 	if s.id == "ReturnToasts" then

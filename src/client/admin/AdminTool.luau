@@ -5,6 +5,7 @@
 --   - 面：所持金の編集・マップイベント（レイドボス・レアダンジョン）を出す・開封演出の確認・自分のデータの初期化（2回押し）。
 --   - 開封演出の確認（D-321・D-147 ④）：段を選んで、倉庫の品1つで演出を再生する。この端末だけで動き、サーバーには何も送らない。
 --     FX List は、開いている宝箱一覧の一番上の行で一覧の段（D-363）の動きを再生する。
+--     FX Back は、見本の報酬でログインのまとめ（S-01「Welcome Back!」）を再生する。
 --   - 開発の道具なので、ゲームの画面（Guild UI）とは別の小さな面にする。語は英語。
 --   操作を足すときは、サーバーの Admin の ops と、ここの行を1つずつ足す。
 
@@ -28,7 +29,7 @@ local CHILDREN = Create.Children
 local AdminTool = {}
 
 local BTN = 44 -- Roblox の上の帯のボタンと同じくらいの大きさ
-local PANEL_W = 440
+local PANEL_W = 530
 local RESET_CONFIRM_SECONDS = 3
 
 local remote: RemoteFunction? = nil
@@ -334,6 +335,23 @@ function AdminTool.mount()
 	end)
 	listBtn.LayoutOrder = ChestFx.LIST
 	listBtn.Parent = fxRow
+	-- ログインのまとめ（S-01）：見本の報酬で「Welcome Back!」の獲得の演出を再生する（何も受け取らない。数は着いたら元に戻る）
+	local welcomeBtn = plainButton("FX Back", C.bronze, 80, function()
+		panel.Visible = false
+		local LoginSummary = require("../screens/login/LoginSummary") :: any
+		LoginSummary.play({
+			show = true,
+			gold = 3420,
+			chests = 24,
+			chestsByRank = { { rank = nil, n = 24 } },
+			inbox = { { kind = "item", id = "itm_slot_ticket", n = 1 } },
+			inboxCount = 1,
+			returned = {},
+			unlocked = {},
+		}, function() end)
+	end)
+	welcomeBtn.LayoutOrder = 100
+	welcomeBtn.Parent = fxRow
 
 	open.Activated:Connect(function()
 		panel.Visible = not panel.Visible

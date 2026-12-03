@@ -1,7 +1,8 @@
 --!strict
--- 獲得の演出（D-356。共通の動きの部品：D-269。プレイ時間の Claim から。レイドのウィンドウ・ログインボーナスでも使う）。
+-- 獲得の演出（D-356。共通の動きの部品：D-269。プレイ時間の Claim から。レイドのウィンドウ・ログインボーナス・Post・
+--   ログインのまとめ「Welcome Back!」（S-01：screens/login/LoginSummary）でも使う）。
 --   1. 画面がもう一段暗くなり、真ん中で光の筋が回り、光の玉が出る。上から「Rewards!」の帯が弾んで落ちる。
---   2. 物が出どころ（from）から1つずつ飛び出し、真ん中に大きく並ぶ。着くたびに白い閃き・衝撃波の輪・小さな星。
+--   2. 物が出どころ（from）から1つずつ飛び出し、真ん中に大きく並ぶ（横1列に入りきらなければ2段・小さく）。着くたびに白い閃き・衝撃波の輪・小さな星。
 --      数は 0 からカウントアップ。後ろの光は物の色（宝箱はレアリティの色）。
 --   3. 全部並んだら「Tap to collect」で止まる（途中で触ると最後まで飛ばす）。
 --   4. 触ると onCollect を呼び（呼ぶ側が画面を閉じる）、物が行き先（to）へ飛んで消える。行き先がなければその場で消える。
@@ -29,6 +30,7 @@ local RewardBurst = {}
 
 export type Item = {
 	image: string?,
+	icon: string?, -- 絵がないときの印（「@キー」か記号）
 	n: number,
 	prefix: string, -- "+"（ゴールド）か "×"
 	coin: boolean?, -- 数の前にコインの記号
@@ -52,6 +54,8 @@ local SLOT = 220 -- 物の間隔
 local ROW_Y = 330 -- 物の中心の高さ（基準の 720 の中）
 local SPARKS = 10
 local SCRIM = 0.12 -- 暗幕の透明度（下の画面を沈めて、物だけを見せる）
+local EDGE = 60 -- 左右の余白
+local ROWS2_Y = { 270, 480 } -- 2段にしたときの物の中心の高さ
 
 local function tween(
 	o: Instance,
@@ -126,6 +130,22 @@ function RewardBurst.play(o: Opts)
 	local reduced = Motion.reduced()
 	local items = o.items
 	local n = #items
+	-- 並べ方：横1列に入りきらないとき（ログインのまとめでレアリティが多いなど）は2段にし、それでも入らなければ小さくする
+	local usable = math.max(Root.frame.width, Tokens.base.width) - EDGE * 2
+	local perRow = n
+	local rowsY = { ROW_Y }
+	if n * SLOT > usable then
+		perRow = math.ceil(n / 2)
+		rowsY = ROWS2_Y
+	end
+	local gap = math.min(SLOT, usable / math.max(perRow, 1))
+	local P = math.floor(PIC * math.min(1, gap / SLOT))
+	local function slotOf(k: number): UDim2
+		local r = if k <= perRow then 1 else 2
+		local inRow = if r == 1 then math.min(n, perRow) else n - perRow
+		local i = if r == 1 then k else k - perRow
+		return UDim2.new(0.5, (i - 1 - (inRow - 1) / 2) * gap, 0, rowsY[r])
+	end
 	local overlay: Frame = new("Frame", {
 		Name = "RewardBurst",
 		Size = UDim2.fromScale(1, 1),
@@ -229,19 +249,18 @@ function RewardBurst.play(o: Opts)
 	local pics: { ImageLabel } = {}
 	local nums: { TextLabel } = {}
 	local landed: { boolean } = {}
-	local x0 = -(n - 1) * SLOT / 2 -- 真ん中からのずれ
 	for k, it in items do
 		local cell: Frame = new("Frame", {
 			Name = "Item" .. k,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, x0 + (k - 1) * SLOT, 0, ROW_Y),
-			Size = UDim2.fromOffset(PIC, PIC),
+			Position = slotOf(k),
+			Size = UDim2.fromOffset(P, P),
 			BackgroundTransparency = 1,
 			ZIndex = 820,
 			Visible = false,
 			Parent = overlay,
 		})
-		local glow = fx("orb", PIC + 120, it.glow or C.rewardGlow, 821)
+		local glow = fx("orb", P + 120, it.glow or C.rewardGlow, 821)
 		glow.ImageTransparency = 0.25
 		glow.Parent = cell
 		local pic: ImageLabel = new("ImageLabel", {
@@ -250,11 +269,24 @@ function RewardBurst.play(o: Opts)
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(PIC, PIC),
+			Size = UDim2.fromOffset(P, P),
 			ScaleType = Enum.ScaleType.Fit,
 			ZIndex = 824,
 			Parent = cell,
 		})
+		if it.image == nil and it.icon then
+			local mark = Components.text({
+				text = it.icon,
+				size = math.floor(P * 0.7),
+				color = C.inkLight,
+				font = Tokens.font.number,
+			})
+			mark.Name = "Mark"
+			mark.AutomaticSize = Enum.AutomaticSize.None
+			mark.Size = UDim2.fromScale(1, 1)
+			mark.ZIndex = 824
+			mark.Parent = pic
+		end
 		local well: Frame = new("Frame", {
 			Name = "Well",
 			AnchorPoint = Vector2.new(0.5, 0),
@@ -322,15 +354,15 @@ function RewardBurst.play(o: Opts)
 		local it = items[k]
 		local cell = cells[k]
 		cell.Visible = true
-		local slot = UDim2.new(0.5, x0 + (k - 1) * SLOT, 0, ROW_Y)
+		local slot = slotOf(k)
 		if animate then
 			-- 出どころから飛び出して、少し大きく着く
 			local fromPos = if it.from
 				then Motion.center(it.from)
 				else Vector2.new(overlay.AbsoluteSize.X / math.max(Root.frame.scale, 0.01) / 2, 760)
 			cell.Position = UDim2.fromOffset(fromPos.X, fromPos.Y)
-			cell.Size = UDim2.fromOffset(PIC * 0.4, PIC * 0.4)
-			tween(cell, TIME.land, { Position = slot, Size = UDim2.fromOffset(PIC, PIC) }, Enum.EasingStyle.Back)
+			cell.Size = UDim2.fromOffset(P * 0.4, P * 0.4)
+			tween(cell, TIME.land, { Position = slot, Size = UDim2.fromOffset(P, P) }, Enum.EasingStyle.Back)
 			task.delay(TIME.land * 0.8, function()
 				if not alive then
 					return
@@ -341,7 +373,7 @@ function RewardBurst.play(o: Opts)
 			end)
 		else
 			cell.Position = slot
-			cell.Size = UDim2.fromOffset(PIC, PIC)
+			cell.Size = UDim2.fromOffset(P, P)
 			nums[k].Text = it.prefix .. HubState.formatNumber(it.n)
 		end
 		-- 後ろの光がゆっくり息をする
@@ -350,7 +382,7 @@ function RewardBurst.play(o: Opts)
 			TweenService:Create(
 				glow,
 				TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-				{ ImageTransparency = 0.55, Size = UDim2.fromOffset(PIC + 150, PIC + 150) }
+				{ ImageTransparency = 0.55, Size = UDim2.fromOffset(P + 150, P + 150) }
 			):Play()
 		end
 	end
@@ -409,12 +441,28 @@ function RewardBurst.play(o: Opts)
 					glow.Visible = false
 				end
 				local target = if it.to then it.to() else nil
-				if target and target.Parent then
+				if target and not target.Visible then
+					target = nil -- 見えていない行き先（受け取る物がないときの Post など）へは飛ばさない
+				end
+				if target and target.Parent and it.image == nil then
+					-- 絵がない物は印のまま飛ぶ
+					local fromPos = Motion.center(pics[k])
+					cell.Visible = false
+					Motion.fly({
+						from = fromPos,
+						to = target,
+						icon = it.icon,
+						size = P,
+						endSize = 40,
+						arc = 120,
+						onArrive = it.onArrive,
+					})
+				elseif target and target.Parent then
 					local visual: ImageLabel = new("ImageLabel", {
 						Image = it.image or "",
 						BackgroundTransparency = 1,
 						ScaleType = Enum.ScaleType.Fit,
-						Size = UDim2.fromOffset(PIC, PIC),
+						Size = UDim2.fromOffset(P, P),
 						ZIndex = 830,
 					})
 					local fromPos = Motion.center(pics[k])
@@ -423,13 +471,13 @@ function RewardBurst.play(o: Opts)
 						from = fromPos,
 						to = target,
 						visual = visual,
-						size = PIC,
+						size = P,
 						endSize = 40,
 						arc = 120,
 						onArrive = it.onArrive,
 					})
 				else
-					tween(cell, 0.3, { Size = UDim2.fromOffset(PIC * 0.2, PIC * 0.2) })
+					tween(cell, 0.3, { Size = UDim2.fromOffset(P * 0.2, P * 0.2) })
 					tween(pics[k], 0.3, { ImageTransparency = 1 })
 					if it.onArrive then
 						task.delay(0.3, it.onArrive)

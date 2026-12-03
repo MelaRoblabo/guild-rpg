@@ -23,12 +23,24 @@ HubState.guildPoint = nil :: (() -> Vector2?)? -- 画面の上のギルドの位
 -- 物が飛んで着いた瞬間に数え上がるように、着くまでは前の数のまま見せる。release で止めるのをやめて数え上がる
 HubState.held = { gold = false, chests = false } :: { [string]: boolean }
 HubState.onRelease = nil :: ((key: string) -> ())? -- メイン画面が入れる
+-- 留守の間に増えた分（ログインのまとめ：S-01）。持っている数からこれだけ引いた数を、着くまで見せる
+HubState.heldBack = {} :: { [string]: number }
+HubState.onHold = nil :: ((key: string) -> ())? -- メイン画面が入れる（引いた数をすぐ見せる）
 function HubState.hold(key: string)
 	HubState.held[key] = true
+end
+-- 既に持っている数に入っている分を、着くまで引いて見せる（ログインでは留守の報酬がもう入っている）
+function HubState.holdBack(key: string, amount: number)
+	HubState.held[key] = true
+	HubState.heldBack[key] = amount
+	if HubState.onHold then
+		HubState.onHold(key)
+	end
 end
 function HubState.release(key: string)
 	if HubState.held[key] then
 		HubState.held[key] = false
+		HubState.heldBack[key] = nil
 		if HubState.onRelease then
 			HubState.onRelease(key)
 		end

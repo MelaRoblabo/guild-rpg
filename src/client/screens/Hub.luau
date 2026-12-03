@@ -781,7 +781,12 @@ local function refreshStatic(view: any)
 	local gold = view.gold or 0
 	-- 獲得の演出でゴールドが飛んでいる間は前の数のまま（着いたら数え上がる：D-356）
 	local goldHeld = HubState.held.gold
-	if not goldHeld and lastGold ~= nil and gold > lastGold then
+	local goldBack = HubState.heldBack.gold
+	if goldHeld and goldBack then
+		-- ログインのまとめ：留守の間のゴールドを引いた数を見せ、着いたら数え上がる（S-01）
+		lastGold = math.max(0, gold - goldBack)
+		goldText.Text = HubState.formatNumber(lastGold :: number)
+	elseif not goldHeld and lastGold ~= nil and gold > lastGold then
 		Motion.countUp(goldText, lastGold, gold, { float = false, format = HubState.formatNumber })
 		local chip = goldText:FindFirstAncestorWhichIsA("Frame")
 		if chip then
@@ -821,7 +826,12 @@ local function refreshStatic(view: any)
 	end
 	-- 宝箱が増えたら（帰還など）、ギルドから宝箱が1つずつ宝箱ボタンへ飛び、数字が弾んで増える（D-268 ①・D-214 ⑨）
 	local guildAt = HubState.guildPoint and HubState.guildPoint()
-	if HubState.held.chests then
+	local chestBack = HubState.heldBack.chests
+	if HubState.held.chests and chestBack then
+		-- ログインのまとめ：留守の間の宝箱を引いた数を見せ、着いたら数え上がる（S-01）
+		total = math.max(0, total - chestBack)
+		chestCount.Text = tostring(total)
+	elseif HubState.held.chests then
 		-- 獲得の演出で宝箱が飛んでいる間は前の数のまま（D-356）
 		total = lastChestTotal or total
 	elseif arrivedChests and lastChestTotal ~= nil and total > lastChestTotal then
@@ -1080,6 +1090,9 @@ function Hub.mount()
 		refreshStatic(view)
 		refreshMoving(view)
 	end)
+	HubState.onHold = function()
+		refreshStatic(Session.view)
+	end
 	HubState.onRelease = function(key: string)
 		arrivedChests = key == "chests"
 		refreshStatic(Session.view)
@@ -1132,7 +1145,6 @@ require("./guild/Shop")
 require("./event/Quests")
 require("./event/EventDepart")
 require("./event/Merchant")
-require("./login/LoginSummary")
 require("./login/CutIn")
 require("./login/LoginCalendar")
 require("./world/OtherParty")
