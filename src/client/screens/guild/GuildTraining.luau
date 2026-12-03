@@ -1,13 +1,20 @@
 --!strict
 -- S-23 Training（D-326 ③。新しいページ）。ギルドの分かれ道（S-20）から開く。問い＝「誰をゴールドで育てる？」
---   - 左＝ギルドの冒険者の一覧（アイコン・名前・職業・Lv・上限までの棒・右に1回の費用／上限なら Max／冒険中なら Away）。
---   - 右上＝練習場（トレーニング場の段の点・Max Lv・XP each・茶の Upgrade。トレーニング場の拡張はここで買う）。
+--   1つの情報は1か所だけに出す（費用は Train のボタン、上げられる上限は練習場の帯、Lv と XP は選んだ人の面）。
+--   - 左＝ギルドの冒険者の一覧。行は肖像・名前・職業（系統の印＋語）・Lv。右端の札は上限（Max）と冒険中（Away）のときだけ。
+--     冒険中の人は薄く。並びはトレーニングできる人（Lv の高い順）→ 上限 → 冒険中。
+--   - 左下＝練習場の帯（段の点・Max Lv・XP each・茶の Upgrade。トレーニング場の拡張はここで買う）。
 --     踏破やお金が足りなければ押せない色で、押すと理由を1行（D-264 ②）。
---   - 右下＝選んだ人（名前・職業・Lv・「▲ up to N」か「Max」・次の Lv までの棒）。
---   - 右下のメイン＝金の Train（費用つき）。押し続けると約0.5秒で連続に入り、ゴールド・上限・指を離すまで続く（D-232 ⑦）。
+--   - 右＝選んだ人：左半分に大きなバストアップ。名前・職業・「Lv N ▶ N+1」・次の Lv までの XP の棒（今の XP／必要な XP・1回の XP）・
+--     能力（HP を1段目、STR・MAG・AGI・DEX を2列×2段）。値の右は、Lv が上がった直後なら実際に増えた分（緑の +N。
+--     別の人を選ぶまで残す。長押しなら合計）、まだなら職業の伸びやすさ（▲）。今よりどれだけ強くなったかを見せる。
+--   - 右下のメイン＝金の Train（1回の費用つき）。押し続けると約0.5秒で連続に入り、ゴールド・上限・指を離すまで続く（D-232 ⑦）。
+--     押したら XP の棒が伸び、「+N XP」が浮かび、Lv が上がれば Lv の数字が弾んで数え上がる（共通の動きの部品：D-269）。
 --     押せない理由：On an adventure. Train after return／Max Lv N. Upgrade Training Grounds／Max Lv N. Rebirth to go higher／
---     Not enough gold。その左に茶の Back（D-326 ⑤）。ゴールドは帯の右端（D-327）。
+--     Not enough gold。その左に茶の Back（D-326 ⑤）。上に「Hold to repeat」。ゴールドは帯の右端（D-327）。
 --   冒険者の詳細（S-41）の Train は近道として残る（同じ語の理由）。
+
+local TweenService = game:GetService("TweenService")
 
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Party = require("@game/ReplicatedStorage/Core/Party")
@@ -18,7 +25,9 @@ local ExpandInfo = require("../../guild/ExpandInfo")
 local GoldBand = require("../../ui/GoldBand")
 local HireCommon = require("../hire/HireCommon")
 local HubState = require("../../hub/HubState")
+local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
+local Portrait = require("../../ui/Portrait")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
@@ -34,6 +43,28 @@ local CHILDREN = Create.Children
 local DIM = 0.55 -- 背景の絵の上の暗い膜（札を読みやすく）
 local HOLD_START = 0.5
 local HOLD_STEP = 0.15
+
+-- 並べ方（画面の大きさ。ゲームの数値ではない）
+local EDGE = 40 -- 画面の左右の余白
+local GAP = 20 -- 左右の列の間
+local RIGHT_W = 660 -- 右の選んだ人の面の幅
+local TOP = 98 -- 帯の下から面の上まで（タイトルの下）
+local GROUNDS_H = 104 -- 練習場の帯の高さ
+local ROW_H = 84 -- 一覧の行の高さ
+local ROW_PIC = 64 -- 一覧の肖像
+local HERO_PIC_W = 210 -- 選んだ人のバストアップの幅
+local ACTIONS_H = 85 -- 右下のボタンの列（Screen.actionRow）
+local HINT_GAP = 40 -- 選んだ人の面とボタンの間（「Hold to repeat」が入る）
+local STAT_H = 50 -- 能力の札の高さ
+
+-- 能力の色（冒険者の詳細の能力の行と同じ：Components.statRow）
+local STAT_COLOR: { [string]: Color3 } = {
+	str = C.statStr,
+	mag = C.statMag,
+	agi = C.statAgi,
+	dex = C.statDex,
+	hp = C.statHp,
+}
 
 -- 押せない理由（nil＝押せる）
 local function blockReason(view: any, adv: any): string?
@@ -53,27 +84,111 @@ local function blockReason(view: any, adv: any): string?
 	return nil
 end
 
-local function bar(parent: GuiObject, order: number, ratio: number, w: number, h: number, color: Color3): Frame
+local function jobParts(adv: any): { string }
+	local job = master.jobs[adv.jobId]
+	local mark = if HireCommon.attackStat(adv.jobId) == "mag" then "@job_magic" else "@job_physical"
+	return { mark, if job then job.nameEn else adv.jobId }
+end
+
+local function label(text: string, size: number, color: Color3, font: Font?): TextLabel
+	return Components.text({ text = text, size = size, color = color, font = font or Tokens.font.bodyStrong })
+end
+
+-- 肖像の枠（画像がなければ人の印）
+local function portraitBox(size: UDim2, corner: number, glyphSize: number, adv: any): Frame
+	local box: Frame = new("Frame", {
+		Name = "Portrait",
+		Size = size,
+		BackgroundColor3 = C.ch13,
+		ClipsDescendants = true,
+		ZIndex = 8,
+		[CHILDREN] = { Components.corner(corner) },
+	})
+	local face = label(Components.icon.party, glyphSize, C.ch45, Tokens.font.number)
+	face.AutomaticSize = Enum.AutomaticSize.None
+	face.Size = UDim2.fromScale(1, 1)
+	face.ZIndex = 9
+	face.Parent = box
+	if Portrait.fill(box, adv.appearanceId) then
+		face.Visible = false
+		local bust = box:FindFirstChild("Bust") :: ImageLabel?
+		if bust then
+			bust.ScaleType = Enum.ScaleType.Crop -- 枠いっぱいに（縦長の枠でも下が空かない）
+		end
+	end
+	return box
+end
+
+-- 棒（戻り値の Fill を動かす）
+local function bar(parent: GuiObject, order: number, ratio: number, h: number): Frame
 	local track: Frame = new("Frame", {
-		Name = "Bar",
+		Name = "XpBar",
 		LayoutOrder = order,
-		Size = UDim2.fromOffset(w, h),
+		Size = UDim2.new(1, 0, 0, h),
 		BackgroundColor3 = C.barTrack,
 		ZIndex = 7,
 		[CHILDREN] = { Components.corner(h // 2) },
 		Parent = parent,
 	})
-	new("Frame", {
+	return new("Frame", {
 		Name = "Fill",
-		Position = UDim2.fromOffset(2, 2),
-		Size = UDim2.new(math.clamp(ratio, 0, 1), -4, 1, -4),
-		BackgroundColor3 = color,
+		Position = UDim2.fromOffset(3, 3),
+		Size = UDim2.new(math.clamp(ratio, 0, 1), -6, 1, -6),
+		BackgroundColor3 = C.barFill,
 		ZIndex = 8,
-		[CHILDREN] = { Components.corner(math.max(1, h // 2 - 2)) },
+		[CHILDREN] = { Components.corner(math.max(1, h // 2 - 3)) },
 		Parent = track,
 	})
-	return track
 end
+
+-- 左右に語と値を置く1行（左＝語、右＝値の部品）
+local function splitRow(parent: GuiObject, order: number, h: number, bg: Color3?): (Frame, Frame)
+	local row: Frame = new("Frame", {
+		Name = "Row" .. order,
+		LayoutOrder = order,
+		Size = UDim2.new(1, 0, 0, h),
+		BackgroundColor3 = bg or C.ch10,
+		BackgroundTransparency = if bg then 0 else 1,
+		ZIndex = 7,
+		[CHILDREN] = {
+			Components.corner(10),
+			Components.padding(0, if bg then 16 else 0, 0, if bg then 18 else 0),
+		},
+		Parent = parent,
+	})
+	local right: Frame = new("Frame", {
+		Name = "Right",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.fromScale(1, 0.5),
+		Size = UDim2.fromOffset(0, h),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		ZIndex = 8,
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Right,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 10),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = row,
+	})
+	return row, right
+end
+
+local function leftText(row: Frame, text: string, size: number, color: Color3): TextLabel
+	local t = label(text, size, color)
+	t.AnchorPoint = Vector2.new(0, 0.5)
+	t.Position = UDim2.fromScale(0, 0.5)
+	t.ZIndex = 8
+	t.Parent = row
+	return t
+end
+
+-- 押したあとの動き（render に渡す）：前の Lv と棒の割合
+type Anim = { level: number, ratio: number, gain: number, stats: { [string]: number } }
 
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local band = Root.bandBottom()
@@ -89,20 +204,50 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	local selected: string? = params and (params :: any).uid or nil
 	local busy, holding, held = false, false, false
-	local render: () -> ()
+	local scrollY = 0 -- 作り直しても一覧の位置を保つ
+	-- 直前のレベルアップで増えた能力（別の人を選ぶまで残す）
+	local gained: { uid: string, stats: { [string]: number } }? = nil
+	local render: (anim: Anim?) -> ()
 	local function send(cmd: any): any?
 		busy = true
 		local r = Session.sendAndWait(cmd)
 		busy = false
 		return r
 	end
+	local function xpRatio(adv: any, cap: number): number
+		if adv.level >= cap then
+			return 1
+		end
+		return adv.exp / math.max(1, Formulas.expToNext(adv.level, master.K, adv.rebirthCount))
+	end
+	-- 押す前の様子（押したあとの動きの始まり）
+	local function snapshot(adv: any): Anim
+		local view = Session.view
+		local cap = if view then Training.levelCap(adv, view, master) else adv.level
+		return {
+			level = adv.level,
+			ratio = xpRatio(adv, cap),
+			gain = if view then Training.gain(adv, view, master) else 0,
+			stats = table.clone(adv.baseStats),
+		}
+	end
 
-	render = function()
+	render = function(anim: Anim?)
+		local oldScroll = body:FindFirstChild("List", true) :: ScrollingFrame?
+		if oldScroll then
+			scrollY = oldScroll.CanvasPosition.Y
+		end
 		body:ClearAllChildren()
 		local view = Session.view
 		if view == nil then
 			return
 		end
+		local W = math.max(Root.frame.width, Tokens.base.width)
+		local H = math.max(Root.frame.height, Tokens.base.height)
+		local top = band + TOP
+		local leftW = W - EDGE * 2 - GAP - RIGHT_W
+		local bottom = H - 24 -- 右下のボタンの列の下端と同じ
+
 		-- 並び：トレーニングできる人（Lv の高い順）→ 上限 → 冒険中
 		local list = {}
 		for uid, a in view.adventurers do
@@ -126,10 +271,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			selected = if list[1] then list[1].a.uid else nil
 		end
 
+		-------------------------------------------------------------------------
 		-- 左：一覧
 		local left, content = Components.panel({
-			size = UDim2.fromOffset(760, 402),
-			position = UDim2.fromOffset(40, band + 98),
+			size = UDim2.fromOffset(leftW, bottom - GROUNDS_H - 16 - top),
+			position = UDim2.fromOffset(EDGE, top),
 			dark = true,
 		})
 		left.Name = "Adventurers"
@@ -144,8 +290,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			CanvasSize = UDim2.new(),
 			[CHILDREN] = {
-				new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-				Components.padding(2, 14, 2, 2),
+				new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+				Components.padding(3, 16, 3, 3),
 			},
 			Parent = content,
 		})
@@ -153,112 +299,149 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local a = e.a
 			local busyNow = Party.isAdventurerBusy(view, a.uid)
 			local cap = Training.levelCap(a, view, master)
+			local atCap = a.level >= cap
 			local isSel = a.uid == selected
 			local row: TextButton = new("TextButton", {
 				Name = "Row_" .. a.uid,
 				LayoutOrder = i,
 				Text = "",
 				AutoButtonColor = false,
-				Size = UDim2.new(1, 0, 0, 58),
+				Size = UDim2.new(1, 0, 0, ROW_H),
 				BackgroundColor3 = if isSel then C.ch28 else C.ch17,
-				BackgroundTransparency = if busyNow then 0.4 else 0,
+				ZIndex = 7,
 				[CHILDREN] = {
-					Components.corner(8),
+					Components.corner(10),
 					Components.stroke(if isSel then C.selAmber else C.ch17, 3),
-					Components.padding(0, 10, 0, 10),
-					new("UIListLayout", {
-						FillDirection = Enum.FillDirection.Horizontal,
-						VerticalAlignment = Enum.VerticalAlignment.Center,
-						Padding = UDim.new(0, 12),
-						SortOrder = Enum.SortOrder.LayoutOrder,
-					}),
 				},
 				Parent = scroll,
 			})
 			row.Activated:Connect(function()
-				selected = a.uid
-				render()
+				if selected ~= a.uid then
+					selected = a.uid
+					gained = nil
+					render()
+				end
 			end)
-			local job = master.jobs[a.jobId]
-			local icon = Components.text({
-				text = if HireCommon.attackStat(a.jobId) == "mag" then "@job_magic" else "@job_physical",
-				size = 26,
-				color = C.bronzeHi,
-				font = Tokens.font.number,
-			})
-			icon.LayoutOrder = 1
-			icon.Parent = row
-			local name = Components.text({
-				text = a.name .. "  ·  " .. (if job then job.nameEn else a.jobId),
-				size = 21,
-				color = C.inkLight,
-				font = Tokens.font.bodyStrong,
-				xAlign = Enum.TextXAlignment.Left,
-			})
+			local pic = portraitBox(UDim2.fromOffset(ROW_PIC, ROW_PIC), 8, 40, a)
+			pic.AnchorPoint = Vector2.new(0, 0.5)
+			pic.Position = UDim2.new(0, 10, 0.5, 0)
+			pic.Parent = row
+			if busyNow then
+				-- 冒険中は薄く（押せる。選ぶと右の面とボタンの理由で分かる）
+				pic.BackgroundTransparency = 0.5
+				local bust = pic:FindFirstChild("Bust") :: ImageLabel?
+				if bust then
+					bust.ImageTransparency = 0.5
+				end
+			end
+			local nameX = 10 + ROW_PIC + 16
+			local rightW = if busyNow or atCap then 250 else 110 -- 右の Lv（と札）の幅
+			local textColor = if busyNow then C.ch45 else C.inkLight
+			local name = label(a.name, 24, textColor, Tokens.font.display)
 			name.AutomaticSize = Enum.AutomaticSize.None
-			name.Size = UDim2.fromOffset(250, 30)
+			name.TextXAlignment = Enum.TextXAlignment.Left
 			name.TextTruncate = Enum.TextTruncate.AtEnd
-			name.LayoutOrder = 2
+			name.Position = UDim2.fromOffset(nameX, 12)
+			name.Size = UDim2.new(1, -(nameX + rightW), 0, 32)
+			name.ZIndex = 8
 			name.Parent = row
-			local lv = Components.chip("Lv", tostring(a.level), C.lvOrange)
-			lv.LayoutOrder = 3
-			lv.Parent = row
-			bar(row, 4, a.level / math.max(1, cap), 120, 16, if a.level >= cap then C.okGreen else C.barFill)
-			local chip = if busyNow
-				then Components.chip("@cart_moving", Words.away, C.ch28)
-				elseif a.level >= cap then Components.chip(Components.icon.check, Words.max, C.okGreen)
-				else Components.chip(
-					Components.icon.coin,
-					HubState.formatNumber(Training.sessionCost(a.level, master.K))
-				)
-			chip.LayoutOrder = 5
-			chip.Parent = row
+			local job = label("", 19, if busyNow then C.ch45 else C.bronzeHi)
+			job.AutomaticSize = Enum.AutomaticSize.None
+			job.TextXAlignment = Enum.TextXAlignment.Left
+			job.Position = UDim2.fromOffset(nameX, 46)
+			job.Size = UDim2.new(1, -(nameX + rightW), 0, 26)
+			job.ZIndex = 8
+			Components.setParts(job, jobParts(a))
+			job.Parent = row
+			-- 右：Lv（いちばん右）と、上限・冒険中のときだけの札
+			local rightSide: Frame = new("Frame", {
+				Name = "Right",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -18, 0.5, 0),
+				Size = UDim2.fromOffset(0, ROW_H),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundTransparency = 1,
+				ZIndex = 8,
+				[CHILDREN] = {
+					new("UIListLayout", {
+						FillDirection = Enum.FillDirection.Horizontal,
+						HorizontalAlignment = Enum.HorizontalAlignment.Right,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 14),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+				},
+				Parent = row,
+			})
+			local tag = if busyNow
+				then Components.chip("@cart_moving", Words.away, C.ch45)
+				elseif atCap then Components.chip(Components.icon.check, Words.max, C.okGreen)
+				else nil
+			if tag then
+				tag.LayoutOrder = 1
+				tag.Parent = rightSide
+			end
+			local lv = label("Lv " .. a.level, 26, if busyNow or atCap then C.ch45 else C.lvOrange, Tokens.font.number)
+			lv.LayoutOrder = 2
+			lv.ZIndex = 8
+			lv.Parent = rightSide
 		end
+		task.defer(function()
+			if scroll.Parent then
+				scroll.CanvasPosition = Vector2.new(0, scrollY)
+			end
+		end)
 
-		-- 右上：練習場（トレーニング場）
+		-------------------------------------------------------------------------
+		-- 左下：練習場（トレーニング場）の帯。上げられる上限を書くのはここだけ
 		local facRow = ExpandInfo.rows(view, master, { "trainingLevel" })[1]
 		local fac = Training.facility(view, master)
-		local facPanel, facContent = Components.panel({
-			size = UDim2.fromOffset(416, 220),
-			position = UDim2.new(1, -40, 0, band + 98),
-			anchor = Vector2.new(1, 0),
+		local strip, stripContent = Components.panel({
+			size = UDim2.fromOffset(leftW, GROUNDS_H),
+			position = UDim2.fromOffset(EDGE, bottom - GROUNDS_H),
+			dark = true,
 		})
-		facPanel.Name = "TrainingGrounds"
-		facPanel.Parent = body
-		new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = facContent })
-		local head = Components.text({
-			text = Words.trainingGrounds .. "  " .. string.rep("●", facRow.bought) .. string.rep(
-				"○",
-				facRow.total - facRow.bought
-			),
-			size = 22,
-			color = C.inkDark,
-			font = Tokens.font.display,
+		strip.Name = "TrainingGrounds"
+		strip.Parent = body
+		local pad = stripContent:FindFirstChildOfClass("UIPadding")
+		if pad then
+			pad.PaddingTop = UDim.new(0, 0)
+			pad.PaddingBottom = UDim.new(0, 0)
+			pad.PaddingLeft = UDim.new(0, 18)
+			pad.PaddingRight = UDim.new(0, 26) -- 四隅の鋲にボタンをかけない
+		end
+		-- 幅が狭い（1280 の画面で左の列 540）ので、印は付けず語と値の2行＋右に Upgrade（印なし）
+		local facName = label(
+			Words.trainingGrounds
+				.. "  "
+				.. string.rep("●", facRow.bought)
+				.. string.rep("○", facRow.total - facRow.bought),
+			22,
+			C.inkLight,
+			Tokens.font.display
+		)
+		facName.AnchorPoint = Vector2.new(0, 1)
+		facName.Position = UDim2.fromScale(0, 0.5)
+		facName.ZIndex = 8
+		facName.Parent = stripContent
+		local facValues = label("", 20, C.bronzeHi)
+		Components.setParts(facValues, {
+			Words.maxLv
+				.. " "
+				.. fac.levelCap
+				.. "  ·  "
+				.. HubState.formatNumber(fac.expPerSession)
+				.. " "
+				.. Words.xpEach,
 		})
-		head.LayoutOrder = 1
-		head.Parent = facContent
-		local facLine: Frame = new("Frame", {
-			Name = "Values",
-			LayoutOrder = 2,
-			Size = UDim2.fromOffset(0, 46),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundTransparency = 1,
-			[CHILDREN] = {
-				new("UIListLayout", {
-					FillDirection = Enum.FillDirection.Horizontal,
-					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, 8),
-				}),
-			},
-			Parent = facContent,
-		})
-		Components.chip("@up", { Words.maxLv, tostring(fac.levelCap) }, C.okGreen).Parent = facLine
-		Components.chip("@train", { tostring(fac.expPerSession), Words.xpEach }, C.bronzeHi).Parent = facLine
+		facValues.AnchorPoint = Vector2.new(0, 0)
+		facValues.Position = UDim2.new(0, 0, 0.5, 4)
+		facValues.ZIndex = 8
+		facValues.Parent = stripContent
 		local up = Components.button({
 			kind = if facRow.canBuy then "brown" else "disabled",
-			width = 230,
+			width = 210,
 			height = 56,
-			icon = "🔨",
 			label = Words.upgrade,
 			cost = if facRow.step then HubState.formatNumber(facRow.step.gold) else nil,
 			name = "UpgradeTraining",
@@ -272,87 +455,235 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				render()
 			end,
 		})
-		up.LayoutOrder = 3
-		up.Parent = facContent
+		up.AnchorPoint = Vector2.new(1, 0.5)
+		up.Position = UDim2.fromScale(1, 0.5)
+		up.Parent = stripContent
 
-		-- 右下：選んだ人
+		-------------------------------------------------------------------------
+		-- 右：選んだ人（大きなバストアップ・Lv・XP の棒・能力と増えた分）
 		local adv = if selected then view.adventurers[selected] else nil
-		local sumPanel, sum = Components.panel({
-			size = UDim2.fromOffset(416, 170),
-			position = UDim2.new(1, -40, 0, band + 330),
+		local heroH = bottom - ACTIONS_H - HINT_GAP - top
+		local hero, heroContent = Components.panel({
+			size = UDim2.fromOffset(RIGHT_W, heroH),
+			position = UDim2.new(1, -EDGE, 0, top),
 			anchor = Vector2.new(1, 0),
+			dark = true,
 		})
-		sumPanel.Name = "Selected"
-		sumPanel.Parent = body
-		new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = sum })
+		hero.Name = "Selected"
+		hero.Parent = body
+		local heroPad = heroContent:FindFirstChildOfClass("UIPadding")
+		if heroPad then
+			for _, k in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+				(heroPad :: any)[k] = UDim.new(0, 16)
+			end
+		end
 		local reason: string? = nil
 		if adv then
-			local job = master.jobs[adv.jobId]
-			local t = Components.text({
-				text = adv.name .. "  " .. (if job then job.nameEn else adv.jobId),
-				size = 25,
-				color = C.inkDark,
-				font = Tokens.font.display,
-			})
-			t.LayoutOrder = 1
-			t.Parent = sum
 			local cap = Training.levelCap(adv, view, master)
-			local line: Frame = new("Frame", {
-				Name = "Level",
-				LayoutOrder = 2,
-				Size = UDim2.fromOffset(0, 46),
-				AutomaticSize = Enum.AutomaticSize.X,
+			local atCap = adv.level >= cap
+			local pic = portraitBox(UDim2.new(0, HERO_PIC_W, 1, 0), 10, 120, adv)
+			pic.Parent = heroContent
+			local info: Frame = new("Frame", {
+				Name = "Info",
+				Position = UDim2.fromOffset(HERO_PIC_W + 20, 0),
+				Size = UDim2.new(1, -(HERO_PIC_W + 20), 1, 0),
 				BackgroundTransparency = 1,
+				ZIndex = 7,
 				[CHILDREN] = {
-					new("UIListLayout", {
-						FillDirection = Enum.FillDirection.Horizontal,
-						VerticalAlignment = Enum.VerticalAlignment.Center,
-						Padding = UDim.new(0, 10),
-					}),
+					new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 				},
-				Parent = sum,
+				Parent = heroContent,
 			})
-			Components.chip("Lv", tostring(adv.level), C.lvOrange).Parent = line
-			local note = Components.text({
-				text = if adv.level < cap then "▲ " .. string.format(Words.upTo, cap) else Words.max,
-				size = 23,
-				color = if adv.level < cap then C.up else C.okGreen,
-				font = Tokens.font.number,
-			})
-			note.Parent = line
-			-- 次の Lv までの棒（語を左に添える：D-264）
-			local nextRow: Frame = new("Frame", {
-				Name = "NextLv",
-				LayoutOrder = 3,
-				Size = UDim2.fromOffset(0, 28),
-				AutomaticSize = Enum.AutomaticSize.X,
+			local nm = label(adv.name, 32, C.inkLight, Tokens.font.display)
+			nm.AutomaticSize = Enum.AutomaticSize.None
+			nm.Size = UDim2.new(1, 0, 0, 38)
+			nm.TextXAlignment = Enum.TextXAlignment.Left
+			nm.TextTruncate = Enum.TextTruncate.AtEnd
+			nm.LayoutOrder = 1
+			nm.ZIndex = 8
+			nm.Parent = info
+			local job = label("", 20, C.bronzeHi)
+			Components.setParts(job, jobParts(adv))
+			job.LayoutOrder = 2
+			job.ZIndex = 8
+			job.Parent = info
+			-- Lv N ▶ N+1（上限なら Max の札）
+			local lvLine: Frame = new("Frame", {
+				Name = "Level",
+				LayoutOrder = 4,
+				Size = UDim2.new(1, 0, 0, 48),
 				BackgroundTransparency = 1,
+				ZIndex = 7,
 				[CHILDREN] = {
 					new("UIListLayout", {
 						FillDirection = Enum.FillDirection.Horizontal,
-						VerticalAlignment = Enum.VerticalAlignment.Center,
-						Padding = UDim.new(0, 10),
+						VerticalAlignment = Enum.VerticalAlignment.Bottom,
+						Padding = UDim.new(0, 14),
 						SortOrder = Enum.SortOrder.LayoutOrder,
 					}),
 				},
-				Parent = sum,
+				Parent = info,
 			})
-			local nl =
-				Components.text({ text = Words.nextLv, size = 21, color = C.ch28, font = Tokens.font.bodyStrong })
-			nl.LayoutOrder = 1
-			nl.Parent = nextRow
+			local lvText = label("Lv " .. adv.level, 40, C.lvOrange, Tokens.font.number)
+			lvText.LayoutOrder = 1
+			lvText.ZIndex = 8
+			lvText.Parent = lvLine
+			if atCap then
+				local maxChip = Components.chip(Components.icon.check, Words.max, C.okGreen)
+				maxChip.LayoutOrder = 2
+				maxChip.Parent = lvLine
+			else
+				local nextLv = label("▶ " .. (adv.level + 1), 28, C.okGreen, Tokens.font.number)
+				nextLv.LayoutOrder = 2
+				nextLv.ZIndex = 8
+				nextLv.Parent = lvLine
+			end
+			-- 次の Lv までの XP の棒と、その下に今の XP／必要な XP・1回の XP
 			local need = Formulas.expToNext(adv.level, master.K, adv.rebirthCount)
-			bar(nextRow, 2, if adv.level >= cap then 1 else adv.exp / math.max(1, need), 260, 22, C.barFill)
+			local ratio = xpRatio(adv, cap)
+			local fill = bar(info, 5, if anim then anim.ratio else ratio, 20)
+			local xpRow, xpRight = splitRow(info, 6, 28)
+			if not atCap then
+				leftText(
+					xpRow,
+					string.format(Words.xpOf, HubState.formatNumber(adv.exp), HubState.formatNumber(need)),
+					19,
+					C.bronzeHi
+				)
+			end
+			local each = label(
+				string.format(Words.xpEachGain, HubState.formatNumber(Training.gain(adv, view, master))),
+				19,
+				C.okGreen
+			)
+			each.ZIndex = 8
+			each.Parent = xpRight
+			-- 能力：HP を横いっぱいの1段目、STR・MAG・AGI・DEX を2列×2段（5つを3列にすると穴が空いて崩れて見える）。
+			-- 値の右は、直前のレベルアップで増えた分（緑の +N。増えなければ暗い +0）。まだなら職業の伸びやすさ（▲：D-288）。
+			-- 1レベルで増える量は「職業の基準値 ±」の抽選なので、上がる前に増える量は出さない（D-039・D-043）
+			if anim and adv.level > anim.level then
+				local d = {}
+				for k, v in adv.baseStats do
+					d[k] = v - (anim.stats[k] or v)
+				end
+				gained = { uid = adv.uid, stats = d }
+			end
+			local delta = if gained and gained.uid == adv.uid then gained.stats else nil
+			local marks = HireCommon.growthMarks(adv.jobId)
+			local function statCell(key: string, word: string): Frame
+				local cell: Frame = new("Frame", {
+					Name = "Stat_" .. key,
+					BackgroundColor3 = C.ch13,
+					ZIndex = 7,
+					[CHILDREN] = { Components.corner(10) },
+				})
+				local icon = label("@stat_" .. key, 22, STAT_COLOR[key] or C.inkLight, Tokens.font.number)
+				icon.AnchorPoint = Vector2.new(0, 0.5)
+				icon.Position = UDim2.new(0, 10, 0.5, 0)
+				icon.ZIndex = 8
+				icon.Parent = cell
+				local w = label(word, 17, C.bronzeHi)
+				w.AnchorPoint = Vector2.new(0, 0.5)
+				w.Position = UDim2.new(0, 40, 0.5, 0)
+				w.ZIndex = 8
+				w.Parent = cell
+				local to = adv.baseStats[key] or 0
+				local value = label(tostring(to), 23, C.inkLight, Tokens.font.number)
+				value.AnchorPoint = Vector2.new(0, 0.5)
+				value.Position = UDim2.new(0, 84, 0.5, 0)
+				value.ZIndex = 8
+				value.Parent = cell
+				local side: TextLabel
+				if delta then
+					local n = delta[key] or 0
+					side = label("+" .. n, 19, if n > 0 then C.okGreen else C.ch45, Tokens.font.number)
+					if anim and n > 0 then
+						Motion.countUp(value, to - n, to, { float = false })
+					end
+				else
+					side = label(
+						string.rep(Components.plain(Components.icon.up), marks[key] or 0),
+						13,
+						C.bronzeHi,
+						Tokens.font.number
+					)
+				end
+				side.AnchorPoint = Vector2.new(1, 0.5)
+				side.Position = UDim2.new(1, -10, 0.5, 0)
+				side.ZIndex = 8
+				side.Parent = cell
+				return cell
+			end
+			local words: { [string]: string } = {}
+			for _, st in HireCommon.STATS do
+				words[st.key] = st.label
+			end
+			local hp = statCell("hp", words.hp)
+			hp.LayoutOrder = 8
+			hp.Size = UDim2.new(1, 0, 0, STAT_H)
+			hp.Parent = info
+			local grid: Frame = new("Frame", {
+				Name = "Stats",
+				LayoutOrder = 9,
+				Size = UDim2.new(1, 0, 0, STAT_H * 2 + 6),
+				BackgroundTransparency = 1,
+				[CHILDREN] = {
+					new("UIGridLayout", {
+						CellSize = UDim2.new(0.5, -3, 0, STAT_H),
+						CellPadding = UDim2.fromOffset(6, 6),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+				},
+				Parent = info,
+			})
+			for i, key in { "str", "mag", "agi", "dex" } do
+				local c = statCell(key, words[key])
+				c.LayoutOrder = i
+				c.Parent = grid
+			end
 			reason = blockReason(view, adv)
+
+			-- 押したあとの動き：棒が伸びる・「+N XP」・Lv が上がれば弾んで数え上がる（D-269）
+			if anim then
+				local function grow(to: number, t: number)
+					TweenService:Create(
+						fill,
+						TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+						{ Size = UDim2.new(math.clamp(to, 0, 1), -6, 1, -6) }
+					):Play()
+				end
+				task.defer(function()
+					if not fill.Parent then
+						return
+					end
+					if anim.gain > 0 then
+						Motion.floatText(fill, string.format(Words.xpGain, HubState.formatNumber(anim.gain)), C.okGreen)
+					end
+					if adv.level > anim.level then
+						grow(1, 0.2)
+						task.delay(0.22, function()
+							if fill.Parent then
+								fill.Size = UDim2.new(0, 0, 1, -6)
+								grow(ratio, 0.3)
+							end
+						end)
+						Motion.countUp(lvText, anim.level, adv.level, { prefix = "Lv ", float = false })
+						Motion.bump(lvText, 0.25)
+					else
+						grow(ratio, 0.3)
+					end
+				end)
+			end
 		end
 
-		-- 右下：Back と Train
+		-------------------------------------------------------------------------
+		-- 右下：Back と Train（1回の費用を出すのはここだけ）
 		local actions = Screen.actionRow(body)
 		local cost = if adv then Training.sessionCost(adv.level, master.K) else 0
 		local can = adv ~= nil and reason == nil
 		local main = Components.button({
 			kind = if can then "gold" else "disabled",
-			width = 320,
+			width = 340,
 			icon = "@train",
 			label = Words.train,
 			cost = HubState.formatNumber(cost),
@@ -365,17 +696,19 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					return
 				end
 				if not busy and can and adv then
-					send({ type = "Train", adventurerUid = adv.uid, sessions = 1 })
-					render()
+					local before = snapshot(adv)
+					local r = send({ type = "Train", adventurerUid = adv.uid, sessions = 1 })
+					render(if r and r.ok then before else nil)
 				end
 			end,
 		})
 		main.LayoutOrder = 2
 		main.Parent = actions
 		Screen.backButton(actions, api.close)
-		local hint = Components.text({ text = Words.holdToRepeat, size = 21, color = C.ch28 })
-		hint.AnchorPoint = Vector2.new(1, 1)
-		hint.Position = UDim2.new(1, -40, 1, -110)
+		-- 「Hold to repeat」は Train の真上に、面とボタンの間の余白に置く
+		local hint = label(Words.holdToRepeat, 19, C.bronzeHi)
+		hint.AnchorPoint = Vector2.new(0.5, 0.5)
+		hint.Position = UDim2.new(1, -EDGE - 170, 0, bottom - ACTIONS_H - HINT_GAP / 2)
 		hint.Parent = body
 		-- 長押し：約0.5秒で連続に入り、1回ずつ送る（ゴールド・上限・指を離すまで。Lv では止めない）
 		local face = main:FindFirstChild("Face") :: TextButton?
@@ -392,15 +725,19 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						return
 					end
 					held = true
+					local before = snapshot(adv)
+					local sent = 0
 					while holding do
 						local r = send({ type = "Train", adventurerUid = uid, sessions = 1 })
 						if not (r and r.ok) then
 							holding = false
 							break
 						end
+						sent += 1
 						task.wait(HOLD_STEP)
 					end
-					render()
+					before.gain *= sent
+					render(if sent > 0 then before else nil)
 				end)
 			end)
 			face.InputEnded:Connect(function(input)
