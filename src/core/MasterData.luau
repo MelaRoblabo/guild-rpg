@@ -1000,7 +1000,7 @@ local function validateHiringData(c: Checker, d: any)
 		end
 	end
 
-	-- 見た目（D-042：16カテゴリ × 15種）
+	-- 見た目（D-042：16カテゴリ × 15種以上。D-368 で普通・ブサイクに足す）
 	local appearanceIds = c:uniqueIds("Appearances", d.Appearances, "chr_")
 	local counts: { [string]: number } = {}
 	if type(d.Appearances) == "table" then
@@ -1035,8 +1035,11 @@ local function validateHiringData(c: Checker, d: any)
 							"Appearances",
 							`カテゴリ {g}_{l}_{o} が {n} 種（直前と同じ見た目を除外するため2種以上必要）`
 						)
-					elseif n ~= 15 then
-						c:warn("Appearances", `カテゴリ {g}_{l}_{o} が {n} 種（仕様は15種：D-042）`)
+					elseif n < 15 then
+						c:warn(
+							"Appearances",
+							`カテゴリ {g}_{l}_{o} が {n} 種（仕様は15種以上：D-042・D-368）`
+						)
 					end
 				end
 			end
