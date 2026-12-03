@@ -22,6 +22,7 @@ local MapCamera = require("../hub/MapCamera")
 local World3D = require("../hub/World3D")
 local Nav = require("../ui/Nav")
 local Guide = require("../hub/Guide")
+local Login = require("@game/ReplicatedStorage/Core/Login")
 local LevelUpMarks = require("../hub/LevelUpMarks")
 local LevelUpCelebration = require("../hub/LevelUpCelebration")
 local PickMode = require("../hub/PickMode")
@@ -71,6 +72,8 @@ local questButton: TextButton -- 誘導の最後の段で光らせる（D-246 �
 local questBadge: TextLabel -- 受け取れるクエストの数（D-286）
 local postHolder: Frame -- Post ボタン（受け取り箱に物があるときだけ出す：D-356）
 local postBadge: TextLabel -- Post ボタンの赤い丸（D-357）
+local loginHolder: Frame -- Login ボタン（今日のログインボーナスを受け取っていないときだけ出す：D-356）
+local loginBadge: TextLabel -- Login ボタンの赤い丸（D-357）
 local playChip: Frame? = nil -- プレイ時間の次の報酬と残り（D-331 ①）
 local playText: TextLabel? = nil
 local playSeen = { seconds = -1, at = 0 } -- 最後に届いたプレイ時間の秒と、その時刻（届く間を手元で数える）
@@ -545,6 +548,26 @@ local function buildEdges(parent: Frame)
 		[CHILDREN] = { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Components.stroke(C.ch75, 2) },
 		Parent = post,
 	})
+	-- Login（D-356）：今日のログインボーナスを受け取っていないときだけ Post の左に出す。押すとカレンダーを開き直す（その日は何度でも）
+	local loginH, loginBtn = topButton("★", Words.login.button, "login")
+	loginH.Name = "Login"
+	loginH.LayoutOrder = -1
+	loginH.Visible = false
+	loginH.Parent = topRight
+	loginHolder = loginH
+	loginBtn.Activated:Connect(function()
+		local v = Session.view
+		if v == nil or not Login.claimable(v, Session.now()) then
+			return
+		end
+		local u = if v.login.day >= Login.DAYS then Login.uniqueFor(v, master) else nil
+		Nav.open("LoginCalendar", {
+			loginBonus = { day = v.login.day, uniqueId = if u then u.id else nil },
+			onNext = Nav.close,
+		})
+	end)
+	loginBadge = postBadge:Clone()
+	loginBadge.Parent = loginBtn
 	local questHolder, quest = topButton("✔", Words.quests, "quest")
 	questHolder.LayoutOrder = 1
 	questHolder.Parent = topRight
@@ -615,7 +638,7 @@ local function buildEdges(parent: Frame)
 	playChip = pc
 	-- 上の帯に合わせて大きさと位置を決める（D-308）。丸は Roblox の上の帯のボタンと同じ画面の大きさ（44px）、
 	-- 語は 13px。Canvas は UIScale で縮むので、画面の px を基準の単位に直して置く
-	local holders = { postH, questHolder, friendHolder, gearHolder }
+	local holders = { loginH, postH, questHolder, friendHolder, gearHolder }
 	local function placeTopRow()
 		local scale = math.max(Root.frame.scale, 0.01)
 		local inset = GuiService.TopbarInset
@@ -647,8 +670,10 @@ local function buildEdges(parent: Frame)
 		end
 		do
 			local bs = 14 / scale
-			postBadge.Size = UDim2.fromOffset(bs, bs)
-			postBadge.Position = UDim2.fromOffset(btn * 0.86, btn * 0.14)
+			for _, b in { postBadge, loginBadge } do
+				b.Size = UDim2.fromOffset(bs, bs)
+				b.Position = UDim2.fromOffset(btn * 0.86, btn * 0.14)
+			end
 		end
 		topRight.Position = UDim2.new(1, -16 / scale, 0, centerY - btn / 2)
 		pc.Position = UDim2.new(1, -16 / scale, 0, centerY - btn / 2 + btn + labelH + 10 / scale)
@@ -843,6 +868,17 @@ local function refreshStatic(view: any)
 		end
 	elseif not hasInbox then
 		postHolder.Visible = false
+	end
+	-- 今日のログインボーナスを受け取っていなければ Login ボタンを出す（D-356）。初回の誘導の間はカレンダーと同じく待つ（D-289）
+	local loginDue = Login.claimable(view, Session.now()) and Guide.calendarReady()
+	if loginDue and not loginHolder.Visible then
+		loginHolder.Visible = true
+		local circle = loginHolder:FindFirstChild("Circle") :: GuiObject?
+		if circle then
+			Motion.bump(circle, 0.2)
+		end
+	elseif not loginDue then
+		loginHolder.Visible = false
 	end
 end
 

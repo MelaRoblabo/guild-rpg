@@ -15,6 +15,7 @@
 --   readyRebirth                   パーティ1の先頭を上限レベルにし、見た目維持・変更ポーションを3個ずつ足す（転生の確かめ用：D-322）
 --   fillPost                       受け取り箱に見本の4件（Adventure・Raid・Friend・Login のユニーク）を入れる（Post の画面の確かめ用：D-356）
 --   raidResult { defeated }        参加したレイドを終わらせる。defeated なら受け取り待ちの宝箱を2つ（討伐のウィンドウ）、でなければ倒せなかった（失敗の札）（D-356）
+--   loginDue                       今日のログインボーナスをまだ受け取っていない状態に戻す（ホームの Login ボタンの確かめ用：D-356）
 --   addPlaytime { minutes, fresh? } 今日のプレイ時間を minutes 分足し、届いた段を受け取れるようにする。fresh なら今日の分を0から（プレイ時間の画面の確かめ用：D-356）
 
 local Players = game:GetService("Players")
@@ -23,6 +24,7 @@ local RunService = game:GetService("RunService")
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local MapEvent = require("@game/ReplicatedStorage/Core/MapEvent")
+local Calendar = require("@game/ReplicatedStorage/Core/Calendar")
 local Inbox = require("@game/ReplicatedStorage/Core/Inbox")
 local Playtime = require("@game/ReplicatedStorage/Core/Playtime")
 local Config = require("./Config")
@@ -110,6 +112,17 @@ ops.addPlaytime = function(session, req, sessions)
 	st.playtime.seconds = math.min(st.playtime.seconds + math.floor(m * 60), sessions.master.K.playtimeDailyCapSeconds)
 	Playtime.advance(st, now, now, sessions.master, {})
 	return { seconds = st.playtime.seconds, reached = st.playtime.reachedSteps }
+end
+
+ops.loginDue = function(session)
+	local L = session.state.login
+	if L.cycle > 1 then
+		return nil, "LOGIN_FINISHED"
+	end
+	local today = Calendar.dayIndex(os.time())
+	L.lastDayIndex = today - 1
+	L.notifiedDayIndex = today -- 知らせ直さない（カレンダーを自動では出さず、ボタンから開く）
+	return { day = L.day }
 end
 
 ops.raidResult = function(session, req, sessions)

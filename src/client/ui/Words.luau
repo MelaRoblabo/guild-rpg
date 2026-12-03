@@ -252,6 +252,7 @@ Words.reason.robuxSoon = "Robux shop opens soon" -- Robux の購入はまだ（M
 -- ログインボーナスの画面（D-335）
 Words.login = {
 	title = "Login Bonus",
+	button = "Login", -- ホームの右上のボタン（受け取っていない日だけ：D-356）
 	dayOf = "Day %d of 7",
 	day = "Day %d",
 	today = "Today",
