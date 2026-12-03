@@ -183,7 +183,7 @@ end
 local function build(_params: any?, api: Nav.Api): Nav.Built
 	LevelUpMarks.seenAll() -- Adventurers のボタンの ▲ の札を消す（D-269 ③）
 	local band = Root.bandBottom()
-	local frame = Screen.scene("AdvList")
+	local frame, showBelow = Screen.mapScene("AdvList") -- 背景はギルドの街を映した 3D マップ
 	Screen.closeTopRight(frame, api.close)
 	local body: Frame = new("Frame", {
 		Name = "Body",
@@ -434,6 +434,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		scrim = 1,
 		destroy = function()
 			conn.disconnect()
+			showBelow()
 		end,
 	}
 end

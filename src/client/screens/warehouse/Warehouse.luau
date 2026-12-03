@@ -151,7 +151,7 @@ end
 
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local band = Root.bandBottom()
-	local frame = Screen.scene("Warehouse")
+	local frame, showBelow = Screen.mapScene("Warehouse") -- 背景はギルドの街を映した 3D マップ
 	Screen.closeTopRight(frame, api.close)
 
 	local body: Frame = new("Frame", {
@@ -1120,6 +1120,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		scrim = 1,
 		destroy = function()
 			conn.disconnect()
+			showBelow()
 		end,
 	}
 end

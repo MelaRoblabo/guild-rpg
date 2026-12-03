@@ -108,7 +108,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	local tab = "chests" -- 受け取り箱のタブはやめた（D-356）
 	Guide.done("chests") -- 初回の誘導：宝箱ボタン（一覧を開いた：D-244 ①）
 	local band = Root.bandBottom()
-	local frame = Screen.scene("ChestList")
+	local frame, showBelow = Screen.mapScene("ChestList") -- 背景はギルドの街を映した 3D マップ
 	Screen.closeTopRight(frame, api.close)
 
 	-- 中身（状態が変わるたびに作り直す）
@@ -413,6 +413,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		scrim = 1,
 		destroy = function()
 			conn.disconnect()
+			showBelow()
 		end,
 	}
 end

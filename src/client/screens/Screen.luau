@@ -14,6 +14,10 @@ local C = Tokens.color
 local new = Create.new
 local CHILDREN = Create.Children
 
+local World3D = require("../hub/World3D")
+
+local MAP_VEIL = 0.35 -- マップの上に重ねる膜の透明度（画面の見え方の値。ゲームの数値ではない）
+
 local Screen = {}
 
 -- 画面いっぱいの場面（仮の絵：ギルドの室内の暖かい暗がり）
@@ -24,6 +28,21 @@ function Screen.scene(name: string): Frame
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		[CHILDREN] = { Components.gradient(C.ch17, C.ch05) },
 	})
+end
+
+-- 3D マップを背景に透かす場面（冒険者・倉庫・宝箱の一覧）。開くとカメラをギルドのある街へ寄せ、
+-- ホームの GUI（下のボタン・パーティの一覧など）は隠す。マップは暗い膜ごしに見せ、触っても動かない（Nav の受け皿が止める）。
+-- 返した関数を destroy で呼ぶと、隠した GUI を元に戻す
+function Screen.mapScene(name: string): (Frame, () -> ())
+	local frame: Frame = new("Frame", {
+		Name = name,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = MAP_VEIL,
+		[CHILDREN] = { Components.gradient(C.ch17, C.ch05) },
+	})
+	World3D.focusGuild()
+	return frame, Screen.hideBelow(frame)
 end
 
 -- 画面いっぱいの背景の絵（Images.scenes のキー）。一番奥（ZIndex 0）に切り抜いて敷く。
