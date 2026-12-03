@@ -87,7 +87,7 @@
 | `hireFreeRerolls` | 3（初回を含まない、仮） | Q-006 |
 | `specialVisitorChance` | 0.005（仮） | 02章 |
 | `appearanceGenderWeights` | m 0.5 / f 0.5 | D-050 |
-| `appearanceLooksWeights` | 美形0.15 / 普通0.50 / ブサイク0.20 / 亜人0.15 | D-050 |
+| `appearanceLooksWeights` | 美形0.12 / 普通0.53 / ブサイク0.20 / 亜人0.15 | D-050・D-367 |
 | `gradeWeights` | +0:0.74 / +1:0.20 / +2:0.05 / +3:0.01（仮） | 06章 |
 | `enchantRankWeights` | エンチャントのランク なし0.65 / 低0.25 / 中0.08 / 高0.02（仮）。どのダンジョンでも同じ | D-313 |
 | `autoSellKeepEnchantMinTier` | 2（自動売却が残すエンチャント装備のランクの下限＝中） | D-313 |

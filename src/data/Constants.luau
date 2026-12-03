@@ -140,14 +140,14 @@ return {
 	-- ゲーム外の通知（D-196）：「いつも遊ぶ時刻」は直近 notifyLoginHistoryCount 回のログイン時刻（1日の中の位置）の中央値
 	notifyLoginHistoryCount = 7,
 
-	-- 見た目（D-050）
+	-- 見た目（D-050。美形・普通は D-367 で 0.15/0.50 → 0.12/0.53）
 	appearanceGenderWeights = {
 		{ id = "m", weight = 0.5 },
 		{ id = "f", weight = 0.5 },
 	},
 	appearanceLooksWeights = {
-		{ id = "bea", weight = 0.15 },
-		{ id = "nor", weight = 0.50 },
+		{ id = "bea", weight = 0.12 },
+		{ id = "nor", weight = 0.53 },
 		{ id = "ugl", weight = 0.20 },
 		{ id = "dem", weight = 0.15 },
 	},

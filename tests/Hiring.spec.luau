@@ -266,7 +266,7 @@ return function(t)
 
 	describe("見た目と名前（D-050〜D-054）", function()
 		it(
-			"D-050 統計: 性別半々、美形15/普通50/ブサイク20/亜人15%（2万回、誤差±1.5%）",
+			"D-050・D-367 統計: 性別半々、美形12/普通53/ブサイク20/亜人15%（2万回、誤差±1.5%）",
 			function()
 				local rng = Rng.new(11)
 				local g, l = { m = 0, f = 0 }, { bea = 0, nor = 0, ugl = 0, dem = 0 }
@@ -277,8 +277,8 @@ return function(t)
 					l[a.looks] += 1
 				end
 				expect(g.m / n).toBeCloseTo(0.5, 0.015)
-				expect(l.bea / n).toBeCloseTo(0.15, 0.015)
-				expect(l.nor / n).toBeCloseTo(0.50, 0.015)
+				expect(l.bea / n).toBeCloseTo(0.12, 0.015)
+				expect(l.nor / n).toBeCloseTo(0.53, 0.015)
 				expect(l.ugl / n).toBeCloseTo(0.20, 0.015)
 				expect(l.dem / n).toBeCloseTo(0.15, 0.015)
 			end
