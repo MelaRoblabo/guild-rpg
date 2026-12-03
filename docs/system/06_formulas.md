@@ -439,7 +439,7 @@ effect      = 段 ≥ 2（3D の舞台で明かす）。1（一覧）と 0 は�
 - 結果の `special` は段の低い順、同じ段は上回った点の小さい順、同じなら開けた順。最後が一番派手（`ChestFx.revealOrder`。画面で山をまたいで並べるときも同じ）。
 - 段の線 `chestFxLevelMargins` は、自動プレイ（core・15日・seed 1〜3、100箱を一度に開けた写し）で、1箱あたりの出る数がどの時期も なし＞一覧＞小＞中＞大＞最大 になる値（04章）。
 - 漏れ防止（D-318）：効果の種類×ランクに点がなければマスターデータの検査で止まる。
-- 演出の見せ方は段ごとの部品（`src/client/chest/FxStages.luau` の `byLevel`。2〜5）。差し替えても core の判定は変わらない。1（一覧）は `ChestList` の行の動き（`Motion.shake` と光）。
+- 演出の見せ方は段ごとの部品（`src/client/chest/FxStages.luau` の `byLevel`。2〜5）。差し替えても core の判定は変わらない。1（一覧）は `ChestList` の行の動き（約1.3秒：行の縁が金になり、宝箱が揺れながら大きくなって開き、光の筋と粒 `Motion.burst`・画面全体の揺れ `Motion.shake`）。
 - 3D の台本（§25b）は段 2 以上だけ（`ChestFx.uses3D`）。再生の強さ（FxDirector）は「小」を 1 として数える。
 - 実装は `src/core/ChestFx.luau`（`value`・`floor`・`baselines`・`passes`・`level`・`context`・`assign`）。
 

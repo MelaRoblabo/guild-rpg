@@ -4,6 +4,7 @@
 --     ここでは何も決めない（ボタンを無理に出しても、サーバーが毎回拒む）。
 --   - 面：所持金の編集・マップイベント（レイドボス・レアダンジョン）を出す・開封演出の確認・自分のデータの初期化（2回押し）。
 --   - 開封演出の確認（D-321・D-147 ④）：段を選んで、倉庫の品1つで演出を再生する。この端末だけで動き、サーバーには何も送らない。
+--     FX List は、開いている宝箱一覧の一番上の行で一覧の段（D-363）の動きを再生する。
 --   - 開発の道具なので、ゲームの画面（Guild UI）とは別の小さな面にする。語は英語。
 --   操作を足すときは、サーバーの Admin の ops と、ここの行を1つずつ足す。
 
@@ -253,7 +254,7 @@ function AdminTool.mount()
 	reset.LayoutOrder = 5
 	reset.Parent = panel
 
-	-- 開封演出の確認：段（Small・Medium・Big・Max）を選んで、倉庫の品1つで再生する（結果は保存しない）
+	-- 開封演出の確認：段（List・Small・Medium・Big・Max）を選んで再生する（結果は保存しない）
 	local fxRow: Frame = new("Frame", {
 		LayoutOrder = 4,
 		BackgroundTransparency = 1,
@@ -269,7 +270,7 @@ function AdminTool.mount()
 	})
 	for i, name in { "FX S", "FX M", "FX L", "FX Max" } do
 		local lv = ChestFx.SMALL + i - 1 -- 3D の段（一覧の段の分だけ番号が1つ上：D-363）
-		local b = plainButton(name, C.bronze, 94, function()
+		local b = plainButton(name, C.bronze, 74, function()
 			local view = Session.view
 			local item = nil
 			if view then
@@ -322,6 +323,17 @@ function AdminTool.mount()
 		b.LayoutOrder = lv
 		b.Parent = fxRow
 	end
+	-- 一覧の段（D-363）：宝箱一覧を開いているとき、一番上の行で宝箱が光って開く動きを再生する（開封はしない）
+	local listBtn = plainButton("FX List", C.bronze, 74, function()
+		local ChestList = require("../screens/chest/ChestList") :: any
+		if not ChestList.previewGlint() then
+			say("Open the chest list first", false)
+			return
+		end
+		panel.Visible = false
+	end)
+	listBtn.LayoutOrder = ChestFx.LIST
+	listBtn.Parent = fxRow
 
 	open.Activated:Connect(function()
 		panel.Visible = not panel.Visible

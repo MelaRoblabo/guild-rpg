@@ -6,6 +6,7 @@
 --   Stamp        ハンコを押す（Hired・Closed など）
 --   Shake        画面（部品）が一瞬揺れて元の位置へ戻る（ハンコを押したときと、宝箱一覧の一覧の段：D-363）
 --   ReasonBubble 押せない理由の吹き出し（2秒）。操作を止めるときは中央に出すアラート（D-265 ②）
+--   Burst        物から光の筋と粒が外へ飛ぶ（宝箱一覧の一覧の段で宝箱が開いた瞬間：D-363）。「点滅を減らす」なら出さない
 -- 1つの動きは 0.3〜0.6 秒。続けて操作したら残りの動きは早送りする（D-269 ⑤）。
 -- 「点滅を減らす」がオンなら、飛ぶ・弾むは短く弱くする（D-145）。
 -- M8-FX の演出エンジン（D-147）とは別の、UI の小さな動き。
@@ -315,6 +316,84 @@ function Motion.shake(g: GuiObject, power: number?)
 			task.wait(0.03)
 		end
 		g.Position = home
+	end)
+end
+
+-- 光の筋と粒が、部品の中心から外へ飛んで消える（宝箱一覧の一覧の段：D-363）。動きの層に描くので、
+-- スクロールの枠で切れない。size は飛ぶ距離の目安（Canvas の単位）。「点滅を減らす」なら何も出さない
+local BURST_T = 0.45 -- 筋が伸びて消える秒（画面の動きの値。ゲームの数値ではない）
+local BURST_RAYS = 8
+local BURST_DOTS = 14
+function Motion.burst(at: GuiObject | Vector2, color: Color3?, size: number?)
+	if Motion.reduced() then
+		return
+	end
+	local col = color or C.rewardGlow
+	local sz = size or 60
+	local c = point(at)
+	local holder: Frame = new("Frame", {
+		Name = "Burst",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(c.X, c.Y),
+		Size = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+		Parent = Motion.layer(),
+	})
+	-- 光の筋：中心から外へ伸びながら消える
+	for i = 1, BURST_RAYS do
+		local pivot: Frame = new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(0, 0),
+			BackgroundTransparency = 1,
+			Rotation = (i - 1) * 360 / BURST_RAYS,
+			Parent = holder,
+		})
+		local ray: Frame = new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.fromOffset(0, -sz * 0.25),
+			Size = UDim2.fromOffset(5, 0),
+			BackgroundColor3 = col,
+			BackgroundTransparency = 0.1,
+			BorderSizePixel = 0,
+			[CHILDREN] = { Components.corner(3) },
+			Parent = pivot,
+		})
+		TweenService:Create(ray, TweenInfo.new(BURST_T, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = UDim2.fromOffset(5, sz * 0.8),
+			Position = UDim2.fromOffset(0, -sz * 0.35),
+		}):Play()
+		TweenService:Create(
+			ray,
+			TweenInfo.new(BURST_T, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ BackgroundTransparency = 1 }
+		):Play()
+	end
+	-- 光の粒：散らばって少し浮きながら消える
+	local longest = 0
+	for _ = 1, BURST_DOTS do
+		local a = math.random() * math.pi * 2
+		local d = sz * (0.7 + math.random() * 0.8)
+		local ps = 6 + math.random() * 5
+		local t = BURST_T + math.random() * 0.3
+		longest = math.max(longest, t)
+		local dot: Frame = new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(ps, ps),
+			BackgroundColor3 = col,
+			BorderSizePixel = 0,
+			[CHILDREN] = { Components.corner(ps) },
+			Parent = holder,
+		})
+		TweenService:Create(dot, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.fromOffset(math.cos(a) * d, math.sin(a) * d - sz * 0.3),
+			Size = UDim2.fromOffset(ps * 0.4, ps * 0.4),
+		}):Play()
+		TweenService:Create(dot, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			BackgroundTransparency = 1,
+		}):Play()
+	end
+	task.delay(longest + 0.05, function()
+		holder:Destroy()
 	end)
 end
 
