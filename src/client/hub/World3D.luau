@@ -4,6 +4,7 @@
 --   - ダンジョン：解放済みは表示、次に解放するものは Highlight で半透明の黒、その先は出さない（D-270 ③）。
 --   - 馬車：移動中・帰り道だけ地図の上を動く。速さは距離に関係なく探索の移動秒数で往復（D-270 ②）。目的地へ Beam の点線。
 --     見本は ReplicatedStorage.MapModels.PartyCart（Studio で置いた駒。台座の底の真ん中が基準点、馬は +X）。
+--     見本は部品に分けてあり、馬は速歩で走り・キャンプ中は待機し、車輪は進んだ距離で回る（D-358：CartRig・CartGait）。
 --     ギルド・ダンジョン・商人・レイドボスの模型に触れている間は出さない（模型にめり込むため：D-277）。
 --   - 中でパーティが探索中のダンジョンは、模型がボードゲームの駒のように小さく跳ねる。
 --   - 今日の日替わりのダンジョンは、上空に金の太陽のメダルが浮かび、全体から金の光の粒が立ちのぼる（D-305：DailyWorld）。
@@ -20,6 +21,8 @@ local Workspace = game:GetService("Workspace")
 local Chest = require("@game/ReplicatedStorage/Core/Chest")
 local Expedition = require("@game/ReplicatedStorage/Core/Expedition")
 local Game = require("@game/ReplicatedStorage/Core/Game")
+local CartGait = require("../world/CartGait")
+local CartRig = require("./CartRig")
 local Components = require("../ui/Components")
 local Motion = require("../ui/Motion")
 local Create = require("../ui/Create")
@@ -85,6 +88,9 @@ local cartIcons: { [number]: Frame } = {}
 local cartIconOn: { [number]: boolean } = {}
 local cartMoving: { [number]: boolean } = {} -- 移動中・帰り道（模型に触れて隠れている間も true）
 local camps: { [number]: Model } = {} -- キャンプ中の馬車の横のテントと焚き火（D-344）
+local cartRigs: { [number]: CartRig.Rig? } = {} -- 部品に分けた馬車の動かし方（D-358。見本が分けていなければ nil）
+local cartIdle: { [number]: number } = {} -- 馬の待機の度合い（0＝移動、1＝キャンプ中の待機）
+local lastStepAt: number? = nil
 local cartTemplate: Model? = nil
 local cartRadius = 1.6 -- 馬車の足もとの半径（見本を読んだら見本の台座から出す）
 local beams: { [number]: Beam } = {}
@@ -912,6 +918,7 @@ function World3D.refresh(view: any)
 		if moving and cart == nil then
 			cart = makeCart(i)
 			carts[i] = cart
+			cartRigs[i] = CartRig.new(cart)
 		end
 		cartMoving[i] = moving
 		if cart and not moving then
@@ -1221,7 +1228,10 @@ function World3D.step()
 	end
 	-- 秒より細かい今の時刻で位置を出す（Session.now は秒で切り捨てるので、馬車がカクついた）
 	local now = Workspace:GetServerTimeNow()
-	stepHops(os.clock())
+	local clock = os.clock()
+	local dt = math.min(clock - (lastStepAt or clock), 0.1)
+	lastStepAt = clock
+	stepHops(clock)
 	local blockers: { Blocker }? = nil -- 模型の足もとの範囲（このフレームで一度だけ集める）
 	local camping: { [number]: boolean } = {}
 	for i, cart in carts do
@@ -1245,7 +1255,6 @@ function World3D.step()
 				local cf = if dir.Magnitude > 0.01
 					then CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, math.rad(90), 0)
 					else CFrame.new(pos)
-				cart:PivotTo(cf)
 				if pr.camping then
 					camping[i] = true
 					placeCamp(i, pos, Vector3.new(p.X - g.X, 0, p.Z - g.Z))
@@ -1257,6 +1266,17 @@ function World3D.step()
 				local parent: Instance? = if hide then nil else cartFolder
 				if cart.Parent ~= parent then
 					cart.Parent = parent
+				end
+				-- 馬は速歩で走り、キャンプ中は待機（D-358）。車輪は進んだ距離で回す。隠している間は動かさない
+				local rig = cartRigs[i]
+				if rig == nil then
+					cart:PivotTo(cf)
+				elseif not hide then
+					local length = Vector3.new(p.X - g.X, 0, p.Z - g.Z).Magnitude
+					local idle = CartGait.blend(cartIdle[i] or 0, if pr.camping then 1 else 0, dt)
+					cartIdle[i] = idle
+					-- 草を食む時刻はパーティごとにずらす（そろって首を下げないように）
+					CartRig.pose(rig, cf, CartGait.distance(along, returning, length), clock + i * 1.7, idle)
 				end
 				-- 馬車の上のアイコン（D-290）：画面上の位置へ。隠している間・画面の外では出さない
 				local icon = cartIcons[i]
