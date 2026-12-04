@@ -292,18 +292,17 @@
 | tut_23 | 9 締め | 前の行の次 | Quests give extra rewards. Check them anytime. | クエストをこなすと、報酬がもらえます。いつでも見てくださいね。 | 普 | 操作 | Quests |
 | tut_24 | 9 締め | クエストの窓を閉じた後 | The guild is in your hands, Master. I'll be here to help! | ここからは、マスターにお任せします。困ったときは、私が声をかけますね！ | 笑 | タップ | — |
 
-### 8-2. あとの案内（声あり・6行）
+### 8-2. あとの案内（声あり・5行。D-383 で hint_02 を転生の hint_03 にまとめた）
 
-| 行ID | きっかけ（初めての1回だけ） | 英語 | 日本語の意味 | 表情 |
+| 行ID | きっかけ（初めての1回だけ） | 英語 | 日本語 | 表情 |
 | --- | --- | --- | --- | --- |
-| hint_01 | 2つ目のパーティ枠を開けられるようになった | You can lead a second party now! | 2つ目のパーティを組めるようになりました | 笑 |
-| hint_02 | 誰かが Lv の上限に届いた | Max level! Training can raise the limit. | 上限です。トレーニングで上限を上げられます | 普 |
-| hint_03 | 転生できる人が初めて出た | Rebirth makes them stronger. Their face changes, too! | 転生で強くなります。顔も変わりますよ | 笑 |
-| hint_04 | 初めてマップイベントが出た | Something appeared on the map! It won't stay long. | 地図に何か出ました。すぐいなくなります | 驚 |
-| hint_05 | 初めて目安が Hard か Hopeless のダンジョンを選んだ | Too risky for now. Get stronger first. | 今はまだ危ないです。先に強くしましょう | 普 |
-| hint_06 | 倉庫がいっぱいに近づいた | The storage is almost full. Sell what you don't need. | 倉庫がいっぱいです。要らない物を売りましょう | 普 |
+| hint_01 | 2つ目のパーティ枠を買えるようになった（条件のダンジョンを踏破し、所持金が値段に届いた） | A second party is ready! Unlock the slot at the guild. | 2つ目のパーティを組めます！ギルドで新しい枠を開けましょう。 | 笑 |
+| hint_03 | 転生できる人が初めて出た（Lv の上限に届いた） | Growth limit reached! Rebirth raises it, but their face will change. | 成長の限界に届いた人がいます！転生で限界は伸びますが、顔が変わります。（顔が変わるのは損に感じやすいので、転生の前に必ず伝える） | 普 |
+| hint_04 | 初めてマップイベントが出た | Something's near town! Send a party before it leaves. | 街の近くに何か来ています！いなくなる前にパーティを送りましょう。 | 驚 |
+| hint_05 | 初めて目安が Hard か Hopeless のダンジョンを選んだ | This may be too risky for them. Get stronger first. | このパーティにはまだ危ないかも。強くなってから挑みましょう。 | 普 |
+| hint_06 | 倉庫の使用が9割になった（hintWarehouseRatio） | The storage is almost full! Sell gear you don't need. | 倉庫がもうすぐいっぱいです！いらない装備は売りましょう。 | 普 |
 
-- あとの案内は画面の隅に小さく出て、数秒で消えます。操作は止めません。
+- あとの案内は上の帯の下の真ん中に小さく出て、数秒で消えます。操作は止めません（D-383）。
 
 ### 8-3. 画面の語（声なし）
 
@@ -319,9 +318,9 @@
 | 区分 | 行数 | 6言語の音声 | 6言語の文 |
 | --- | --- | --- | --- |
 | 本編 | 24 | 144 | 144 |
-| あとの案内 | 6 | 36 | 36 |
+| あとの案内 | 5 | 30 | 30 |
 | 画面の語 | 4 | — | 24 |
-| **合計** | **34** | **180** | **204** |
+| **合計** | **33** | **174** | **198** |
 
 ---
 
