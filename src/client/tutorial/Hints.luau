@@ -30,7 +30,7 @@ local CHILDREN = Create.Children
 local Hints = {}
 
 local Z = 890 -- 会話の枠（900）の下・画面（Nav の層）の上
-local W, H = 620, 96
+local W, H = 560, 96 -- 左上のパーティの札（宝箱のボタンまで）に重ならない幅。会話の小さい枠と同じ
 local FACE = 78
 local HOLD_SECONDS = 4 -- 出し終えてから消えるまで（声がそれより長ければ声の終わりまで）
 local GAP_SECONDS = 0.6 -- 続けて出すときの間
