@@ -1,5 +1,5 @@
 --!strict
--- 初期状態（Q-020 仮。D-097：初期の4人は4項目合計約80＝雇用の平均並み）
+-- 初期状態（Q-020 仮。D-097：初期の冒険者は4項目合計約80＝雇用の平均並み。D-376 で3人に）
 -- 4職業1人ずつ、Lv1、コモン+0（アイテムレベル1）の装備。古い墓地を確実に踏破できること（01章：最初の宝箱1分以内）
 -- 見た目ID・名前は仮（見た目データは M3 で用意する）
 
@@ -37,16 +37,9 @@ return {
 		bulkSellEnchantTiers = { 1 },
 		bulkSellPlus = true,
 	},
+	-- 初期の冒険者は3人（D-376）。戦士の Aldo は Tutorial.skipReinforcement へ移した（雇う前にスキップしたとき・
+	-- チュートリアルなしで作る状態（ツール・テスト）では先頭に加わる）
 	adventurers = {
-		{
-			name = "Aldo",
-			gender = "m",
-			appearanceId = "chr_m_nor_phy_01",
-			jobId = "job_warrior",
-			baseStats = { str = 28, mag = 8, agi = 22, dex = 22, hp = 60 },
-			giftIds = { "gift_sturdy" },
-			equipment = { weapon = "eq_wpn_sword", armor = "eq_arm_chainmail", sub = "eq_sub_buckler" },
-		},
 		{
 			name = "Lin",
 			gender = "f",

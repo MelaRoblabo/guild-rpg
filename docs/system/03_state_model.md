@@ -62,6 +62,7 @@ export type Expedition = {
 	offline: boolean?,                -- 留守番の探索（D-161）。クエストに数えない・冒険者の経験値を得ない（D-280）。M7b-3（version 7）で追加
 	dailyTraitId: string?,            -- 出発時に当たっていた日替わりの特性（D-156）。留守番も出発した日の特性。M7b-3（version 7）で追加
 	eventSlot: number?,               -- マップイベントへの派遣なら、そのイベントの時間帯の番号（D-152、06章 §12）
+	tutorial: number?,                -- チュートリアルの洞窟への冒険なら、その回の番号（D-373 ⑤）。何にも数えない（Expedition.isTutorial）
 	raidDamage: number?,              -- レイドへの派遣なら、出発時に計算したダメージ（到着時刻に入れる。D-152）
 	merchant: boolean?,               -- 旅の商人への派遣（D-274）。placeId（行き先の場所）・arriveAt（着く時刻）・leaveAt（帰り始めた時刻。まだなら nil）・
 	                                  --   dungeonIds（派遣したときの品の候補のダンジョン）・bought（買った品の番号 → 装備は true、数量限定の品は買った回数：D-328）を持つ。log は floors なし、
@@ -199,6 +200,14 @@ export type PlayerState = {
 		claimedDeliveries: { [string]: boolean }, -- 招待した側：受け取った届け物の id（例 "referral:<招待された人の UserId>"）。同じ id は二度受け取らない
 		weekIndex: number, weekCount: number,     -- 招待した側の人数の上限（週）
 	},                                -- 招待した側への報酬は「届け物」として別の保存場所に置き、次のログインで受け取り箱へ入れる（D-180。届け物そのものはこのセーブには書かない。詳細は M7b-5）
+	tutorial: {                       -- チュートリアル（D-372〜D-376）。version 23。新規のプレイヤーだけ done = false で始まる
+		chapter: number,              -- 済んだ章（0 着任〜9 締め、Tutorial.doneChapter で全部済み）。戻らない
+		attempt: number,              -- 洞窟へ出発した回数（回ごとのボスの倍率：D-374）
+		hired: boolean,               -- チュートリアル中に雇った（スキップで Aldo が加わるか：D-376 ③）
+		cleared: boolean,             -- 洞窟を踏破した（締めの章へ進める）
+		done: boolean,                -- 済んだ（スキップを含む）。洞窟へは出られない（D-375）
+		skipped: boolean,
+	},
 	merchant: { eventSlot: number }?,  -- 最後にパーティを送った旅の商人の時間帯（D-274：同じ商人へ2組目を送らない）。買ったもの・候補のダンジョンは派遣の記録（expeditions[*].bought・dungeonIds）に持つ。旧版の bought・dungeonIds は読まない
 	                                  -- bought は品の数だけの配列（穴なし）。dungeonIds は最初に買ったときの候補のダンジョン（3分間のうちに踏破が進んでも品ぞろえを変えない：06章 §12）
 	rareDrop: { day: number, count: number }?,  -- レアダンジョンのレアドロップ（D-329）：その日（Calendar.dayIndex）に出た数。1日 rareDungeonMirror.dailyCap まで。version 20
@@ -320,8 +329,14 @@ D-152〜D-168 で足す状態は、まとめて1つの版にせず、**M7b の�
 | --- | --- | --- |
 | 見た目の ID（`appearanceId`・`originalId`・`currentId`・`previousAppearanceId`。冒険者・雇用の候補・転生の途中・記録のどこでも） | `Constants.appearanceReplacements` にある外した ID を置き換え先に替える | D-369 |
 
+### version 22 → 23（D-372〜D-376）　`Migration.CURRENT = 23`
+
+| 項目 | 旧版からの変換 | 根拠 |
+| --- | --- | --- |
+| `tutorial` | `done = true`（済んだ扱い）。ほかは 0・false。冒険者の数は変えない | D-376 ④ |
+
 ### version 13 → 14 以降
 
 まだ足していない項目は今はない。次の段階で状態を足すときは、ここに表（項目・旧版からの変換・根拠・足す段階）を作ってから version を上げ、足した段階でこの表を「version n → n+1」の節に移す。
 
-新規のセーブ（`Game.newState`）は、その時点の version で足した項目を初期値で持ち、`settings.autoSell` は StarterSet の D-167 の初期値（オン）にする。
+新規のセーブ（`Game.newState`）は、その時点の version で足した項目を初期値で持ち、`opts.tutorial = true` のとき（サーバーの新規プレイヤー）はチュートリアルから始める（初期の冒険者は3人：D-376）。省略時（ツール・テスト）はチュートリアル済みで、戦士の Aldo（`Tutorial.skipReinforcement`）が先頭にいる（D-376 の前の初期の4人と同じ）。`settings.autoSell` は StarterSet の D-167 の初期値（オン）にする。

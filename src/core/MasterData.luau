@@ -986,6 +986,191 @@ local function validateLootAndStarter(c: Checker, d: any)
 	end
 end
 
+-- チュートリアル（D-372〜D-380）。洞窟は普通のダンジョンとは別に検証する（D-373：一覧に入れない）
+local TUTORIAL_FACES = { normal = true, smile = true, surprise = true } -- D-380
+local TUTORIAL_ADVANCE = { tap = true, action = true, auto = true } -- D-372 ③
+local TUTORIAL_HINT_TRIGGERS = { -- D-379
+	partySlotAvailable = true,
+	levelCapReached = true,
+	rebirthReady = true,
+	mapEventAppeared = true,
+	riskyForecast = true,
+	warehouseNearlyFull = true,
+}
+
+local function validateTutorial(c: Checker, d: any)
+	local T = d.Tutorial
+	if type(T) ~= "table" then
+		c:error("Tutorial", "テーブルが必要")
+		return
+	end
+	local g = T.dungeon
+	if type(g) ~= "table" then
+		c:error("Tutorial.dungeon", "テーブルが必要")
+		return
+	end
+	local p = "Tutorial.dungeon"
+	local normalIds = idSet(d.Dungeons)
+	if c:string(p .. ".id", g.id) then
+		if string.sub(g.id, 1, 4) ~= "dng_" then
+			c:error(p .. ".id", "dng_ で始める")
+		end
+		if normalIds[g.id] then
+			c:error(p .. ".id", "洞窟はダンジョンの一覧（Dungeons）に入れない（D-373）")
+		end
+	end
+	if c:integer(p .. ".floors", g.floors, 1) and g.floors % 2 == 0 then
+		c:error(p .. ".floors", "フロア数は奇数（D-001）")
+	end
+	c:integer(p .. ".travelSeconds", g.travelSeconds, 1) -- 片道の固定（D-373 ③）
+	c:number(p .. ".refAgi", g.refAgi, 1)
+	c:array(p .. ".terrainTags", g.terrainTags)
+	for _, key in { "hp", "atk", "pdef", "mdef" } do
+		c:number(`{p}.base.{key}`, if type(g.base) == "table" then g.base[key] else nil, if key == "hp" then 1 else 0)
+	end
+	local monsterIds, itemIds = idSet(d.Monsters), idSet(d.Items)
+	weightedRefs(c, p .. ".monsters", g.monsters, monsterIds)
+	weightedRefs(c, p .. ".bosses", g.bosses, monsterIds)
+	weightedRefs(c, p .. ".sellableItems", g.sellableItems, itemIds)
+	c:integer(p .. ".trapLevel", g.trapLevel, 1)
+	c:integer(p .. ".tier", g.tier, 1)
+	c:integer(p .. ".rewardGoldBase", g.rewardGoldBase, 0)
+	c:integer(p .. ".battleReward.exp", if type(g.battleReward) == "table" then g.battleReward.exp else nil, 0)
+	c:integer(p .. ".battleReward.gold", if type(g.battleReward) == "table" then g.battleReward.gold else nil, 0)
+	if c:array(p .. ".chestRarityWeights", g.chestRarityWeights) then
+		local sum = 0
+		for r, w in g.chestRarityWeights do
+			if c:number(`{p}.chestRarityWeights[{r}]`, w, 0) then
+				sum += w
+			end
+		end
+		if sum <= 0 or #g.chestRarityWeights > rarityCount(d) then
+			c:error(p .. ".chestRarityWeights", "合計が正で、長さはレアリティの数以下")
+		end
+	end
+	-- 決まったイベント（D-373 ②）：偶数のフロアだけ。種類は共通のイベントの表にあるもの
+	local eventKinds = {}
+	for _, e in (if type(d.Constants) == "table" then d.Constants.eventWeights else nil) or {} do
+		if type(e) == "table" and type(e.id) == "string" then
+			eventKinds[e.id] = true
+		end
+	end
+	if type(g.floorEvents) ~= "table" then
+		c:error(p .. ".floorEvents", "テーブルが必要")
+	else
+		for floor, kind in g.floorEvents do
+			if type(floor) ~= "number" or floor % 2 ~= 0 or floor < 1 or floor > (g.floors or 0) then
+				c:error(`{p}.floorEvents[{floor}]`, "イベントのフロア（偶数）だけ")
+			end
+			if not eventKinds[kind] then
+				c:error(`{p}.floorEvents[{floor}]`, `未知のイベント: {kind}`)
+			end
+		end
+	end
+	c:ref(p .. ".chestPile", g.chestPile, normalIds) -- 宝箱は普通のダンジョンの山に入れる（D-373 ④）
+	-- 回ごとの強さ（D-374）
+	if c:array("Tutorial.attempts", T.attempts) then
+		if #T.attempts == 0 then
+			c:error("Tutorial.attempts", "1行以上")
+		end
+		for i, a in T.attempts do
+			c:number(`Tutorial.attempts[{i}].bossMult`, a.bossMult, 0.01)
+			c:integer(`Tutorial.attempts[{i}].partySize`, a.partySize, 1, 4)
+		end
+	end
+	c:integer("Tutorial.doneChapter", T.doneChapter, 1)
+	-- スキップで戻ってくる4人目（D-376）
+	local R = T.skipReinforcement
+	if type(R) ~= "table" then
+		c:error("Tutorial.skipReinforcement", "テーブルが必要")
+	else
+		c:ref("Tutorial.skipReinforcement.jobId", R.jobId, idSet(d.Jobs))
+		for _, s in Types.STAT_KEYS do
+			c:integer(
+				`Tutorial.skipReinforcement.baseStats.{s}`,
+				if type(R.baseStats) == "table" then R.baseStats[s] else nil,
+				0
+			)
+		end
+		for k, gid in R.giftIds or {} do
+			c:ref(`Tutorial.skipReinforcement.giftIds[{k}]`, gid, idSet(d.Gifts))
+		end
+		for slot, e in R.equipment or {} do
+			c:ref(`Tutorial.skipReinforcement.equipment.{slot}`, e, idSet(d.EquipmentBases))
+		end
+	end
+	-- 文（D-377）：全部の行と画面の語に、すべての言語の文。英語は maxEnglishWords 語まで（D-264）
+	local langs = if type(T.languages) == "table" then T.languages else {}
+	if not table.find(langs, "en") then
+		c:error("Tutorial.languages", "en が必要（ほかの言語の代わりに出す）")
+	end
+	local maxWords = T.maxEnglishWords
+	c:integer("Tutorial.maxEnglishWords", maxWords, 1)
+	local text = if type(T.text) == "table" then T.text else {}
+	local function checkText(id: string)
+		local row = text[id]
+		if type(row) ~= "table" then
+			c:error(`Tutorial.text.{id}`, "文がない")
+			return
+		end
+		for _, lang in langs do
+			if type(row[lang]) ~= "string" or row[lang] == "" then
+				c:error(`Tutorial.text.{id}.{lang}`, "文がない")
+			end
+		end
+		if type(row.en) == "string" and type(maxWords) == "number" then
+			local n = 0
+			for _ in string.gmatch(row.en, "%S+") do
+				n += 1
+			end
+			if n > maxWords then
+				c:error(`Tutorial.text.{id}.en`, `英語は {maxWords} 語まで（D-264）: {n} 語`)
+			end
+		end
+	end
+	local seen = {}
+	if c:array("Tutorial.lines", T.lines) then
+		for i, l in T.lines do
+			local lp = `Tutorial.lines[{i}]`
+			if c:string(lp .. ".id", l.id) then
+				if seen[l.id] then
+					c:error(lp .. ".id", `重複: {l.id}`)
+				end
+				seen[l.id] = true
+				checkText(l.id)
+			end
+			c:integer(lp .. ".chapter", l.chapter, 0, (T.doneChapter or 1) - 1)
+			if not TUTORIAL_FACES[l.face] then
+				c:error(lp .. ".face", "normal / smile / surprise")
+			end
+			if not TUTORIAL_ADVANCE[l.advance] then
+				c:error(lp .. ".advance", "tap / action / auto")
+			end
+		end
+	end
+	if c:array("Tutorial.hints", T.hints) then
+		for i, h in T.hints do
+			local hp = `Tutorial.hints[{i}]`
+			if c:string(hp .. ".id", h.id) then
+				if seen[h.id] then
+					c:error(hp .. ".id", `重複: {h.id}`)
+				end
+				seen[h.id] = true
+				checkText(h.id)
+			end
+			if not TUTORIAL_HINT_TRIGGERS[h.trigger] then
+				c:error(hp .. ".trigger", `未知のきっかけ: {h.trigger}`)
+			end
+			if not TUTORIAL_FACES[h.face] then
+				c:error(hp .. ".face", "normal / smile / surprise")
+			end
+		end
+	end
+	for _, id in T.uiWords or {} do
+		checkText(id)
+	end
+end
+
 local function validateHiringData(c: Checker, d: any)
 	-- 職業の雇用重み
 	if type(d.Jobs) == "table" then
@@ -1957,6 +2142,7 @@ function MasterData.validate(data: any): { Issue }
 	validateConstants(c, data.Constants, if type(data.Rarities) == "table" then #data.Rarities else 0)
 	validateContent(c, data)
 	validateLootAndStarter(c, data)
+	validateTutorial(c, data)
 	validateHiringData(c, data)
 	validateExpansions(c, data)
 	validateMerchantSupplies(c, data)
@@ -2001,7 +2187,13 @@ function MasterData.load(data: any): any
 		error("マスターデータの検証に失敗しました:\n" .. MasterData.formatIssues(errors), 2)
 	end
 	-- 宝箱のレアリティの抽選表（D-085）：0の行を除いた { rank, weight } の配列
-	for _, dg in data.Dungeons do
+	-- 見捨てられた洞窟（D-373）：ID の表（dungeons）には入れ、一覧（dungeonList）には入れない
+	local cave = data.Tutorial.dungeon
+	local dungeonsById = byId(data.Dungeons)
+	dungeonsById[cave.id] = cave
+	local withCave = table.clone(data.Dungeons)
+	table.insert(withCave, cave)
+	for _, dg in withCave do
 		local t = {}
 		for rank, w in dg.chestRarityWeights do
 			if w > 0 then
@@ -2075,8 +2267,9 @@ function MasterData.load(data: any): any
 		images = data.Images, -- 画像のアセットID（15章 §4）
 		items = byId(data.Items),
 		monsters = byId(data.Monsters),
-		dungeons = byId(data.Dungeons),
-		dungeonList = data.Dungeons,
+		dungeons = dungeonsById, -- ID で引く表。見捨てられた洞窟を含む（D-373）。頭から順に読まない（一覧は dungeonList）
+		dungeonList = data.Dungeons, -- 深さの順の一覧。洞窟は入れない（D-373）
+		tutorial = data.Tutorial, -- チュートリアル（D-372〜D-380）
 		appearances = byId(data.Appearances),
 		uniques = byId(data.Uniques),
 		expansions = byId(data.Expansions),

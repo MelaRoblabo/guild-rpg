@@ -23,6 +23,7 @@ export type Result = {
 export type Options = {
 	dailyTraitId: string?, -- 出発時刻の日の日替わりの特性（本番と同じ：D-156）
 	chestMult: number?, -- レアダンジョンの宝箱の倍率（本番と同じ乱数の使い方にするため：D-152）
+	bossMult: number?, -- チュートリアルの洞窟のその回のボスの倍率（目安と結果を合わせる：D-374 ③）
 }
 
 -- 回数から段を決める
@@ -54,6 +55,7 @@ function Forecast.run(members: { Formulas.MemberSnapshot }, dungeonId: string, m
 			members = members,
 			dailyTraitId = o.dailyTraitId,
 			chestMult = o.chestMult,
+			bossMult = o.bossMult,
 		}, master)
 		if log.result == "clear" then
 			clears += 1

@@ -62,6 +62,10 @@ end
 --   loginDay2  ：firstReturn で出したあと、ログインボーナスの2日目を受け取っていて、まだ出していない。
 --                許可したかどうかはサーバーからは分からないので、出せるか（許可済みでないか）はクライアントが Roblox に確かめる
 function Notify.promptDue(state: any): string?
+	-- 通知の許可はチュートリアルの後に出す（割り込みの窓口：D-378）
+	if state.tutorial and not state.tutorial.done then
+		return nil
+	end
 	local p = promptState(state)
 	if not p.firstReturn then
 		if state.stats and state.stats.firstReturnAt ~= nil then

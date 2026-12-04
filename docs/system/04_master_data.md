@@ -190,12 +190,20 @@
 ## 6. 初期状態（StarterSet.luau、Q-020 仮）
 
 - 所持金 500G、パーティ枠1、候補枠3、所属枠8、倉庫300（D-071）。
-- 冒険者4人（戦士・盗賊・魔法使い・僧侶 各1、Lv1、基礎ステータスは固定値）を初期パーティの隊列1〜4に配置。各自コモンの武器・防具を装備。
+- 冒険者3人（盗賊・魔法使い・僧侶 各1、Lv1、基礎ステータスは固定値）を初期パーティの隊列1〜3に配置。各自コモンの武器・防具を装備（D-376。D-097 の4人から戦士を `Tutorial.skipReinforcement` へ移した）。
 - 設定の初期値 `preferences`（D-117・D-237 ③）：音量（0〜`Constants.volumeSteps`）8、開封演出・帰還のトースト・カットインはオン、点滅を減らすはオフ（他プレイヤーの馬車は D-371 でなくした）。`SetSettings` で保存する（05章）。
 - 一覧の並べ方と一括売却の上限の初期値 `listPrefs`（D-117・D-119・D-231 ⑮）：冒険者の一覧は Lv の高い順、倉庫はレアリティの高い順、条件の一括売却の上限はレア（3）。前回選んだものは `SetListPrefs` で保存する（05章）。
 - 自動売却は最初からオン（コモン・アンコモン、中ランク以上のエンチャント装備は残す。D-167, D-313）。初期値は `autoSell = { enabled = true, maxRarity = 2, keepModified = true, sellWeaker = true }` として StarterSet に置く（sellWeaker：線より上でも、付けられる冒険者全員の今の装備より弱い品は売る。D-350）（検証あり。セーブの移行 v5→v6 もこの値を使う）。売却用アイテム（素材）は設定にかかわらず常に自動で売る（D-167）。
 - 「最初の宝箱を1分以内」（01章）を満たすよう、古い墓地の初回は確実に宝箱1個以上（踏破確定宝箱）を得られる強さにする。
 - 初めて開ける宝箱には `LootTables.firstChest`（枠＝武器、アンコモン、+1）の装備を1つ足す。基本はパーティ1の誰かが付けられて、今の装備より比べる値が高くなるものから選ぶ（D-246 ①）。
+
+## 6b. チュートリアル（Tutorial.luau、D-372〜D-380）
+
+- `dungeon`：見捨てられた洞窟（`dng_tutorial_cave`）。項目はダンジョン（§4）と同じ形に、`travelSeconds`（片道の固定）・`floorEvents`（決まったイベント：偶数階 → イベントの種類）・`chestPile`（宝箱を入れる普通のダンジョンの山）を足したもの。**`Dungeons.luau` には入れない**（ツールが作るファイルで、一覧を頭から読む所に混ざるため：D-373）。`MasterData.load` が `master.dungeons`（ID の表）にだけ足す。`master.dungeonList` には入らない。
+- `attempts`：回ごとの強さ `{ bossMult, partySize }`（D-374）。1回目 ×3.0・3人、2回目 ×1.0・4人。3回目以降は最後の行。
+- `doneChapter`（10）：章の済んだ印。`skipReinforcement`：雇う前にスキップしたら加わる戦士の Aldo（D-376）。
+- `languages`（en・es・pt・fr・de・ja：D-137）、`maxEnglishWords`（12：D-264）、`lines`（本編24行：D-381。id・chapter・face・advance）、`hints`（あとの案内6行：id・trigger・face：D-379）、`uiWords`（画面の語4つ）、`text`（[行ID][言語] = 文）、`voice`（[行ID][言語] = 音声のアセットID。録ってから入れる：D-377）。
+- 検証：洞窟の ID が `Dungeons` にない、フロア数は奇数、`floorEvents` は偶数階だけで種類は `eventWeights` にあるもの、`chestPile` は普通のダンジョン、`attempts` は1行以上、全部の行と画面の語にすべての言語の文、英語は12語まで、face・advance・trigger は決まった値。
 
 ## 7. 日替わりの特性（DailyTraits.luau、D-156）
 

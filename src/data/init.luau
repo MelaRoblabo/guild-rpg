@@ -15,6 +15,7 @@ return {
 	Dungeons = require("@self/Dungeons"),
 	LootTables = require("@self/LootTables"),
 	StarterSet = require("@self/StarterSet"),
+	Tutorial = require("@self/Tutorial"), -- チュートリアル（D-372〜D-380）。洞窟は Dungeons に入れない
 	Appearances = require("@self/Appearances"),
 	Names = require("@self/Names"),
 	Uniques = require("@self/Uniques"),

@@ -108,6 +108,8 @@ Protocol.CLIENT_COMMANDS = {
 	LeaveMerchant = { partyIndex = int(1, 20) }, -- D-274。商人のところから帰る
 	MarkNotifyPrompt = { stage = enum({ "firstReturn", "loginDay2" }) }, -- D-196。通知の許可の画面を出した記録
 	SetGuideStep = { step = int(1, 99) }, -- D-244 ①。初回の誘導の済んだ段の数
+	TutorialStep = { chapter = int(0, 99) }, -- D-372。画面で済んだチュートリアルの章
+	TutorialSkip = {}, -- D-376。チュートリアルを飛ばす
 } :: { [string]: { [string]: Field } }
 
 -- サーバーだけが受け付けるコマンド（Game にはあるがクライアントからは受け付けない）

@@ -74,9 +74,10 @@ function Events.secureChest(ctx: EventContext): { number }
 end
 
 -- イベントを1回処理する。戻り値：イベント種別、詳細、全滅したか
-function Events.run(ctx: EventContext): (string, any, boolean)
+-- fixedKind：決まったイベント（チュートリアルの洞窟：D-373 ②）。あれば表を引かない
+function Events.run(ctx: EventContext, fixedKind: string?): (string, any, boolean)
 	local K = ctx.K
-	local kind = ctx.rng:pickWeighted(K.eventWeights, weightOf).id -- D-014
+	local kind = fixedKind or ctx.rng:pickWeighted(K.eventWeights, weightOf).id -- D-014
 
 	if kind == "chest" then
 		return kind, { ranks = Events.secureChest(ctx) }, false

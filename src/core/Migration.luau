@@ -8,7 +8,7 @@ local ExclusiveGift = require("./ExclusiveGift")
 
 local Migration = {}
 
-Migration.CURRENT = 22
+Migration.CURRENT = 23
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -315,6 +315,20 @@ local STEPS: { [number]: (any, any) -> () } = {
 		end
 		walk(state)
 		state.version = 22
+	end,
+	-- v22 → v23：チュートリアル（D-372〜D-376）。既存のセーブは済んだ扱い。冒険者の数は変えない（D-376 ④）
+	[22] = function(state)
+		if state.tutorial == nil then
+			state.tutorial = {
+				chapter = 0,
+				attempt = 0,
+				hired = false,
+				cleared = false,
+				done = true,
+				skipped = false,
+			}
+		end
+		state.version = 23
 	end,
 }
 

@@ -24,6 +24,7 @@ export type Input = {
 	dailyTraitId: string?, -- 出発時刻の日に当たっている日替わりの特性（D-156、06章 §16）
 	timeMult: number?, -- 所要秒の倍率。留守番は offlineTimeMult、それ以外は 1（D-161）
 	chestMult: number?, -- 宝箱の数の倍率。レアダンジョンは rareDungeonChestMult（D-152）。端数は確率で切り上げ（D-173）
+	bossMult: number?, -- ボスの HP・攻撃力の倍率。チュートリアルの洞窟の回ごとの強さだけ（D-374）
 }
 
 export type FloorLog = {
@@ -115,6 +116,10 @@ function Expedition.simulate(input: Input, master: any): Log
 	-- 専用ギフトのパーティ全体の効果（D-174、06章 §21）：移動は片道秒に掛ける。同じ効果は重ねない
 	local party = ExclusiveGift.partyEffects(input.members, master)
 	local travel, travelGiftId = Formulas.travelSeconds(input.members, dungeon, K, travelMult * party.travelMult)
+	if dungeon.travelSeconds then
+		-- チュートリアルの洞窟は片道を固定（俊敏・ギフト・日替わりで変えない：D-373 ③）
+		travel, travelGiftId = dungeon.travelSeconds, nil
+	end
 	local rewards: Events.Rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0 }
 	-- 目利き（D-314）：パーティで一番大きい値だけ（重ならない）。帰還で素材を売るときに掛ける
 	for _, snap in input.members do
@@ -146,6 +151,12 @@ function Expedition.simulate(input: Input, master: any): Log
 			local monsterId = rng:pickWeighted(list, weightOf).id
 			local def = master.monsters[monsterId]
 			local stats = Formulas.monsterStats(dungeon, battleIndex, K)
+			if floor == dungeon.floors and input.bossMult and input.bossMult ~= 1 then
+				-- チュートリアルの洞窟の回ごとのボスの強さ（D-374）。経験値とゴールドは変えない
+				stats = table.clone(stats)
+				stats.hp = math.max(1, math.floor(stats.hp * input.bossMult))
+				stats.atk = math.floor(stats.atk * input.bossMult)
+			end
 			local monster: Combat.MonsterState = {
 				id = monsterId,
 				raceTag = def.raceTag,
@@ -201,7 +212,8 @@ function Expedition.simulate(input: Input, master: any): Log
 				rewards = rewards,
 				giftTriggers = triggers,
 			}
-			local kind, detail, wiped = Events.run(ctx)
+			-- チュートリアルの洞窟は決まったイベント（共通の表を引かない：D-373 ②）
+			local kind, detail, wiped = Events.run(ctx, if dungeon.floorEvents then dungeon.floorEvents[floor] else nil)
 			entry = {
 				floor = floor,
 				kind = "event",
@@ -348,6 +360,11 @@ function Expedition.simulate(input: Input, master: any): Log
 		timeMult = if timeMult ~= 1 then timeMult else nil,
 		rewards = rewards,
 	}
+end
+
+-- チュートリアルの冒険か（D-373 ⑤）。クエスト・初回踏破・踏破の記録・最後の行き先・自動再派遣は、必ずここを見て数えない
+function Expedition.isTutorial(e: any): boolean
+	return e ~= nil and e.tutorial ~= nil
 end
 
 -- D-186：途中ログイン。出発から elapsed 秒の時点までに終わったフロアの報酬だけを持ち帰る（その時点で撤退したのと同じ）

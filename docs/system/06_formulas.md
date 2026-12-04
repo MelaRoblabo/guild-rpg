@@ -472,4 +472,12 @@ effect      = 段 ≥ 2（3D の舞台で明かす）。1（一覧）と 0 は�
   - `hard`：それ未満で `firstWins / runs ≥ K.forecast.firstWinMin`
   - `hopeless`：それ未満
 - 値：`runs = 20`、`fairMin = 0.3`、`firstWinMin = 0.5`（04章）。成績表の「想定段階のパーティで踏破率約60%」は Fair に入る。
+- チュートリアルの洞窟は、その回のボスの倍率（`Tutorial.attempts`）で数える（日替わりなし）。1回目の初期の3人は Hard、2回目の4人は Safe になり、結果と合う（D-374 ③）。
 - 実装は core の `Forecast`（`Forecast.run`・`Forecast.gradeOf`）と `Game.query.forecast(state, partyIndex, dungeonId, master, now, rare?)`。画面はメンバーの実効値と日替わりが変わったときだけ計算し直す。テストは `tests/Forecast.spec.luau`。
+
+## 27. チュートリアルの洞窟（D-373・D-374）
+
+- 片道は `Tutorial.dungeon.travelSeconds`（10秒）に固定。俊敏・移動のギフト・日替わりは掛けない（§6 の移動の式の例外。D-343 の例外）。
+- 偶数階は `floorEvents` の決まったイベント（どちらも宝箱）。共通の `eventWeights` を引かない（D-014 の例外）。
+- 最終フロアのボスは、その回の `bossMult` を HP と攻撃力に掛ける：HP ＝ max(1, floor(HP × bossMult))、攻撃力 ＝ floor(攻撃力 × bossMult)。経験値とゴールドは変えない（D-003 の例外）。回は `tutorial.attempt + 1`、3回目以降は最後の行。
+- 1回目 ×3.0 で初期の3人は必ず撤退するがボスまで行き、宝箱2個以上と、初期の所持金と合わせて雇用費以上のゴールドを持ち帰る。2回目 ×1.0 で、雇える全職業の能力の最低・最高、一般のギフトのどれを持った4人目でも必ず踏破する（`tests/Tutorial.spec.luau`）。

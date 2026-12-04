@@ -21,6 +21,17 @@ function Party.isEmpty(p: any): boolean
 	return true
 end
 
+-- 埋まっている枠の数（チュートリアルの回ごとの人数：D-374・D-375 ①）
+function Party.memberCount(p: any): number
+	local n = 0
+	for slot = 1, Party.SIZE do
+		if p.slots[slot] ~= Party.EMPTY then
+			n += 1
+		end
+	end
+	return n
+end
+
 -- 探索中か
 -- パーティのリーダー（D-271）。leaderUid がパーティにいればその人、いなければいちばん前にいる人。誰もいなければ nil
 function Party.leader(state: any, partyIndex: number): string?

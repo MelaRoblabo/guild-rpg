@@ -1,6 +1,6 @@
 --!strict
 -- ゲームの窓口（docs/system/01_architecture.md §3、05_commands.md）
---   Game.newState(master, seed, now)
+--   Game.newState(master, seed, now, opts?)   opts.tutorial = true で新しいプレイヤー（チュートリアルから：D-372）
 --   Game.advance(state, ctx) -> events        すべてのコマンドの前に呼ぶ（入口側の責任）
 --   Game.execute(state, command, ctx) -> { ok, events } | { ok = false, error }
 --   Game.query.*                              表示用の読み取り（状態を変えない）
@@ -37,6 +37,7 @@ local AutoEquip = require("./AutoEquip")
 local ListPrefs = require("./ListPrefs")
 local Preferences = require("./Preferences")
 local Training = require("./Training")
+local Tutorial = require("./Tutorial")
 local Visitor = require("./Visitor")
 
 local Game = {}
@@ -91,8 +92,11 @@ end
 
 -- 状態の作成 -------------------------------------------------------------
 
-function Game.newState(master: any, seed: number, now: number): any
+-- opts.tutorial：新しく始めるプレイヤー（チュートリアルから。初期の冒険者は3人：D-376）。
+-- 省略時はチュートリアルが済んだ状態（ツール・テスト。雇う前にスキップしたのと同じく戦士の Aldo が先頭にいる）
+function Game.newState(master: any, seed: number, now: number, opts: { tutorial: boolean? }?): any
 	local S = master.raw.StarterSet
+	local withTutorial = opts ~= nil and opts.tutorial == true
 	local state = {
 		version = Migration.CURRENT,
 		seed = seed,
@@ -123,6 +127,7 @@ function Game.newState(master: any, seed: number, now: number): any
 		friend = Friend.newState(), -- フレンドボタン（D-157）。version 9
 		referral = Friend.newReferralState(), -- 紹介（D-157, D-180）。version 9
 		loginTimes = {}, -- 直近のログイン時刻（1日の中の位置・秒。D-196）。サーバーがログインのたびに Notify.recordLogin で足す。version 11
+		tutorial = if withTutorial then Tutorial.newState() else Tutorial.doneState(), -- D-372〜D-376。version 23
 	}
 	for i = 1, state.expansions.partySlots do
 		state.parties[i] = { index = i, slots = Party.newSlots(), autoRepeat = nil }
@@ -132,7 +137,11 @@ function Game.newState(master: any, seed: number, now: number): any
 			state.unlockedDungeons[d.id] = true
 		end
 	end
-	for i, a in S.adventurers do
+	local starters = table.clone(S.adventurers)
+	if not withTutorial then
+		table.insert(starters, 1, master.tutorial.skipReinforcement)
+	end
+	for i, a in starters do
 		local uid = newUid(state, "adv")
 		local adv = {
 			uid = uid,
@@ -178,6 +187,12 @@ local function planExpedition(
 	local snaps = Party.snapshots(state, partyIndex, master)
 	-- レアダンジョン（rare = { eventSlot, pileKey }）は日替わりの特性を当てない（D-187）
 	local traitId = if rare then nil else DailyTrait.traitIdFor(dungeonId, departAt, master)
+	-- チュートリアルの洞窟（D-373・D-374）：日替わりは当てず、その回のボスの倍率。宝箱は古い墓地の山へ
+	local tutorialAttempt, attemptRow = nil, nil
+	if Tutorial.isCave(dungeonId, master) then
+		tutorialAttempt, attemptRow = Tutorial.nextAttempt(state, master)
+		traitId = nil
+	end
 	local log = Expedition.simulate({
 		seed = seed,
 		departAt = departAt,
@@ -186,6 +201,7 @@ local function planExpedition(
 		dailyTraitId = traitId,
 		timeMult = if offline then master.K.offlineTimeMult else nil,
 		chestMult = if rare then master.K.rareDungeonChestMult else nil, -- D-152
+		bossMult = if attemptRow then attemptRow.bossMult else nil, -- D-374
 	}, master)
 	local memberUids = {}
 	for _, s in snaps do
@@ -203,7 +219,8 @@ local function planExpedition(
 		offline = if offline then true else nil, -- 留守番の探索（D-161）。クエストに数えない・休息ボーナスを使わない
 		dailyTraitId = traitId,
 		eventSlot = if rare then rare.eventSlot else nil, -- マップイベントへの派遣（D-152）
-		chestPile = if rare then rare.pileKey else nil, -- 宝箱の山（レアダンジョンは special:rare:<相当>：D-171）
+		chestPile = if rare then rare.pileKey elseif tutorialAttempt then master.tutorial.dungeon.chestPile else nil, -- 宝箱の山（レアダンジョンは special:rare:<相当>：D-171。洞窟は古い墓地：D-373 ④）
+		tutorial = tutorialAttempt, -- チュートリアルの冒険の回（何にも数えない：D-373 ⑤。Expedition.isTutorial）
 	}
 end
 
@@ -212,7 +229,7 @@ local function commitExpedition(state: any, e: any): any
 	state.expeditions[e.uid] = e
 	bump(state, "expeditions")
 	-- 最後の行き先（「同じ所へ再出発」の行き先：D-228）。マップイベントへの派遣は書かない
-	if e.eventSlot == nil and e.raidDamage == nil then
+	if e.eventSlot == nil and e.raidDamage == nil and not Expedition.isTutorial(e) then
 		local party = state.parties[e.partyIndex]
 		if party then
 			party.lastDungeonId = e.dungeonId
@@ -220,6 +237,9 @@ local function commitExpedition(state: any, e: any): any
 	end
 	if e.offline then
 		bump(state, "offlineExpeditions")
+	end
+	if Expedition.isTutorial(e) then
+		Tutorial.onDispatch(state, e.tutorial)
 	end
 	return e
 end
@@ -369,7 +389,11 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 
 	-- 初回踏破（Q-017。ギルド経験値は D-325 で廃止。初回踏破で拡張が開く）
 	local firstClear = false
-	if log.result == "clear" and not state.clearedDungeons[e.dungeonId] then
+	local tutorialRun = Expedition.isTutorial(e)
+	if tutorialRun then
+		-- チュートリアルの冒険は初回踏破・踏破の記録に数えない（D-373 ⑤）。章を進める
+		Tutorial.onReturn(state, log.result)
+	elseif log.result == "clear" and not state.clearedDungeons[e.dungeonId] then
 		firstClear = true
 		state.clearedDungeons[e.dungeonId] = true
 	end
@@ -378,7 +402,7 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		addHaul(state, e, r.gold + itemsSoldGold, r.chests, pileKey)
 	end
 	state.expeditions[e.uid] = nil
-	bump(state, if log.result == "clear" then "clears" else "retreats")
+	bump(state, if tutorialRun then "tutorialRuns" elseif log.result == "clear" then "clears" else "retreats")
 	bump(state, "chestsGained", #r.chests)
 	if state.stats.firstReturnAt == nil then
 		state.stats.firstReturnAt = e.returnAt
@@ -401,6 +425,7 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		dailyTraitId = e.dailyTraitId,
 		eventSlot = e.eventSlot, -- レアダンジョンからの帰還（D-152）
 		pileKey = if e.chestPile then e.chestPile else nil,
+		tutorial = e.tutorial, -- チュートリアルの冒険の回（D-372）
 	})
 	for _, lu in levelUps do
 		-- from は上がる前のレベル（帰還のレベルアップの演出で数え上げる：D-337）
@@ -552,7 +577,12 @@ local function advanceOnline(state: any, ctx: Ctx, events: { any })
 		collect(state, nextE, master, events, true)
 		-- クエストの「踏破」はオンライン中の帰還で数える（留守番の探索は数えない：D-153, D-161）
 		-- レアダンジョンの踏破は数え、レイドは数えない（D-191）
-		if nextE.log.result == "clear" and not nextE.offline and not nextE.raidDamage then
+		if
+			nextE.log.result == "clear"
+			and not nextE.offline
+			and not nextE.raidDamage
+			and not Expedition.isTutorial(nextE)
+		then
 			Quest.count(state, "clears", 1, nextE.returnAt, master, take, events)
 		end
 
@@ -769,11 +799,17 @@ handlers.Dispatch = function(state, cmd, ctx)
 	if not ctx.master.dungeons[cmd.dungeonId] then
 		return fail("DUNGEON_NOT_FOUND")
 	end
-	if not state.unlockedDungeons[cmd.dungeonId] then
+	local cave = Tutorial.isCave(cmd.dungeonId, ctx.master)
+	if not cave and not state.unlockedDungeons[cmd.dungeonId] then
 		return fail("DUNGEON_LOCKED")
 	end
 	if Party.isEmpty(p) then
 		return fail("PARTY_EMPTY")
+	end
+	-- チュートリアル中は洞窟だけ・済んだら洞窟へは出られない・その回の人数（D-375 ①）
+	local tutorialErr = Tutorial.dispatchError(state, Party.memberCount(p), cmd.dungeonId, ctx.master)
+	if tutorialErr then
+		return fail(tutorialErr)
 	end
 	local pre: { any } = {}
 	haulToInbox(state, cmd.partyIndex, ctx.now, ctx.master, pre) -- 開けないまま出たら受け取り箱へ（D-302）
@@ -787,7 +823,9 @@ handlers.Dispatch = function(state, cmd, ctx)
 			returnAt = e.returnAt,
 		},
 	}
-	Quest.count(state, "expeditions", 1, ctx.now, ctx.master, rngTaker(state), events) -- D-179：オンライン中の出発
+	if not Expedition.isTutorial(e) then -- チュートリアルの冒険はクエストに数えない（D-373 ⑤）
+		Quest.count(state, "expeditions", 1, ctx.now, ctx.master, rngTaker(state), events) -- D-179：オンライン中の出発
+	end
 	for _, ev in pre do
 		table.insert(events, ev)
 	end
@@ -805,8 +843,11 @@ handlers.SetAutoRepeat = function(state, cmd, ctx)
 		if not ctx.master.dungeons[cmd.dungeonId] then
 			return fail("DUNGEON_NOT_FOUND")
 		end
+		if Tutorial.active(state) then
+			return fail("TUTORIAL_ACTIVE") -- 留守番・自動再派遣は教えない・使わない（D-372 ④）
+		end
 		if not state.unlockedDungeons[cmd.dungeonId] then
-			return fail("DUNGEON_LOCKED")
+			return fail("DUNGEON_LOCKED") -- 洞窟は解放の表に入らない（D-373）
 		end
 		p.autoRepeat = { dungeonId = cmd.dungeonId }
 	end
@@ -1139,6 +1180,7 @@ handlers.HireChoose = function(state, cmd, ctx)
 	bump(state, "hired")
 	local events: { any } = { { type = "Hired", at = ctx.now, uid = uid } }
 	Quest.count(state, "hires", 1, ctx.now, ctx.master, rngTaker(state), events) -- D-153
+	Tutorial.onHire(state) -- チュートリアル中に雇った（D-372 ⑤・D-376 ③）
 	return { ok = true, events = events }
 end
 
@@ -1631,6 +1673,75 @@ handlers.SetGuideStep = function(state, cmd, _ctx)
 	return { ok = true, events = {} }
 end
 
+-- チュートリアル（D-372〜D-376） -------------------------------------------------
+-- 画面で済んだ章を保存する（戻らない）。doneChapter は洞窟を踏破したあとの締めだけ。
+-- 出発・帰還・雇用で進む章はサーバーが進める（D-372 ⑤）
+handlers.TutorialStep = function(state, cmd, ctx)
+	local err = Tutorial.step(state, cmd.chapter, ctx.master)
+	if err then
+		return fail(err)
+	end
+	local events: { any } = {}
+	if state.tutorial.done then
+		table.insert(events, { type = "TutorialDone", at = ctx.now, skipped = false })
+	end
+	return { ok = true, events = events }
+end
+
+-- スキップ（D-376）。雇う前なら戦士の Aldo が加わる（パーティ1が待機中なら先頭に入れ、ほかの人を後ろへずらす）
+handlers.TutorialSkip = function(state, _cmd, ctx)
+	local master = ctx.master
+	if not Tutorial.active(state) then
+		return fail("TUTORIAL_DONE")
+	end
+	local t = state.tutorial
+	t.done = true
+	t.skipped = true
+	local events: { any } = {}
+	if not t.hired then
+		local a = master.tutorial.skipReinforcement
+		local uid = newUid(state, "adv")
+		local adv = {
+			uid = uid,
+			uniqueId = nil,
+			name = a.name,
+			appearanceId = a.appearanceId,
+			gender = a.gender,
+			jobId = a.jobId,
+			level = 1,
+			levelCap = master.K.levelCapInitial,
+			exp = 0,
+			rebirthCount = 0,
+			baseStats = table.clone(a.baseStats),
+			giftIds = table.clone(a.giftIds),
+			equipment = {},
+			locked = false,
+			hiredAt = ctx.now,
+		}
+		state.adventurers[uid] = adv
+		for _, baseId in a.equipment do
+			local e = Inventory.newEquipment(state, { baseId = baseId, rarity = 1, grade = 0, itemLevel = 1 })
+			Inventory.equip(state, adv, e, master)
+		end
+		local p = state.parties[1]
+		if p and not Party.isBusy(state, 1) then
+			local order = { uid }
+			for _, u in p.slots do
+				if u ~= Party.EMPTY then
+					table.insert(order, u)
+				end
+			end
+			for i = 1, Party.SIZE do
+				p.slots[i] = order[i] or Party.EMPTY
+			end
+			Party.fixLeader(state, 1)
+		end
+		table.insert(events, { type = "TutorialReinforcement", at = ctx.now, uid = uid })
+	end
+	table.insert(events, { type = "TutorialDone", at = ctx.now, skipped = true })
+	return { ok = true, events = events }
+end
+
 -- マップイベント（05章 DispatchEvent・BuyFromMerchant、06章 §12、D-152, D-179） ---------------------
 -- コマンドはオンラインでだけ届く。留守中（advance の ctx.online == false）はイベントに参加しない（D-161）
 
@@ -1656,6 +1767,9 @@ handlers.DispatchEvent = function(state, cmd, ctx)
 	local p = state.parties[cmd.partyIndex]
 	if not p then
 		return fail("PARTY_NOT_FOUND")
+	end
+	if Tutorial.active(state) then
+		return fail("TUTORIAL_ACTIVE") -- チュートリアル中は洞窟だけ（D-375 ①）
 	end
 	local slot = cmd.eventSlot
 	-- 種類はその時間帯のイベント（全員共通）で決まる。商人へも派遣する（D-274：着かないと買えない）
@@ -2096,6 +2210,11 @@ function Game.query.forecast(
 	rare: boolean?
 )
 	local snaps = Party.snapshots(state, partyIndex, master)
+	if Tutorial.isCave(dungeonId, master) then
+		-- チュートリアルの洞窟はその回の強さで出す（目安と結果が合う：D-374 ③）
+		local _, row = Tutorial.nextAttempt(state, master)
+		return Forecast.run(snaps, dungeonId, master, { bossMult = row.bossMult })
+	end
 	return Forecast.run(snaps, dungeonId, master, {
 		dailyTraitId = if rare then nil else DailyTrait.traitIdFor(dungeonId, now, master),
 		chestMult = if rare then master.K.rareDungeonChestMult else nil,
