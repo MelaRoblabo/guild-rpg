@@ -1329,7 +1329,11 @@ local function validateHiringData(c: Checker, d: any)
 			return s
 		end
 		keyed("monsters", idsOf(d.Monsters))
-		keyed("backgrounds", idsOf(d.Dungeons))
+		local bgIds = idsOf(d.Dungeons)
+		if type(d.Tutorial) == "table" and type(d.Tutorial.dungeon) == "table" then
+			bgIds[d.Tutorial.dungeon.id] = true -- 見捨てられた洞窟（D-373）も背景を持つ
+		end
+		keyed("backgrounds", bgIds)
 		keyed("items", idsOf(d.Items))
 		keyed("equipment", idsOf(d.EquipmentLooks))
 		if d.Images and d.Images.gifts ~= nil then

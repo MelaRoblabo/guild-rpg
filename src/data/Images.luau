@@ -68,6 +68,7 @@ return {
 		dng_dragon_nest = "rbxassetid://129162073594071",
 		dng_demon_gate = "rbxassetid://104702951721651",
 		dng_sky_throne = "rbxassetid://119623597906581",
+		dng_tutorial_cave = "rbxassetid://130405270737437", -- 見捨てられた洞窟（チュートリアル：D-373）
 	},
 	-- 宝箱（レアリティの rank の順。open は開いた箱：D-253。ファイル名は Q-032 と一緒に決める）
 	chests = {
