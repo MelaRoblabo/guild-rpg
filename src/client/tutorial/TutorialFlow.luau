@@ -357,6 +357,7 @@ function TutorialFlow.needFourText(): string
 end
 
 function TutorialFlow.mount()
+	Lines.preload() -- 声を先に読み込む（文と声がずれないように）
 	NoraTalk.setWords({
 		skip = TutorialFlow.text("tut_ui_skip"),
 		confirm = TutorialFlow.text("tut_ui_skip_confirm"),

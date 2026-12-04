@@ -10,12 +10,12 @@
 --   - 表情（normal / smile / surprise）は、絵ができるまで笑顔の絵1枚で出す（D-380。絵は MT-3）。
 --   画面の部品は Root.canvas の上の層（ZIndex 900）に置き、開いている画面（宝箱の開封など）の上にも出す。
 
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Art = require("../ui/Art")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
+local Lines = require("./Lines")
 local Root = require("../ui/Root")
 local Tokens = require("../ui/Tokens")
 local Typewriter = require("./Typewriter")
@@ -63,6 +63,7 @@ local function dockPos(dock: string, lift: number): UDim2
 	return UDim2.new(0, d.x, 1, d.y - AREA_H + lift)
 end
 local DEFAULT_AUTO = 3
+local VOICE_TAIL = 0.8 -- 自動で進む行：声を言い終えてから次へ進むまでの間
 
 local layer: Frame? = nil
 local area: Frame
@@ -92,8 +93,7 @@ NoraTalk.onSkip = nil :: (() -> ())?
 local function stopVoice()
 	local s = sound
 	if s then
-		s:Stop()
-		s:Destroy()
+		s:Stop() -- Sound は Lines が使い回すので消さない
 		sound = nil
 	end
 	speaker.Visible = false
@@ -104,15 +104,25 @@ local function playVoice(id: string?)
 	if id == nil or id == "" then
 		return
 	end
-	local s: Sound = new("Sound", { Name = "NoraVoice", SoundId = id, Volume = 1, Parent = SoundService })
+	local s = Lines.sound(id) -- 先に読み込んである（Lines.preload）ので、文と同時に鳴る
 	sound = s
 	speaker.Visible = true
-	s.Ended:Connect(function()
+	s.TimePosition = 0
+	s.Ended:Once(function()
 		if sound == s then
 			speaker.Visible = false
 		end
 	end)
 	s:Play()
+end
+
+-- 今の声があと何秒で言い終わるか（鳴っていなければ 0）
+local function voiceLeft(): number
+	local s = sound
+	if s == nil or not s.IsPlaying then
+		return 0
+	end
+	return math.max(0, s.TimeLength - s.TimePosition)
 end
 
 -- 文の出し方（タイプライター風：Typewriter。会話の枠がほかの UI に埋もれないよう、動きで目を引く）
@@ -420,7 +430,8 @@ function NoraTalk.show(line: Line, key: string)
 		if line.advance ~= "auto" then
 			return
 		end
-		local secs = line.autoSeconds or DEFAULT_AUTO
+		-- 声を言い終えるまでは進まない（声が長い行で、途中で枠が閉じて声が切れないように）
+		local secs = math.max(line.autoSeconds or DEFAULT_AUTO, voiceLeft() + VOICE_TAIL)
 		TweenService:Create(autoFill, TweenInfo.new(secs, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(1, 1) })
 			:Play()
 		task.delay(secs, function()

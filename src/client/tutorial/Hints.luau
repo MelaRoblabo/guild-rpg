@@ -8,7 +8,6 @@
 --     画面が知らせるもの（Hints.trigger）……………… mapEventAppeared（EventWorld）・riskyForecast（行き先の目安）
 --   同時に来たら1つずつ順に出す。
 
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Tutorial = require("@game/ReplicatedStorage/Core/Tutorial")
@@ -140,9 +139,10 @@ local function showOne(h: any)
 	local sound: Sound? = nil
 	local voice = Lines.voice(h.id)
 	if voice then
-		local s: Sound = new("Sound", { Name = "NoraHintVoice", SoundId = voice, Volume = 1, Parent = SoundService })
+		local s = Lines.sound(voice) -- 先に読み込んである（Lines.preload）
 		sound = s
 		speaker.Visible = true
+		s.TimePosition = 0
 		s:Play()
 	end
 	local typed = false
@@ -158,7 +158,6 @@ local function showOne(h: any)
 		while s.IsPlaying do
 			task.wait(0.1)
 		end
-		s:Destroy()
 	end
 	speaker.Visible = false
 	-- 消す（上へ少し戻りながら）
@@ -218,6 +217,7 @@ local function checkState()
 end
 
 function Hints.mount()
+	Lines.preload()
 	Session.changed:connect(function()
 		checkState()
 	end)
