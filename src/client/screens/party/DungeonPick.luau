@@ -21,6 +21,7 @@ local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local ForecastTag = require("../../party/ForecastTag")
 local Guide = require("../../hub/Guide")
+local Hints = require("../../tutorial/Hints")
 local TutorialFlow = require("../../tutorial/TutorialFlow")
 local Hint = require("../../party/Hint")
 local HubState = require("../../hub/HubState")
@@ -423,6 +424,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						return
 					end
 					busy = true
+					if grade == "hard" or grade == "hopeless" then
+						Hints.trigger("riskyForecast") -- 初めて危ない目安の所へ送った（D-379。送ることは止めない）
+					end
 					local res = Session.sendAndWait({ type = "Dispatch", partyIndex = partyIndex, dungeonId = d.id })
 					busy = false
 					if res and res.ok then

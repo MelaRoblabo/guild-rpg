@@ -400,4 +400,66 @@ return function(t)
 			expect(Game.query.notifyPromptDue(s)).toBe("firstReturn")
 		end)
 	end)
+
+	describe("D-379 あとの案内", function()
+		local function donePlayer(): any
+			local s = newPlayer()
+			s.tutorial.done = true
+			return s
+		end
+		it("D-379 出し終えた案内は記録し、二度目も成功する", function()
+			local s = donePlayer()
+			expect(Tutorial.hintSeen(s, "hint_04")).toBe(false)
+			expect(run(s, { type = "HintSeen", id = "hint_04" }).ok).toBe(true)
+			expect(Tutorial.hintSeen(s, "hint_04")).toBe(true)
+			expect(run(s, { type = "HintSeen", id = "hint_04" }).ok).toBe(true)
+		end)
+		it("D-379 チュートリアル中と、ない案内は断る", function()
+			local s = newPlayer()
+			expect(run(s, { type = "HintSeen", id = "hint_04" }).error).toBe("TUTORIAL_ACTIVE")
+			s.tutorial.done = true
+			expect(run(s, { type = "HintSeen", id = "hint_02" }).error).toBe("HINT_NOT_FOUND")
+		end)
+		it(
+			"D-383 Lv の上限の案内は転生の案内にまとめた（levelCapReached の行はない）",
+			function()
+				for _, h in TU.hints do
+					expect(h.trigger == "levelCapReached").toBe(false)
+				end
+			end
+		)
+		it("D-383 2つ目のパーティ枠は、条件のダンジョンを踏破し値段に届いたら", function()
+			local s = donePlayer()
+			local step = master.expansions.exp_party.steps[1]
+			s.gold = step.gold
+			expect(Tutorial.stateTriggers(s, master).partySlotAvailable).toBe(nil)
+			s.clearedDungeons[step.requiresClear] = true
+			expect(Tutorial.stateTriggers(s, master).partySlotAvailable).toBe(true)
+			s.gold = step.gold - 1
+			expect(Tutorial.stateTriggers(s, master).partySlotAvailable).toBe(nil)
+			s.gold = step.gold
+			s.expansions.partySlots = 2
+			expect(Tutorial.stateTriggers(s, master).partySlotAvailable).toBe(nil)
+		end)
+		it("D-383 転生の案内は Lv の上限に届いた人がいたら", function()
+			local s = donePlayer()
+			expect(Tutorial.stateTriggers(s, master).rebirthReady).toBe(nil)
+			local uid = s.parties[1].slots[1]
+			s.adventurers[uid].level = s.adventurers[uid].levelCap
+			expect(Tutorial.stateTriggers(s, master).rebirthReady).toBe(true)
+		end)
+		it("D-383 倉庫の案内は使用が hintWarehouseRatio 以上で", function()
+			local s = donePlayer()
+			local base = Inventory.warehouseUsage(s)
+			local size = base + 10
+			s.expansions.warehouseSize = size
+			local need = math.ceil(size * TU.hintWarehouseRatio) - base
+			for _ = 1, need - 1 do
+				Inventory.newEquipment(s, { baseId = "eq_wpn_sword", rarity = 1, grade = 0, itemLevel = 1 })
+			end
+			expect(Tutorial.stateTriggers(s, master).warehouseNearlyFull).toBe(nil)
+			Inventory.newEquipment(s, { baseId = "eq_wpn_sword", rarity = 1, grade = 0, itemLevel = 1 })
+			expect(Tutorial.stateTriggers(s, master).warehouseNearlyFull).toBe(true)
+		end)
+	end)
 end

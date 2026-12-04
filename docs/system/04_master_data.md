@@ -202,7 +202,7 @@
 - `dungeon`：見捨てられた洞窟（`dng_tutorial_cave`）。項目はダンジョン（§4）と同じ形に、`travelSeconds`（片道の固定）・`floorEvents`（決まったイベント：偶数階 → イベントの種類）・`chestPile`（宝箱を入れる普通のダンジョンの山）を足したもの。**`Dungeons.luau` には入れない**（ツールが作るファイルで、一覧を頭から読む所に混ざるため：D-373）。`MasterData.load` が `master.dungeons`（ID の表）にだけ足す。`master.dungeonList` には入らない。
 - `attempts`：回ごとの強さ `{ bossMult, partySize }`（D-374）。1回目 ×3.0・3人、2回目 ×1.0・4人。3回目以降は最後の行。
 - `doneChapter`（10）：章の済んだ印。`skipReinforcement`：雇う前にスキップしたら加わる戦士の Aldo（D-376）。
-- `languages`（en・es・pt・fr・de・ja：D-137）、`maxEnglishWords`（12：D-264）、`lines`（本編24行：D-381。id・chapter・face・advance）、`hints`（あとの案内6行：id・trigger・face：D-379）、`uiWords`（画面の語4つ）、`text`（[行ID][言語] = 文）、`voice`（[行ID][言語] = 音声のアセットID。録ってから入れる：D-377）。
+- `languages`（en・es・pt・fr・de・ja：D-137）、`maxEnglishWords`（12：D-264）、`lines`（本編24行：D-381。id・chapter・face・advance）、`hints`（あとの案内5行：id・trigger・face：D-379。Lv の上限の hint_02 は D-383 で転生にまとめた）、`hintWarehouseRatio`（倉庫の案内を出す使用の割合 0.9：D-383）、`uiWords`（画面の語4つ）、`text`（[行ID][言語] = 文）、`voice`（[行ID][言語] = 音声のアセットID。録ってから入れる：D-377）。
 - 検証：洞窟の ID が `Dungeons` にない、フロア数は奇数、`floorEvents` は偶数階だけで種類は `eventWeights` にあるもの、`chestPile` は普通のダンジョン、`attempts` は1行以上、全部の行と画面の語にすべての言語の文、英語は12語まで、face・advance・trigger は決まった値。
 
 ## 7. 日替わりの特性（DailyTraits.luau、D-156）

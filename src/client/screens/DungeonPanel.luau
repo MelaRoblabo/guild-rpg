@@ -27,6 +27,7 @@ local Art = require("../ui/Art")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
 local ForecastTag = require("../party/ForecastTag")
+local Hints = require("../tutorial/Hints")
 local Hint = require("../party/Hint")
 local HubState = require("../hub/HubState")
 local Motion = require("../ui/Motion")
@@ -364,7 +365,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 		-- 左下：このパーティを送ったときの目安（D-352）。パーティから開いたときだけ。最初に目に入る絵の上に大きく
 		if mode == "party" and fromParty then
-			local tag = ForecastTag.make(ForecastTag.grade(view, fromParty, dungeonId), 25)
+			local grade = ForecastTag.grade(view, fromParty, dungeonId)
+			local tag = ForecastTag.make(grade, 25)
+			if grade == "hard" or grade == "hopeless" then
+				Hints.trigger("riskyForecast") -- 初めて危ない目安の所を選んだ（D-379）
+			end
 			if tag then
 				tag.AnchorPoint = Vector2.new(0, 1)
 				tag.Position = UDim2.new(0, 8, 1, -8)

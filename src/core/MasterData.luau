@@ -991,8 +991,7 @@ local TUTORIAL_FACES = { normal = true, smile = true, surprise = true } -- D-380
 local TUTORIAL_ADVANCE = { tap = true, action = true, auto = true } -- D-372 ③
 local TUTORIAL_HINT_TRIGGERS = { -- D-379
 	partySlotAvailable = true,
-	levelCapReached = true,
-	rebirthReady = true,
+	rebirthReady = true, -- Lv の上限に届いたとき（D-383：levelCapReached はこれにまとめた）
 	mapEventAppeared = true,
 	riskyForecast = true,
 	warehouseNearlyFull = true,
@@ -1168,6 +1167,10 @@ local function validateTutorial(c: Checker, d: any)
 	end
 	for _, id in T.uiWords or {} do
 		checkText(id)
+	end
+	-- 倉庫の案内を出す使用の割合（D-383）
+	if c:number("Tutorial.hintWarehouseRatio", T.hintWarehouseRatio, 0) and T.hintWarehouseRatio > 1 then
+		c:error("Tutorial.hintWarehouseRatio", "0〜1")
 	end
 end
 

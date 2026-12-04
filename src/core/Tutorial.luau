@@ -6,6 +6,10 @@
 --   hired：チュートリアル中に雇った（スキップで Aldo が加わるか：D-376 ③）
 --   cleared：洞窟を踏破した（締めの章へ進める）
 --   done：済んだ（スキップを含む）。洞窟は出ない・古い墓地を出す（D-375）
+--   hintsSeen：出し終えたあとの案内（D-379）。[案内の行ID] = true。ないときは1つも出していない
+
+local Inventory = require("./Inventory")
+local Rebirth = require("./Rebirth")
 
 local Tutorial = {}
 
@@ -16,6 +20,7 @@ export type State = {
 	cleared: boolean,
 	done: boolean,
 	skipped: boolean,
+	hintsSeen: { [string]: boolean }?,
 }
 
 -- 新しく始めるプレイヤーの状態
@@ -124,6 +129,66 @@ function Tutorial.step(state: any, chapter: number, master: any): string?
 	end
 	Tutorial.reach(state, chapter)
 	return nil
+end
+
+-- あとの案内（D-379・D-383） -------------------------------------------------
+-- 案内の行を引く（なければ nil）
+local function hintRow(id: string, master: any): any?
+	for _, h in master.tutorial.hints do
+		if h.id == id then
+			return h
+		end
+	end
+	return nil
+end
+
+-- 案内を出し終えた記録（1回だけ：D-379）。チュートリアル中は出さないので断る。同じ案内をもう一度送っても成功
+function Tutorial.markHint(state: any, id: string, master: any): string?
+	if hintRow(id, master) == nil then
+		return "HINT_NOT_FOUND"
+	end
+	local t = state.tutorial
+	if t == nil or not t.done then
+		return "TUTORIAL_ACTIVE"
+	end
+	t.hintsSeen = t.hintsSeen or {}
+	t.hintsSeen[id] = true
+	return nil
+end
+
+function Tutorial.hintSeen(state: any, id: string): boolean
+	local t = state.tutorial
+	return t ~= nil and t.hintsSeen ~= nil and t.hintsSeen[id] == true
+end
+
+-- 状態だけで決まるきっかけ（D-383）。ほか（mapEventAppeared・riskyForecast）は画面が見る
+--   partySlotAvailable：2つ目のパーティ枠を買えるようになった（条件のダンジョンを踏破し、所持金が値段に届いた）
+--   rebirthReady：転生できる冒険者がいる（Lv の上限に届いた。D-383 で levelCapReached はこれにまとめた）
+--   warehouseNearlyFull：倉庫の使用が hintWarehouseRatio 以上
+function Tutorial.stateTriggers(state: any, master: any): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	if state.expansions.partySlots == 1 then
+		for _, e in master.expansions do
+			if e.kind == "partySlots" then
+				local step = e.steps[1]
+				local cleared = step.requiresClear == nil or state.clearedDungeons[step.requiresClear] == true
+				if cleared and state.gold >= step.gold then
+					out.partySlotAvailable = true
+				end
+			end
+		end
+	end
+	for _, adv in state.adventurers do
+		if Rebirth.canRebirth(adv, master) == nil then
+			out.rebirthReady = true
+			break
+		end
+	end
+	local size = state.expansions.warehouseSize
+	if size > 0 and Inventory.warehouseUsage(state) >= size * master.tutorial.hintWarehouseRatio then
+		out.warehouseNearlyFull = true
+	end
+	return out
 end
 
 return Tutorial

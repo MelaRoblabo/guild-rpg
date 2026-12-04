@@ -24,6 +24,7 @@ local Components = require("../ui/Components")
 local Create = require("../ui/Create")
 local Motion = require("../ui/Motion")
 local PartyIcon = require("../ui/PartyIcon")
+local Hints = require("../tutorial/Hints")
 local Interrupts = require("../tutorial/Interrupts")
 local Session = require("../Session")
 local Tokens = require("../ui/Tokens")
@@ -573,6 +574,9 @@ function EventWorld.refresh(view: any)
 		if e == nil then
 			e = spawn(kind, p)
 			entries[key] = e
+			if e then
+				Hints.trigger("mapEventAppeared") -- 初めて出たマップイベントで受付嬢が1行（D-379。2回目からは何もしない）
+			end
 		end
 		if e then
 			e.phase = p.phase

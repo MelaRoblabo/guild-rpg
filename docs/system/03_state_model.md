@@ -207,6 +207,7 @@ export type PlayerState = {
 		cleared: boolean,             -- 洞窟を踏破した（締めの章へ進める）
 		done: boolean,                -- 済んだ（スキップを含む）。洞窟へは出られない（D-375）
 		skipped: boolean,
+		hintsSeen: { [string]: boolean }?, -- 出し終えたあとの案内（D-379・D-383）。[案内の行ID] = true。ないときは1つも出していない（版は上げない）
 	},
 	merchant: { eventSlot: number }?,  -- 最後にパーティを送った旅の商人の時間帯（D-274：同じ商人へ2組目を送らない）。買ったもの・候補のダンジョンは派遣の記録（expeditions[*].bought・dungeonIds）に持つ。旧版の bought・dungeonIds は読まない
 	                                  -- bought は品の数だけの配列（穴なし）。dungeonIds は最初に買ったときの候補のダンジョン（3分間のうちに踏破が進んでも品ぞろえを変えない：06章 §12）

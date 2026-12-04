@@ -1688,6 +1688,15 @@ handlers.TutorialStep = function(state, cmd, ctx)
 	return { ok = true, events = events }
 end
 
+-- あとの案内を出し終えた（D-379）。画面が出したあとに送り、二度と出さない
+handlers.HintSeen = function(state, cmd, ctx)
+	local err = Tutorial.markHint(state, cmd.id, ctx.master)
+	if err then
+		return fail(err)
+	end
+	return { ok = true, events = {} }
+end
+
 -- スキップ（D-376）。雇う前なら戦士の Aldo が加わる（パーティ1が待機中なら先頭に入れ、ほかの人を後ろへずらす）
 handlers.TutorialSkip = function(state, _cmd, ctx)
 	local master = ctx.master

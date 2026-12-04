@@ -110,6 +110,7 @@ Protocol.CLIENT_COMMANDS = {
 	SetGuideStep = { step = int(1, 99) }, -- D-244 ①。初回の誘導の済んだ段の数
 	TutorialStep = { chapter = int(0, 99) }, -- D-372。画面で済んだチュートリアルの章
 	TutorialSkip = {}, -- D-376。チュートリアルを飛ばす
+	HintSeen = { id = str(ID) }, -- D-379。あとの案内を出し終えた（1回だけ）
 } :: { [string]: { [string]: Field } }
 
 -- サーバーだけが受け付けるコマンド（Game にはあるがクライアントからは受け付けない）

@@ -10,7 +10,6 @@
 --   - 表情（normal / smile / surprise）は、絵ができるまで笑顔の絵1枚で出す（D-380。絵は MT-3）。
 --   画面の部品は Root.canvas の上の層（ZIndex 900）に置き、開いている画面（宝箱の開封など）の上にも出す。
 
-local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
@@ -19,6 +18,7 @@ local Components = require("../ui/Components")
 local Create = require("../ui/Create")
 local Root = require("../ui/Root")
 local Tokens = require("../ui/Tokens")
+local Typewriter = require("./Typewriter")
 
 local C = Tokens.color
 local new = Create.new
@@ -115,18 +115,12 @@ local function playVoice(id: string?)
 	s:Play()
 end
 
--- 文の出し方（タイプライター風。会話の枠がほかの UI に埋もれないよう、動きで目を引く）
-local TYPE_PER_SECOND = 32 -- 1秒に出す文字数
-local TYPE_PAUSE = 0.18 -- 句点・感嘆符・疑問符のあとの間（秒）
-local PAUSE_AFTER = { ["。"] = true, ["！"] = true, ["？"] = true, ["."] = true, ["!"] = true, ["?"] = true }
-local typing = false
-local typeSerial = 0
+-- 文の出し方（タイプライター風：Typewriter。会話の枠がほかの UI に埋もれないよう、動きで目を引く）
+local typer: Typewriter.Handle? = nil
 local afterTyping: (() -> ())? = nil -- 出し終えたら（自動で進む棒を始めるなど）
 
-local function finishTyping()
-	typeSerial += 1
-	typing = false
-	textLabel.MaxVisibleGraphemes = -1
+local function onTyped()
+	typer = nil
 	local l = current
 	tapMark.Visible = l ~= nil and l.advance == "tap"
 	local f = afterTyping
@@ -136,42 +130,25 @@ local function finishTyping()
 	end
 end
 
-local function startTyping(text: string)
-	typeSerial += 1
-	local my = typeSerial
-	typing = true
-	tapMark.Visible = false
-	textLabel.MaxVisibleGraphemes = 0
-	local chars = {}
-	for _, c in utf8.codes(text) do
-		table.insert(chars, utf8.char(c))
+local function cancelTyping()
+	local h = typer
+	typer = nil
+	if h then
+		h.cancel()
 	end
-	task.spawn(function()
-		local shown = 0
-		local budget = 0
-		while typeSerial == my and shown < #chars do
-			budget += RunService.Heartbeat:Wait() * TYPE_PER_SECOND
-			while budget >= 1 and shown < #chars do
-				budget -= 1
-				shown += 1
-				if PAUSE_AFTER[chars[shown]] and shown < #chars then
-					budget -= TYPE_PAUSE * TYPE_PER_SECOND
-				end
-			end
-			if typeSerial == my then
-				textLabel.MaxVisibleGraphemes = shown
-			end
-		end
-		if typeSerial == my then
-			finishTyping()
-		end
-	end)
+end
+
+local function startTyping(text: string)
+	cancelTyping()
+	tapMark.Visible = false
+	typer = Typewriter.start(textLabel, text, onTyped)
 end
 
 local function tapNext()
 	-- 出している途中なら、まず全部出す（次へは進まない）
-	if typing then
-		finishTyping()
+	local h = typer
+	if h then
+		h.finish()
 		return
 	end
 	local l = current
@@ -468,8 +445,7 @@ function NoraTalk.show(line: Line, key: string)
 		}):Play()
 	else
 		afterTyping = nil
-		typeSerial += 1
-		typing = false
+		cancelTyping()
 		textLabel.MaxVisibleGraphemes = -1
 		tapMark.Visible = line.advance == "tap"
 		startAuto()
@@ -485,8 +461,7 @@ function NoraTalk.hide()
 	serial += 1
 	current = nil
 	afterTyping = nil
-	typeSerial += 1
-	typing = false
+	cancelTyping()
 	local root = layer
 	if root then
 		root.Visible = false

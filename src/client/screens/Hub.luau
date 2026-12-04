@@ -22,6 +22,7 @@ local MapCamera = require("../hub/MapCamera")
 local World3D = require("../hub/World3D")
 local Nav = require("../ui/Nav")
 local Guide = require("../hub/Guide")
+local Hints = require("../tutorial/Hints")
 local TutorialFlow = require("../tutorial/TutorialFlow")
 local Dim = require("../ui/Dim")
 local Login = require("@game/ReplicatedStorage/Core/Login")
@@ -1093,6 +1094,7 @@ function Hub.mount()
 	RebirthResume.mount() -- 転生の続きが残っていれば知らせて転生の画面へ（D-323）
 	Guide.setFlow(TutorialFlow) -- 誘導の輪と指は、チュートリアルの進行が決める（D-372）
 	TutorialFlow.mount() -- 受付嬢の会話（D-372〜D-377）
+	Hints.mount() -- あとの案内（D-379）
 	RaidWatch.mount() -- レイドの終わり：討伐のウィンドウ・失敗の札（D-356）
 	Art.preloadChests() -- 開封の演出の箱の絵を先に読み込む（D-267）
 	Session.changed:connect(function(view)

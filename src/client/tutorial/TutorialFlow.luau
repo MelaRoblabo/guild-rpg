@@ -8,12 +8,12 @@
 --   - 洞窟の模型の現れ・崩れ・古い墓地の現れ（D-373・D-375）は 3D マップ（World3D）に頼む。
 --   - 文は端末の言語（6言語。ないときは英語：D-377）。声があれば読み上げる（Tutorial.voice。まだ空）。
 
-local LocalizationService = game:GetService("LocalizationService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Interrupts = require("./Interrupts")
+local Lines = require("./Lines")
 local Motion = require("../ui/Motion")
 local Nav = require("../ui/Nav")
 local NoraTalk = require("./NoraTalk")
@@ -91,31 +91,11 @@ local collapsing = false
 local skipping = false
 local lastPointer: Vector2? = nil
 
-local function lang(): string
-	local id = LocalizationService.RobloxLocaleId
-	if id == nil or id == "" then
-		local p = Players.LocalPlayer
-		id = if p then p.LocaleId else "en-us"
-	end
-	local code = string.lower(string.sub(id, 1, 2))
-	return if table.find(T.languages, code) then code else "en"
-end
-
 function TutorialFlow.text(id: string): string
-	local row = T.text[id]
-	if row == nil then
-		return id
-	end
-	return row[lang()] or row.en or id
+	return Lines.text(id)
 end
 
-local function voiceOf(id: string): string?
-	local row = T.voice and T.voice[id]
-	if type(row) ~= "table" then
-		return nil
-	end
-	return row[lang()]
-end
+local voiceOf = Lines.voice
 
 local function tutorial(): any?
 	local v = Session.view
