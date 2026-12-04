@@ -1,7 +1,7 @@
 --!strict
 -- チュートリアル（D-372〜D-380。叩き案 docs/reports/Tutorial_plot_draft.md）
 -- 見捨てられた洞窟はダンジョンの一覧（Dungeons.luau・master.dungeonList）に入れない。ID の表（master.dungeons）でだけ引ける（D-373）。
--- 洞窟の結果は回ごとのボスの倍率で確実にする（D-374）。セリフは6言語の文と、事前に TTS で作った声（D-377）。
+-- 洞窟の結果は回ごとのボスの倍率で確実にする（D-374）。セリフは7言語の文と、事前に TTS で作った声（D-377・D-384）。
 
 return {
 	-- 見捨てられた洞窟（D-373）。項目は Dungeons.luau と同じ形。宝箱は古い墓地の山に入れる（chestPile）
@@ -44,8 +44,8 @@ return {
 		giftIds = { "gift_sturdy" },
 		equipment = { weapon = "eq_wpn_sword", armor = "eq_arm_chainmail", sub = "eq_sub_buckler" },
 	},
-	-- 文の言語（D-137・D-377）。ここにない言語のプレイヤーには en を出す
-	languages = { "en", "es", "pt", "fr", "de", "ja" },
+	-- 文の言語（D-137・D-377・D-384：インドネシア語を足した）。ここにない言語のプレイヤーには en を出す
+	languages = { "en", "es", "pt", "fr", "de", "id", "ja" },
 	maxEnglishWords = 12, -- D-264
 	-- 本編のセリフ（D-372 ③）。face：normal / smile / surprise（D-380）。advance：tap / action / auto
 	lines = {
@@ -94,6 +94,7 @@ return {
 			pt = "Bem-vindo! Você é o novo mestre desta guilda.",
 			fr = "Bienvenue ! Tu es le nouveau maître de cette guilde.",
 			de = "Willkommen! Du bist der neue Meister dieser Gilde.",
+			id = "Selamat datang! Kamu master baru guild ini.",
 			ja = "ようこそ！あなたが、このギルドの新しいマスターですね。",
 		},
 		tut_02 = {
@@ -102,6 +103,7 @@ return {
 			pt = "Sou Nora, da equipe da guilda. Estou aqui para ajudar!",
 			fr = "Je suis Nora, du personnel de la guilde. Je suis là pour t'aider !",
 			de = "Ich bin Nora vom Gildenpersonal. Ich helfe dir gern!",
+			id = "Aku Nora, staf guild. Aku di sini untuk membantumu!",
 			ja = "私はギルドのスタッフ、ノーラです。\nマスターのお手伝いをします。よろしくお願いします！",
 		},
 		tut_03 = {
@@ -110,6 +112,7 @@ return {
 			pt = "Um mestre envia aventureiros às masmorras para trazer tesouros.",
 			fr = "Un maître envoie des aventuriers au donjon pour rapporter du butin.",
 			de = "Ein Meister schickt Abenteurer in Dungeons, um Beute zu holen.",
+			id = "Master mengirim petualang ke dungeon untuk membawa pulang harta.",
 			ja = "マスターのお仕事は、冒険者をダンジョンへ送り出して、\nお宝を持ち帰ってもらうことです。",
 		},
 		tut_04 = {
@@ -118,6 +121,7 @@ return {
 			pt = "Tesouros melhores os deixam mais fortes para irem mais fundo.",
 			fr = "Un meilleur butin les rend plus forts pour aller plus loin.",
 			de = "Bessere Beute macht sie stärker, damit sie tiefer vordringen.",
+			id = "Harta yang lebih baik membuat mereka lebih kuat dan bisa masuk lebih dalam.",
 			ja = "お宝で装備が良くなると強くなって、\nもっと奥のダンジョンへ行けるようになります。",
 		},
 		tut_05 = {
@@ -126,6 +130,7 @@ return {
 			pt = "Mas nossa guilda é pequena. Por enquanto, só três aventureiros.",
 			fr = "Mais notre guilde est petite. Seulement trois aventuriers pour l'instant.",
 			de = "Aber unsere Gilde ist klein. Bisher nur drei Abenteurer.",
+			id = "Tapi guild kita masih kecil. Baru tiga petualang untuk saat ini.",
 			ja = "でも、うちはまだ小さくて、冒険者は3人だけなんです。",
 		},
 		tut_06 = {
@@ -134,6 +139,7 @@ return {
 			pt = "Ah, não! Monstros tomaram uma caverna perto da cidade!",
 			fr = "Oh non ! Des monstres ont envahi une grotte près de la ville !",
 			de = "Oh nein! Monster haben eine Höhle nahe der Stadt besetzt!",
+			id = "Oh tidak! Monster menguasai gua di dekat kota!",
 			ja = "大変！街のそばの洞窟に、魔物が住みついてしまいました！",
 		},
 		tut_07 = {
@@ -142,6 +148,7 @@ return {
 			pt = "Vamos enviar nossos três para limpá-la!",
 			fr = "Envoyons nos trois la nettoyer !",
 			de = "Schicken wir unsere drei los, um sie zu säubern!",
+			id = "Ayo kirim tiga petualang kita untuk membersihkannya!",
 			ja = "3人を送り出して、片付けてもらいましょう！",
 		},
 		tut_08 = {
@@ -150,6 +157,7 @@ return {
 			pt = "Eles lutam sozinhos. Você só espera a volta deles.",
 			fr = "Ils se battent seuls. Tu n'as qu'à attendre leur retour.",
 			de = "Sie kämpfen selbstständig. Du wartest nur auf ihre Rückkehr.",
+			id = "Mereka bertarung sendiri. Kamu tinggal menunggu mereka kembali.",
 			ja = "戦いは冒険者にお任せ。\nマスターは帰りを待つだけで大丈夫です。",
 		},
 		tut_09 = {
@@ -158,6 +166,7 @@ return {
 			pt = "Eles recuaram! O chefe era forte demais.",
 			fr = "Ils ont battu en retraite ! Le boss était trop fort.",
 			de = "Sie haben sich zurückgezogen! Der Boss war zu stark.",
+			id = "Mereka mundur! Bosnya terlalu kuat.",
 			ja = "引き返してきました！ボスが強すぎたみたいです。",
 		},
 		tut_10 = {
@@ -166,6 +175,7 @@ return {
 			pt = "Mesmo recuando, eles ficam com o que encontraram.",
 			fr = "Même en retraite, ils gardent ce qu'ils ont trouvé.",
 			de = "Auch nach einem Rückzug behalten sie ihre Funde.",
+			id = "Meski mundur, mereka tetap membawa pulang temuannya.",
 			ja = "途中で引き返しても、\n見つけたお宝とゴールドは持ち帰れます。",
 		},
 		tut_11 = {
@@ -174,6 +184,7 @@ return {
 			pt = "Também trouxeram baús. Vamos abri-los!",
 			fr = "Ils ont aussi rapporté des coffres. Ouvrons-les !",
 			de = "Sie haben auch Truhen mitgebracht. Öffnen wir sie!",
+			id = "Mereka juga membawa peti. Ayo kita buka!",
 			ja = "宝箱もありますね。開けてみましょう！",
 		},
 		tut_12 = {
@@ -182,6 +193,7 @@ return {
 			pt = "É melhor que o equipamento deles! Vamos equipar.",
 			fr = "C'est mieux que leur équipement ! Équipons-le.",
 			de = "Das ist besser als ihre Ausrüstung! Rüsten wir es aus.",
+			id = "Ini lebih bagus dari perlengkapan mereka! Ayo pakaikan.",
 			ja = "今の装備より強いですね！\n着せてあげましょう。",
 		},
 		tut_13 = {
@@ -190,6 +202,7 @@ return {
 			pt = "O verde mostra quanto melhoram. Escolha quem vai usar.",
 			fr = "Le vert montre le gain de force. Choisis qui le porte.",
 			de = "Grün zeigt, wie viel stärker sie werden. Wähle den Träger.",
+			id = "Hijau menunjukkan seberapa kuat mereka jadinya. Pilih siapa yang memakainya.",
 			ja = "緑の数字が、強くなる分です。\n着せる人を選びましょう！",
 		},
 		tut_14 = {
@@ -198,6 +211,7 @@ return {
 			pt = "Três não bastaram. Chefes fortes pedem um grupo maior.",
 			fr = "Trois, ce n'était pas assez. Un boss fort demande un plus grand groupe.",
 			de = "Drei reichten nicht. Starke Bosse brauchen eine größere Gruppe.",
+			id = "Tiga orang belum cukup. Bos yang kuat butuh tim lebih besar.",
 			ja = "3人では足りませんでした。\n強いボスには、仲間をそろえて挑みましょう。",
 		},
 		tut_15 = {
@@ -206,6 +220,7 @@ return {
 			pt = "Vamos contratar um novo aventureiro na guilda!",
 			fr = "Recrutons un nouvel aventurier à la guilde !",
 			de = "Stellen wir in der Gilde einen neuen Abenteurer ein!",
+			id = "Ayo rekrut satu petualang baru di guild!",
 			ja = "ギルドで、新しい冒険者を1人雇いましょう！",
 		},
 		tut_16 = {
@@ -214,6 +229,7 @@ return {
 			pt = "Escolha quem quiser. Cada classe luta de um jeito.",
 			fr = "Choisis qui tu veux. Chaque métier se bat différemment.",
 			de = "Wähle, wen du magst. Jeder Beruf kämpft anders.",
+			id = "Pilih siapa saja yang kamu suka. Tiap kelas bertarung dengan cara berbeda.",
 			ja = "好きな人を選んでくださいね。\n職業ごとに戦い方が違います。",
 		},
 		tut_17 = {
@@ -222,6 +238,7 @@ return {
 			pt = "Aqui os atributos são definidos. Você também pode refazer.",
 			fr = "Ses stats se décident ici. Tu peux aussi les relancer.",
 			de = "Hier werden die Werte festgelegt. Du kannst sie neu würfeln.",
+			id = "Stat mereka ditentukan di sini. Kamu juga bisa mengacak ulang.",
 			ja = "ここで、雇う冒険者の能力が決まります。\nやり直しもできますよ。",
 		},
 		tut_18 = {
@@ -230,6 +247,7 @@ return {
 			pt = "Busque bons atributos e escolha quando gostar!",
 			fr = "Vise de bonnes stats, puis choisis quand ça te plaît !",
 			de = "Ziele auf starke Werte und wähle, wenn sie dir gefallen!",
+			id = "Incar stat yang kuat, lalu pilih kalau sudah puas!",
 			ja = "より強い能力を目指して、\n気に入ったら決めましょう！",
 		},
 		tut_19 = {
@@ -238,6 +256,7 @@ return {
 			pt = "Um novo membro! Vamos colocá-lo no grupo.",
 			fr = "Un nouveau membre ! Ajoutons-le au groupe.",
 			de = "Ein neues Mitglied! Nehmen wir es in die Gruppe auf.",
+			id = "Anggota baru! Ayo masukkan ke dalam tim.",
 			ja = "仲間が増えました！パーティに入れましょう。",
 		},
 		tut_20 = {
@@ -246,6 +265,7 @@ return {
 			pt = "Com quatro é bem mais seguro. Envie de novo!",
 			fr = "À quatre, c'est bien plus sûr. Renvoie-les !",
 			de = "Zu viert ist es viel sicherer. Schick sie noch einmal!",
+			id = "Berempat jauh lebih aman. Kirim mereka lagi!",
 			ja = "4人なら安心です。もう一度送り出しましょう！",
 		},
 		tut_21 = {
@@ -254,6 +274,7 @@ return {
 			pt = "A caverna está limpa! A cidade está segura.",
 			fr = "La grotte est nettoyée ! La ville est sauve.",
 			de = "Die Höhle ist gesäubert! Die Stadt ist sicher.",
+			id = "Guanya sudah bersih! Kota aman sekarang.",
 			ja = "洞窟は片付きました！これで街も安心です。",
 		},
 		tut_22 = {
@@ -262,6 +283,7 @@ return {
 			pt = "Uma nova masmorra abriu! As mais fundas têm tesouros melhores.",
 			fr = "Un nouveau donjon est ouvert ! Plus il est profond, meilleur est le butin.",
 			de = "Ein neuer Dungeon ist offen! Tiefere Dungeons haben bessere Beute.",
+			id = "Dungeon baru terbuka! Makin dalam dungeonnya, makin bagus hartanya.",
 			ja = "新しいダンジョンが開きました！\n奥のダンジョンほど、良いお宝が眠っています。",
 		},
 		tut_23 = {
@@ -270,6 +292,7 @@ return {
 			pt = "Missões dão recompensas extras. Confira quando quiser.",
 			fr = "Les quêtes donnent des récompenses en plus. Consulte-les quand tu veux.",
 			de = "Quests geben Extra-Belohnungen. Schau jederzeit nach.",
+			id = "Misi memberi hadiah tambahan. Cek kapan saja.",
 			ja = "クエストをこなすと、報酬がもらえます。\nいつでも見てくださいね。",
 		},
 		tut_24 = {
@@ -278,6 +301,7 @@ return {
 			pt = "A guilda está em suas mãos, mestre. Estarei aqui para ajudar!",
 			fr = "La guilde est entre tes mains, maître. Je serai là pour t'aider !",
 			de = "Die Gilde liegt in deinen Händen, Meister. Ich helfe dir weiter!",
+			id = "Guild ini ada di tanganmu, Master. Aku akan selalu siap membantu!",
 			ja = "ここからは、マスターにお任せします。\n困ったときは、私が声をかけますね！",
 		},
 		hint_01 = {
@@ -286,6 +310,7 @@ return {
 			pt = "Já dá para formar um segundo grupo! Libere a vaga na guilda.",
 			fr = "Un deuxième groupe est possible ! Débloque la place à la guilde.",
 			de = "Eine zweite Gruppe ist möglich! Schalte den Platz in der Gilde frei.",
+			id = "Tim kedua sudah bisa dibentuk! Buka slotnya di guild.",
 			ja = "2つ目のパーティを組めます！\nギルドで新しい枠を開けましょう。",
 		},
 		hint_03 = {
@@ -294,6 +319,7 @@ return {
 			pt = "Limite atingido! Renascer o aumenta, mas o rosto vai mudar.",
 			fr = "Limite atteinte ! Renaître la relève, mais son visage changera.",
 			de = "Limit erreicht! Wiedergeburt hebt es, aber das Gesicht ändert sich.",
+			id = "Batas tumbuh tercapai! Lahir kembali menaikkannya, tapi wajahnya akan berubah.",
 			ja = "成長の限界に届いた人がいます！\n転生で限界は伸びますが、顔が変わります。",
 		},
 		hint_04 = {
@@ -302,6 +328,7 @@ return {
 			pt = "Algo apareceu perto da cidade! Envie um grupo antes que vá embora.",
 			fr = "Quelque chose est près de la ville ! Envoie un groupe avant son départ.",
 			de = "Etwas ist nahe der Stadt! Schick eine Gruppe, bevor es weg ist.",
+			id = "Ada sesuatu di dekat kota! Kirim tim sebelum ia pergi.",
 			ja = "街の近くに何か来ています！\nいなくなる前にパーティを送りましょう。",
 		},
 		hint_05 = {
@@ -310,6 +337,7 @@ return {
 			pt = "Pode ser arriscado demais para eles. Fique mais forte antes.",
 			fr = "C'est peut-être trop risqué pour eux. Renforce-toi d'abord.",
 			de = "Das ist für sie vielleicht zu riskant. Werdet zuerst stärker.",
+			id = "Ini mungkin terlalu berisiko untuk mereka. Jadi lebih kuat dulu.",
 			ja = "このパーティにはまだ危ないかも。\n強くなってから挑みましょう。",
 		},
 		hint_06 = {
@@ -318,6 +346,7 @@ return {
 			pt = "O armazém está quase cheio! Venda o equipamento que não precisa.",
 			fr = "L'entrepôt est presque plein ! Vends l'équipement inutile.",
 			de = "Das Lager ist fast voll! Verkaufe Ausrüstung, die du nicht brauchst.",
+			id = "Gudang hampir penuh! Jual perlengkapan yang tidak perlu.",
 			ja = "倉庫がもうすぐいっぱいです！\nいらない装備は売りましょう。",
 		},
 		tut_ui_skip = {
@@ -326,6 +355,7 @@ return {
 			pt = "Pular",
 			fr = "Passer",
 			de = "Überspringen",
+			id = "Lewati",
 			ja = "スキップ",
 		},
 		tut_ui_skip_confirm = {
@@ -334,6 +364,7 @@ return {
 			pt = "Pular o tutorial?",
 			fr = "Passer le tutoriel ?",
 			de = "Tutorial überspringen?",
+			id = "Lewati tutorial?",
 			ja = "チュートリアルを飛ばしますか？",
 		},
 		tut_ui_locked = {
@@ -342,6 +373,7 @@ return {
 			pt = "Termine o tutorial primeiro",
 			fr = "Termine d'abord le tutoriel",
 			de = "Beende zuerst das Tutorial",
+			id = "Selesaikan tutorial dulu",
 			ja = "先にチュートリアルを終えましょう",
 		},
 		tut_ui_need_four = {
@@ -350,6 +382,7 @@ return {
 			pt = "Adicione um quarto membro primeiro",
 			fr = "Ajoute d'abord un quatrième membre",
 			de = "Füge zuerst ein viertes Mitglied hinzu",
+			id = "Tambahkan anggota keempat dulu",
 			ja = "先に4人目を入れましょう",
 		},
 	},

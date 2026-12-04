@@ -352,9 +352,21 @@ return function(t)
 		end)
 	end)
 
-	describe("D-377 文は6言語", function()
+	describe("D-377・D-384 文は7言語", function()
+		it("D-384 言語はインドネシア語を足した7つ", function()
+			expect(table.concat(master.raw.Tutorial.languages, ",")).toBe("en,es,pt,fr,de,id,ja")
+		end)
+		it("D-384 インドネシア語の文が欠けると止まる", function()
+			local raw = Fixtures.clone(master.raw)
+			raw.Tutorial.text.hint_06.id = nil
+			local found = false
+			for _, i in MasterData.validate(raw) do
+				found = found or (i.path == "Tutorial.text.hint_06.id" and i.level == "error")
+			end
+			expect(found).toBe(true)
+		end)
 		it(
-			"D-377 今のデータは検証を通る（全部の行に6言語の文、英語は12語以内）",
+			"D-377 今のデータは検証を通る（全部の行に7言語の文、英語は12語以内）",
 			function()
 				local issues = MasterData.validate(master.raw)
 				for _, i in issues do

@@ -1,5 +1,5 @@
 --!strict
--- 受付嬢の文と声を端末の言語で引く（D-377。6言語、ないときは英語）。会話（TutorialFlow）とあとの案内（Hints）で使う。
+-- 受付嬢の文と声を端末の言語で引く（D-377・D-384。7言語、ないときは英語）。会話（TutorialFlow）とあとの案内（Hints）で使う。
 -- ほかの画面の部品を require しない（どこからでも呼べるように）。
 
 local ContentProvider = game:GetService("ContentProvider")

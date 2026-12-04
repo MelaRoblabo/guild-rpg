@@ -6,7 +6,7 @@
 --   - タップ・操作で済んだ章は TutorialStep で送る。出発・帰還・雇用で進む章はサーバーが出来事で進める。
 --   - 今の章で使わない入口は押すと1行の理由（"Finish the tutorial first"：D-375・D-264）。Nav の見張り（Nav.guard）で止める。
 --   - 洞窟の模型の現れ・崩れ・古い墓地の現れ（D-373・D-375）は 3D マップ（World3D）に頼む。
---   - 文は端末の言語（6言語。ないときは英語：D-377）。声があれば読み上げる（Tutorial.voice。まだ空）。
+--   - 文は端末の言語（7言語。ないときは英語：D-377・D-384）。声があれば読み上げる（Tutorial.voice。まだ空）。
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
