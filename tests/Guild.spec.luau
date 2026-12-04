@@ -3,6 +3,7 @@ local Chest = require("../src/core/Chest")
 local Game = require("../src/core/Game")
 local Inventory = require("../src/core/Inventory")
 local ListPrefs = require("../src/core/ListPrefs")
+local Protocol = require("../src/core/Protocol")
 local Fixtures = require("./helpers/Fixtures")
 
 local T0 = 1767225600
@@ -123,8 +124,22 @@ return function(t)
 			p = Game.query.preferences(s, master)
 			expect(p.musicVolume).toBe(3)
 			expect(p.cutIns).toBe(false)
-			expect(p.otherCarts).toBe(true)
+			expect(p.chestAnimation).toBe(true)
 		end)
+		it(
+			"D-371 他プレイヤーの馬車の設定はなく、セーブに残った otherCarts は読まずに次の保存で消える",
+			function()
+				local s = Game.newState(master, 1, T0)
+				s.settings = { prefs = { otherCarts = false, cutIns = false } }
+				local p = Game.query.preferences(s, master)
+				expect(p.otherCarts).toBe(nil)
+				expect(p.cutIns).toBe(false)
+				expect((Protocol.validateCommand({ type = "SetSettings", otherCarts = true }))).toBe(false)
+				expect(exec(s, { type = "SetSettings", musicVolume = 2 }).ok).toBe(true)
+				expect(s.settings.prefs.otherCarts).toBe(nil)
+				expect(s.settings.prefs.cutIns).toBe(false)
+			end
+		)
 		it("音量は 0〜volumeSteps", function()
 			local s = Game.newState(master, 1, T0)
 			expect(exec(s, { type = "SetSettings", soundVolume = master.K.volumeSteps + 1 }).error).toBe(

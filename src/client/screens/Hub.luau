@@ -1136,6 +1136,5 @@ require("./event/EventDepart")
 require("./event/Merchant")
 require("./login/CutIn")
 require("./login/LoginCalendar")
-require("./world/OtherParty")
 
 return Hub

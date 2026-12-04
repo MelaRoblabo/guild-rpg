@@ -4,7 +4,6 @@ local Data = require("../src/data")
 local Expedition = require("../src/core/Expedition")
 local Formulas = require("../src/core/Formulas")
 local MasterData = require("../src/core/MasterData")
-local OtherCarts = require("../src/client/world/OtherCarts")
 local PartyStatus = require("../src/client/hub/PartyStatus")
 local Templates = require("../tools/sim/DungeonTemplates")
 local Fixtures = require("./helpers/Fixtures")
@@ -123,19 +122,6 @@ return function(t)
 		it("D-344 留守番（D-161）の時間の倍率はキャンプにも掛かる", function()
 			local a = run(master, 10)
 			expect(a.campSeconds).toBe(200)
-		end)
-		it("D-344 他のプレイヤーの馬車も同じところで止まる（OtherCarts）", function()
-			local p = { departAt = 1000, travelSeconds = 100, campSeconds = 20, totalSeconds = 500 }
-			local a = OtherCarts.position(p, 1020) :: any
-			expect(a.state).toBe("moving")
-			expect(a.along).toBe(0.25)
-			local b = OtherCarts.position(p, 1050) :: any
-			expect(b.camping).toBe(true)
-			expect(b.along).toBe(0.5)
-			local c = OtherCarts.position(p, 1450) :: any
-			expect(c.state).toBe("returning")
-			expect(c.camping).toBe(true)
-			expect(c.along).toBe(0.5)
 		end)
 		it("D-344 パーティの状態にキャンプ中を出す（馬車の上の印）", function()
 			local e = {

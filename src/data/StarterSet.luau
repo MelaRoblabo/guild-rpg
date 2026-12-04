@@ -25,7 +25,6 @@ return {
 		lessFlashing = false,
 		returnToast = true,
 		cutIns = true,
-		otherCarts = true,
 	},
 	-- 一括売却の初期の入切（D-303）：Common・Uncommon・Rare を売る、プラスは売る。
 	-- エンチャント装備はランクごと（D-313 ③）：低ランク（オマケ）は売り、中・高は売らない（自動売却が残すのと同じ線）

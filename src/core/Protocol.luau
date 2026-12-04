@@ -110,12 +110,6 @@ Protocol.CLIENT_COMMANDS = {
 	SetGuideStep = { step = int(1, 99) }, -- D-244 ①。初回の誘導の済んだ段の数
 } :: { [string]: { [string]: Field } }
 
--- 読み取り専用のコマンド（状態を変えない。Game.execute を通さず、サーバーが答える。回数制限の対象：11章（システム）§6.2）
-Protocol.READ_COMMANDS = {
-	-- D-108・D-121。他のプレイヤーの馬車の詳細。Studio のテストのプレイヤーは番号がマイナス（Player1＝-1）なので負も受け付ける
-	Inspect = { userId = int(-(2 ^ 53), 2 ^ 53), partyIndex = int(1, 20) },
-} :: { [string]: { [string]: Field } }
-
 -- サーバーだけが受け付けるコマンド（Game にはあるがクライアントからは受け付けない）
 Protocol.SERVER_ONLY = { GrantPurchase = true, GrantReferral = true }
 
@@ -165,7 +159,7 @@ function Protocol.validateCommand(command: any): (boolean, string?)
 	if type(command) ~= "table" or type(command.type) ~= "string" then
 		return false, "コマンドの形が不正"
 	end
-	local schema = Protocol.CLIENT_COMMANDS[command.type] or Protocol.READ_COMMANDS[command.type]
+	local schema = Protocol.CLIENT_COMMANDS[command.type]
 	if schema == nil then
 		return false, `受け付けないコマンド: {command.type}`
 	end

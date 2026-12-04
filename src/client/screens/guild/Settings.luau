@@ -1,7 +1,7 @@
 --!strict
 -- S-61 設定（D-117・D-145・D-181・D-231 ⑧・D-237 ②③）。右上の歯車から開く羊皮紙のモーダル（後ろは幕 75%）。
 --   - 左の列：Music・Sound の音量（棒を触った位置で 0〜volumeSteps。数字なし）、Chest opening、Less flashing。
---   - 右の列：Return alerts、Cut-ins、Other carts、Notifications。各行のアイコンの右に短い語（D-231 ⑧）。
+--   - 右の列：Return alerts、Cut-ins、Notifications。各行のアイコンの右に短い語（D-231 ⑧）。Other carts は D-371 でなくした。
 --   - 押すとすぐ保存（SetSettings。サーバー：D-117）。Done ボタンはない。× は面の右上の角。
 --   - 通知：出せるなら茶のボタン（押すと Roblox の許可の画面）、出せないとき（許可済み・30日の待ち・13歳未満）は
 --     押せない色（D-237 ②。Roblox から理由は分からないので見分けない）。
@@ -168,8 +168,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		switch(1, 4, "@flash", "Less flashing", "lessFlashing")
 		switch(2, 1, "@alert", "Return alerts", "returnToast")
 		switch(2, 2, "@special", "Cut-ins", "cutIns")
-		switch(2, 3, "@cart", "Other carts", "otherCarts")
-		local nr = row(2, 4, "@call", "Notifications")
+		local nr = row(2, 3, "@call", "Notifications")
 		local ok = canNotify == true
 		local nb = Components.button({
 			kind = if ok then "brown" else "disabled",
