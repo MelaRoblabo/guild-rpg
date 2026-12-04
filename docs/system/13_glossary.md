@@ -75,5 +75,11 @@
 | 報酬のゴールド | rewardGold / rewardGoldBase / goldMult | 基準のダンジョンの rewardGoldBase × 報酬ごとの係数（D-190、06章 §22） |
 | 紹介の進み具合 | referralProgressCondition / referralProgressReached | 紹介の報酬を渡す条件（初転生。これまでに転生した回数の累計で数える。D-192, D-195） |
 | 留守の始まり | offlineStart | max(lastSavedAt, lastAdvancedAt)（D-193） |
+| チュートリアル | tutorial | 受付嬢と会話して進める最初の1周（D-372）。セーブの tutorial に章・回・済み・スキップ（D-376） |
+| 見捨てられた洞窟 | tutorialCave / dng_tutorial_cave | チュートリアル専用のダンジョン。dungeonList に入れない（D-373） |
+| チュートリアルの冒険 | expeditions[*].tutorial / Expedition.isTutorial | 何にも数えない冒険（D-373） |
+| あとの案内 | hint | チュートリアルの後、初めての場面で1回だけ出る受付嬢の1行（D-379） |
+| 割り込みの窓口 | interrupts | ポップアップ・印・矢印を通す共通の窓口。チュートリアル中は止める（D-378） |
+| 受付嬢 | receptionist | 名前は Nora（D-380） |
 
 **使わない用語**：前衛・後衛・戦闘力・パーティ最大HP・前衛系・編成ボーナス・ダンジョン相性・ダンジョン補正・鍵付き宝箱・見た目図鑑・派遣費（D-163 で廃止）・休息ボーナス（D-280 で廃止）・ギルドレベル／ギルド経験値（D-325 で廃止）。
