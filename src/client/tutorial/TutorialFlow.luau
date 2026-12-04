@@ -373,6 +373,10 @@ function TutorialFlow.mount()
 			end
 		end)
 	end
+	-- Level Up! などは受付嬢が話し終えてから（D-378）
+	Interrupts.setTalking(function()
+		return collapsing or NoraTalk.talking()
+	end)
 	Nav.guard = function(id: string, params: any?): boolean
 		local reason = TutorialFlow.blockReason(id, params)
 		if reason then

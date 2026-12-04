@@ -470,6 +470,13 @@ function NoraTalk.hide()
 	end
 end
 
+-- 話している途中か：タップ・自動で進む行が出ているか、文を出している途中（光る所を押す行は話し終えている）
+function NoraTalk.talking(): boolean
+	local root = layer
+	local l = current
+	return root ~= nil and root.Visible and l ~= nil and (l.advance ~= "action" or typer ~= nil)
+end
+
 function NoraTalk.visible(): boolean
 	local root = layer
 	return root ~= nil and root.Visible

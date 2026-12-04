@@ -4,12 +4,14 @@
 --   はじけさせて Lv を数え上げる（D-269 の CountUp）。約3秒で上へ消える。押す必要はない（画面の操作を止めない）。
 --   同じパーティの何人かが同時に上がったら1枚にまとめる。ログインで留守の間に上がった分は、帰還のトーストの
 --   「Lv▲ N」（D-246 ④）で見せるので、ここでは出さない。
+--   チュートリアルで受付嬢が話している間は待ち、話し終えてから出す（割り込みの窓口 "levelUp"：D-378）。
 
 local TweenService = game:GetService("TweenService")
 
 local Art = require("../ui/Art")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
+local Interrupts = require("../tutorial/Interrupts")
 local Motion = require("../ui/Motion")
 local Portrait = require("../ui/Portrait")
 local Root = require("../ui/Root")
@@ -25,7 +27,7 @@ local CHILDREN = Create.Children
 local LevelUpCelebration = {}
 
 -- 画面の動きの秒（ゲームの数値ではない）
-local TIME = { gather = 0.3, drop = 0.45, each = 0.25, stay = 2.6, leave = 0.35 }
+local TIME = { gather = 0.3, drop = 0.45, each = 0.25, stay = 2.6, leave = 0.35, afterTalk = 0.4 }
 local FACE = 72
 local MAX_FACES = 4
 
@@ -222,9 +224,18 @@ local function playNext()
 		return
 	end
 	playing = true
-	show(ups, function()
-		playing = false
-		playNext()
+	task.spawn(function()
+		-- 受付嬢が話している間は待つ（話し終えたら少し間を置く）
+		if not Interrupts.allowed("levelUp") then
+			repeat
+				task.wait(0.2)
+			until Interrupts.allowed("levelUp")
+			task.wait(TIME.afterTalk)
+		end
+		show(ups, function()
+			playing = false
+			playNext()
+		end)
 	end)
 end
 
