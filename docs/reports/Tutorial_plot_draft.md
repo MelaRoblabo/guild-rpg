@@ -261,26 +261,36 @@
 - **指す所**は、光る輪と指で示す所。セリフでは押す所の名前を言わない。
 - 受付嬢の名前 Nora は固定の語なので、声に入れてよい（変わる語ではない）。
 
-### 8-1. 本編（声あり・16行）
+### 8-1. 本編（声あり・24行。D-381 で16行から増やした）
 
-| 行ID | 章 | 出るとき | 英語（画面と声） | 日本語の意味 | 表情 | 進み方 | 指す所 |
+- Skip は着任（tut_01〜tut_05）の間だけ出す。文はタイプライター風に出す（D-382）。
+
+| 行ID | 章 | 出るとき | 英語（画面と声） | 日本語 | 表情 | 進み方 | 指す所 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| tut_01 | 0 着任 | 初めて入ったとき | Welcome, Guild Master! I'm Nora, the receptionist. | ようこそ、マスター。受付のノーラです | 笑 | タップ | — |
-| tut_02 | 0 着任 | tut_01 の次 | Our guild is small. Just three adventurers for now. | うちはまだ小さくて、冒険者は3人だけです | 普 | タップ | — |
-| tut_03 | 1 最初の仕事 | 洞窟が現れる演出と同時 | Monsters took over a cave near town. | 街のそばの洞窟に魔物が住みつきました | 驚 | タップ | 洞窟 |
-| tut_04 | 1 最初の仕事 | tut_03 の次 | Send our three to clear it! | 3人を送り出して、片付けましょう | 笑 | 操作（出発） | 馬車 → Go → 洞窟 |
-| tut_05 | 2 待つ | 出発した瞬間 | They fight on their own. Let's watch. | 戦いは任せて、見守りましょう | 普 | 自動 | — |
-| tut_06 | 3 撤退 | 1回目の帰還 | They retreated! The boss was too strong. | 引き返してきました！ボスが強すぎたみたい | 驚 | タップ | — |
-| tut_07 | 3 撤退 | tut_06 の次 | But they brought chests. Let's open them! | でも宝箱は持ち帰りました。開けましょう | 笑 | 操作（開封） | 帰還の吹き出し |
-| tut_08 | 4 着せる | 確定の装備が明かされた後 | That beats their gear. Equip it! | 今の装備より強いです。着せましょう | 笑 | 操作（Equip） | Equip |
-| tut_09 | 5 雇う | 開封の画面を閉じた後 | Three isn't enough. Let's hire one more! | 3人じゃ足りません。もう1人雇いましょう | 普 | 操作（ギルド → Hire） | ギルド → Hire |
-| tut_10 | 5 雇う | 求人票が並んだとき | Pick anyone you like! | 好きな人を選んでください | 笑 | 自動 | 求人票（全部を淡く） |
-| tut_11 | 5 雇う | 採用のハンコの後 | Welcome aboard! Add them to the party. | ようこそ！パーティに入れましょう | 笑 | 操作（Add to Party） | Add to Party |
-| tut_12 | 6 再挑戦 | 4人になったパーティの面 | Much safer with four. Send them again! | 4人なら安心です。もう一度送り出しましょう | 笑 | 操作（出発） | 目安の札 → Go |
-| tut_13 | 8 踏破 | 2回目の帰還 | The cave is clear! The town is safe. | 洞窟は片付きました！街は安心です | 驚→笑 | タップ | — |
-| tut_14 | 8 踏破 | 洞窟が崩れて古い墓地が現れた後 | A new dungeon is open. Stronger party, better loot! | 新しいダンジョンが開きました。強くなって、もっと良いお宝を | 笑 | タップ | 古い墓地 |
-| tut_15 | 9 締め | tut_14 の次 | Quests give extra rewards. Check them anytime. | クエストをこなすと報酬がもらえます | 普 | 操作（Quests を開く） | Quests |
-| tut_16 | 9 締め | クエストの窓を閉じた後 | The guild is yours, Master. Good luck! | ギルドはあなたのものです。頼みましたよ | 笑 | タップ（受付嬢が下がる） | — |
+| tut_01 | 0 着任 | 初めて入ったとき | Welcome! You're the new master of this guild. | ようこそ！あなたが、このギルドの新しいマスターですね。 | 笑 | タップ | — |
+| tut_02 | 0 着任 | 前の行の次 | I'm Nora, the guild's staff. I'm here to help you! | 私はギルドのスタッフ、ノーラです。マスターのお手伝いをします。よろしくお願いします！ | 笑 | タップ | — |
+| tut_03 | 0 着任 | 前の行の次 | A master sends adventurers into dungeons to bring back loot. | マスターのお仕事は、冒険者をダンジョンへ送り出して、お宝を持ち帰ってもらうことです。 | 普 | タップ | — |
+| tut_04 | 0 着任 | 前の行の次 | Better loot makes them stronger, so they can go deeper. | お宝で装備が良くなると強くなって、もっと奥のダンジョンへ行けるようになります。 | 普 | タップ | — |
+| tut_05 | 0 着任 | 前の行の次 | But our guild is small. Just three adventurers for now. | でも、うちはまだ小さくて、冒険者は3人だけなんです。 | 普 | タップ | — |
+| tut_06 | 1 最初の仕事 | 洞窟が現れる演出と同時 | Oh no! Monsters took over a cave near town! | 大変！街のそばの洞窟に、魔物が住みついてしまいました！ | 驚 | タップ | 洞窟 |
+| tut_07 | 1 最初の仕事 | 前の行の次 | Let's send our three to clear it! | 3人を送り出して、片付けてもらいましょう！ | 笑 | 操作 | 馬車 → Go → 洞窟 |
+| tut_08 | 2 待つ | 出発した瞬間 | They fight on their own. You just wait for them. | 戦いは冒険者にお任せ。マスターは帰りを待つだけで大丈夫です。 | 普 | 自動 | — |
+| tut_09 | 3 撤退 | 1回目の帰還 | They retreated! The boss was too strong. | 引き返してきました！ボスが強すぎたみたいです。 | 驚 | タップ | — |
+| tut_10 | 3 撤退 | 前の行の次 | Even after a retreat, they keep what they found. | 途中で引き返しても、見つけたお宝とゴールドは持ち帰れます。 | 普 | タップ | — |
+| tut_11 | 3 撤退 | 前の行の次 | They brought chests, too. Let's open them! | 宝箱もありますね。開けてみましょう！ | 笑 | 操作 | 帰還の吹き出し |
+| tut_12 | 4 着せる | 確定の装備が明かされた後（小さい枠） | That beats their gear! Let's equip it. | 今の装備より強いですね！着せてあげましょう。 | 笑 | 操作 | Equip |
+| tut_13 | 4 着せる | 着せる人を選ぶ窓（小さい枠） | Green shows how much stronger they get. Pick who wears it. | 緑の数字が、強くなる分です。着せる人を選びましょう！ | 普 | 操作 | 強くなる人の行 |
+| tut_14 | 5 雇う | 開封の画面を閉じた後 | Three wasn't enough. Strong bosses need a bigger party. | 3人では足りませんでした。強いボスには、仲間をそろえて挑みましょう。 | 普 | タップ | — |
+| tut_15 | 5 雇う | 前の行の次 | Let's hire one new adventurer at the guild! | ギルドで、新しい冒険者を1人雇いましょう！ | 笑 | 操作 | ギルド → Hire |
+| tut_16 | 5 雇う | 求人票が並んだとき（小さい枠） | Pick anyone you like. Each job fights differently. | 好きな人を選んでくださいね。職業ごとに戦い方が違います。 | 笑 | 自動 | — |
+| tut_17 | 5 雇う | 能力を決める画面 S-21d（小さい枠） | Their stats are decided here. You can reroll them, too. | ここで、雇う冒険者の能力が決まります。やり直しもできますよ。 | 普 | タップ | — |
+| tut_18 | 5 雇う | 前の行の次（小さい枠） | Aim for strong stats, then choose when you're happy! | より強い能力を目指して、気に入ったら決めましょう！ | 笑 | 操作 | — |
+| tut_19 | 5 雇う | 採用のハンコの後 | A new member! Let's add them to the party. | 仲間が増えました！パーティに入れましょう。 | 笑 | 操作 | Add to Party |
+| tut_20 | 6 再挑戦 | 4人になったパーティの面 | Much safer with four. Send them again! | 4人なら安心です。もう一度送り出しましょう！ | 笑 | 操作 | 馬車 → Go → 洞窟 |
+| tut_21 | 8 踏破 | 2回目の帰還 | The cave is clear! The town is safe. | 洞窟は片付きました！これで街も安心です。 | 驚 | タップ | — |
+| tut_22 | 8 踏破 | 洞窟が崩れて古い墓地が現れた後 | A new dungeon is open! Deeper dungeons hold better loot. | 新しいダンジョンが開きました！奥のダンジョンほど、良いお宝が眠っています。 | 笑 | タップ | 古い墓地 |
+| tut_23 | 9 締め | 前の行の次 | Quests give extra rewards. Check them anytime. | クエストをこなすと、報酬がもらえます。いつでも見てくださいね。 | 普 | 操作 | Quests |
+| tut_24 | 9 締め | クエストの窓を閉じた後 | The guild is in your hands, Master. I'll be here to help! | ここからは、マスターにお任せします。困ったときは、私が声をかけますね！ | 笑 | タップ | — |
 
 ### 8-2. あとの案内（声あり・6行）
 
@@ -308,10 +318,10 @@
 
 | 区分 | 行数 | 6言語の音声 | 6言語の文 |
 | --- | --- | --- | --- |
-| 本編 | 16 | 96 | 96 |
+| 本編 | 24 | 144 | 144 |
 | あとの案内 | 6 | 36 | 36 |
 | 画面の語 | 4 | — | 24 |
-| **合計** | **26** | **132** | **156** |
+| **合計** | **34** | **180** | **204** |
 
 ---
 
