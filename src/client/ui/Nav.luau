@@ -84,7 +84,15 @@ function Nav.register(id: string, build: Builder)
 	builders[id] = build
 end
 
+-- 画面を開く前の見張り（チュートリアル中に今の章で使わない入口を止める：D-375）。false を返すと開かない。
+-- 止めたときの理由の吹き出しは見張りの側で出す
+Nav.guard = nil :: ((id: string, params: any?) -> boolean)?
+
 function Nav.open(id: string, params: any?)
+	local guard = Nav.guard
+	if guard and not guard(id, params) then
+		return
+	end
 	local pushedOut = stack:push(id, params)
 	if pushedOut then
 		destroyLayer(table.remove(layers, 1) :: any)

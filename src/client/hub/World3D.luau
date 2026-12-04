@@ -11,6 +11,8 @@
 --   - ギルド・ダンジョンの中のパーティは、その物の上に BillboardGui でリーダーのアイコン（D-270 ⑥・D-271）。
 --   - ゲームパッドのときは画面の中央に照準。重なった物の縁を光らせて名前の札を出し、A で開く（D-273 ④）。
 --   - タップした物（ダンジョン・ギルド・馬車）は handlers に渡す。画面の変更はすべてこの端末の中だけ（サーバーへは送らない）。
+--   - チュートリアル（D-373・D-375）：見捨てられた洞窟は Studio の MAP Object.TutorialCave。進行役（TutorialFlow）が
+--     showCave で地面からせり上げ、collapseCave で揺らして沈め、そのあと古い墓地をせり上げる。チュートリアル中は古い墓地を隠す。
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -107,6 +109,12 @@ local lastStatus: { [number]: any } = {}
 -- 探索中のパーティの結果と場所（ダンジョンから出たときに Clear!／Fail... を出す：D-307）
 local exploringResult: { [number]: { clear: boolean, place: BasePart } } = {}
 local exploringIn: { [BasePart]: boolean } = {} -- 中でパーティが探索中のダンジョン
+-- チュートリアル（D-373・D-375）
+local CAVE_ID = master.tutorial.dungeon.id
+local REVEAL_ID = master.tutorial.dungeon.chestPile -- 洞窟が崩れたあとに現れる古い墓地
+local caveObj: BasePart? = nil
+local tutorialHidden = false -- 古い墓地を隠している
+local RISE_DEPTH = 6 -- せり上げ・沈める深さ（スタッド。画面の動きの値）
 
 -- 跳ねているダンジョン：動かす模型（物の子）と元の位置、次の跳ねの時刻
 type Hop = {
@@ -387,6 +395,14 @@ function World3D.mount(h: Handlers)
 		if guildObj then
 			hideShell(guildObj :: BasePart)
 		end
+		local cave = f:FindFirstChild("TutorialCave") :: BasePart?
+		if cave then
+			caveObj = cave
+			dungeonObjs[CAVE_ID] = cave
+			hideShell(cave)
+			cave.Parent = nil -- 進行役が出すまで隠す
+			hidden[cave] = true
+		end
 	end
 	cartFolder = new("Folder", { Name = "GuildCarts", Parent = Workspace }) :: Folder
 	-- 馬車の見本（ReplicatedStorage.MapModels.PartyCart）。Workspace に置いたままでも読む（その端末では地図から外す）
@@ -505,6 +521,119 @@ function World3D.focusDungeon(id: string)
 	if obj then
 		MapCamera.focus(groundOf(obj))
 	end
+end
+
+-- 物と中の模型をまとめて動かす（せり上げ・沈める）。frame(a) が 0〜1 の進みから高さのずれと透明度を返す
+local function animateGroup(
+	obj: BasePart,
+	seconds: number,
+	frame: (a: number) -> (number, number?),
+	onDone: (() -> ())?
+)
+	local rest: { [BasePart]: { cf: CFrame, tr: number } } = {}
+	for _, d in obj:GetDescendants() do
+		if d:IsA("BasePart") then
+			rest[d] = { cf = d.CFrame, tr = d.Transparency }
+		end
+	end
+	rest[obj] = { cf = obj.CFrame, tr = obj.Transparency }
+	local start = os.clock()
+	local conn: RBXScriptConnection
+	local function apply(a: number)
+		local dy, fade = frame(a)
+		for part, r in rest do
+			part.CFrame = CFrame.new(0, dy, 0) * r.cf
+			if fade and part ~= obj then
+				part.Transparency = r.tr + (1 - r.tr) * fade
+			end
+		end
+	end
+	apply(0)
+	conn = RunService.RenderStepped:Connect(function()
+		local a = math.clamp((os.clock() - start) / seconds, 0, 1)
+		apply(a)
+		if a >= 1 then
+			conn:Disconnect()
+			for part, r in rest do -- 元の位置に戻す（隠すときは呼ぶ側が外す）
+				part.CFrame = r.cf
+				part.Transparency = r.tr
+			end
+			if onDone then
+				onDone()
+			end
+		end
+	end)
+end
+
+local function riseCurve(a: number): number
+	-- 下から出て、少し行き過ぎて戻る（Back の動き）
+	local s = 1.6
+	local t = a - 1
+	return -RISE_DEPTH * (1 - (1 + (s + 1) * t * t * t + s * t * t))
+end
+
+local function rise(obj: BasePart)
+	animateGroup(obj, 0.9, function(a)
+		return riseCurve(a), nil
+	end)
+end
+
+-- 洞窟を出す（D-373）。animate のときは地面からせり上げ、カメラを寄せる
+function World3D.showCave(animate: boolean)
+	local cave = caveObj
+	if cave == nil or folder == nil then
+		return
+	end
+	if hidden[cave] then
+		cave.Parent = folder
+		hidden[cave] = nil
+	end
+	if animate then
+		MapCamera.focus(groundOf(cave))
+		rise(cave)
+	end
+end
+
+-- 洞窟が崩れて消え、古い墓地が現れる（D-375・D-新4）。終わったら onDone
+function World3D.collapseCave(onDone: () -> ())
+	local cave = caveObj
+	local function reveal()
+		tutorialHidden = false
+		World3D.refresh(Session.view)
+		local g = dungeonObjs[REVEAL_ID]
+		if g and not hidden[g] then
+			MapCamera.focus(groundOf(g))
+			rise(g)
+			task.delay(1.2, onDone)
+		else
+			onDone()
+		end
+	end
+	if cave == nil or hidden[cave] then
+		reveal()
+		return
+	end
+	MapCamera.focus(groundOf(cave))
+	-- 揺れてから沈み、薄れて消える
+	animateGroup(cave, 1.6, function(a)
+		local shake = if a < 0.4 then math.sin(a * 90) * 0.25 else 0
+		local sink = if a < 0.4 then 0 else -RISE_DEPTH * ((a - 0.4) / 0.6) ^ 2
+		local fade = if a < 0.4 then 0 else (a - 0.4) / 0.6
+		return shake + sink, fade
+	end, function()
+		cave.Parent = nil
+		hidden[cave] = true
+		task.delay(0.3, reveal)
+	end)
+end
+
+-- チュートリアル中は古い墓地を隠す（D-375）
+function World3D.setTutorialHidden(on: boolean)
+	if tutorialHidden == on then
+		return
+	end
+	tutorialHidden = on
+	World3D.refresh(Session.view)
 end
 
 -- ダンジョンから出たときの結果のハンコ（D-307）：物の上に「Clear!」（金）か「Fail...」（赤）を、
@@ -826,7 +955,7 @@ function World3D.refresh(view: any)
 		local obj = dungeonObjs[d.id]
 		if obj then
 			local unlocked = view.unlockedDungeons and view.unlockedDungeons[d.id] == true
-			local show = unlocked or not nextFound
+			local show = (unlocked or not nextFound) and not (tutorialHidden and d.id == REVEAL_ID)
 			local dark = not unlocked and not nextFound
 			if not unlocked then
 				nextFound = true

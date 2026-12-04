@@ -191,8 +191,9 @@ local function loadPlayer(self: any, player: Player)
 	local ok, stateOrErr = pcall(function()
 		if isNew then
 			-- 新規プレイヤーの乱数の元。Roblox の Random を使うのはここだけ（11章 §2）
+			-- 新しいプレイヤーはチュートリアルから始める（D-372）
 			local seed = Random.new():NextInteger(1, 2 ^ 31 - 1)
-			return Game.newState(self.master, seed, os.time())
+			return Game.newState(self.master, seed, os.time(), { tutorial = true })
 		end
 		return Migration.migrate(record.state, self.master)
 	end)

@@ -16,6 +16,9 @@ local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local ExpandInfo = require("../../guild/ExpandInfo")
 local HallInfo = require("../../guild/HallInfo")
+local Dim = require("../../ui/Dim")
+local Guide = require("../../hub/Guide")
+local TutorialFlow = require("../../tutorial/TutorialFlow")
 local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
@@ -248,7 +251,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			Parent = body,
 		})
 		local st = HallInfo.status(f)
-		card(list, 1, {
+		local hire = card(list, 1, {
 			name = "Hire",
 			icon = Components.icon.bell,
 			title = Words.hire,
@@ -259,7 +262,8 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				api.open("HireDesk")
 			end,
 		})
-		card(list, 2, {
+		Guide.mark(hire, Guide.is("hire"), 18) -- チュートリアルの雇う章（D-372 ②）
+		local training = card(list, 2, {
 			name = "Training",
 			icon = "@train",
 			title = Words.training,
@@ -269,7 +273,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				api.open("GuildTraining")
 			end,
 		})
-		card(list, 3, {
+		local upgrades = card(list, 3, {
 			name = "Upgrades",
 			icon = "@expand",
 			title = Words.upgrades,
@@ -280,6 +284,9 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				api.open("Expand")
 			end,
 		})
+		-- チュートリアル中、今の章で使わない入口は薄くする（押すと1行の理由：D-375・D-264）
+		Dim.set(training, TutorialFlow.blockReason("GuildTraining") ~= nil)
+		Dim.set(upgrades, TutorialFlow.blockReason("Expand") ~= nil)
 	end
 	render()
 	local conn = Session.changed:connect(render)

@@ -59,7 +59,7 @@ end
 ops.resetData = function(session, _req, sessions)
 	-- 新規プレイヤーと同じ作り方（PlayerSessions の新規と同じく、乱数の元はここで Random から引く）
 	local seed = Random.new():NextInteger(1, 2 ^ 31 - 1)
-	session.state = Game.newState(sessions.master, seed, os.time())
+	session.state = Game.newState(sessions.master, seed, os.time(), { tutorial = true }) -- チュートリアルから（D-372）
 	return { gold = session.state.gold }
 end
 

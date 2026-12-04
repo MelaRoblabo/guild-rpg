@@ -24,6 +24,7 @@ local Components = require("../ui/Components")
 local Create = require("../ui/Create")
 local Motion = require("../ui/Motion")
 local PartyIcon = require("../ui/PartyIcon")
+local Interrupts = require("../tutorial/Interrupts")
 local Session = require("../Session")
 local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
@@ -562,6 +563,8 @@ function EventWorld.refresh(view: any)
 		return
 	end
 	local now = Session.now()
+	-- チュートリアル中はマップイベントの模型・札を出さない（イベント自体は世界で起きている：D-378）
+	local quiet = not Interrupts.allowed("mapEvent")
 	local seen: { [string]: boolean } = {}
 	local function ensure(kind: string, p: any): Entry?
 		local key = kind .. ":" .. p.eventSlot
@@ -580,7 +583,7 @@ function EventWorld.refresh(view: any)
 		local btn = e.board:FindFirstChild("Open") :: TextButton
 		return btn:FindFirstChild("PartyIcon") :: Frame, btn:FindFirstChild("Timer") :: Frame
 	end
-	for _, p in Game.query.merchantPresence(view, now, master) do
+	for _, p in if quiet then {} else Game.query.merchantPresence(view, now, master) do
 		local e = ensure("merchant", p)
 		if e then
 			local icon, chip = parts(e)
@@ -599,7 +602,7 @@ function EventWorld.refresh(view: any)
 			end
 		end
 	end
-	for _, p in Game.query.raidPresence(view, now, master) do
+	for _, p in if quiet then {} else Game.query.raidPresence(view, now, master) do
 		local e = ensure("raid", p)
 		if e then
 			local icon, chip = parts(e)
@@ -634,7 +637,7 @@ function EventWorld.refresh(view: any)
 			end
 		end
 	end
-	local cur = Game.query.mapEvent(now, master, view).current
+	local cur = if quiet then nil else Game.query.mapEvent(now, master, view).current
 	local openSlot = if cur and cur.open and cur.kind == "rareDungeon" then cur.eventSlot else nil
 	if openSlot and rares[openSlot] == nil then
 		rares[openSlot] = { party = nil, inside = false, backIn = 0 }

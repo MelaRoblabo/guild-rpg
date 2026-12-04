@@ -278,7 +278,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if view == nil or d == nil then
 			return
 		end
-		local unlocked = eventSlot ~= nil or (view.unlockedDungeons and view.unlockedDungeons[dungeonId] == true)
+		-- 見捨てられた洞窟はチュートリアル中は開いている扱い（解放の記録には入れない：D-373・D-375）
+		local cave = dungeonId == master.tutorial.dungeon.id and view.tutorial ~= nil and not view.tutorial.done
+		local unlocked = eventSlot ~= nil
+			or cave
+			or (view.unlockedDungeons and view.unlockedDungeons[dungeonId] == true)
 		local fromParty = PickMode.partyIndex
 		if eventSlot or (fromParty and HubState.status(view, fromParty).state ~= "waiting") then
 			fromParty = nil

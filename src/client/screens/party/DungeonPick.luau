@@ -21,6 +21,7 @@ local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local ForecastTag = require("../../party/ForecastTag")
 local Guide = require("../../hub/Guide")
+local TutorialFlow = require("../../tutorial/TutorialFlow")
 local Hint = require("../../party/Hint")
 local HubState = require("../../hub/HubState")
 local Nav = require("../../ui/Nav")
@@ -68,6 +69,9 @@ local EVENT_RIM = { rareDungeon = "specialPurple", raid = "warnDark", merchant =
 
 -- 今出ていて、このパーティが行けるマップイベント（D-309）。{ kind, slot, closesIn } か nil
 local function openEvent(view: any, partyIndex: number): any?
+	if view.tutorial and not view.tutorial.done then
+		return nil -- チュートリアル中はマップイベントを出さない（D-378）
+	end
 	local cur = Game.query.mapEvent(Session.now(), master, view).current
 	if cur == nil or not cur.open or EVENT_WORD[cur.kind] == nil then
 		return nil
@@ -98,6 +102,10 @@ local function openEvent(view: any, partyIndex: number): any?
 end
 
 local function openDungeons(view: any): { any }
+	-- チュートリアル中の行き先は見捨てられた洞窟だけ（D-375 ①）。洞窟はダンジョンの一覧に入っていない（D-373）
+	if view.tutorial and not view.tutorial.done then
+		return { master.dungeons[master.tutorial.dungeon.id] }
+	end
 	local out = {}
 	for _, d in master.dungeonList do
 		if view.unlockedDungeons and view.unlockedDungeons[d.id] then
@@ -421,6 +429,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						HubState.selected = partyIndex
 						HubState.following = true -- 出た馬車をカメラが追う
 						api.home()
+					elseif res and res.error == "NEED_MORE_MEMBERS" then
+						Motion.alert(TutorialFlow.needFourText()) -- 2回目は4人から（D-375 ③）
 					else
 						lastKey = ""
 						render()

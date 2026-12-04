@@ -29,6 +29,7 @@ local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local Art = require("../../ui/Art")
 local HitMark = require("./HitMark")
+local Guide = require("../../hub/Guide")
 local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
 local Portrait = require("../../ui/Portrait")
@@ -1124,6 +1125,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			})
 			dest.LayoutOrder = 2
 			dest.Parent = actions
+			Guide.mark(dest, Guide.is("go"), 18, true) -- チュートリアルの再挑戦の章：4人そろった編成の Go（D-372 ②）
 		end
 	end
 

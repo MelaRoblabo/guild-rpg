@@ -20,6 +20,7 @@
 | M8 UI設計・実装 | ゲーム仕様書11章、Guild UI（README・layout・icons-and-words・roblox.md）、D-218〜D-227 | `src/client`（画面・部品）、`src/core` は転生の処理の順番（D-224）だけ、`docs/system`（05章・11章）、`tests/` | 11章の画面が Roblox 上で動き、iPhone 11 と PC の大きさで押せる大きさ・文字の大きさを満たす（段階は下の「M8 の進め方」。D-227） |
 | M8-FX 演出（M8 と並行。D-147） | ゲーム仕様書11章 §8、D-140〜D-146 | `src/core`（演出を選ぶ処理を新規）、`src/data`（演出の表を新規）、`src/client`（演出の再生役・確認ツール）、`tools/sim`、`tests/` | 演出の選択がテスト（信頼度どおり・確定演出が外れない・降格しない）を通る。確認ツールで全演出を再生できる。100個あたりの平均時間が上限以内。点滅が1秒3回以内 |
 | MB バランス基盤（D-291〜D-296） | 決定ログ D-160・D-161・D-163・D-199〜D-205・D-279・D-280・D-291〜D-296、`docs/reports/Balance_targets_inventory.md`、04章 §13、09章 | `src/data`（目標の表 `BalanceTargets` を新規。MB-5 だけ数値も）、`src/core/MasterData`（目標の表の検証だけ）、`tools/balance`（新規）、`tools/autoplay`、`tools/sim`、`tools/check`、`docs/system`（04・09・12章）、`tests/`、`out/` | 目標の表が src/data にあり、ツールはそれだけを読む（ツールの中に目標の値を書かない）。`lune run tools/balance` の1回で、型×seed を回して目標ごとの合否と基準との差の成績表が出る。値の上書き（データを書き換えずに試す）ができる。MB-5 で D-291〜D-293 の目標に合わせ、基準を保存する。`lune run tools/check` が通る |
+| MT チュートリアル（2026-12-04〜。D-372〜D-380） | 決定ログ D-372〜D-380、`docs/reports/Tutorial_plot_draft.md`（セリフ表・データ案・試算・テストの一覧）、ゲーム仕様書11章 | `src/data`（`Tutorial` を新規・`StarterSet`）、`src/core`（`Tutorial` を新規・`Game`・`Expedition`・`Events`・`Forecast`・`Party`・`Notify`・`Migration`・`Protocol`・`MasterData`）、`src/client`（受付嬢の会話・誘導・割り込みの窓口・洞窟の模型）、`src/server`（新規プレイヤーをチュートリアルから）、`docs/system`（03〜06・11・12・13章）、`tests/` | 新しいプレイヤーが受付嬢と会話して洞窟を2回まわし、古い墓地が現れて終わる。スキップ・中断からの再開ができる。見張りのテストが通る。6言語の文が出て、声のある言語は読み上げる。`lune run tools/check` が通る |
 | MX 体験の設計とスコア（2026-11-27〜） | `docs/reports/MX_engagement.md`（続けたくなる仕組みと体験の時刻表）、決定ログ、ゲーム仕様書の各章 | `docs/reports`、`tools/autoplay`（出来事の記録を足すだけ。方針の行動は変えない）、`tools/balance`（体験の指標とスコア）、`src/data`（スコアの表を新規）、`src/core/MasterData`（スコアの表の検証だけ）、`tools/check`、`docs/system`（04・09・12章）、`tests/`、`out/` | 続けたくなる仕組みの表と型ごとの体験の時刻表がレポートにある。自動プレイの出来事から複数項目の体験スコアが出て、テストプレイと改善のたびに前と比べられる（履歴が残る）。スコアの項目と線は決定ログにある。`lune run tools/check` が通る |
 
 ### M7 の進め方
@@ -86,6 +87,15 @@ M8 は 2026-11-25 に完了した。M8 の後へ持ち越すもの（アイコ�
 | MX-2 | スコアの項目と線を決める（決定ログ）。スコアの表を `src/data` に置く | 済（D-301、`src/data/ExperienceScores.luau`） |
 | MX-3 | `tools/balance` に体験の指標とスコアを足し、履歴を残して前と比べる | 済（`--label` で `tools/balance/History.json`、折れ線は `out/balance/history.html`） |
 | MX-4 | 改善のループ：空白を直す案 → スコア → 人のテストプレイ | |
+
+### MT の進め方（チュートリアル。2026-12-04〜）
+
+| 段階 | 内容 | 状態 |
+| --- | --- | --- |
+| MT-0 | プロットの叩き案、決定 D-372〜D-380 の起票、INDEX・用語集 | 済（d7404e3） |
+| MT-1 | データと core：`Tutorial.luau`、初期3人、洞窟の探索（片道の固定・決まったイベント・回ごとのボスの倍率）、チュートリアルの冒険の印、出発の制限、章の進み・スキップ、通知の許可を後に、セーブの移行 v23、見張りのテスト | 済 |
+| MT-2 | 画面：受付嬢の会話の見本 → 会話・誘導（D-244 ①の置き換え）・Skip・割り込みの窓口・洞窟の模型と現れ・崩れ・古い墓地の現れ。サーバーの新規プレイヤーをチュートリアルから始める | 主な流れは済み（`src/client/tutorial/`。Studio で通しとスキップを確認）。セリフを24行に増やし、小さい枠に顔・着せる人の行に指（D-381）。Skip は着任の章だけ、文はタイプライター風（D-382）。残り：あとの案内（D-379。1回だけの記録の置き場が要る）、洞窟の模型の絵（今は岩を組んだ仮）、Level Up! を会話の後ろへずらす（D-378） |
+| MT-3 | 6言語の文の確認、TTS の規約の確認と声の生成・登録（1本ずつ許可）、Nora の名前の確認、受付嬢の表情の絵 | |
 
 ## 2. 1回の作業の流れ（AI）
 

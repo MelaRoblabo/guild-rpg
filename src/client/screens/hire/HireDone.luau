@@ -15,6 +15,7 @@ local AutoEquip = require("@game/ReplicatedStorage/Core/AutoEquip")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local HireCommon = require("./HireCommon")
+local Guide = require("../../hub/Guide")
 local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
@@ -154,6 +155,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	add.LayoutOrder = 2
 	add.Parent = actions
+	Guide.mark(add, Guide.is("addParty"), 18, true) -- チュートリアルの雇う章：Add to Party（D-372 ②）
 	-- Back（茶）：ギルド＝受付の広間へ戻る（D-283）
 	local back = Components.button({
 		kind = "brown",

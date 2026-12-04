@@ -15,6 +15,7 @@ local Party = require("@game/ReplicatedStorage/Core/Party")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local HireCommon = require("./HireCommon")
+local Guide = require("../../hub/Guide")
 local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
@@ -335,6 +336,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		})
 		call.LayoutOrder = 2
 		call.Parent = actions
+		Guide.mark(call, Guide.is("hire") and not full and canPay, 18, true) -- チュートリアルの雇う章（D-372 ②）
 		Screen.backButton(actions, api.close)
 		-- 新しいパーティ枠（空のパーティ）があるときだけ、Hire の左上の角に光る印（D-232 ①）
 		local emptyParty = false

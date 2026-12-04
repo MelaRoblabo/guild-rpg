@@ -22,6 +22,8 @@ local MapCamera = require("../hub/MapCamera")
 local World3D = require("../hub/World3D")
 local Nav = require("../ui/Nav")
 local Guide = require("../hub/Guide")
+local TutorialFlow = require("../tutorial/TutorialFlow")
+local Dim = require("../ui/Dim")
 local Login = require("@game/ReplicatedStorage/Core/Login")
 local LevelUpMarks = require("../hub/LevelUpMarks")
 local LevelUpCelebration = require("../hub/LevelUpCelebration")
@@ -76,6 +78,9 @@ local postBadge: TextLabel -- Post ボタンの赤い丸（D-357）
 local loginHolder: Frame -- Login ボタン（今日のログインボーナスを受け取っていないときだけ出す：D-356）
 local loginBadge: TextLabel -- Login ボタンの赤い丸（D-357）
 local playChip: Frame? = nil -- プレイ時間の次の報酬と残り（D-331 ①）
+-- チュートリアル中に薄くする入口（D-375）：ボタン → 開く画面の id（id が nil のものはいつも薄くする）
+local entryButtons: { { button: GuiObject, id: string?, radius: number } } = {}
+local guildButton: GuiObject? = nil -- 下メニューのギルド（チュートリアルの雇う章で光らせる）
 local playText: TextLabel? = nil
 local playSeen = { seconds = -1, at = 0 } -- 最後に届いたプレイ時間の秒と、その時刻（届く間を手元で数える）
 local hopHaul: (t: number) -> () -- 吹き出しの宝箱を跳ねさせる（下で定義）
@@ -630,6 +635,11 @@ local function buildEdges(parent: Frame)
 	-- 上の帯に合わせて大きさと位置を決める（D-308）。丸は Roblox の上の帯のボタンと同じ画面の大きさ（44px）、
 	-- 語は 13px。Canvas は UIScale で縮むので、画面の px を基準の単位に直して置く
 	local holders = { loginH, postH, questHolder, friendHolder, gearHolder }
+	table.insert(entryButtons, { button = loginBtn, id = "LoginCalendar", radius = 99 })
+	table.insert(entryButtons, { button = post, id = "Post", radius = 99 })
+	table.insert(entryButtons, { button = quest, id = "Quests", radius = 99 })
+	table.insert(entryButtons, { button = friendHolder:FindFirstChild("Circle") :: GuiObject, radius = 99 })
+	table.insert(entryButtons, { button = pc, id = "Playtime", radius = 12 })
 	local function placeTopRow()
 		-- 大きさ・高さは所持金の札と同じ値（帯の真ん中より少し下げる：クエストの札が画面の上の端からはみ出さないように）
 		local m = GoldBand.metrics()
@@ -718,7 +728,9 @@ local function buildEdges(parent: Frame)
 		b.Name = ({ "Guild", "Adventurers", "Warehouse" })[i]
 		b.LayoutOrder = i
 		b.Parent = menu
+		table.insert(entryButtons, { button = b, id = ({ "GuildHall", "AdvList", "Warehouse" })[i], radius = 33 })
 		if i == 1 then
+			guildButton = b
 			-- ギルド（S-20 は M8-6）。それまでは雇用の受付（S-21a）を直接開く
 			b.Activated:Connect(function()
 				Nav.open("GuildHall") -- S-20 分かれ道（D-326）
@@ -923,6 +935,13 @@ local function refreshGuide(view: any)
 	Guide.mark(chestButton, chestStep and haulRow == nil and total > 0, 18, true)
 	-- 最後の段：右上の Quests（並べる仕組みの中なので、輪と指はメイン画面の面に重ねる：D-246 ②）
 	Guide.markOver(questButton, Guide.is("quests") and Nav.depth() == 0, 33, layer, 19)
+	-- チュートリアルの雇う章：下メニューのギルド（D-372 ②）
+	Guide.mark(guildButton, Guide.is("guild") and Nav.depth() == 0, 33, true)
+	-- チュートリアル中、今の章で使わない入口は薄くする（押すと1行の理由：D-375・D-264）
+	local active = view.tutorial ~= nil and not view.tutorial.done
+	for _, e in entryButtons do
+		Dim.set(e.button, active and (e.id == nil or TutorialFlow.blockReason(e.id) ~= nil))
+	end
 end
 
 -- 次の報酬の絵（D-331 ①）：アイテム（手鏡 → ロケット → チケット）→ 宝箱 → ゴールド
@@ -1072,7 +1091,8 @@ function Hub.mount()
 	LevelUpCelebration.mount() -- 帰還のレベルアップの演出（D-337）
 	LoginSequence.mount() -- ログイン時のまとめ・カットイン・カレンダー（D-132・D-208、M8-6）
 	RebirthResume.mount() -- 転生の続きが残っていれば知らせて転生の画面へ（D-323）
-	Guide.mount() -- 初回の誘導（D-244 ①）
+	Guide.setFlow(TutorialFlow) -- 誘導の輪と指は、チュートリアルの進行が決める（D-372）
+	TutorialFlow.mount() -- 受付嬢の会話（D-372〜D-377）
 	RaidWatch.mount() -- レイドの終わり：討伐のウィンドウ・失敗の札（D-356）
 	Art.preloadChests() -- 開封の演出の箱の絵を先に読み込む（D-267）
 	Session.changed:connect(function(view)

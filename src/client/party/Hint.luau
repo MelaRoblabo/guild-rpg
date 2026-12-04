@@ -107,8 +107,9 @@ function Hint.forParty(state: any, partyIndex: number, dungeon: any, master: any
 		dexSum += s.dex * s.trapDexMult
 	end
 	local evade = deps.trapEvadeRate(dexSum, dungeon.trapLevel, master.K)
-	local travel = if #snaps > 0
-		then deps.travelSeconds(snaps, dungeon, master.K, deps.partyTravelMult(snaps, master))
+	local travel = if dungeon.travelSeconds
+		then dungeon.travelSeconds -- 片道を固定したダンジョン（見捨てられた洞窟：D-373）
+		elseif #snaps > 0 then deps.travelSeconds(snaps, dungeon, master.K, deps.partyTravelMult(snaps, master))
 		else 0
 	return evade, travel
 end
