@@ -187,9 +187,16 @@ Words.growth = "Growth" -- 求人票の職業を押すと出る伸びやすさ�
 Words.total = "Total" -- 面接の最後の合計（HP を除く4項目：Q-006）
 Words.great = "Great" -- Total が hireTotalGreat 以上
 Words.amazing = "Amazing" -- Total が hireTotalAmazing 以上
--- 転生（D-322）
-Words.rebirthInfo1 = "Level resets to 1. Max level goes up." -- 確認の説明1行目
-Words.rebirthInfo2 = "Stats are halved, then a random bonus is added." -- 確認の説明2行目
+-- 転生（D-322・D-370）
+Words.statsHalved = "Stats are halved." -- 確認：能力の面の1行（加算分は出さない：D-370 ⑤）
+Words.faceNow = "Now" -- 確認：今の顔の見出し
+Words.faceAfter = "After rebirth" -- 確認：転生後の顔の見出し
+Words.newFaceStamp = "New Face!" -- 確認：新しい顔の札（D-370 ②）
+Words.sameFace = "Same Face" -- 確認：顔を残すときの札（D-370 ③）
+Words.locketCount = "Keepsake Locket ×%d" -- 確認：持っているロケットの数
+Words.faceWillChange = "Your face will change" -- ロケットがあるのに顔を残さないときの確認（D-370 ④）
+Words.giftPlus = "+1 Gift" -- 確認：ギフトが増える回の札（D-370 ⑥）
+Words.rebirthBonus = "Rebirth Bonus!" -- 能力の段の始めの札（D-370 ⑦）
 Words.keepFace = "Keep Face" -- 確認：顔を残す（見た目維持ポーション）
 Words.newFace = "New Face" -- 顔の段：顔の引き直し（見た目変更ポーション）
 Words.done = "Done" -- 転生の完了

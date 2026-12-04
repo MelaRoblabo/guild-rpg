@@ -1,8 +1,9 @@
 --!strict
 -- 転生の画面（S-43a〜d、D-224・D-322）で共有する部品。雇用の S-21c・d・e と同じ配置（左に肖像、右に能力の面）。
 --   流れ（D-322）：確認（S-43a）→ 演出 → 顔とギフト → 能力（チャージ・比較）→ 完了。
---   - 能力の棒：長さ＝引き継ぐ分＋加算分の上限。引き継ぐ分（くすんだ茶と ▼）、加算分（暖かい色）、残りの余地（縁だけ）。
---     数字は棒の中に白で1つ（S-43a は引き継ぐ値、S-43b 以降は転生後の値）。差は加算分の ▲▼（v3 の決め事）。
+--   - 能力の棒：尺度＝引き継ぐ分＋加算分の上限（5行で共通）。引き継ぐ分（くすんだ茶）と加算分（暖かい色）の2色だけ。
+--     引き継ぐ分の ▼ の印と、加算分の余地の縁は出さない（見やすさのため：D-370 ⑨）。
+--     数字は棒の中に白で1つ（転生後の値）。右の列は加算分（「+12」）。
 --   - 良い値は上限の statGoodRatio 以上、特別な演出は rebirthGreatRatio 以上（07章・D-224）。
 
 local Components = require("../../ui/Components")
@@ -10,7 +11,6 @@ local Create = require("../../ui/Create")
 local HireCommon = require("../hire/HireCommon")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Rebirth = require("@game/ReplicatedStorage/Core/Rebirth")
-local Words = require("../../ui/Words")
 local Root = require("../../ui/Root")
 local Tokens = require("../../ui/Tokens")
 local master = require("../../Master")
@@ -25,7 +25,6 @@ RebirthCommon.STATS = HireCommon.STATS
 RebirthCommon.portrait = HireCommon.portrait
 RebirthCommon.icon = {
 	rebirth = "@rebirth", -- 転生回数の札
-	inherit = "@inherit", -- 引き継ぐ分の印
 	keep = "@look_keep", -- 形見のロケット（顔を残す：D-255・D-322）
 	look = "@look_change", -- 見た目変更ポーション（顔の引き直し：D-322）
 }
@@ -189,27 +188,13 @@ function RebirthCommon.row(p: RowProps): Row
 	-- 棒の尺度は面の5行で共通（値の大小と棒の長さをそろえる）。scale がなければこの行の上限
 	local total = math.max(1, p.scale or (p.inherited + p.bonusMax))
 	local inhFrac = p.inherited / total
-	-- 引き継ぐ分（くすんだ茶と ▼）
-	local inh: Frame = new("Frame", {
+	-- 引き継ぐ分（くすんだ茶）。▼ の印と加算分の余地の縁は出さない（D-370 ⑨）
+	new("Frame", {
 		Name = "Inherited",
 		Position = UDim2.fromOffset(2, 2),
 		Size = UDim2.new(inhFrac, -2, 1, -4),
 		BackgroundColor3 = C.ch45,
 		[CHILDREN] = { Components.corner(6) },
-		Parent = track,
-	})
-	local mark =
-		Components.text({ text = RebirthCommon.icon.inherit, size = 15, color = C.ch16, font = Tokens.font.number })
-	mark.AnchorPoint = Vector2.new(1, 0.5)
-	mark.Position = UDim2.new(1, -4, 0.5, 0)
-	mark.Parent = inh
-	-- 加算分の余地（縁だけ）
-	new("Frame", {
-		Name = "Room",
-		Position = UDim2.new(inhFrac, 0, 0, 2),
-		Size = UDim2.new(p.bonusMax / total, -2, 1, -4),
-		BackgroundTransparency = 1,
-		[CHILDREN] = { Components.corner(6), Components.stroke(C.bronzeHi, 2, 0.4) },
 		Parent = track,
 	})
 	-- 加算分
@@ -378,8 +363,5 @@ function RebirthCommon.entry(view: any, advUid: string?): (string, any?)
 	end
 	return "RebirthRitual", { uid = advUid }
 end
-
--- 確認の画面の説明（D-322 ②）
-RebirthCommon.info = { Words.rebirthInfo1, Words.rebirthInfo2 }
 
 return RebirthCommon

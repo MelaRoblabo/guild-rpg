@@ -1,5 +1,6 @@
 --!strict
 -- S-43b 加算分のチャージ（D-224・D-322 ⑤）。雇用の面接 S-21c と同じ形：全自動、ボタンなし（触ると速まる）。
+--   - 始めに「Rebirth Bonus!」の札を弾ませて出し、加算分をここで初めて知らせる（D-370 ⑦。引き直しのあとは出さない）。
 --   - 上から順（STR → MAG → AGI → DEX → HP）に加算分の棒が伸びて止まる（雇用と同じ。最後が HP：D-312）。
 --   - Total（HP を除く4項目の合計：Q-006）は引き継ぐ分の合計から始め、STR〜DEX が決まるたびにカウントアップ。
 --     最後に段（加算分の合計÷最大の合計：D-322 ⑤）で光る。
@@ -17,11 +18,17 @@ local RebirthCommon = require("./RebirthCommon")
 local Screen = require("../Screen")
 local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
+local Words = require("../../ui/Words")
 
 local C = Tokens.color
 local new = Create.new
 
 local STEP = 0.3 -- 1行あたりの秒（仮。本番の値は M8-FX で決めてマスターデータへ）
+local BANNER_IN = 0.35 -- Rebirth Bonus! の札が弾んで出る秒（画面の動きの値）
+local BANNER_HOLD = 0.9 -- 札を見せておく秒
+local BANNER_OUT = 0.25 -- 札が消える秒
+local BURST_SIDE = 250 -- 光を飛ばす位置：札の中心から左右へ（札の幅 460 の端の少し外）
+local BURST_SIZE = 70 -- 光の飛ぶ距離の目安（語に届かない長さ）
 
 local function build(_params: any?, api: Nav.Api): Nav.Built
 	local view = Session.view
@@ -70,8 +77,57 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		speed = 4
 	end)
 	local alive = true
+	-- 加算分をここで初めて知らせる札（D-370 ⑦）。引き直しのあと（前回の結果がある）は出さない
+	local function bonusBanner()
+		local banner: Frame = new("Frame", {
+			Name = "RebirthBonus",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(460, 96),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			ZIndex = 30,
+			Parent = panel.frame,
+		})
+		Components.corner(16).Parent = banner
+		Components.gradient(C.ctaGold, C.ctaGoldLow).Parent = banner
+		Components.stroke(C.ctaGoldRim, 4).Parent = banner
+		local t =
+			Components.text({ text = Words.rebirthBonus, size = 40, color = C.inkDark, font = Tokens.font.display })
+		t.AutomaticSize = Enum.AutomaticSize.None
+		t.Size = UDim2.fromScale(1, 1)
+		t.ZIndex = 31
+		t.Parent = banner
+		local s = new("UIScale", { Scale = 0.2, Parent = banner })
+		TweenService
+			:Create(s, TweenInfo.new(BANNER_IN / speed, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			:Play()
+		task.wait(BANNER_IN / speed)
+		-- 光は札の両端から飛ばす（真ん中に飛ばすと筋が語の上に重なって読めない）
+		local c = Motion.center(banner)
+		Motion.burst(c - Vector2.new(BURST_SIDE, 0), C.rewardGlow, BURST_SIZE)
+		Motion.burst(c + Vector2.new(BURST_SIDE, 0), C.rewardGlow, BURST_SIZE)
+		task.wait(BANNER_HOLD / speed)
+		TweenService
+			:Create(
+				s,
+				TweenInfo.new(BANNER_OUT / speed, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ Scale = 0.6 }
+			)
+			:Play()
+		TweenService:Create(banner, TweenInfo.new(BANNER_OUT / speed), { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(t, TweenInfo.new(BANNER_OUT / speed), { TextTransparency = 1 }):Play()
+		local stroke = banner:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			TweenService:Create(stroke, TweenInfo.new(BANNER_OUT / speed), { Transparency = 1 }):Play()
+		end
+		task.wait(BANNER_OUT / speed)
+		banner:Destroy()
+	end
 	task.spawn(function()
 		task.wait(0.3)
+		if r.previousBonus == nil and alive then
+			bonusBanner()
+		end
 		for _, key in RebirthCommon.chargeOrder() do
 			if not alive then
 				return
