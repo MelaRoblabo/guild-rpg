@@ -202,6 +202,16 @@ return function(t)
 			data.Sounds.sounds.map_battle.minDistance = 20
 			expect(#errorsOf(data)).toBe(0)
 		end)
+		it("D-395 面の質感の部品は9スライスの切り方が絵の中に収まらないと失敗", function()
+			local data = clone(Data)
+			data.Images.skin.frame.slice = { 64, 64, 200, 128 }
+			expect(#errorsOf(data) > 0).toBe(true)
+			data.Images.skin.frame.slice = { 64, 64, 128, 128 }
+			data.Images.skin.frame.image = "frame.png"
+			expect(#errorsOf(data) > 0).toBe(true)
+			data.Images.skin.frame.image = Data.Images.skin.frame.image
+			expect(#errorsOf(data)).toBe(0)
+		end)
 	end)
 
 	describe("検証の補助", function()

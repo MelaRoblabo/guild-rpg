@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja"><meta charset="utf-8"><title>Guild UI 質感の部品（見本）</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Merriweather:wght@900&family=Nunito:wght@700;900&display=swap');
+body{margin:0;background:#120d08;color:#f3e3c0;font-family:Nunito,sans-serif}
+.stage{position:relative;width:1280px;height:720px;margin:0 auto;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 30%,#5a4630 0%,#2b2014 60%,#140e08 100%)}
+.skin{position:absolute;box-sizing:border-box}
+.fill{position:absolute}
+.grain{position:absolute;inset:0;background:url(grain.png) repeat;background-size:256px 256px;opacity:.55;border-radius:inherit}
+.rim{position:absolute;inset:0;border-style:solid}
+.frame>.rim{border-width:32px;border-image:url(frame.png) 64 / 32px stretch}
+.card>.rim{border-width:16px;border-image:url(card.png) 32 / 16px stretch}
+.well>.rim{border-width:16px;border-image:url(well.png) 32 / 16px stretch}
+.plate>.rim{border-width:20px;border-image:url(plate.png) 40 / 20px stretch}
+.shadow{border-style:solid;border-width:40px;border-image:url(shadow.png) 80 / 40px stretch}
+.pill>.rim{border-image:url(pill.png) 66 64 66 64 stretch}
+.tray>.rim{border-image:url(tray.png) 74 72 74 72 stretch}
+.title{font-family:Merriweather,serif;font-weight:900;font-size:30px;text-shadow:0 2px 0 #0e0b08}
+.lbl{position:absolute;display:flex;align-items:center;justify-content:center;gap:6px;inset:0;font-weight:900;font-size:21px}
+.portrait{position:absolute;left:6px;top:6px;right:6px;height:112px;overflow:hidden;border-radius:6px;background:#2d2113}
+.portrait img{width:100%;height:220%;object-fit:cover;object-position:50% 0}
+.name{position:absolute;left:12px;top:124px;font-family:Merriweather,serif;font-weight:900;font-size:23px}
+</style>
+<body>
+<div class="stage" id="s"></div>
+<script>
+const S=document.getElementById('s');
+function el(cls,css,parent){const d=document.createElement('div');d.className=cls;Object.assign(d.style,css);(parent||S).appendChild(d);return d}
+// 部品：外側の箱に、下に敷く面（色・グラデーション・木目）と、上に重ねる縁の絵
+function skin(kind,x,y,w,h,opt={},parent){
+  const box=el('skin '+kind,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'},parent)
+  const inset=opt.inset??0, r=opt.radius??0
+  const f=el('fill',{left:inset+'px',top:inset+'px',right:inset+'px',bottom:inset+'px',borderRadius:r+'px',background:opt.fill||'transparent'},box)
+  if(opt.grain) el('grain',{opacity:opt.grain},f)
+  const rim=el('rim',{},box)
+  if(kind==='pill'||kind==='tray'){ // 高さで角の大きさを変える
+    const c=h/2; rim.style.borderWidth=c+'px'; rim.style.borderImageWidth=c+'px'
+  }
+  return box
+}
+const WOOD='linear-gradient(#3a2c1b,#241a10)'
+const CARD='linear-gradient(#4a3824,#2f2316 70%,#271c11)'
+const GOLD='linear-gradient(#fee879,#ebaf3e)'
+const DARK='linear-gradient(#3b2d1c,#22190f)'
+// 窓の影と窓
+el('shadow',{position:'absolute',left:'0px',top:'184px',width:'1280px',height:'560px'})
+const win=skin('frame',40,206,1200,492,{inset:14,radius:4,fill:WOOD,grain:.55})
+// 題
+const t=el('title',{position:'absolute',left:'104px',top:'126px'});t.textContent='Adventurers'
+el('',{position:'absolute',left:'36px',top:'116px',width:'58px',height:'58px',borderRadius:'50%',background:'#d6a565',boxShadow:'inset 0 -4px 0 #8a5a14'})
+// タブの台と丸札
+const tray=skin('tray',262,110,498,74,{inset:3,radius:34,fill:'linear-gradient(#1a130b,#2a1f13)'})
+;['All','Warrior','Scout','Mage','Support'].forEach((w,i)=>{
+  const p=skin('pill',4+i*98,4,96,66,{inset:3,radius:30,fill:i==0?GOLD:DARK},tray)
+  const l=el('lbl',{color:i==0?'#3a2614':'#f3e3c0'},p);l.textContent=w
+})
+const sort=skin('pill',780,114,150,66,{inset:3,radius:30,fill:'linear-gradient(#6b5536,#4a3a24)'})
+el('lbl',{},sort).textContent='Sort  Lv ▼'
+// 閉じる
+const close=el('skin round',{left:'1150px',top:'114px',width:'66px',height:'66px'})
+el('fill',{left:'6px',top:'6px',right:'6px',bottom:'6px',borderRadius:'50%',background:'radial-gradient(circle at 50% 35%,#6a3420,#3a1a0c)'},close)
+el('',{position:'absolute',inset:0,background:'url(round.png) center/66px 66px'},close)
+el('lbl',{fontSize:'30px'},close).textContent='✕'
+// カード
+const imgs=['chr_f_bea_phy_15','chr_f_nor_phy_15','chr_m_bea_phy_15','chr_m_dem_phy_15','chr_m_nor_phy_05','chr_f_dem_phy_15','chr_f_bea_mag_01','chr_f_ugl_phy_15']
+const names=['Lin ♀','Mira ♀','Silas ♂','Victor ♂','Theo ♂','Oscar ♂','Claude ♂','Stargazer…']
+const jobs=['Thief','Priest','Mage','Warrior','Mage','Thief','Warrior','Mage']
+const lv=[12,12,12,12,10,9,9,9]
+for(let i=0;i<10;i++){
+  const x=40+14+18+(i%6)*190, y=206+10+16+Math.floor(i/6)*216
+  if(i<8){
+    const c=skin('card',x,y,186,206,{inset:3,radius:6,fill:CARD,grain:.35})
+    const p=skin('well',6,6,174,112,{inset:0,radius:8,fill:'#1a130b'},c)
+    p.querySelector('.fill').innerHTML=`<div class="portrait" style="left:0;top:0;right:0;height:112px"><img src="_pv/${imgs[i]}.png"></div>`
+    const n=el('name',{},c);n.textContent=names[i]
+    const j=skin('pill',8,162,110,34,{inset:2,radius:14,fill:DARK},c);el('lbl',{},j).textContent='⚔ '+jobs[i]
+    const L=skin('pill',122,162,56,34,{inset:2,radius:14,fill:DARK},c);el('lbl',{color:'#f0a83a'},L).textContent='Lv '+lv[i]
+  }else{
+    skin('well',x,y,186,206,{inset:0,radius:8,fill:'rgba(14,10,6,.55)'})
+  }
+}
+</script>
+</body></html>

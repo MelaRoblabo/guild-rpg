@@ -1,0 +1,132 @@
+{
+ "frame": {
+  "file": "assets/ui_skin/frame.png",
+  "size": [
+   192,
+   192
+  ],
+  "sliceCenter": [
+   64,
+   64,
+   128,
+   128
+  ],
+  "sliceScale": 0.5,
+  "inset": 14,
+  "radius": 4
+ },
+ "plate": {
+  "file": "assets/ui_skin/plate.png",
+  "size": [
+   128,
+   128
+  ],
+  "sliceCenter": [
+   40,
+   40,
+   88,
+   88
+  ],
+  "sliceScale": 0.5,
+  "inset": 4,
+  "radius": 4
+ },
+ "card": {
+  "file": "assets/ui_skin/card.png",
+  "size": [
+   96,
+   96
+  ],
+  "sliceCenter": [
+   32,
+   32,
+   64,
+   64
+  ],
+  "sliceScale": 0.5,
+  "inset": 3,
+  "radius": 6
+ },
+ "well": {
+  "file": "assets/ui_skin/well.png",
+  "size": [
+   96,
+   96
+  ],
+  "sliceCenter": [
+   32,
+   32,
+   64,
+   64
+  ],
+  "sliceScale": 0.5,
+  "inset": 0,
+  "radius": 8
+ },
+ "pill": {
+  "file": "assets/ui_skin/pill.png",
+  "size": [
+   192,
+   132
+  ],
+  "sliceCenter": [
+   66,
+   64,
+   126,
+   68
+  ],
+  "sliceScale": 0.5,
+  "inset": 3,
+  "radius": 30.0,
+  "cornerD": 33
+ },
+ "tray": {
+  "file": "assets/ui_skin/tray.png",
+  "size": [
+   192,
+   148
+  ],
+  "sliceCenter": [
+   74,
+   72,
+   118,
+   76
+  ],
+  "sliceScale": 0.5,
+  "inset": 3,
+  "radius": 34.0,
+  "cornerD": 37
+ },
+ "round": {
+  "file": "assets/ui_skin/round.png",
+  "size": [
+   132,
+   132
+  ],
+  "inset": 6,
+  "radius": 27.0
+ },
+ "shadow": {
+  "file": "assets/ui_skin/shadow.png",
+  "size": [
+   192,
+   192
+  ],
+  "sliceCenter": [
+   80,
+   80,
+   112,
+   112
+  ],
+  "sliceScale": 0.5,
+  "pad": 24
+ },
+ "grain": {
+  "file": "assets/ui_skin/grain.png",
+  "size": [
+   512,
+   512
+  ],
+  "tile": 256
+ }
+}

@@ -395,4 +395,69 @@ return {
 		battle = "rbxassetid://78626019050535", -- 戦闘のフロア＝角の生えた魔物の顔（D-394。元の絵は assets/ui_icons2/battle.png）
 	},
 	uiSheet = "rbxassetid://112602887860207",
+	-- 面の質感の部品（9スライス。元の絵は assets/ui_skin、描き直しは tools/skin/make_skin.py → skin.json の数値をここへ写す）。
+	-- 絵は表示の 2 倍の大きさ。slice は画像の px の {左, 上, 右, 下}（SliceCenter）、scale は SliceScale。
+	-- 縁の絵は真ん中が透明で、面の色は inset だけ内側に角の丸み radius で下に敷く。
+	-- pill は高さで角を変える部品（designH の高さで描いた。ほかの高さでは scale・inset・radius をその比で縮める）
+	skin = {
+		frame = {
+			image = "rbxassetid://118112470181816",
+			size = { 192, 192 },
+			slice = { 64, 64, 128, 128 },
+			scale = 0.5,
+			inset = 14,
+			radius = 4,
+		},
+		plate = {
+			image = "rbxassetid://94172221381623",
+			size = { 128, 128 },
+			slice = { 40, 40, 88, 88 },
+			scale = 0.5,
+			inset = 4,
+			radius = 4,
+		},
+		card = {
+			image = "rbxassetid://127321344850469",
+			size = { 96, 96 },
+			slice = { 32, 32, 64, 64 },
+			scale = 0.5,
+			inset = 3,
+			radius = 6,
+		},
+		well = {
+			image = "rbxassetid://132423985417943",
+			size = { 96, 96 },
+			slice = { 32, 32, 64, 64 },
+			scale = 0.5,
+			inset = 0,
+			radius = 8,
+		},
+		pill = {
+			image = "rbxassetid://108641077908264",
+			size = { 192, 132 },
+			slice = { 66, 64, 126, 68 },
+			scale = 0.5,
+			inset = 3,
+			radius = 30,
+			designH = 66,
+		},
+		tray = {
+			image = "rbxassetid://86624871877543",
+			size = { 192, 148 },
+			slice = { 74, 72, 118, 76 },
+			scale = 0.5,
+			inset = 3,
+			radius = 34,
+			designH = 74,
+		},
+		round = { image = "rbxassetid://91063830399437", size = { 132, 132 }, inset = 6, radius = 27 },
+		shadow = {
+			image = "rbxassetid://106462356625826",
+			size = { 192, 192 },
+			slice = { 80, 80, 112, 112 },
+			scale = 0.5,
+			pad = 24,
+		},
+		grain = { image = "rbxassetid://88753825115505", size = { 512, 512 }, tile = 256 },
+	},
 }

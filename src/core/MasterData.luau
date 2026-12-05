@@ -1389,6 +1389,50 @@ local function validateHiringData(c: Checker, d: any)
 		if d.Images.monsterPx ~= nil then
 			c:number("Images.monsterPx", d.Images.monsterPx, 1, 4096)
 		end
+		-- 面の質感の部品（D-395）：9スライスの切り方が絵の中に収まっていること
+		for key, s in d.Images.skin or {} do
+			local p = `Images.skin.{key}`
+			asset(p .. ".image", s.image)
+			local size = s.size
+			if type(size) ~= "table" or #size ~= 2 then
+				c:error(p .. ".size", "{幅, 高さ} でない")
+				continue
+			end
+			c:number(p .. ".size[1]", size[1], 1, 1024)
+			c:number(p .. ".size[2]", size[2], 1, 1024)
+			if s.slice ~= nil then
+				local sl = s.slice
+				if type(sl) ~= "table" or #sl ~= 4 then
+					c:error(p .. ".slice", "{左, 上, 右, 下} でない")
+				elseif
+					not (
+						0 < sl[1]
+						and sl[1] < sl[3]
+						and sl[3] < size[1]
+						and 0 < sl[2]
+						and sl[2] < sl[4]
+						and sl[4] < size[2]
+					)
+				then
+					c:error(
+						p .. ".slice",
+						"切り方が絵の中に収まっていない（0 < 左 < 右 < 幅、0 < 上 < 下 < 高さ）"
+					)
+				end
+				c:number(p .. ".scale", s.scale, 0.01, 4)
+			end
+			for _, f in { "inset", "radius", "pad" } do
+				if s[f] ~= nil then
+					c:number(p .. "." .. f, s[f], 0, 200)
+				end
+			end
+			if s.designH ~= nil then
+				c:number(p .. ".designH", s.designH, 1, 512)
+			end
+			if s.tile ~= nil then
+				c:number(p .. ".tile", s.tile, 1, 2048)
+			end
+		end
 		for i, ch in d.Images.chests or {} do
 			asset(`Images.chests[{i}].closed`, ch.closed)
 			asset(`Images.chests[{i}].open`, ch.open)
