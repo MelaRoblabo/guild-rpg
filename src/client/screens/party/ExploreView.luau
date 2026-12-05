@@ -1,8 +1,9 @@
 --!strict
--- ダンジョンの中の探索の面（S-11 の作り直し：D-336）。パーティの面（PartyPanel）が、フロアにいる間だけこの面に切り替える。
+-- ダンジョンの中の探索の面（S-11 の作り直し：D-336。配置は D-394）。パーティの面（PartyPanel）が、フロアにいる間だけこの面に切り替える。
 --   - 幅の広い羊皮紙の面（一覧の右から、右下の Chests の手前まで）。上にダンジョンの背景（レアダンジョン・レイドは専用の背景）と敵を大きく。
---   - 背景の上：左上に帰るまでの残り、上の真ん中にフロアの印、右上に確保した宝箱の数、右に敵の名前と HP の棒（数字なし：D-236 ①）、
---     左下にメンバーの顔・名前・HP の棒。
+--   - 背景の上：左上に帰るまでの残り、上の真ん中にフロアの道のり（戦闘は出会った敵の顔・まだなら攻撃の印、イベントは？／通ったら中身の印、最後はボスの顔）、
+--     右上に確保した宝箱の数、左に敵（右を向くよう左右反転）とその足もとに名前と HP の棒（数字なし：D-236 ①）、
+--     右下にメンバーの顔・名前・HP の棒（先頭＝並びの左の人が敵にいちばん近い）。
 --   - 宝箱は上から宝箱の絵が落ちてきて弾み、右上の数へ飛ぶ（共通の絵。レアリティは見せない：D-087）。
 --     罠・回復の泉は床に馴染む絵（Images.events）、道具はその絵。
 --   - 背景の下にテキストのログ（新しい行が下、古い行は薄く）。
@@ -73,8 +74,14 @@ end
 local PANEL_W = 920 - 8 - Tokens.spacing.sidePanelX -- 一覧の右（D-354）から、右下の Chests（x 920）の手前まで
 local SCENE_H = 300
 local LOG_LINES = 4
-local CARD_W = 96
-local MONSTER = 250
+local CARD_W = 80
+local CARD_H = 102
+local FACE = 60
+local MONSTER = 200
+-- フロアの道のりの印の直径（戦闘・イベント・ボス）と、印のあいだの線の長さ
+local NODE = { battle = 26, event = 16, boss = 34, gap = 4 }
+-- 通ったイベントのフロアの印（罠・回復の泉・道具）
+local EVENT_ICON: { [string]: string } = { trap = "@warning", fountain = "@stat_hp", item = "@ticket" }
 
 -- 演出の秒（画面の動きの値。ゲームの数値ではない）
 local FX = {
@@ -378,11 +385,11 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		},
 		Parent = stage,
 	})
-	-- 敵（絵は中の Img。揺れ・踏み込みは Img を動かす）
+	-- 敵（左。絵は中の Img。揺れ・踏み込みは Img を動かす）。足もとに名前と HP の棒を置くので少し上げる
 	local monHolder: Frame = new("Frame", {
 		Name = "Monster",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -16, 1, -20),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 24, 1, -48),
 		Size = UDim2.fromOffset(MONSTER, MONSTER),
 		BackgroundTransparency = 1,
 		ZIndex = 5,
@@ -397,27 +404,59 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		ZIndex = 6,
 		Parent = monHolder,
 	})
-	-- 敵の名前と HP の棒（右上、宝箱の数の下）
+	Art.flipMonster(monImg, true) -- 絵は左を向いているので、右のメンバーへ向ける
+	-- 敵の名前と HP の棒（敵の足もと。顔に重ならない）
 	local monInfo: Frame = new("Frame", {
 		Name = "MonsterInfo",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 62),
-		Size = UDim2.fromOffset(230, 52),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, -10),
+		Size = UDim2.fromOffset(MONSTER, 50),
 		BackgroundTransparency = 1,
 		ZIndex = 20,
 		Visible = false,
 		Parent = scene,
 	})
+	local nameRow: Frame = new("Frame", {
+		Name = "NameRow",
+		Size = UDim2.new(1, 0, 0, 28),
+		BackgroundTransparency = 1,
+		ZIndex = 21,
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 8),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = monInfo,
+	})
 	local monName = label("", T.label, C.inkLight, Tokens.font.display, true)
-	monName.AnchorPoint = Vector2.new(1, 0)
-	monName.Position = UDim2.fromScale(1, 0)
+	monName.LayoutOrder = 1
 	monName.ZIndex = 21
-	monName.Parent = monInfo
+	monName.Parent = nameRow
+	-- 最後のフロアの敵には「Boss」の札
+	local bossTag: Frame = new("Frame", {
+		Name = "BossTag",
+		Size = UDim2.fromOffset(0, 22),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = C.warnDark,
+		LayoutOrder = 2,
+		ZIndex = 21,
+		Visible = false,
+		[CHILDREN] = { Components.corner(11), Components.padding(0, 10, 0, 10) },
+		Parent = nameRow,
+	})
+	local bossWord = label(Words.boss, T.caption, C.inkWhite, Tokens.font.bodyStrong)
+	bossWord.Size = UDim2.fromScale(0, 1)
+	bossWord.AutomaticSize = Enum.AutomaticSize.X
+	bossWord.ZIndex = 22
+	bossWord.Parent = bossTag
 	local monTrack: Frame = new("Frame", {
 		Name = "Hp",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.fromScale(1, 1),
-		Size = UDim2.new(1, -40, 0, 14),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 30, 1, -4),
+		Size = UDim2.new(1, -30, 0, 14),
 		BackgroundColor3 = C.ch05,
 		ZIndex = 21,
 		[CHILDREN] = { Components.corner(6), Components.stroke(C.ch16, 2) },
@@ -441,7 +480,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		Name = "Prop",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.8, 0, 1, -24),
+		Position = UDim2.new(0.22, 0, 1, -24),
 		Size = UDim2.fromOffset(190, 190),
 		ScaleType = Enum.ScaleType.Fit,
 		ZIndex = 4,
@@ -515,12 +554,12 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 	chestN.LayoutOrder = 2
 	chestN.ZIndex = 21
 	chestN.Parent = chestChip
-	-- 上の真ん中：フロアの印
+	-- 上の真ん中：フロアの道のり（時計・宝箱の札と高さをそろえる）
 	local marks: Frame = new("Frame", {
 		Name = "Floors",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 22),
-		Size = UDim2.fromOffset(0, 18),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 30),
+		Size = UDim2.fromOffset(0, NODE.boss),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundTransparency = 1,
 		ZIndex = 20,
@@ -528,18 +567,18 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 5),
+				Padding = UDim.new(0, 0),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
 		Parent = scene,
 	})
-	-- 左下：メンバーの札
+	-- 右下：メンバーの札（並びの左＝先頭が、左の敵にいちばん近い）
 	local party: Frame = new("Frame", {
 		Name = "Party",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 12, 1, -10),
-		Size = UDim2.fromOffset(0, 124),
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -12, 1, -10),
+		Size = UDim2.fromOffset(0, CARD_H),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundTransparency = 1,
 		ZIndex = 10,
@@ -650,7 +689,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 			local root: Frame = new("Frame", {
 				Name = "Member" .. i,
 				LayoutOrder = i,
-				Size = UDim2.fromOffset(CARD_W, 124),
+				Size = UDim2.fromOffset(CARD_W, CARD_H),
 				BackgroundTransparency = 1,
 				ZIndex = 10,
 				Parent = party,
@@ -666,10 +705,10 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				Name = "Face",
 				AnchorPoint = Vector2.new(0.5, 0),
 				Position = UDim2.fromScale(0.5, 0),
-				Size = UDim2.fromOffset(72, 72),
+				Size = UDim2.fromOffset(FACE, FACE),
 				BackgroundColor3 = C.ch50,
 				ZIndex = 11,
-				[CHILDREN] = { Components.corner(36), Components.stroke(C.bronze, 3) },
+				[CHILDREN] = { Components.corner(FACE / 2), Components.stroke(C.bronze, 3) },
 				Parent = body,
 			})
 			if adv then
@@ -681,20 +720,20 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				BackgroundColor3 = C.dangerRed,
 				BackgroundTransparency = 1,
 				ZIndex = 14,
-				[CHILDREN] = { Components.corner(36) },
+				[CHILDREN] = { Components.corner(FACE / 2) },
 				Parent = face,
 			})
 			local nm = label(info.names[i] or "", T.caption, C.inkLight, Tokens.font.bodyStrong, true)
 			nm.AutomaticSize = Enum.AutomaticSize.None
 			nm.Size = UDim2.new(1, 0, 0, 22)
-			nm.Position = UDim2.fromOffset(0, 76)
+			nm.Position = UDim2.fromOffset(0, FACE + 3)
 			nm.TextTruncate = Enum.TextTruncate.AtEnd
 			nm.ZIndex = 12
 			nm.Parent = body
 			local track: Frame = new("Frame", {
 				Name = "Hp",
 				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.new(0.5, 0, 0, 104),
+				Position = UDim2.new(0.5, 0, 0, FACE + 28),
 				Size = UDim2.new(1, -8, 0, 12),
 				BackgroundColor3 = C.barTrack,
 				ZIndex = 12,
@@ -750,7 +789,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 			if scene.Parent == nil then
 				return
 			end
-			local x = 0.8 + math.random(-6, 6) / 100 -- 右の空いた床（敵の立つ所。左はメンバーの札）
+			local x = 0.22 + math.random(-6, 6) / 100 -- 左の空いた床（敵の立つ所。右はメンバーの札）
 			-- 床の影：落ちてくるにつれて濃く大きく（床に着いたと分かるように）
 			local shadow: Frame = new("Frame", {
 				Name = "ChestShadow",
@@ -829,26 +868,88 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 	local lastTurnKey = ""
 	local lastHp: { number } = {}
 	local defeated = false
-	local function floorMarks(total: number, cur: number)
+	-- フロアの道のり：奇数のフロアは戦闘（出会った敵の顔。まだなら攻撃の印）、偶数はイベント（まだなら？、通ったら罠・泉・道具の印）、最後はボス（顔）。
+	-- 通ったフロアは銅色、今のフロアは金色で少し大きく、これからのフロアは暗く（D-001：戦闘とイベントが交互、最後はボス）
+	local function floorMarks(total: number, cur: number, log: any)
 		for _, c in marks:GetChildren() do
-			if c:IsA("Frame") then
+			if c:IsA("GuiObject") then
 				c:Destroy()
 			end
 		end
+		local floors = if log and log.floors then log.floors else {}
 		for f = 1, total do
 			local boss = f == total
-			new("Frame", {
+			local battle = boss or f % 2 == 1
+			local state = if f < cur then "past" elseif f == cur then "now" else "next"
+			if f > 1 then
+				new("Frame", {
+					Name = "Line" .. f,
+					LayoutOrder = f * 2 - 1,
+					Size = UDim2.fromOffset(NODE.gap, 3),
+					BackgroundColor3 = if f <= cur then C.bronze else C.ch16,
+					BorderSizePixel = 0,
+					ZIndex = 20,
+					Parent = marks,
+				})
+			end
+			local size = if boss then NODE.boss elseif battle then NODE.battle else NODE.event
+			local node: Frame = new("Frame", {
 				Name = "F" .. f,
-				LayoutOrder = f,
-				Size = UDim2.fromOffset(if boss then 18 else 13, if boss then 18 else 13),
-				BackgroundColor3 = if f < cur then C.bronze elseif f == cur then C.numHi else C.ch16,
+				LayoutOrder = f * 2,
+				Size = UDim2.fromOffset(size, size),
+				BackgroundColor3 = if state == "past" then C.bronze elseif state == "now" then C.numHi else C.ch10,
 				ZIndex = 21,
 				[CHILDREN] = {
-					Components.corner(if f % 2 == 0 and not boss then 3 else 9),
-					Components.stroke(C.ch05, 2),
+					Components.corner(size / 2),
+					Components.stroke(if state == "now" then C.inkWhite else C.ch05, 2),
 				},
 				Parent = marks,
 			})
+			if state == "now" then
+				new("UIScale", { Scale = 1.2, Parent = node })
+			end
+			local entry = floors[f]
+			-- ボスはいつも、ほかの戦闘は出会った（通った・今の）敵の顔
+			local face = if entry and battle and (boss or state ~= "next") then Art.monster(entry.monsterId) else nil
+			if face then
+				local img: ImageLabel = new("ImageLabel", {
+					Name = "Face",
+					Image = face,
+					BackgroundTransparency = 1,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.new(1, -2, 1, -2),
+					ScaleType = Enum.ScaleType.Crop,
+					ZIndex = 22,
+					[CHILDREN] = { Components.corner(size / 2) },
+					Parent = node,
+				})
+				Art.monsterFace(img)
+				node.BackgroundColor3 = C.ch10 -- 顔の地は暗く（通った・今は縁の色で分ける）
+				local st = node:FindFirstChildOfClass("UIStroke")
+				if st then
+					st.Color = if state == "now" then C.numHi elseif state == "past" then C.bronze else C.ch05
+				end
+			else
+				local key = if battle
+					then "@attack"
+					elseif state ~= "next" and entry and EVENT_ICON[entry.event] then EVENT_ICON[entry.event]
+					else "@unknown"
+				local icon = label(key, math.floor(size * 0.7), if state == "now" then C.ch05 else C.inkLight)
+				icon.AnchorPoint = Vector2.new(0.5, 0.5)
+				icon.Position = UDim2.fromScale(0.5, 0.5)
+				icon.Size = UDim2.fromScale(0.72, 0.72)
+				icon.TextTransparency = if state == "next" then 0.45 else 0
+				icon.ZIndex = 22
+				icon.Parent = node
+			end
+			if boss then
+				local w = label(Words.boss, T.caption, C.inkLight, Tokens.font.bodyStrong, true)
+				w.AnchorPoint = Vector2.new(0.5, 0)
+				w.Position = UDim2.new(0.5, 0, 1, 2)
+				w.ZIndex = 22
+				w.Parent = node
+			end
 		end
 	end
 
@@ -996,7 +1097,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 	-- 敵の攻撃：踏み込み、物理は爪の3本の筋、魔法は紫の弾。反撃・不屈も見せる
 	local function playMonster(hit: any, monMagic: boolean)
 		local c = cards[hit.index]
-		lunge(monImg, -36, 6)
+		lunge(monImg, 36, 6) -- 右のメンバーへ
 		local function land()
 			if c == nil then
 				return
@@ -1158,7 +1259,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 			lastFloor = st.floorIndex
 			lastTurnKey = ""
 			defeated = false
-			floorMarks(if d then d.floors else st.floors, st.floor or 0)
+			floorMarks(if d then d.floors else st.floors, st.floor or 0, e.log)
 			if st.kind == "battle" then
 				local mon = if st.monsterId then master.monsters[st.monsterId] else nil
 				local name = if mon then (mon.nameEn or mon.name) else "?"
@@ -1166,12 +1267,13 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				monHolder.Visible = true
 				monInfo.Visible = true
 				monName.Text = name
+				bossTag.Visible = st.floor ~= nil and st.floor == (if d then d.floors else st.floors)
 				monImg.Image = Art.monster(st.monsterId) or ""
 				monImg.ImageTransparency = 0
 				monImg.Size = UDim2.fromScale(1, 1)
 				monImg.ImageColor3 = Color3.new(1, 1, 1)
 				monImg:SetAttribute("BasePos", nil)
-				monImg.Position = UDim2.fromOffset(if animate then 120 else 0, 0)
+				monImg.Position = UDim2.fromOffset(if animate then -120 else 0, 0) -- 左から出てくる
 				if animate then
 					monImg.ImageTransparency = 1
 					tween(
@@ -1201,7 +1303,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				if img then
 					prop.Image = img
 					prop.ImageTransparency = if animate then 1 else 0
-					prop.Position = UDim2.new(0.8, 0, 1, if animate then -60 else -24)
+					prop.Position = UDim2.new(0.22, 0, 1, if animate then -60 else -24)
 				end
 				if animate then
 					-- 順番：罠・泉の絵が出る → 絵が働く（罠は揺れて衝撃、泉は光る）→ メンバーの HP が増減する。
@@ -1223,7 +1325,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 							tween(
 								prop,
 								FX.propIn,
-								{ ImageTransparency = 0, Position = UDim2.new(0.8, 0, 1, -24) },
+								{ ImageTransparency = 0, Position = UDim2.new(0.22, 0, 1, -24) },
 								Enum.EasingStyle.Back
 							)
 							task.wait(FX.propIn)

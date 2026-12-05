@@ -3,6 +3,8 @@
 -- 冒険者のバストアップは Appearances の imageId。ここは装備・道具・宝箱・モンスター・背景・ユニーク・NPC・マップ・ギフト・UIアイコン。
 
 return {
+	-- モンスターの絵の1辺の px（どれも正方形でこの大きさ。探索の面で左右を反転して出すのに使う）
+	monsterPx = 512,
 	-- モンスター（mon_*）
 	monsters = {
 		mon_skeleton = "rbxassetid://70895292822751",

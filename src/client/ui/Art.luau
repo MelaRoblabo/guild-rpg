@@ -25,6 +25,27 @@ function Art.monster(monsterId: string?): string?
 	return if monsterId and images.monsters then images.monsters[monsterId] else nil
 end
 
+-- モンスターの絵を左右反転して出す（ImageRect を逆向きに切り出す。絵の1辺は Images.monsterPx）
+function Art.flipMonster(img: ImageLabel, on: boolean)
+	local px = images.monsterPx
+	if on and type(px) == "number" then
+		img.ImageRectOffset = Vector2.new(px, 0)
+		img.ImageRectSize = Vector2.new(-px, px)
+	else
+		img.ImageRectOffset = Vector2.zero
+		img.ImageRectSize = Vector2.zero
+	end
+end
+
+-- モンスターの顔のあたり（絵の上の真ん中）を切り出し、左右反転して出す（小さな丸の印用）
+function Art.monsterFace(img: ImageLabel)
+	local px = images.monsterPx
+	if type(px) == "number" then
+		img.ImageRectOffset = Vector2.new(px * 0.8, px * 0.06)
+		img.ImageRectSize = Vector2.new(-px * 0.6, px * 0.6)
+	end
+end
+
 function Art.background(dungeonId: string?): string?
 	return if dungeonId and images.backgrounds then images.backgrounds[dungeonId] else nil
 end

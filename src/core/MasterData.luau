@@ -1386,6 +1386,9 @@ local function validateHiringData(c: Checker, d: any)
 		if d.Images.uiSheet ~= nil then
 			asset("Images.uiSheet", d.Images.uiSheet)
 		end
+		if d.Images.monsterPx ~= nil then
+			c:number("Images.monsterPx", d.Images.monsterPx, 1, 4096)
+		end
 		for i, ch in d.Images.chests or {} do
 			asset(`Images.chests[{i}].closed`, ch.closed)
 			asset(`Images.chests[{i}].open`, ch.open)
