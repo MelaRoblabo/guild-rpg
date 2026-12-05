@@ -2140,6 +2140,148 @@ local function validateChestFxScripts(c: Checker, d: any)
 	end
 end
 
+-- 計測の表（D-387・D-390）：Roblox の上限（limits）を超えない・名前の形・項目は3つまで
+local ANALYTICS_NAME = "^[%a%d%._%-]+$" -- Journeys の名前と同じ文字（英数字と . - _）。先頭の _ は不可
+local function validateAnalytics(c: Checker, d: any)
+	local A = d.Analytics
+	if type(A) ~= "table" then
+		c:error("Analytics", "テーブルが必要")
+		return
+	end
+	local L = A.limits
+	if type(L) ~= "table" then
+		c:error("Analytics.limits", "テーブルが必要")
+		return
+	end
+	local function name(path: string, v: any)
+		if not c:string(path, v) then
+			return
+		end
+		if #v > L.nameLength or not string.match(v, ANALYTICS_NAME) or string.sub(v, 1, 1) == "_" then
+			c:error(path, `英数字と . - _ で {L.nameLength} 字まで（先頭の _ は不可）: {v}`)
+		end
+	end
+	-- 帯は昇順
+	for key, list in A.bands or {} do
+		if c:array(`Analytics.bands.{key}`, list) then
+			for i = 2, #list do
+				if list[i] <= list[i - 1] then
+					c:error(`Analytics.bands.{key}[{i}]`, "昇順が必要")
+				end
+			end
+		end
+	end
+	-- オンボーディング：章は昇順・1段に1つ（chapter か on）
+	local maxChapter = if type(d.Tutorial) == "table" then (d.Tutorial.doneChapter or 10) - 1 else 9
+	if c:array("Analytics.onboarding", A.onboarding) then
+		local last = -1
+		for i, s in A.onboarding do
+			local p = `Analytics.onboarding[{i}]`
+			name(p .. ".name", s.name)
+			if s.chapter ~= nil then
+				if c:integer(p .. ".chapter", s.chapter, 1, maxChapter) and s.chapter <= last then
+					c:error(p .. ".chapter", "昇順が必要")
+				end
+				last = s.chapter or last
+			elseif s.on ~= "join" and s.on ~= "tutorialDone" and s.on ~= "firstOwnDispatch" then
+				c:error(p, "chapter か on（join / tutorialDone / firstOwnDispatch）が必要")
+			end
+		end
+		if #A.onboarding > L.stepsPerFunnel then
+			c:error("Analytics.onboarding", `段は {L.stepsPerFunnel} まで`)
+		end
+	end
+	-- 流れのファネル（オンボーディングと合わせて funnels 本まで）
+	local nFunnels = 1
+	for fname, steps in A.funnels or {} do
+		nFunnels += 1
+		name(`Analytics.funnels.{fname}`, fname)
+		if c:array(`Analytics.funnels.{fname}`, steps) then
+			if #steps > L.stepsPerFunnel then
+				c:error(`Analytics.funnels.{fname}`, `段は {L.stepsPerFunnel} まで`)
+			end
+			for i, s in steps do
+				name(`Analytics.funnels.{fname}[{i}]`, s)
+			end
+		end
+	end
+	if nFunnels > L.funnels then
+		c:error(
+			"Analytics.funnels",
+			`ファネルはオンボーディングと合わせて {L.funnels} 本まで（今 {nFunnels}）`
+		)
+	end
+	-- Journeys
+	for jname, j in A.journeys or {} do
+		local p = `Analytics.journeys.{jname}`
+		name(p, jname)
+		if (j.once == true) == (j.session == true) then
+			c:error(p, "once か session のどちらか1つが必要")
+		end
+		if c:array(p .. ".stages", j.stages) then
+			if #j.stages > L.journeyStages then
+				c:error(p .. ".stages", `段は {L.journeyStages} まで`)
+			end
+			local seen: { [string]: boolean } = {}
+			for i, nodes in j.stages do
+				if c:array(`{p}.stages[{i}]`, nodes) then
+					if #nodes > L.journeyNodesPerStage then
+						c:error(`{p}.stages[{i}]`, `分かれ道は {L.journeyNodesPerStage} まで`)
+					end
+					for k, n in nodes do
+						name(`{p}.stages[{i}][{k}]`, n)
+						if type(n) == "string" and seen[n] then
+							c:error(`{p}.stages[{i}][{k}]`, `同じ分かれ道が2つの段にある: {n}`)
+						end
+						if type(n) == "string" then
+							seen[n] = true
+						end
+					end
+				end
+			end
+		end
+	end
+	name("Analytics.progressionPath", A.progressionPath)
+	-- 経済
+	local E = A.economy
+	if type(E) ~= "table" then
+		c:error("Analytics.economy", "テーブルが必要")
+	else
+		name("Analytics.economy.currency", E.currency)
+		local types = {
+			IAP = true,
+			Shop = true,
+			Gameplay = true,
+			ContextualPurchase = true,
+			TimedReward = true,
+			Onboarding = true,
+		}
+		for cmd, t in E.byCommand or {} do
+			if not types[t] then
+				c:error(`Analytics.economy.byCommand.{cmd}`, `取引の種類が違う: {t}`)
+			end
+		end
+		for _, key in { "advance", "other" } do
+			if not types[E[key]] then
+				c:error(`Analytics.economy.{key}`, `取引の種類が違う: {tostring(E[key])}`)
+			end
+		end
+	end
+	-- 独自のイベント
+	local n = 0
+	for ename, e in A.customEvents or {} do
+		n += 1
+		name(`Analytics.customEvents.{ename}`, ename)
+		if c:array(`Analytics.customEvents.{ename}.fields`, e.fields) and #e.fields > L.customFields then
+			c:error(`Analytics.customEvents.{ename}.fields`, `項目は {L.customFields} つまで`)
+		end
+	end
+	if n > L.customEvents then
+		c:error("Analytics.customEvents", `独自のイベントは {L.customEvents} 個まで（今 {n}）`)
+	end
+	c:array("Analytics.overrides", A.overrides)
+end
+
 function MasterData.validate(data: any): { Issue }
 	local c = newChecker()
 	if type(data) ~= "table" then
@@ -2161,6 +2303,7 @@ function MasterData.validate(data: any): { Issue }
 	validateEnglishNames(c, data)
 	validateBalanceTargets(c, data)
 	validateExperienceScores(c, data)
+	validateAnalytics(c, data)
 	return c.issues
 end
 
@@ -2294,6 +2437,7 @@ function MasterData.load(data: any): any
 		mapEventPlaces = data.MapEvents.places,
 		balanceTargets = data.BalanceTargets, -- ツール用（MB）
 		experienceScores = data.ExperienceScores, -- ツール用（MX、D-301）
+		analytics = data.Analytics, -- 計測の名前と段の表（D-387・D-390）
 	})
 end
 

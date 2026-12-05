@@ -209,6 +209,8 @@ export type PlayerState = {
 		skipped: boolean,
 		hintsSeen: { [string]: boolean }?, -- 出し終えたあとの案内（D-379・D-383）。[案内の行ID] = true。ないときは1つも出していない（版は上げない）
 	},
+	analytics: { once: { [string]: boolean } }?,  -- 計測の1人1回の印（D-387。Analytics.collect が書く）。FirstDay の分かれ道・初めて自分で送り出した、など。
+	                                  -- ないときは何も送っていない（版は上げない）。FirstDay は "FirstDay:start" の印のあるセーブだけ（古いセーブは途中から数えない）
 	merchant: { eventSlot: number }?,  -- 最後にパーティを送った旅の商人の時間帯（D-274：同じ商人へ2組目を送らない）。買ったもの・候補のダンジョンは派遣の記録（expeditions[*].bought・dungeonIds）に持つ。旧版の bought・dungeonIds は読まない
 	                                  -- bought は品の数だけの配列（穴なし）。dungeonIds は最初に買ったときの候補のダンジョン（3分間のうちに踏破が進んでも品ぞろえを変えない：06章 §12）
 	rareDrop: { day: number, count: number }?,  -- レアダンジョンのレアドロップ（D-329）：その日（Calendar.dayIndex）に出た数。1日 rareDungeonMirror.dailyCap まで。version 20

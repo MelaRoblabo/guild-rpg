@@ -1,0 +1,450 @@
+--!strict
+-- 出来事を計測の記録に変える（D-387・D-390。設計 docs/reports/Analytics_design.md §3、手引き §4）
+-- 送るのはサーバー（src/server/Analytics：MA-2）。ここは Roblox API を使わない純粋な変換で、Lune でテストする。
+--
+-- 使い方（サーバー）：
+--   local before = Analytics.snapshot(state)
+--   …Game.execute / Game.advance…
+--   local records = Analytics.collect(before, state, events, master, { now, command?, session? })
+--   入ったとき Analytics.onJoin、抜けたとき Analytics.onLeave、端末からの知らせは Analytics.fromClient。
+--
+-- 記録の形（kind ごと）：
+--   onboarding  { step, name, fields }
+--   funnel      { funnel, step, name, key }              key＝回の ID のもと（サーバーが人の ID を前に付ける）
+--   journey     { journey, node, session? }               session＝その回の ID（session の journey だけ）
+--   progression { status = "start"|"complete"|"fail", path, level, levelName }
+--   economy     { flow = "source"|"sink", currency, amount, balance, transaction, sku }
+--   custom      { name, fields }                          fields＝{ [項目名] = 文字 }
+--
+-- セーブに足すもの：state.analytics = { once = { [鍵] = true } }。1人1回の記録（FirstDay の分かれ道・初めて自分で送り出した）を
+-- 二度送らないための印。collect と onJoin が書く（古いセーブにはないので、ないときは作る）。
+
+local Party = require("./Party")
+local Preferences = require("./Preferences")
+
+local Analytics = {}
+
+export type Snapshot = {
+	gold: number,
+	chapter: number,
+	tutorialDone: boolean,
+	rebirths: number,
+}
+
+export type Session = { key: string, sent: { [string]: boolean } }
+
+export type Options = {
+	now: number,
+	command: any?, -- 実行したコマンド（時間が進んだだけなら nil）
+	session: Session?, -- その回の Session journey の印（サーバーが持つ。セーブしない）
+}
+
+-- 帯：list は下限の昇順。v が入る帯を「下限-次の下限」（最後は「下限+」）の文字で返す
+function Analytics.band(list: { number }, v: number): string
+	local idx = 1
+	for i, lo in list do
+		if v >= lo then
+			idx = i
+		end
+	end
+	local lo = list[idx]
+	local hi = list[idx + 1]
+	return if hi then `{lo}-{hi}` else `{lo}+`
+end
+
+function Analytics.snapshot(state: any): Snapshot
+	local t = state.tutorial
+	return {
+		gold = state.gold or 0,
+		chapter = if t then t.chapter or 0 else 0,
+		tutorialDone = t == nil or t.done == true,
+		rebirths = (state.stats and state.stats.rebirths) or 0,
+	}
+end
+
+local function marks(state: any): { [string]: boolean }
+	state.analytics = state.analytics or {}
+	state.analytics.once = state.analytics.once or {}
+	return state.analytics.once
+end
+
+local function isNormalDungeon(id: string?, master: any): (boolean, number)
+	if id == nil then
+		return false, 0
+	end
+	for i, d in master.dungeonList do
+		if d.id == id then
+			return true, i
+		end
+	end
+	return false, 0
+end
+
+local function stepOf(steps: { string }, name: string): number
+	return table.find(steps, name) or 0
+end
+
+-- 記録を作る道具（1回の collect / onJoin / onLeave の中で使う）
+local function builder(state: any, master: any, opts: Options)
+	local A = master.analytics
+	local out: { any } = {}
+	local once = marks(state)
+	local b = {}
+
+	function b.custom(name: string, fields: { [string]: string }?)
+		table.insert(out, { kind = "custom", name = name, fields = fields or {} })
+	end
+
+	function b.funnel(funnel: string, name: string, key: string)
+		local step = stepOf(A.funnels[funnel], name)
+		if step > 0 then
+			table.insert(out, { kind = "funnel", funnel = funnel, step = step, name = name, key = key })
+		end
+	end
+
+	function b.onboarding(name: string)
+		for i, s in A.onboarding do
+			if s.name == name then
+				local secs = math.max(0, opts.now - (state.createdAt or opts.now))
+				table.insert(out, {
+					kind = "onboarding",
+					step = i,
+					name = name,
+					fields = { seconds = Analytics.band(A.bands.onboardingSeconds, secs) },
+				})
+				return
+			end
+		end
+	end
+
+	-- FirstDay（1人1回）。段1（チュートリアルを終えた）を送った人だけ、ほかの分かれ道も送る（古いセーブは数えない）
+	function b.firstDay(node: string)
+		local key = "FirstDay:" .. node
+		if once[key] then
+			return
+		end
+		local stage1 = A.journeys.FirstDay.stages[1]
+		if not table.find(stage1, node) and not once["FirstDay:start"] then
+			return
+		end
+		once[key] = true
+		if table.find(stage1, node) then
+			once["FirstDay:start"] = true
+		end
+		table.insert(out, { kind = "journey", journey = "FirstDay", node = node })
+	end
+
+	-- Session（遊ぶたび。同じ回で同じ分かれ道は一度だけ）
+	function b.session(node: string)
+		local s = opts.session
+		if s == nil or s.sent[node] then
+			return
+		end
+		s.sent[node] = true
+		table.insert(out, { kind = "journey", journey = "Session", node = node, session = s.key })
+	end
+
+	function b.progression(status: string, dungeonId: string)
+		local ok, level = isNormalDungeon(dungeonId, master)
+		if ok then
+			table.insert(out, {
+				kind = "progression",
+				status = status,
+				path = A.progressionPath,
+				level = level,
+				levelName = dungeonId,
+			})
+		end
+	end
+
+	b.out = out
+	b.once = once
+	return b
+end
+
+-- コマンド・時間の進みのあとに呼ぶ。before＝そのまえの snapshot
+function Analytics.collect(before: Snapshot, state: any, events: { any }, master: any, opts: Options): { any }
+	local A = master.analytics
+	local b = builder(state, master, opts)
+	local cmd = opts.command
+	local stats = state.stats or {}
+	local t = state.tutorial
+	local caveId = master.tutorial and master.tutorial.dungeon and master.tutorial.dungeon.id
+
+	-- オンボーディング：章が進んだ分
+	local after = if t then t.chapter or 0 else 0
+	if not before.tutorialDone then
+		for _, s in A.onboarding do
+			if s.chapter and s.chapter > before.chapter and s.chapter <= after then
+				b.onboarding(s.name)
+			end
+		end
+	end
+
+	for _, ev in events do
+		local ty = ev.type
+		if ty == "TutorialDone" then
+			b.onboarding("TutorialDone")
+			if ev.skipped then
+				b.custom("TutorialSkipped", { chapter = tostring(before.chapter) })
+				b.firstDay("TutorialSkipped")
+			else
+				b.firstDay("TutorialDone")
+			end
+		elseif ty == "Dispatched" or ty == "AutoDispatched" then
+			local isCave = ev.dungeonId == caveId
+			if not isCave then
+				b.progression("start", ev.dungeonId)
+			end
+			if ty == "Dispatched" then
+				b.session("Dispatched")
+				if not isCave and (t == nil or t.done) then
+					b.firstDay("OwnDispatch")
+					if b.once["FirstDay:start"] and not b.once["onb:FirstOwnDispatch"] then
+						b.once["onb:FirstOwnDispatch"] = true
+						b.onboarding("FirstOwnDispatch")
+					end
+				end
+			end
+		elseif ty == "ExpeditionReturned" then
+			if ev.dungeonId ~= caveId then
+				local clear = ev.result == "clear"
+				b.progression(if clear then "complete" else "fail", ev.dungeonId)
+				if isNormalDungeon(ev.dungeonId, master) then
+					b.firstDay(if clear then "Cleared" else "Retreated")
+					if not clear then
+						b.custom("Retreated", {
+							dungeon = ev.dungeonId,
+							floor = Analytics.band(A.bands.floors, ev.reachedFloor or 1),
+						})
+					end
+				end
+			end
+		elseif ty == "HireStarted" then
+			b.funnel("Hire", "Started", `hire-{stats.hireStarted or 0}`)
+		elseif ty == "StatsRolled" and cmd and cmd.type == "HirePick" then
+			b.funnel("Hire", "Picked", `hire-{stats.hireStarted or 0}`)
+		elseif ty == "Hired" then
+			b.funnel("Hire", "Hired", `hire-{stats.hireStarted or 0}`)
+			b.firstDay("Hired")
+			b.session("Hired")
+		elseif ty == "RebirthStarted" then
+			b.funnel("Rebirth", "Started", `rebirth-{before.rebirths}`)
+		elseif ty == "RebirthAppearanceChosen" then
+			b.funnel("Rebirth", "AppearanceChosen", `rebirth-{before.rebirths}`)
+		elseif ty == "Reborn" then
+			b.funnel("Rebirth", "Reborn", `rebirth-{before.rebirths}`)
+			b.firstDay("Reborn")
+			b.session("Rebirth")
+		elseif ty == "EventDispatched" then
+			b.session("EventJoined")
+			if ev.kind == "merchant" then
+				b.funnel("Merchant", "Visited", `merchant-{stats.merchantDispatches or 0}`)
+			elseif ev.kind == "raid" then
+				b.custom("RaidJoined")
+			elseif ev.kind == "rareDungeon" then
+				b.custom("RareDungeonEntered")
+			end
+		elseif ty == "MerchantBought" then
+			b.funnel("Merchant", "Bought", `merchant-{stats.merchantDispatches or 0}`)
+		elseif ty == "ChestsOpened" then
+			b.funnel("ChestOpen", "Opened", `chest-{stats.chestsOpened or 0}`)
+			b.firstDay("OpenedChests")
+			b.session("OpenedChests")
+			if ev.stoppedBy == "WAREHOUSE_FULL" then
+				b.custom("WarehouseFull", { where = "chests" })
+			end
+		elseif ty == "AutoEquipped" then
+			if (ev.changes or 0) > 0 then
+				b.funnel("ChestOpen", "Equipped", `chest-{stats.chestsOpened or 0}`)
+				b.firstDay("Equipped")
+			end
+		elseif ty == "AutoRepeatStopped" then
+			b.custom("AutoRepeatStopped", { reason = tostring(ev.reason) })
+			if ev.reason == "WAREHOUSE_FULL" then
+				b.custom("WarehouseFull", { where = "autoRepeat" })
+			end
+		elseif ty == "DungeonUnlocked" then
+			b.firstDay("NewDungeon")
+		elseif ty == "Expanded" then
+			b.firstDay("Expanded")
+			if ev.expansionId == "exp_party" then
+				b.firstDay("SecondParty")
+			end
+		elseif ty == "QuestClaimed" then
+			b.firstDay("QuestClaimed")
+		elseif ty == "QuestCompleted" then
+			local q = master.quests[ev.questId]
+			local period = state.quests and state.quests[ev.period]
+			local done = 0
+			for _, e in (period and period.entries) or {} do
+				if e.done then
+					done += 1
+				end
+			end
+			b.custom("QuestCompleted", {
+				period = tostring(ev.period),
+				kind = if q then q.kind else "unknown",
+				order = tostring(done),
+			})
+		elseif ty == "PlaytimeClaimed" then
+			b.session("ClaimedPlaytime")
+			b.custom("PlaytimeClaimed", { minutes = tostring(ev.minutes or 0) })
+		elseif ty == "LoginClaimed" then
+			b.session("ClaimedLogin")
+			b.custom("LoginClaimed", { day = tostring(ev.day or 0) })
+		elseif ty == "HaulClaimed" then
+			b.session("ClaimedHaul")
+			b.custom("HaulClaimed", { runs = Analytics.band(A.bands.runs, ev.runs or 1) })
+		elseif ty == "LevelUp" then
+			local adv = state.adventurers and state.adventurers[ev.uid]
+			if adv and adv.levelCap and ev.level >= adv.levelCap and (ev.from or 0) < adv.levelCap then
+				local days = math.max(0, opts.now - (state.createdAt or opts.now)) / 86400
+				b.custom("LevelCapReached", {
+					days = Analytics.band(A.bands.daysSinceStart, days),
+					rebirths = tostring(adv.rebirthCount or 0),
+				})
+				b.firstDay("LevelCap")
+			end
+		elseif ty == "JobChanged" then
+			b.custom("JobChanged", { from = tostring(ev.from), to = tostring(ev.to) })
+		elseif ty == "Dismissed" then
+			local n = 0
+			for _ in state.adventurers or {} do
+				n += 1
+			end
+			b.custom("Dismissed", { roster = Analytics.band(A.bands.roster, n) })
+		elseif ty == "NotifyPromptMarked" then
+			b.custom("NotifyPrompt", { stage = tostring(ev.stage) })
+		end
+	end
+
+	-- 出来事のないコマンド
+	if cmd then
+		if cmd.type == "Equip" then
+			b.funnel("ChestOpen", "Equipped", `chest-{stats.chestsOpened or 0}`)
+			b.firstDay("Equipped")
+		elseif cmd.type == "SetAutoRepeat" and cmd.dungeonId ~= nil then
+			b.firstDay("AutoRepeatOn")
+		elseif cmd.type == "HintSeen" then
+			b.custom("HintShown", { hint = tostring(cmd.id) })
+		elseif cmd.type == "SetSettings" then
+			for _, k in Preferences.VOLUMES do
+				if type(cmd[k]) == "number" then
+					b.custom("SettingsChanged", { key = k, value = Analytics.band(A.bands.volume, cmd[k]) })
+				end
+			end
+			for _, k in Preferences.SWITCHES do
+				if cmd[k] ~= nil then
+					b.custom("SettingsChanged", { key = k, value = if cmd[k] == true then "on" else "off" })
+				end
+			end
+		end
+	end
+
+	-- 経済：所持金が変わったら入りか出を1つ
+	local delta = (state.gold or 0) - before.gold
+	if delta ~= 0 then
+		local E = A.economy
+		local transaction = if cmd then E.byCommand[cmd.type] or E.other else E.advance
+		table.insert(b.out, {
+			kind = "economy",
+			flow = if delta > 0 then "source" else "sink",
+			currency = E.currency,
+			amount = math.abs(delta),
+			balance = state.gold or 0,
+			transaction = transaction,
+			sku = if cmd then tostring(cmd.type) else "Expedition",
+		})
+	end
+
+	return b.out
+end
+
+-- 入ったとき（サーバーがセッションを始めたあと）
+function Analytics.onJoin(state: any, master: any, now: number, session: Session?): { any }
+	local b = builder(state, master, { now = now, session = session })
+	local t = state.tutorial
+	if t and not t.done and (t.chapter or 0) == 0 then
+		b.onboarding("Arrived")
+	end
+	b.session("Joined")
+	return b.out
+end
+
+-- 抜けたとき（D-390 §4 の SessionEnded）。doing＝そのときの状態（サーバーが分かる範囲）
+function Analytics.onLeave(state: any, master: any, now: number, sessionStartedAt: number): { any }
+	local A = master.analytics
+	local b = builder(state, master, { now = now })
+	local minutes = math.max(0, now - sessionStartedAt) / 60
+	local t = state.tutorial
+	local progress
+	if t and not t.done then
+		progress = `tutorial{t.chapter or 0}`
+	elseif not b.once["onb:FirstOwnDispatch"] and b.once["FirstDay:start"] then
+		progress = "beforeOwnDispatch"
+	else
+		local days = math.max(0, now - (state.createdAt or now)) / 86400
+		progress = if days < 1 then "day1" else "day2plus"
+	end
+	local doing
+	if t and not t.done then
+		doing = "tutorial"
+	elseif state.hireSession then
+		doing = "hiring"
+	elseif state.rebirthSession then
+		doing = "rebirth"
+	else
+		local waiting, out = 0, 0
+		for _, p in state.parties or {} do
+			local members = not Party.isEmpty(p)
+			local busy = false
+			for _, e in state.expeditions or {} do
+				if e.partyIndex == p.index then
+					busy = true
+					break
+				end
+			end
+			if busy then
+				out += 1
+			elseif members then
+				waiting += 1
+			end
+		end
+		doing = if waiting == 0 and out > 0 then "allOut" else "partyWaiting"
+	end
+	b.custom("SessionEnded", {
+		minutes = Analytics.band(A.bands.sessionMinutes, minutes),
+		progress = progress,
+		doing = doing,
+	})
+	return b.out
+end
+
+-- 端末からの知らせ（RiskyDispatch・Blocked：MA-2 の命令）。値が候補にないときは nil（送らない）
+function Analytics.fromClient(name: string, payload: any, master: any): any?
+	local A = master.analytics
+	local def = A.customEvents[name]
+	if def == nil or def.from ~= "client" or type(payload) ~= "table" then
+		return nil
+	end
+	local allowed = A.clientValues[name] or {}
+	local fields: { [string]: string } = {}
+	for _, f in def.fields do
+		local v = payload[f]
+		if type(v) ~= "string" then
+			return nil
+		end
+		if f == "dungeon" then
+			if not isNormalDungeon(v, master) then
+				return nil
+			end
+		elseif allowed[f] == nil or not table.find(allowed[f], v) then
+			return nil
+		end
+		fields[f] = v
+	end
+	return { kind = "custom", name = name, fields = fields }
+end
+
+return Analytics

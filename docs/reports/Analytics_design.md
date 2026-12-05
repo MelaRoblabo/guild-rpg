@@ -128,9 +128,11 @@ AI（毎週の予定の仕事） ← tools/analytics（Analytics Query API で�
 | RaidJoined | — | — | — |
 | RareDungeonEntered | — | — | — |
 | JobChanged | 前の職業 | 次の職業 | — |
-| Dismissed | 冒険者の Lv の帯 | — | — |
+| Dismissed | 解雇したあとの人数の帯（MA-1 で変更：解雇した人の Lv はもう残っていない） | — | — |
 
 **調整の手引きで足すもの**（`docs/reports/Analytics_playbook.md` §4）：SessionEnded（抜けたときの遊んだ分・進み・状態）、オンボーディングの段に「入ってからの秒の帯」、QuestCompleted、PlaytimeClaimed、LoginClaimed、HaulClaimed、Blocked（押せない理由）、LevelCapReached。
+
+**MA-1 で決めたこと**（`src/data/Analytics.luau`）：HaulClaimed の項目は「たまった帰還の回数の帯」（`runs`。持ち帰りに離れていた時間は残っていない）。RiskyDispatch と Blocked は端末でしか分からないので、端末から知らせる命令で作り、値は `clientValues` の候補だけ受け取る（MA-2）。1人1回の記録はセーブの `analytics.once` に印を付ける（版は上げない。03章）。
 
 ## 4. AI の PDCA
 

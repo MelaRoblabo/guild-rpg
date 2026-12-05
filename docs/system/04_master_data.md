@@ -365,3 +365,19 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 - `items`：`metric`（Experience の指標の名前）・`name`・`good`（100点の線）・`bad`（0点の線）。その間は直線、範囲の外は0か100。小さいほど良い指標は good < bad。
 - 分類の点数は指標の平均、型ごとの総合は分類の重みつき平均。分類と線は D-301（docs/reports/MX_engagement.md §4）。
 - 検証：型の値、分類の id の重複、指標の名前、good と bad が同じでないこと。表の指標に計算があることはテスト（`tests/Balance.spec.luau`）で確かめる。
+
+## 16. 計測の名前と段（Analytics.luau、MA。D-387〜D-390）
+
+ゲームの動きには使わない、計測（Roblox AnalyticsService）のための表。出来事を記録に変えるのは `src/core/Analytics`（状態を持たない）、送るのは `src/server/Analytics`（MA-2）。設計は `docs/reports/Analytics_design.md`、どの数字を見てどの値を変えるかは `docs/reports/Analytics_playbook.md`。
+
+- `limits`：Roblox の上限（ファネル10本・1本100段、独自のイベント100個・項目3つ、Journeys の段10・分かれ道10、名前50字）。Roblox が変えたらここを直す。
+- `bands`：項目の値を丸める帯（下限の昇順）。値は「下限-次の下限」、最後は「下限+」の文字（`Analytics.band`）。ID や数をそのまま送らない（項目の値は全部で8,000まで）。
+- `onboarding`：オンボーディングのファネルの段。`chapter`（チュートリアルの章に入ったら）か `on`（`join`・`tutorialDone`・`firstOwnDispatch`）。
+- `funnels`：流れのファネル（雇う・転生・旅の商人・宝箱を開ける）。回ごとの ID は回数の累計から作る。
+- `journeys`：段の並びと分かれ道。`once`（1人1回。セーブの `analytics.once` に印：03章）か `session`（遊ぶたび）。
+- `progressionPath`：進行のイベントの道の名前。普通のダンジョンだけ数える。
+- `economy`：通貨の名前、コマンドごとの取引の種類（`Enum.AnalyticsEconomyTransactionType` の名前）、時間が進んで入った分と、その他。
+- `customEvents`：独自のイベントの名前と項目。`from = "client"` は端末から知らせる命令で作る（MA-2）、`from = "leave"` は抜けたとき。
+- `clientValues`：端末から知らせるイベントの値の候補。これ以外は捨てる（`Analytics.fromClient`）。
+- `overrides`：A/B テストで上書きできる値の範囲（D-389。MA-4 で足す）。
+- 検証：名前の字（英数字と `._-`、先頭に `_` なし、50字まで）、帯の昇順、章の昇順、ファネルの本数、Journeys の once と session のどちらか片方・段と分かれ道の数・重複、取引の種類、独自のイベントの数と項目の数。

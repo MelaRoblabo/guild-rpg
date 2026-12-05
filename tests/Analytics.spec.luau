@@ -1,0 +1,413 @@
+--!strict
+-- 計測の変換（D-387・D-390。設計 docs/reports/Analytics_design.md §3、手引き docs/reports/Analytics_playbook.md §4）
+local Analytics = require("../src/core/Analytics")
+local Game = require("../src/core/Game")
+local MasterData = require("../src/core/MasterData")
+local Fixtures = require("./helpers/Fixtures")
+
+local T0 = 1_800_000_000
+
+return function(t)
+	local describe, it, expect = t.describe, t.it, t.expect
+	local master = Fixtures.master()
+	local A = master.analytics
+	local CAVE = master.tutorial.dungeon.id
+	local FIRST = master.dungeonList[1].id
+
+	local function newPlayer(): any
+		return Game.newState(master, 1, T0, { tutorial = true })
+	end
+	local function oldPlayer(): any
+		return Game.newState(master, 1, T0) -- チュートリアルなし（古いセーブと同じ）
+	end
+	local function run(s: any, cmd: any, now: number?): any
+		return Game.execute(s, cmd, { now = now or T0, master = master, online = true })
+	end
+	local function ofKind(records: { any }, kind: string): { any }
+		local out = {}
+		for _, r in records do
+			if r.kind == kind then
+				table.insert(out, r)
+			end
+		end
+		return out
+	end
+	local function find(records: { any }, pred: (any) -> boolean): any?
+		for _, r in records do
+			if pred(r) then
+				return r
+			end
+		end
+		return nil
+	end
+	local function hasError(raw: any, prefix: string): boolean
+		for _, i in MasterData.validate(raw) do
+			if i.level == "error" and string.sub(i.path, 1, #prefix) == prefix then
+				return true
+			end
+		end
+		return false
+	end
+
+	describe("D-387 計測の表は Roblox の上限に収まる", function()
+		it("D-387 今の表は検証を通る", function()
+			for _, i in MasterData.validate(master.raw) do
+				expect(string.find(i.path, "^Analytics") == nil).toBe(true)
+			end
+		end)
+		it("D-387 独自のイベントが上限（100）を超えると止まる", function()
+			local raw = Fixtures.clone(master.raw)
+			for i = 1, 100 do
+				raw.Analytics.customEvents["Extra" .. i] = { fields = {} }
+			end
+			expect(hasError(raw, "Analytics.customEvents")).toBe(true)
+		end)
+		it("D-387 独自のイベントの項目が3つを超えると止まる", function()
+			local raw = Fixtures.clone(master.raw)
+			raw.Analytics.customEvents.Retreated.fields = { "a", "b", "c", "d" }
+			expect(hasError(raw, "Analytics.customEvents.Retreated")).toBe(true)
+		end)
+		it("D-387 Journeys の段が10を超えると止まる", function()
+			local raw = Fixtures.clone(master.raw)
+			for i = 1, 4 do
+				table.insert(raw.Analytics.journeys.FirstDay.stages, { "Extra" .. i })
+			end
+			expect(hasError(raw, "Analytics.journeys.FirstDay")).toBe(true)
+		end)
+		it("D-387 ファネルはオンボーディングと合わせて10本まで", function()
+			local raw = Fixtures.clone(master.raw)
+			for i = 1, 6 do
+				raw.Analytics.funnels["Extra" .. i] = { "A", "B" }
+			end
+			expect(hasError(raw, "Analytics.funnels")).toBe(true)
+		end)
+		it("D-387 名前に使えない文字があると止まる", function()
+			local raw = Fixtures.clone(master.raw)
+			raw.Analytics.funnels.Hire[1] = "Started now"
+			expect(hasError(raw, "Analytics.funnels.Hire")).toBe(true)
+		end)
+	end)
+
+	describe("D-387 帯", function()
+		it("D-387 下限の帯に丸め、最後は「下限+」", function()
+			expect(Analytics.band({ 0, 30, 60 }, 0)).toBe("0-30")
+			expect(Analytics.band({ 0, 30, 60 }, 45)).toBe("30-60")
+			expect(Analytics.band({ 0, 30, 60 }, 999)).toBe("60+")
+			expect(Analytics.band({ 1, 4, 7 }, 0)).toBe("1-4") -- 下限より小さいときは最初の帯
+		end)
+	end)
+
+	describe("D-387 ① オンボーディング", function()
+		it("D-387 着任のまま入ると Arrived（入ってからの秒の帯つき：D-390）", function()
+			local s = newPlayer()
+			local r = Analytics.onJoin(s, master, T0 + 10, nil)
+			local o = ofKind(r, "onboarding")
+			expect(#o).toBe(1)
+			expect(o[1].name).toBe("Arrived")
+			expect(o[1].step).toBe(1)
+			expect(o[1].fields.seconds).toBe("0-30")
+		end)
+		it("D-387 章が進んだ分の段を送る（飛んだ章も順に）", function()
+			local s = newPlayer()
+			local before = Analytics.snapshot(s)
+			s.tutorial.chapter = 4
+			local o = ofKind(Analytics.collect(before, s, {}, master, { now = T0 + 200 }), "onboarding")
+			expect(#o).toBe(3)
+			expect(o[1].name).toBe("CaveAppeared")
+			expect(o[2].name).toBe("FirstReturn")
+			expect(o[3].name).toBe("FirstChestOpened")
+			expect(o[3].fields.seconds).toBe("120-300")
+		end)
+		it("D-387 Skip すると TutorialDone の段・TutorialSkipped（章）・FirstDay の段1", function()
+			local s = newPlayer()
+			local before = Analytics.snapshot(s)
+			local res = run(s, { type = "TutorialSkip" })
+			expect(res.ok).toBe(true)
+			local r =
+				Analytics.collect(before, s, res.events, master, { now = T0, command = { type = "TutorialSkip" } })
+			expect(find(r, function(x)
+				return x.kind == "onboarding" and x.name == "TutorialDone"
+			end) ~= nil).toBe(true)
+			local skip = find(r, function(x)
+				return x.kind == "custom" and x.name == "TutorialSkipped"
+			end)
+			expect(skip and skip.fields.chapter).toBe("0")
+			expect(find(r, function(x)
+				return x.kind == "journey" and x.journey == "FirstDay" and x.node == "TutorialSkipped"
+			end) ~= nil).toBe(true)
+		end)
+		it(
+			"D-387 チュートリアルのあと、初めて自分で送り出したときだけ FirstOwnDispatch",
+			function()
+				local s = newPlayer()
+				local b0 = Analytics.snapshot(s)
+				local res = run(s, { type = "TutorialSkip" })
+				Analytics.collect(b0, s, res.events, master, { now = T0 })
+				local ev = { { type = "Dispatched", at = T0, partyIndex = 1, dungeonId = FIRST } }
+				local r1 = Analytics.collect(Analytics.snapshot(s), s, ev, master, { now = T0 + 5 })
+				local r2 = Analytics.collect(Analytics.snapshot(s), s, ev, master, { now = T0 + 9 })
+				local function count(r: { any }): number
+					local n = 0
+					for _, x in r do
+						if x.kind == "onboarding" and x.name == "FirstOwnDispatch" then
+							n += 1
+						end
+					end
+					return n
+				end
+				expect(count(r1)).toBe(1)
+				expect(count(r2)).toBe(0)
+			end
+		)
+	end)
+
+	describe("D-387 ③ Journeys", function()
+		it("D-387 FirstDay は1人1回（印はセーブの analytics.once）", function()
+			local s = newPlayer()
+			local res = run(s, { type = "TutorialSkip" })
+			Analytics.collect(Analytics.snapshot(s), s, res.events, master, { now = T0 })
+			local ev = { { type = "ChestsOpened", at = T0, pileKey = FIRST, opened = 1 } }
+			local r1 = ofKind(Analytics.collect(Analytics.snapshot(s), s, ev, master, { now = T0 }), "journey")
+			local r2 = ofKind(Analytics.collect(Analytics.snapshot(s), s, ev, master, { now = T0 }), "journey")
+			expect(#r1).toBe(1)
+			expect(r1[1].node).toBe("OpenedChests")
+			expect(#r2).toBe(0)
+			expect(s.analytics.once["FirstDay:OpenedChests"]).toBe(true)
+		end)
+		it("D-387 チュートリアルを通っていない古いセーブは FirstDay を数えない", function()
+			local s = oldPlayer()
+			local ev = { { type = "Dispatched", at = T0, partyIndex = 1, dungeonId = FIRST } }
+			local r = Analytics.collect(Analytics.snapshot(s), s, ev, master, { now = T0 })
+			expect(find(r, function(x)
+				return x.kind == "journey" and x.journey == "FirstDay"
+			end)).toBe(nil)
+			expect(find(r, function(x)
+				return x.kind == "onboarding"
+			end)).toBe(nil)
+		end)
+		it("D-387 Session は同じ回で同じ分かれ道を一度だけ", function()
+			local s = oldPlayer()
+			local session = { key = "s1", sent = {} }
+			local j = ofKind(Analytics.onJoin(s, master, T0, session), "journey")
+			expect(j[1].node).toBe("Joined")
+			expect(j[1].session).toBe("s1")
+			local ev = { { type = "Dispatched", at = T0, partyIndex = 1, dungeonId = FIRST } }
+			local r1 = ofKind(
+				Analytics.collect(Analytics.snapshot(s), s, ev, master, { now = T0, session = session }),
+				"journey"
+			)
+			local r2 = ofKind(
+				Analytics.collect(Analytics.snapshot(s), s, ev, master, { now = T0, session = session }),
+				"journey"
+			)
+			expect(#r1).toBe(1)
+			expect(r1[1].node).toBe("Dispatched")
+			expect(#r2).toBe(0)
+		end)
+	end)
+
+	describe("D-387 ④ 進行", function()
+		it(
+			"D-387 普通のダンジョンの出発・撤退（撤退の階の帯つき）、洞窟は数えない",
+			function()
+				local s = oldPlayer()
+				local r = Analytics.collect(Analytics.snapshot(s), s, {
+					{ type = "Dispatched", at = T0, partyIndex = 1, dungeonId = FIRST },
+					{ type = "Dispatched", at = T0, partyIndex = 2, dungeonId = CAVE },
+					{
+						type = "ExpeditionReturned",
+						at = T0,
+						partyIndex = 1,
+						dungeonId = FIRST,
+						result = "retreat",
+						reachedFloor = 5,
+					},
+				}, master, { now = T0 })
+				local p = ofKind(r, "progression")
+				expect(#p).toBe(2)
+				expect(p[1].status).toBe("start")
+				expect(p[1].level).toBe(1)
+				expect(p[1].levelName).toBe(FIRST)
+				expect(p[2].status).toBe("fail")
+				local ret = find(r, function(x)
+					return x.kind == "custom" and x.name == "Retreated"
+				end)
+				expect(ret and ret.fields.floor).toBe("4-7")
+			end
+		)
+		it("D-387 踏破は complete", function()
+			local s = oldPlayer()
+			local r = Analytics.collect(Analytics.snapshot(s), s, {
+				{
+					type = "ExpeditionReturned",
+					at = T0,
+					partyIndex = 1,
+					dungeonId = FIRST,
+					result = "clear",
+					reachedFloor = 9,
+				},
+			}, master, { now = T0 })
+			expect(ofKind(r, "progression")[1].status).toBe("complete")
+		end)
+	end)
+
+	describe("D-387 ② 流れのファネル", function()
+		it("D-387 雇用は同じ回の ID で Started → Picked → Hired", function()
+			local s = oldPlayer()
+			s.stats.hireStarted = 2
+			local snap = Analytics.snapshot(s)
+			local r = {}
+			for _, x in Analytics.collect(snap, s, { { type = "HireStarted", at = T0 } }, master, { now = T0 }) do
+				table.insert(r, x)
+			end
+			for _, x in
+				Analytics.collect(
+					snap,
+					s,
+					{ { type = "StatsRolled", at = T0 } },
+					master,
+					{ now = T0, command = { type = "HirePick" } }
+				)
+			do
+				table.insert(r, x)
+			end
+			for _, x in Analytics.collect(snap, s, { { type = "Hired", at = T0, uid = "u" } }, master, { now = T0 }) do
+				table.insert(r, x)
+			end
+			local f = ofKind(r, "funnel")
+			expect(#f).toBe(3)
+			expect(f[1].step).toBe(1)
+			expect(f[2].step).toBe(2)
+			expect(f[3].step).toBe(3)
+			expect(f[1].key).toBe("hire-2")
+			expect(f[3].key).toBe("hire-2")
+		end)
+		it("D-387 引き直し（HireReroll）の能力は Picked にしない", function()
+			local s = oldPlayer()
+			local r = Analytics.collect(
+				Analytics.snapshot(s),
+				s,
+				{ { type = "StatsRolled", at = T0 } },
+				master,
+				{ now = T0, command = { type = "HireReroll" } }
+			)
+			expect(#ofKind(r, "funnel")).toBe(0)
+		end)
+	end)
+
+	describe("D-387 ⑤ 経済", function()
+		it("D-387 コマンドで所持金が増えたら入り（取引の種類とコマンド名）", function()
+			local s = oldPlayer()
+			local before = Analytics.snapshot(s)
+			s.gold += 150
+			local e =
+				ofKind(Analytics.collect(before, s, {}, master, { now = T0, command = { type = "Sell" } }), "economy")
+			expect(#e).toBe(1)
+			expect(e[1].flow).toBe("source")
+			expect(e[1].amount).toBe(150)
+			expect(e[1].balance).toBe(s.gold)
+			expect(e[1].transaction).toBe("Gameplay")
+			expect(e[1].sku).toBe("Sell")
+		end)
+		it("D-387 減ったら出、時間が進んで増えたら Expedition", function()
+			local s = oldPlayer()
+			local b1 = Analytics.snapshot(s)
+			s.gold -= 100
+			local e1 = ofKind(
+				Analytics.collect(b1, s, {}, master, { now = T0, command = { type = "BuyExpansion" } }),
+				"economy"
+			)
+			expect(e1[1].flow).toBe("sink")
+			expect(e1[1].transaction).toBe("Shop")
+			local b2 = Analytics.snapshot(s)
+			s.gold += 40
+			local e2 = ofKind(Analytics.collect(b2, s, {}, master, { now = T0 }), "economy")
+			expect(e2[1].sku).toBe("Expedition")
+			expect(e2[1].transaction).toBe("Gameplay")
+		end)
+		it("D-387 所持金が変わらなければ送らない", function()
+			local s = oldPlayer()
+			expect(#ofKind(Analytics.collect(Analytics.snapshot(s), s, {}, master, { now = T0 }), "economy")).toBe(0)
+		end)
+	end)
+
+	describe("D-387 ⑥・D-390 独自のイベント", function()
+		it("D-390 抜けたときの SessionEnded（遊んだ分・進み・状態）", function()
+			local s = newPlayer()
+			local r = Analytics.onLeave(s, master, T0 + 200, T0)
+			local e = r[1]
+			expect(e.name).toBe("SessionEnded")
+			expect(e.fields.minutes).toBe("1-5")
+			expect(e.fields.progress).toBe("tutorial0")
+			expect(e.fields.doing).toBe("tutorial")
+		end)
+		it("D-390 チュートリアルのあと、全員が出ているときは allOut", function()
+			local s = oldPlayer()
+			s.expeditions["e1"] = { uid = "e1", partyIndex = 1 }
+			local e = Analytics.onLeave(s, master, T0 + 3 * 86400, T0 + 3 * 86400 - 40 * 60)[1]
+			expect(e.fields.minutes).toBe("30-60")
+			expect(e.fields.progress).toBe("day2plus")
+			expect(e.fields.doing).toBe("allOut")
+		end)
+		it("D-390 設定を変えたら項目ごとに SettingsChanged（音量は帯）", function()
+			local s = oldPlayer()
+			local r = Analytics.collect(Analytics.snapshot(s), s, {}, master, {
+				now = T0,
+				command = { type = "SetSettings", voiceVolume = 0, voice = false },
+			})
+			local vol = find(r, function(x)
+				return x.name == "SettingsChanged" and x.fields.key == "voiceVolume"
+			end)
+			local sw = find(r, function(x)
+				return x.name == "SettingsChanged" and x.fields.key == "voice"
+			end)
+			expect(vol and vol.fields.value).toBe("0-1")
+			expect(sw and sw.fields.value).toBe("off")
+		end)
+		it("D-390 上限に着いたとき LevelCapReached（始めてからの日・転生の回数）", function()
+			local s = oldPlayer()
+			local uid = next(s.adventurers)
+			local adv = s.adventurers[uid]
+			local r = Analytics.collect(Analytics.snapshot(s), s, {
+				{ type = "LevelUp", at = T0, uid = uid, level = adv.levelCap, from = adv.levelCap - 1 },
+			}, master, { now = T0 + 2.5 * 86400 })
+			local e = find(r, function(x)
+				return x.name == "LevelCapReached"
+			end)
+			expect(e and e.fields.days).toBe("2-3")
+			expect(e and e.fields.rebirths).toBe("0")
+		end)
+		it("D-390 送る独自のイベントは表にある名前・項目だけ", function()
+			local s = newPlayer()
+			local res = run(s, { type = "TutorialSkip" })
+			local all = Analytics.collect(Analytics.snapshot(s), s, res.events, master, { now = T0 })
+			for _, x in Analytics.onLeave(s, master, T0 + 60, T0) do
+				table.insert(all, x)
+			end
+			for _, x in all do
+				if x.kind == "custom" then
+					local def = A.customEvents[x.name]
+					expect(def ~= nil).toBe(true)
+					for k in x.fields do
+						expect(table.find(def.fields, k) ~= nil).toBe(true)
+					end
+				end
+			end
+		end)
+	end)
+
+	describe("D-390 端末からの知らせ", function()
+		it("D-390 候補にある値だけ記録にする", function()
+			local ok = Analytics.fromClient("Blocked", { reason = "gold", target = "unlock" }, master)
+			expect(ok and ok.name).toBe("Blocked")
+			expect(Analytics.fromClient("Blocked", { reason = "hack", target = "unlock" }, master)).toBe(nil)
+			expect(Analytics.fromClient("Retreated", { dungeon = FIRST, floor = "1-4" }, master)).toBe(nil) -- 端末から送れない
+		end)
+		it("D-390 RiskyDispatch のダンジョンは普通のダンジョンだけ", function()
+			expect(Analytics.fromClient("RiskyDispatch", { forecast = "Hard", dungeon = FIRST }, master) ~= nil).toBe(
+				true
+			)
+			expect(Analytics.fromClient("RiskyDispatch", { forecast = "Hard", dungeon = CAVE }, master)).toBe(nil)
+		end)
+	end)
+end
