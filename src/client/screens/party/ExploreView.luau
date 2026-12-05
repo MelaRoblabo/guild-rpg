@@ -1,7 +1,7 @@
 --!strict
 -- ダンジョンの中の探索の面（S-11 の作り直し：D-336。配置は D-394）。パーティの面（PartyPanel）が、フロアにいる間だけこの面に切り替える。
 --   - 幅の広い羊皮紙の面（一覧の右から、右下の Chests の手前まで）。上にダンジョンの背景（レアダンジョン・レイドは専用の背景）と敵を大きく。
---   - 背景の上：左上に帰るまでの残り、上の真ん中にフロアの道のり（戦闘は出会った敵の顔・まだなら攻撃の印、イベントは？／通ったら中身の印、最後はボスの顔）、
+--   - 背景の上：左上に帰るまでの残り、上の真ん中にフロアの道のり（戦闘は出会った敵の顔・まだなら戦闘の印、イベントは？／通ったら中身の印、最後はボスの顔）、
 --     右上に確保した宝箱の数、左に敵（右を向くよう左右反転）とその足もとに名前と HP の棒（数字なし：D-236 ①）、
 --     右下にメンバーの顔・名前・HP の棒（先頭＝並びの左の人が敵にいちばん近い）。
 --   - 宝箱は上から宝箱の絵が落ちてきて弾み、右上の数へ飛ぶ（共通の絵。レアリティは見せない：D-087）。
@@ -868,7 +868,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 	local lastTurnKey = ""
 	local lastHp: { number } = {}
 	local defeated = false
-	-- フロアの道のり：奇数のフロアは戦闘（出会った敵の顔。まだなら攻撃の印）、偶数はイベント（まだなら？、通ったら罠・泉・道具の印）、最後はボス（顔）。
+	-- フロアの道のり：奇数のフロアは戦闘（出会った敵の顔。まだなら戦闘の印）、偶数はイベント（まだなら？、通ったら罠・泉・道具の印）、最後はボス（顔）。
 	-- 通ったフロアは銅色、今のフロアは金色で少し大きく、これからのフロアは暗く（D-001：戦闘とイベントが交互、最後はボス）
 	local function floorMarks(total: number, cur: number, log: any)
 		for _, c in marks:GetChildren() do
@@ -932,7 +932,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				end
 			else
 				local key = if battle
-					then "@attack"
+					then "@battle"
 					elseif state ~= "next" and entry and EVENT_ICON[entry.event] then EVENT_ICON[entry.event]
 					else "@unknown"
 				local icon = label(key, math.floor(size * 0.7), if state == "now" then C.ch05 else C.inkLight)

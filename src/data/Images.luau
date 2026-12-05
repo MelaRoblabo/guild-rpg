@@ -392,6 +392,7 @@ return {
 		alert = "rbxassetid://106320448498994", -- 帰還の知らせ＝吹き出し
 		flash = "rbxassetid://105693253176613", -- 点滅を減らす＝稲妻
 		pointer = "rbxassetid://122235832051987", -- 初回の誘導＝指さす手
+		battle = "rbxassetid://78626019050535", -- 戦闘のフロア＝角の生えた魔物の顔（D-394。元の絵は assets/ui_icons2/battle.png）
 	},
 	uiSheet = "rbxassetid://112602887860207",
 }

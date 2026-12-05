@@ -166,6 +166,7 @@ local ICON_FALLBACK: { [string]: string } = {
 	alert = "💬",
 	flash = "⚡",
 	pointer = "👆",
+	battle = "⚔", -- 戦闘のフロア（D-394）
 }
 
 local function iconKey(s: string?): string?
