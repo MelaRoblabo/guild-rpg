@@ -97,6 +97,18 @@ M8 は 2026-11-25 に完了した。M8 の後へ持ち越すもの（アイコ�
 | MT-2 | 画面：受付嬢の会話の見本 → 会話・誘導（D-244 ①の置き換え）・Skip・割り込みの窓口・洞窟の模型と現れ・崩れ・古い墓地の現れ。サーバーの新規プレイヤーをチュートリアルから始める | 済（`src/client/tutorial/`。Studio で通しとスキップを確認）。セリフを24行に増やし、小さい枠に顔・着せる人の行に指（D-381）。Skip は着任の章だけ、文はタイプライター風（D-382）。あとの案内5つ（D-379・D-383。記録は tutorial.hintsSeen）。Level Up! は受付嬢が話し終えてから出す（D-378。割り込みの窓口 levelUp）。洞窟の模型（Meshy、Studio の MAP Object.TutorialCave。入口は街の方向）と背景 `bg_tutorial_cave` |
 | MT-3 | 6言語の文の確認、TTS の規約の確認と声の生成・登録（1本ずつ許可）、Nora の名前の確認、受付嬢の表情の絵 | 済。文は7言語・声は5言語145本（D-384、ElevenLabs eleven_v4）、日本語以外の発音は音声認識で確認。設定に声の音量とオンオフ（D-377）。名前 Nora は受付嬢の商標などと重ならないことを検索で確認。表情は4つの絵（D-385：心配を足し、体全体で表す）。**公開前の残り**：訳の自然さのネイティブ確認（特にインドネシア語）、チュートリアルを通して表情が替わるところの確認 |
 
+### MA の進め方（計測と PDCA。2026-12-05〜。M9 の分析イベントを先に行う）
+
+設計は `docs/reports/Analytics_design.md`（D-387〜D-389）、数字から直す値を選ぶ手引きは `docs/reports/Analytics_playbook.md`（D-390）。
+
+| 段階 | 内容 | 状態 |
+| --- | --- | --- |
+| MA-0 | 調査・設計・決定（D-387〜D-389）、調整の手引き（D-390、`docs/reports/Analytics_playbook.md`） | 済 |
+| MA-1 | `src/data/Analytics.luau`・`src/core/Analytics.luau`（出来事 → 記録）とテスト | |
+| MA-2 | `src/server/Analytics.luau`（送る）、Studio で出力を確かめる、JourneysConfig を表から出すツール | |
+| MA-3 | `tools/analytics`（Analytics Query API の取り込みと比べた表）、Notion の報告の形、クラウドの予定の仕事 | |
+| MA-4 | A/B テストの上書きの仕組み（ConfigService）と最初のテスト（1日約1,000人そろってから） | |
+
 ## 2. 1回の作業の流れ（AI）
 
 1. `CLAUDE.md` → `00_index.md` → 該当章を読む。
