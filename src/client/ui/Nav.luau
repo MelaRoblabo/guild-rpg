@@ -133,6 +133,16 @@ function Nav.depth(): number
 	return stack:depth()
 end
 
+-- その画面が重なりのどこかに開いているか（BGM のギルドの曲：D-392）
+function Nav.has(id: string): boolean
+	for _, e in stack.entries do
+		if e.id == id then
+			return true
+		end
+	end
+	return false
+end
+
 -- いちばん上の画面の id（なければ nil）
 function Nav.topId(): string?
 	local top = stack:top()

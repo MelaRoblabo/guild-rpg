@@ -393,3 +393,11 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 - `bigChange`：前の週から「大きく変わった」とする差の割合（報告の先頭に印）。
 - `rules`：手引き §3 の P1〜P15。`kind = "auto"` は指標（`metric`）を `op`（`>` `>=` `<` `<=`）と `value` で判定する。`kind = "observe"` は手引きにしきい値の数がない、または分析で取れないもので、判定せず `look` の数字を並べて人が見る（`why` にわけ）。`think`・`try`・`next`・`check` は手引きの欄。
 - 検証：P と番号、重複、kind、auto の metric・op・value、observe の why、欄の文字。指標の名前が `tools/analytics/Indicators` にあることはテスト（`tests/AnalyticsReport.spec.luau`）で確かめる。
+
+## 18. BGM（Music.luau、D-392）
+
+- `tracks`：曲の id → `asset`（rbxassetid）・`file`（元の MP3、`assets/bgm`）。曲はグループの持ち物で上げた音声。
+- `main`：通常の画面の曲（曲が終わるたびにこの中からランダム）。`guild`・`raid`・`merchant`：ギルド・レイドボス・旅の商人の曲。
+- `guildScreens`：ギルドの曲にする画面（Nav の id。重なりのどこかに開いている間）。
+- `fadeSeconds`：切り替えのフェードの秒。`volume`：音楽の音量が最大のときの Sound.Volume（設定の musicVolume ÷ volumeSteps を掛ける）。
+- 検証：asset の形、main・guild・raid・merchant が tracks にあること、数の範囲。曲の決め方は `src/client/audio/MusicPlan`（テスト `tests/ClientMusic.spec.luau`）。

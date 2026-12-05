@@ -2348,6 +2348,39 @@ local function validateAnalytics(c: Checker, d: any)
 	end
 end
 
+-- BGM の表（D-392、src/data/Music.luau）
+local function validateMusic(c: Checker, d: any)
+	local M = d.Music
+	if type(M) ~= "table" or type(M.tracks) ~= "table" then
+		c:error("Music", "tracks のあるテーブルが必要")
+		return
+	end
+	for id, t in M.tracks do
+		if type(t.asset) ~= "string" or not string.match(t.asset, "^rbxassetid://%d+$") then
+			c:error(`Music.tracks.{id}.asset`, `rbxassetid://<数字> の形でない（{tostring(t.asset)}）`)
+		end
+	end
+	local function track(p: string, id: any)
+		if type(id) ~= "string" or M.tracks[id] == nil then
+			c:error(p, `tracks にない曲: {tostring(id)}`)
+		end
+	end
+	if c:array("Music.main", M.main) then
+		if #M.main == 0 then
+			c:error("Music.main", "1曲以上が必要")
+		end
+		for i, id in M.main do
+			track(`Music.main[{i}]`, id)
+		end
+	end
+	track("Music.guild", M.guild)
+	track("Music.raid", M.raid)
+	track("Music.merchant", M.merchant)
+	c:array("Music.guildScreens", M.guildScreens)
+	c:number("Music.fadeSeconds", M.fadeSeconds, 0)
+	c:number("Music.volume", M.volume, 0, 10)
+end
+
 -- 毎週の報告の判定の表（MA-3、src/data/AnalyticsReport.luau）。ゲームの動きには使わない。
 -- 指標の名前が tools/analytics にあるかはテスト（tests/AnalyticsReport.spec.luau）で確かめる
 local function validateAnalyticsReport(c: Checker, d: any)
@@ -2412,6 +2445,7 @@ function MasterData.validate(data: any): { Issue }
 	validateExperienceScores(c, data)
 	validateAnalytics(c, data)
 	validateAnalyticsReport(c, data)
+	validateMusic(c, data)
 	return c.issues
 end
 
@@ -2547,6 +2581,7 @@ function MasterData.load(data: any): any
 		experienceScores = data.ExperienceScores, -- ツール用（MX、D-301）
 		analytics = data.Analytics, -- 計測の名前と段の表（D-387・D-390）
 		analyticsReport = data.AnalyticsReport, -- ツール用（MA-3、D-388・D-390）
+		music = data.Music, -- BGM（D-392）
 	})
 end
 

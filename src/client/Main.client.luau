@@ -210,6 +210,7 @@ local Hub = require("./screens/Hub")
 
 Root.mount()
 Hub.mount()
+require("./audio/Music").start() -- BGM（D-392）
 -- 管理者モード（D-306）：サーバーが管理者と答えたときだけ、左上に ⚙ のボタンを出す
 task.spawn(require("./admin/AdminTool").mount)
 
