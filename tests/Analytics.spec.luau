@@ -4,6 +4,7 @@ local Analytics = require("../src/core/Analytics")
 local Game = require("../src/core/Game")
 local MasterData = require("../src/core/MasterData")
 local Fixtures = require("./helpers/Fixtures")
+local Journeys = require("../tools/analytics/Journeys")
 
 local T0 = 1_800_000_000
 
@@ -403,11 +404,71 @@ return function(t)
 			expect(Analytics.fromClient("Blocked", { reason = "hack", target = "unlock" }, master)).toBe(nil)
 			expect(Analytics.fromClient("Retreated", { dungeon = FIRST, floor = "1-4" }, master)).toBe(nil) -- 端末から送れない
 		end)
-		it("D-390 RiskyDispatch のダンジョンは普通のダンジョンだけ", function()
-			expect(Analytics.fromClient("RiskyDispatch", { forecast = "Hard", dungeon = FIRST }, master) ~= nil).toBe(
-				true
+		it("D-390 RiskyDispatch は端末から送れない（サーバーが目安から判定する）", function()
+			expect(Analytics.fromClient("RiskyDispatch", { forecast = "Hard", dungeon = FIRST }, master)).toBe(nil)
+		end)
+	end)
+
+	describe("D-390 危ない所へ送り出した（RiskyDispatch）", function()
+		local function dispatched(forecast: string?, dungeonId: string, cmdType: string?): { any }
+			local s = oldPlayer()
+			local before = Analytics.snapshot(s)
+			return Analytics.collect(
+				before,
+				s,
+				{
+					{ type = "Dispatched", at = T0, partyIndex = 1, dungeonId = dungeonId },
+				},
+				master,
+				{
+					now = T0,
+					command = { type = cmdType or "Dispatch", partyIndex = 1, dungeonId = dungeonId },
+					forecast = forecast,
+				}
 			)
-			expect(Analytics.fromClient("RiskyDispatch", { forecast = "Hard", dungeon = CAVE }, master)).toBe(nil)
+		end
+		local function risky(r: { any }): any?
+			return find(r, function(x)
+				return x.kind == "custom" and x.name == "RiskyDispatch"
+			end)
+		end
+		it("D-390 目安が hard・hopeless のときだけ、段とダンジョンを送る", function()
+			local r = risky(dispatched("hopeless", FIRST))
+			expect(r and r.fields.forecast).toBe("Hopeless")
+			expect(r and r.fields.dungeon).toBe(FIRST)
+			expect(risky(dispatched("hard", FIRST)) ~= nil).toBe(true)
+			expect(risky(dispatched("fair", FIRST))).toBe(nil)
+			expect(risky(dispatched(nil, FIRST))).toBe(nil)
+		end)
+		it("D-390 洞窟・自分のコマンドでない出発は送らない", function()
+			expect(risky(dispatched("hopeless", CAVE))).toBe(nil)
+			expect(risky(dispatched("hopeless", FIRST, "ClaimHaul"))).toBe(nil)
+		end)
+		it("D-390 forecastBefore は Dispatch の普通のダンジョンだけ段を返す", function()
+			local s = oldPlayer()
+			local g = Analytics.forecastBefore(s, { type = "Dispatch", partyIndex = 1, dungeonId = FIRST }, master, T0)
+			expect(A.riskyForecasts[g :: any] ~= nil or g == "safe" or g == "fair").toBe(true)
+			expect(Analytics.forecastBefore(s, { type = "Dispatch", partyIndex = 1, dungeonId = CAVE }, master, T0)).toBe(
+				nil
+			)
+			expect(Analytics.forecastBefore(s, { type = "Sell" }, master, T0)).toBe(nil)
+		end)
+	end)
+	describe("D-387 ③ JourneysConfig は表から作る", function()
+		it("D-387 段の番号は1から続き、分かれ道は表のとおり", function()
+			local cfg = Journeys.build(A)
+			for name, j in A.journeys do
+				local e = cfg.entries[name]
+				expect(e ~= nil).toBe(true)
+				expect(#e.stages).toBe(#j.stages)
+				for i, st in e.stages do
+					expect(st.stage_index).toBe(i)
+					expect(#st.nodes).toBe(#j.stages[i])
+					for k, n in st.nodes do
+						expect(n.node_name).toBe(j.stages[i][k])
+					end
+				end
+			end
 		end)
 	end)
 end

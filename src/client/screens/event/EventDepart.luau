@@ -386,6 +386,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			icon = "▶",
 			label = Words.go,
 			reason = Words.reason.allOut, -- 出かけ中で出発できない理由（D-269 ④）
+			blocked = { reason = "busy", target = "dispatch" }, -- 計測（D-390）
 			name = "Go",
 			glyph = "A",
 			onClick = function()

@@ -6,9 +6,12 @@
 --   StateChanged（RemoteEvent）：参加時は全体、以後は前回送った要約との差分と連番
 --   定期の時間経過：帰還・自動再派遣が起きたら差分を送る
 --   サーバーの都合で状態を変えたとき（紹介の報酬など：reason = "server"）も差分を送る
+--   Track（RemoteEvent）：端末からの計測の知らせ（D-390 Blocked）。状態は変えない。値は core の Analytics.fromClient が候補と照らす
+--   コマンド・時間経過のあと、出来事を計測に渡す（sessions.analytics：D-387）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AnalyticsCore = require("@game/ReplicatedStorage/Core/Analytics")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Protocol = require("@game/ReplicatedStorage/Core/Protocol")
 local Config = require("./Config")
@@ -28,6 +31,15 @@ function Network.start(sessions: any)
 	local commandRemote = remotes:WaitForChild("Command") :: RemoteFunction
 	local stateRemote = remotes:WaitForChild("StateChanged") :: RemoteEvent
 	local queryRemote = remotes:WaitForChild("Query") :: RemoteFunction
+	local trackRemote = remotes:WaitForChild("Track") :: RemoteEvent
+
+	-- 端末からの計測の知らせ（D-390）。状態は変えない
+	trackRemote.OnServerEvent:Connect(function(player: Player, name: any, payload: any)
+		local session = sessions:get(player)
+		if session then
+			sessions.analytics:fromClient(session, name, payload)
+		end
+	end)
 
 	-- 読み取り専用の問い合わせ（seed を渡さずに、seed から作るものだけを返す）
 	queryRemote.OnServerInvoke = function(player: Player, q: any): any
@@ -137,9 +149,11 @@ function Network.start(sessions: any)
 		local ok, resultOrErr = pcall(function()
 			-- 同じサーバーにいる友達の数を ctx.friendCount に入れる（D-157。ClaimFriendReward が読む）
 			local ctx = sessions:ctxFor(session, true)
+			local before = AnalyticsCore.snapshot(session.state)
 			local advanced = Game.advance(session.state, ctx)
+			local forecast = AnalyticsCore.forecastBefore(session.state, command, sessions.master, ctx.now) -- D-390 RiskyDispatch
 			local result = Game.execute(session.state, command, ctx)
-			return { advanced = advanced, result = result }
+			return { advanced = advanced, result = result, before = before, forecast = forecast }
 		end)
 		session.busy = false
 		if not ok then
@@ -148,7 +162,13 @@ function Network.start(sessions: any)
 		end
 
 		local result = resultOrErr.result
-		push(session, "command", concat(resultOrErr.advanced, result.events or {}))
+		local events = concat(resultOrErr.advanced, result.events or {})
+		push(session, "command", events)
+		-- 計測（D-387）。うまくいかなかったコマンドも、時間が進んだ分の出来事は送る
+		sessions.analytics:track(session, resultOrErr.before, events, {
+			command = if result.ok then command else nil,
+			forecast = resultOrErr.forecast,
+		})
 		sessions:checkReferral(session) -- 紹介の進み具合に届いたか（D-192）
 		-- seq：このコマンドの後の状態の番号。クライアントはここまで届くのを待つ（sendAndWait）
 		return {
@@ -166,12 +186,14 @@ function Network.start(sessions: any)
 			for _, session in sessions.sessions do
 				if not session.busy then
 					session.busy = true
+					local before = AnalyticsCore.snapshot(session.state)
 					local ok, eventsOrErr = pcall(Game.advance, session.state, sessions:ctx(true))
 					session.busy = false
 					if not ok then
 						warn(`[Network] 時間経過の処理でエラー（{session.userId}）：{eventsOrErr}`)
 					elseif #eventsOrErr > 0 then
 						push(session, "advance", eventsOrErr)
+						sessions.analytics:track(session, before, eventsOrErr) -- 計測（D-387）
 						sessions:checkReferral(session) -- 紹介の進み具合に届いたか（D-192）
 					end
 				end

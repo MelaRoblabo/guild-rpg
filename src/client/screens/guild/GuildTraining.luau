@@ -31,6 +31,7 @@ local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
+local Track = require("../../Track")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
 
@@ -445,6 +446,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			name = "UpgradeTraining",
 			glyph = "X",
 			reason = if facRow.canBuy then nil else ExpandInfo.blockReason(facRow, master),
+			blocked = if facRow.canBuy
+				then nil
+				else { reason = Track.reasonOf(ExpandInfo.blockReason(facRow, master)), target = "expansion" }, -- 計測（D-390）
 			onClick = function()
 				if busy or not facRow.canBuy then
 					return
@@ -688,6 +692,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			name = "Train",
 			glyph = "A",
 			reason = reason,
+			blocked = if reason then { reason = Track.reasonOf(reason), target = "train" } else nil, -- 計測（D-390）
 			onClick = function()
 				if held then
 					held = false -- 長押しのあとの指離れは1回に数えない

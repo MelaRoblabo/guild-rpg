@@ -554,6 +554,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				name = "Go",
 				glyph = "A",
 				reason = Words.reason.allOut, -- 待機中のパーティがいない（D-272 ②）
+				blocked = { reason = "busy", target = "dispatch" }, -- 計測（D-390）
 				onClick = function()
 					if anyWaiting then
 						choosing = true
@@ -729,6 +730,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					name = "Unlock",
 					glyph = "A",
 					reason = if not prevOpen then Words.reason.prevLocked else Words.reason.notEnoughGold,
+					blocked = { reason = if not prevOpen then "condition" else "gold", target = "unlock" }, -- 計測（D-390）
 					onClick = function()
 						if busy then
 							return

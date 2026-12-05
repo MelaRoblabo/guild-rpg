@@ -18,6 +18,7 @@ local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
+local Track = require("../../Track")
 local Words = require("../../ui/Words")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
@@ -215,6 +216,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			glyph = "A",
 			-- 灰色でも押せて、何をすれば押せるかを1行・2秒（踏破・お金：D-264 ②）
 			reason = if cur and not cur.canBuy then ExpandInfo.blockReason(cur, master) else nil,
+			blocked = if cur and not cur.canBuy
+				then { reason = Track.reasonOf(ExpandInfo.blockReason(cur, master)), target = "expansion" }
+				else nil, -- 計測（D-390）
 			onClick = function()
 				if busy or not (cur and cur.canBuy) then
 					return

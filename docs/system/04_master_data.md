@@ -378,6 +378,8 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 - `progressionPath`：進行のイベントの道の名前。普通のダンジョンだけ数える。
 - `economy`：通貨の名前、コマンドごとの取引の種類（`Enum.AnalyticsEconomyTransactionType` の名前）、時間が進んで入った分と、その他。
 - `customEvents`：独自のイベントの名前と項目。`from = "client"` は端末から知らせる命令で作る（MA-2）、`from = "leave"` は抜けたとき。
-- `clientValues`：端末から知らせるイベントの値の候補。これ以外は捨てる（`Analytics.fromClient`）。
+- `clientValues`：端末から知らせるイベント（`from = "client"`）の値の候補。これ以外は捨てる（`Analytics.fromClient`）。
+- `riskyForecasts`：RiskyDispatch にする目安の段（Forecast の段 → 送る値）。自分で送り出す直前の目安で判定する（サーバー）。
+- `send`：送る量。1分の上限 `perMinuteBase + perMinutePerPlayer × 人数`（Roblox の上限）と、1人が端末から知らせてよい回数 `clientPerMinute`（1分あたり）。
 - `overrides`：A/B テストで上書きできる値の範囲（D-389。MA-4 で足す）。
-- 検証：名前の字（英数字と `._-`、先頭に `_` なし、50字まで）、帯の昇順、章の昇順、ファネルの本数、Journeys の once と session のどちらか片方・段と分かれ道の数・重複、取引の種類、独自のイベントの数と項目の数。
+- 検証：名前の字（英数字と `._-`、先頭に `_` なし、50字まで）、帯の昇順、章の昇順、ファネルの本数、Journeys の once と session のどちらか片方・段と分かれ道の数・重複、取引の種類、独自のイベントの数と項目の数、`clientValues` は端末から作るイベントの項目だけ、`riskyForecasts` の段、`send` の数。

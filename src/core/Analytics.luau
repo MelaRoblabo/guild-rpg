@@ -19,6 +19,7 @@
 -- セーブに足すもの：state.analytics = { once = { [鍵] = true } }。1人1回の記録（FirstDay の分かれ道・初めて自分で送り出した）を
 -- 二度送らないための印。collect と onJoin が書く（古いセーブにはないので、ないときは作る）。
 
+local Game = require("./Game")
 local Party = require("./Party")
 local Preferences = require("./Preferences")
 
@@ -37,6 +38,7 @@ export type Options = {
 	now: number,
 	command: any?, -- 実行したコマンド（時間が進んだだけなら nil）
 	session: Session?, -- その回の Session journey の印（サーバーが持つ。セーブしない）
+	forecast: string?, -- 自分で送り出すコマンドの直前の目安の段（Analytics.forecastBefore。RiskyDispatch に使う）
 }
 
 -- 帯：list は下限の昇順。v が入る帯を「下限-次の下限」（最後は「下限+」）の文字で返す
@@ -198,6 +200,10 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 			end
 			if ty == "Dispatched" then
 				b.session("Dispatched")
+				local risky = opts.forecast and A.riskyForecasts[opts.forecast]
+				if risky and cmd and cmd.type == "Dispatch" and isNormalDungeon(ev.dungeonId, master) then
+					b.custom("RiskyDispatch", { forecast = risky, dungeon = ev.dungeonId })
+				end
 				if not isCave and (t == nil or t.done) then
 					b.firstDay("OwnDispatch")
 					if b.once["FirstDay:start"] and not b.once["onb:FirstOwnDispatch"] then
@@ -421,7 +427,20 @@ function Analytics.onLeave(state: any, master: any, now: number, sessionStartedA
 	return b.out
 end
 
--- 端末からの知らせ（RiskyDispatch・Blocked：MA-2 の命令）。値が候補にないときは nil（送らない）
+-- 自分で送り出すコマンド（Dispatch）の直前の目安の段（D-390 RiskyDispatch）。普通のダンジョンだけ。ほかは nil
+-- サーバーが Game.execute の直前（advance のあと）に呼び、collect の opts.forecast に渡す
+function Analytics.forecastBefore(state: any, command: any, master: any, now: number): string?
+	if type(command) ~= "table" or command.type ~= "Dispatch" or not isNormalDungeon(command.dungeonId, master) then
+		return nil
+	end
+	local ok, r = pcall(Game.query.forecast, state, command.partyIndex, command.dungeonId, master, now)
+	if ok and r then
+		return r.grade
+	end
+	return nil
+end
+
+-- 端末からの知らせ（Blocked：Track の RemoteEvent）。値が候補にないときは nil（送らない）
 function Analytics.fromClient(name: string, payload: any, master: any): any?
 	local A = master.analytics
 	local def = A.customEvents[name]

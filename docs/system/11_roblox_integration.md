@@ -175,12 +175,15 @@ DataStore を直接使い、セッションロックを自前で実装する。
 
 ## 4. 通信（D-101、D-103）
 
-`ReplicatedStorage.Remotes` に2つ置く（Rojo の設定 `default.project.json` で宣言する）。
+`ReplicatedStorage.Remotes` に置く（Rojo の設定 `default.project.json` で宣言する）。
 
 | 名前 | 種類 | 向き | 用途 |
 | --- | --- | --- | --- |
 | `Command` | RemoteFunction | クライアント → サーバー → 結果を返す | 05章のコマンドを送る |
 | `StateChanged` | RemoteEvent | サーバー → クライアント | 起きたことと、状態の要約の差分を送る |
+| `Track` | RemoteEvent | クライアント → サーバー | 計測の知らせ（D-390 Blocked）。状態は変えない。§10 |
+
+（ほかに `Query`（読み取り専用の問い合わせ）と `Admin`（管理者モード：§9）がある。）
 
 ### 4.1 Command
 
@@ -349,3 +352,17 @@ Roblox のエクスペリエンス通知で、遊んでいないプレイヤー�
 - **端末**：`src/client/admin/AdminTool.luau`。左上の Roblox のメニューの横（`GuiService.TopbarInset` の左端）に ⚙ のボタン。押すと Admin の面（所持金・Force Raid・Force Rare Dungeon・Reset My Data は2回押し）。
 - **Claude（Studio の MCP）から**：テストプレイ中の Client で `game.ReplicatedStorage.Remotes.Admin:InvokeServer({ op = "setGold", gold = 99999 })` のように呼ぶ。
 - **操作を足すとき**：`Admin.luau` の `ops` に1つ足し、`AdminTool` に行を1つ足し、この節に書く。
+
+## 10. 計測（D-387〜D-390、MA-2）
+
+- **送るのはサーバーだけ**：`src/server/Analytics.luau`。記録を作るのは core の `Analytics`（純粋な変換、Lune でテスト）。名前と段の表は `src/data/Analytics.luau`（04章 §16）。
+- **つなぐ所**：
+  - 参加時（`PlayerSessions` の読み込み）：`join`（Session journey の回の ID を作り Joined）と、留守番・届け物の出来事の `track`。
+  - コマンド（`Network`）：advance の前に `Analytics.snapshot`、execute の直前に `Analytics.forecastBefore`（自分で送り出す先の目安：RiskyDispatch）、push のあとに `track`。失敗したコマンドは、時間が進んだ分の出来事だけを送る。
+  - 定期の時間経過：前後で `track`（コマンドなし）。
+  - 退出時・サーバー終了時：保存の前に `leave`（SessionEnded。1人1回の印 `analytics.once` をセーブに入れるため）。
+  - 端末からの知らせ：`Track`（RemoteEvent）。灰色のボタンを押して押せない理由を出したとき（`Components.button` の `blocked`、`src/client/Track.luau`）。値は `Analytics.fromClient` が `clientValues` と照らし、候補にない値は捨てる。1人1分に `send.clientPerMinute` 回まで。
+- **Roblox への写し方**：項目は表の `fields` の順に `CustomField01〜03`（値は文字）。ファネルの回の ID・回ごとの journey の ID は人の ID を前に付ける。1人1回の journey（FirstDay）の ID は「人の ID-journey 名」。
+- **送る量**：1分に `send.perMinuteBase + send.perMinutePerPlayer × 人数`（Roblox の上限 120 + 20 × 同時の人数）まで。超えた分は捨てて、1分ごとに捨てた数を warn する。送るのに失敗してもゲームは止めない。
+- **Studio**：Roblox は Studio から受け取らないので、送らずに出力へ `[Analytics] <名前> <種類> …` を書く。
+- **JourneysConfig**：`lune run tools/analytics -- journeys` で表から作る（`out/analytics/JourneysConfig.json`）。`--upload --universe <id>` で Open Cloud の下書きを置き換え、`--publish` で公開（キーは環境変数 `ROBLOX_CONFIG_KEY`、権限 universe:write）。公開は人が確かめてから。

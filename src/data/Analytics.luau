@@ -107,10 +107,10 @@ return {
 	},
 
 	-- 独自のイベント（LogCustomEvent。D-387 ⑥・D-390 §4）。fields＝項目の名前（3つまで。値は帯か決まった候補）
-	-- from＝どこから作るか（core が出来事から作る／client＝端末から知らせる命令が要る：MA-2）
+	-- from＝どこから作るか（なし＝core が出来事から作る／client＝端末から Track で知らせる／leave＝抜けたとき）
 	customEvents = {
 		TutorialSkipped = { fields = { "chapter" } },
-		RiskyDispatch = { fields = { "forecast", "dungeon" }, from = "client" },
+		RiskyDispatch = { fields = { "forecast", "dungeon" } }, -- 自分で送り出す直前の目安（Game.query.forecast）が riskyForecasts のとき（MA-2：サーバーで判定）
 		Retreated = { fields = { "dungeon", "floor" } },
 		HintShown = { fields = { "hint" } },
 		WarehouseFull = { fields = { "where" } },
@@ -132,11 +132,20 @@ return {
 
 	-- 端末から知らせる独自のイベントの値の候補（これ以外の値は送らない）
 	clientValues = {
-		RiskyDispatch = { forecast = { "Hard", "Hopeless" } }, -- dungeon は普通のダンジョンの ID
 		Blocked = {
 			reason = { "gold", "warehouse", "condition", "busy" },
 			target = { "unlock", "expansion", "hire", "rebirth", "train", "dispatch", "merchant" },
 		},
+	},
+
+	-- RiskyDispatch にする目安の段（Forecast の段 → 送る値）
+	riskyForecasts = { hard = "Hard", hopeless = "Hopeless" },
+
+	-- サーバーが送る量（D-387。Roblox の上限は1分に 120 + 20 × 同時の人数。超えた分は捨てる）
+	send = {
+		perMinuteBase = 120,
+		perMinutePerPlayer = 20,
+		clientPerMinute = 10, -- 1人が端末から知らせてよい回数（1分あたり。超えた分は捨てる）
 	},
 
 	-- A/B テストで上書きできる値（D-389）。MA-4 で足す：{ key = "Constants.hireCost", min = 300, max = 1200 } の形

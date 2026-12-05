@@ -347,6 +347,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			cost = if cur then HubState.formatNumber(cur.price) else nil,
 			name = "Buy",
 			reason = if not arrived then Words.reason.partyOnTheWay else nil, -- 着くまで買えない（D-274）
+			blocked = { reason = "busy", target = "merchant" }, -- 計測（D-390）
 			glyph = "A",
 			onClick = function()
 				if busy or not can then

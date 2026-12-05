@@ -549,6 +549,7 @@ export type ButtonProps = {
 	glyph: string?, -- ゲームパッドの印
 	onClick: (() -> ())?,
 	reason: string?, -- 押せない色のときに押すと出す理由（1行の吹き出し2秒：D-264 ②）
+	blocked: { reason: string, target: string }?, -- 押せない色で押したとき計測に知らせる種類（D-390 Blocked。Track）
 }
 
 local KIND = {
@@ -708,9 +709,14 @@ function Components.button(p: ButtonProps): Frame
 	elseif p.reason then
 		-- 灰色のボタンも押せて、押すと理由を出す（D-264 ②）。Motion は Components を使うので、ここで読み込む
 		local reason = p.reason
+		local blocked = p.blocked
 		face.Activated:Connect(function()
 			local Motion = require("./Motion") :: any
 			Motion.reason(face, reason)
+			if blocked then
+				local Track = require("../Track") :: any
+				Track.blocked(blocked.reason, blocked.target)
+			end
 		end)
 	end
 	if p.glyph then

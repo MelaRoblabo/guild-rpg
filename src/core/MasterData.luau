@@ -2279,6 +2279,39 @@ local function validateAnalytics(c: Checker, d: any)
 	if n > L.customEvents then
 		c:error("Analytics.customEvents", `独自のイベントは {L.customEvents} 個まで（今 {n}）`)
 	end
+	-- 端末から知らせるイベントの値の候補は、端末から作るイベントの項目だけ
+	for ename, vals in A.clientValues or {} do
+		local e = (A.customEvents or {})[ename]
+		if e == nil or e.from ~= "client" then
+			c:error(
+				`Analytics.clientValues.{ename}`,
+				'端末から作る独自のイベント（from = "client"）にだけ置ける'
+			)
+		end
+		for f in vals do
+			if e and not table.find(e.fields or {}, f) then
+				c:error(`Analytics.clientValues.{ename}.{f}`, "イベントの項目にない")
+			end
+		end
+	end
+	-- RiskyDispatch にする目安の段
+	local grades = { safe = true, fair = true, hard = true, hopeless = true }
+	for g, v in A.riskyForecasts or {} do
+		if not grades[g] then
+			c:error(
+				`Analytics.riskyForecasts.{tostring(g)}`,
+				"目安の段（safe・fair・hard・hopeless）でない"
+			)
+		end
+		name(`Analytics.riskyForecasts.{tostring(g)}`, v)
+	end
+	-- 送る量
+	local S = A.send or {}
+	for _, key in { "perMinuteBase", "perMinutePerPlayer", "clientPerMinute" } do
+		if type(S[key]) ~= "number" or S[key] < 0 then
+			c:error(`Analytics.send.{key}`, "0 以上の数が必要")
+		end
+	end
 	c:array("Analytics.overrides", A.overrides)
 end
 

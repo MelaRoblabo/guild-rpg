@@ -132,7 +132,7 @@ AI（毎週の予定の仕事） ← tools/analytics（Analytics Query API で�
 
 **調整の手引きで足すもの**（`docs/reports/Analytics_playbook.md` §4）：SessionEnded（抜けたときの遊んだ分・進み・状態）、オンボーディングの段に「入ってからの秒の帯」、QuestCompleted、PlaytimeClaimed、LoginClaimed、HaulClaimed、Blocked（押せない理由）、LevelCapReached。
 
-**MA-1 で決めたこと**（`src/data/Analytics.luau`）：HaulClaimed の項目は「たまった帰還の回数の帯」（`runs`。持ち帰りに離れていた時間は残っていない）。RiskyDispatch と Blocked は端末でしか分からないので、端末から知らせる命令で作り、値は `clientValues` の候補だけ受け取る（MA-2）。1人1回の記録はセーブの `analytics.once` に印を付ける（版は上げない。03章）。
+**MA-1 で決めたこと**（`src/data/Analytics.luau`）：HaulClaimed の項目は「たまった帰還の回数の帯」（`runs`。持ち帰りに離れていた時間は残っていない）。Blocked は端末でしか分からないので、端末から知らせる（`Track` の RemoteEvent）。値は `clientValues` の候補だけ受け取る。RiskyDispatch は MA-2 でサーバーの判定に変えた（自分で送り出すコマンドの直前に、サーバーが目安 `Game.query.forecast` を出し、`riskyForecasts` の段なら送る。端末の値を信じなくてよい）。1人1回の記録はセーブの `analytics.once` に印を付ける（版は上げない。03章）。
 
 ## 4. AI の PDCA
 

@@ -176,3 +176,9 @@ lune run tools/balance -- --quick                       # 動くかだけ（tool
 4. `lune run tools/balance` を回し、不合格と警告を見る。
 5. 数値を合わせるときは、まず `--set` で試し、良い値を `src/data` に入れる（`data:` コミットに、成績表の前後を書く）。
 6. 合ったら `--save-baseline` で基準を保存し、一緒にコミットする。
+
+## 6. 計測のツール（tools/analytics）— MA
+
+- `lune run tools/analytics -- journeys`：計測の表（`src/data/Analytics.luau` の journeys）から Journeys の設定（JourneysConfig）を作り、`out/analytics/JourneysConfig.json` に書く。
+- `--upload --universe <universeId>`：Open Cloud の下書きを置き換える。`--publish` で公開まで。キーは環境変数 `ROBLOX_CONFIG_KEY`（universe:write）。公開は人が確かめてから行う。
+- Analytics Query API の取り込みと比べた表は MA-3 で足す。

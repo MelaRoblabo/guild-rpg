@@ -11,9 +11,11 @@
 
 local HttpService = game:GetService("HttpService")
 
+local AnalyticsCore = require("@game/ReplicatedStorage/Core/Analytics")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Migration = require("@game/ReplicatedStorage/Core/Migration")
 local Notify = require("@game/ReplicatedStorage/Core/Notify")
+local Analytics = require("./Analytics")
 local Config = require("./Config")
 local Deliveries = require("./Deliveries")
 local FriendCounter = require("./FriendCounter")
@@ -37,6 +39,8 @@ export type Session = {
 	-- 紹介の届け物を書く処理（11章 §3.7、Referral）
 	referralBusy: boolean?, -- 書いている途中
 	referralRetryAt: number?, -- 書けなかったとき、次に試す時刻（箱がいっぱいなら math.huge：次のログインまで試さない。D-197）
+	-- 計測（D-387。Analytics.join が作り、leave で消す。セーブしない）
+	analytics: any?,
 }
 
 local MSG_LOCKED =
@@ -73,6 +77,8 @@ function PlayerSessions.new(master: any)
 	self.onChanged = nil :: ((Session, { any }) -> ())?
 	-- 同じサーバーにいる友達の数（D-157、11章 §2.1）
 	self.friends = FriendCounter.new()
+	-- 計測を送る（D-387・D-390）
+	self.analytics = Analytics.new(master)
 	-- 処理中の読み込み・保存の数。サーバー終了時は、退出時の保存や読み込み中のものも終わるまで待つ（M7-5 で発見）
 	self.inFlight = 0
 	self.closing = false
@@ -212,6 +218,7 @@ local function loadPlayer(self: any, player: Player)
 	-- 留守の始まりは core の Game.offlineStart（lastSavedAt と lastAdvancedAt の遅いほう）。
 	-- ここから session を登録するまで待ちを入れない（途中で退出・定期の advance が割り込まないように）
 	local ctx = self:ctx(false)
+	local analyticsBefore = AnalyticsCore.snapshot(state) -- 留守番・届け物で入ったゴールドも計測に入れる（D-387 ⑤）
 	local offlineEvents = Game.advance(state, ctx)
 	-- ログインした時刻を記録する（「いつも遊ぶ時刻」＝直近7回の中央値：D-196、11章 §8.2）。ログイン1回につきここで1回だけ
 	Notify.recordLogin(state, ctx.now, self.master)
@@ -246,6 +253,10 @@ local function loadPlayer(self: any, player: Player)
 	print(
 		`[PlayerSessions] {player.Name} を読み込み（{if isNew then "新規" else "既存"}、所持金 {state.gold}）`
 	)
+
+	-- 計測：入った記録と、留守番・届け物の出来事（D-387）
+	self.analytics:join(session)
+	self.analytics:track(session, analyticsBefore, offlineEvents)
 
 	if self.onLoaded then
 		self.onLoaded(session, offlineEvents)
@@ -283,6 +294,8 @@ function PlayerSessions.onPlayerRemoving(self: any, player: Player)
 		return
 	end
 	self.sessions[userId] = nil
+	-- 計測：抜けたときの記録（D-390 SessionEnded）。1人1回の印をセーブに入れるため、保存の前に
+	self.analytics:leave(session)
 	withUser(self, userId, "退出時の保存", function()
 		local result = saveSession(self, session, true)
 		if result == "error" then
@@ -332,6 +345,7 @@ function PlayerSessions.saveAll(self: any)
 	self.closing = true
 	for userId, session in self.sessions do
 		self.sessions[userId] = nil
+		pcall(self.analytics.leave, self.analytics, session)
 		task.spawn(withUser, self, userId, "終了時の保存", function()
 			saveSession(self, session, true)
 		end)

@@ -23,6 +23,7 @@ local Portrait = require("../../ui/Portrait")
 local Root = require("../../ui/Root")
 local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
+local Track = require("../../Track")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
 
@@ -448,6 +449,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			end
 			if not (Session.view and Session.view.gold >= rerollCost) then
 				Motion.reason(reroll, Words.reason.notEnoughGold)
+				Track.blocked("gold", "hire") -- 計測（D-390）
 				return
 			end
 			leaving = true
