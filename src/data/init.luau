@@ -32,5 +32,6 @@ return {
 	ExperienceScores = require("@self/ExperienceScores"), -- 体験スコアの線（ツール用。MX、D-301）
 	Analytics = require("@self/Analytics"), -- 計測の名前と段の表（D-387・D-390）
 	Music = require("@self/Music"), -- BGM（D-392）
+	Sounds = require("@self/Sounds"), -- 効果音（D-393）
 	AnalyticsReport = require("@self/AnalyticsReport"), -- 毎週の報告の判定の表（ツール用。MA-3、D-388・D-390）
 }

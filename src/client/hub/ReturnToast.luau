@@ -79,6 +79,7 @@ local function show(group: { any }, levelUps: number, onEnd: (() -> ())?)
 		Parent = Root.canvas,
 	})
 	current = toast
+	require("../audio/Sfx").play("fx_toast") -- 馬車の鈴（D-393）
 	local ended = false
 	local function close()
 		if toast.Parent then

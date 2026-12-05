@@ -559,6 +559,11 @@ local KIND = {
 	disabled = { top = C.ch16, bottom = C.ch16, rim = C.ch17, ink = C.inkLight, lip = C.ch16 },
 }
 
+-- 押したときの効果音の鍵（D-393。Sfx がボタンの属性 Sfx を読む）。押せない色は Motion.reason が鳴らすので none
+local function sfxOf(kind: string): string
+	return if kind == "gold" then "ui_tap_main" elseif kind == "disabled" then "none" else "ui_tap"
+end
+
 -- 作ったボタンの色の種類だけを替える（金⇔茶・押せない色など：D-250 ②⑥）。厚みは作ったときのまま。
 -- 押せない色（disabled）にすると押しても反応せず、厚みを隠して語を薄くする
 function Components.setButtonKind(holder: Frame, kind: string)
@@ -577,6 +582,7 @@ function Components.setButtonKind(holder: Frame, kind: string)
 	end
 	local enabled = kind ~= "disabled"
 	face.Active = enabled
+	face:SetAttribute("Sfx", sfxOf(kind))
 	local lip = holder:FindFirstChild("Lip") :: Frame?
 	if lip then
 		lip.BackgroundColor3 = k.lip
@@ -635,6 +641,7 @@ function Components.button(p: ButtonProps): Frame
 		},
 		Parent = holder,
 	})
+	face:SetAttribute("Sfx", sfxOf(p.kind))
 	local ink = k.ink
 	local inkTransparency = if enabled then 0 else Tokens.transparency.disabledInk
 	local order = 0
@@ -762,6 +769,7 @@ function Components.switchButton(p: SwitchProps): Frame
 		[CHILDREN] = { Components.corner(h / 2), Components.stroke(C.bronze, Tokens.spacing.rim) },
 		Parent = holder,
 	})
+	face:SetAttribute("Sfx", "ui_toggle")
 	local word =
 		Components.text({ text = p.label, size = Tokens.text.caption, color = C.inkLight, font = Tokens.font.display })
 	word.AnchorPoint = Vector2.new(0, 0.5)
@@ -811,6 +819,7 @@ function Components.switchButton(p: SwitchProps): Frame
 			ZIndex = 6,
 			Parent = holder,
 		})
+		hit:SetAttribute("Sfx", "ui_toggle")
 		if p.onClick then
 			hit.Activated:Connect(p.onClick)
 		end
@@ -845,6 +854,7 @@ function Components.closeButton(onClick: () -> ()): TextButton
 			end)(),
 		},
 	})
+	b:SetAttribute("Sfx", "ui_back")
 	b.Activated:Connect(onClick)
 	Components.padGlyph("B", b)
 	return b

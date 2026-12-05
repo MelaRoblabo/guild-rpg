@@ -86,6 +86,12 @@ end
 
 -- 画面を開く前の見張り（チュートリアル中に今の章で使わない入口を止める：D-375）。false を返すと開かない。
 -- 止めたときの理由の吹き出しは見張りの側で出す
+-- 面が開く・閉じる音（D-393）。Sfx は Session を読むので、鳴らすときに読み込む
+local function sfx(key: string)
+	local Sfx = require("../audio/Sfx") :: any
+	Sfx.play(key)
+end
+
 Nav.guard = nil :: ((id: string, params: any?) -> boolean)?
 
 function Nav.open(id: string, params: any?)
@@ -98,6 +104,7 @@ function Nav.open(id: string, params: any?)
 		destroyLayer(table.remove(layers, 1) :: any)
 	end
 	table.insert(layers, makeLayer(id, params))
+	sfx("ui_open_panel")
 	Nav.changed:fire(Nav.topId())
 end
 
@@ -117,6 +124,7 @@ function Nav.close()
 		if top then
 			destroyLayer(top)
 		end
+		sfx("ui_close_panel")
 		Nav.changed:fire(Nav.topId())
 	end
 end

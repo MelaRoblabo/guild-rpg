@@ -401,3 +401,9 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 - `guildScreens`：ギルドの曲にする画面（Nav の id。重なりのどこかに開いている間）。
 - `fadeSeconds`：切り替えのフェードの秒。`volume`：音楽の音量が最大のときの Sound.Volume（設定の musicVolume ÷ volumeSteps を掛ける）。
 - 検証：asset の形、main・guild・raid・merchant が tracks にあること、数の範囲。曲の決め方は `src/client/audio/MusicPlan`（テスト `tests/ClientMusic.spec.luau`）。
+
+## 19. 効果音（Sounds.luau、D-393）
+
+- `volume`：効果音の音量が最大のときの SoundGroup「SE」の大きさ（設定の soundVolume ÷ volumeSteps を掛ける）。
+- `sounds`：鍵（snake_case。一覧は `docs/reports/SFX_list.md`）→ `asset`（rbxassetid。まだ選んでいない音は書かない＝鳴らさない）・`by`（上げた人。"Roblox" は公式）・`volume`（音ごとの大きさ）・`gap`（同じ音を続けて鳴らさない秒）・`jitter`（鳴らすたびの音程のばらし。0.05 なら 0.95〜1.05 倍）・`length`（長い音の頭だけ鳴らす秒。そのあと 0.2 秒で小さくして止める。書かなければ最後まで）。
+- 検証：鍵の形、asset の形、数の範囲。間引きと音程は `src/client/audio/SfxGate`（テスト `tests/ClientSfx.spec.luau`）、鳴らすのは `src/client/audio/Sfx`。

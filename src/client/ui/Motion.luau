@@ -33,6 +33,12 @@ local Motion = {}
 -- 長さ（秒）。D-269 ⑤：1つ 0.3〜0.6 秒
 Motion.T = { fly = 0.55, bump = 0.3, count = 0.6, float = 0.9, stamp = 0.3, pulse = 0.6, bubble = 2 }
 
+-- 動きに合わせた効果音（D-393）。Sfx は鳴らすときに読み込む
+local function sfx(key: string)
+	local Sfx = require("../audio/Sfx") :: any
+	Sfx.play(key)
+end
+
 -- 進行中の動き（早送りで終わらせる）
 local running: { [any]: () -> () } = {}
 
@@ -160,6 +166,7 @@ function Motion.fly(o: FlyOpts)
 		if not o.keep then
 			g:Destroy()
 		end
+		sfx("fx_fly_land")
 		if typeof(o.to) ~= "Vector2" then
 			Motion.bump(o.to :: GuiObject)
 		end
@@ -168,10 +175,16 @@ function Motion.fly(o: FlyOpts)
 		end
 	end
 	g.Visible = elapsed >= 0
+	if g.Visible then
+		sfx("fx_fly_start")
+	end
 	conn = RunService.RenderStepped:Connect(function(dt)
 		elapsed += dt
 		if elapsed < 0 then
 			return
+		end
+		if not g.Visible then
+			sfx("fx_fly_start")
 		end
 		g.Visible = true
 		local t = math.clamp(elapsed / total, 0, 1)
@@ -241,6 +254,7 @@ function Motion.countUp(label: TextLabel, from: number, to: number, o: CountOpts
 	local total = dur(opts.duration or Motion.T.count)
 	local key = {}
 	local elapsed = 0
+	local shown = from
 	local conn: RBXScriptConnection
 	local function finish()
 		if running[key] == nil then
@@ -250,11 +264,17 @@ function Motion.countUp(label: TextLabel, from: number, to: number, o: CountOpts
 		conn:Disconnect()
 		show(to)
 		Motion.bump(label, 0.1)
+		sfx("fx_count_end")
 	end
 	conn = RunService.RenderStepped:Connect(function(dt)
 		elapsed += dt
 		local t = math.clamp(elapsed / total, 0, 1)
-		show(math.floor(from + (to - from) * t + 0.5))
+		local n = math.floor(from + (to - from) * t + 0.5)
+		if n ~= shown then
+			shown = n
+			sfx("fx_count_tick")
+		end
+		show(n)
 		if t >= 1 then
 			finish()
 		end
@@ -474,6 +494,7 @@ function Motion.stamp(parent: GuiObject, text: string, color: Color3?, size: num
 	end
 	local s = new("UIScale", { Scale = 1, Parent = stamp })
 	if reduced then
+		sfx("fx_stamp")
 		setInk(0.5)
 		task.delay(0.15, function()
 			if stamp.Parent then
@@ -526,6 +547,7 @@ function Motion.stamp(parent: GuiObject, text: string, color: Color3?, size: num
 			shadow:Destroy()
 			return
 		end
+		sfx("fx_stamp")
 		-- 押した瞬間：少し潰れて戻る・影が消える・インクが濃くなる
 		TweenService:Create(s, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
 			:Play()
@@ -675,6 +697,7 @@ function Motion.reason(anchor: GuiObject, text: string)
 	end
 	local b = bubble(text, false)
 	currentReason = b
+	sfx("ui_disabled")
 	local scale = math.max(Root.frame.scale, 0.01)
 	local top = (anchor.AbsolutePosition - Root.canvas.AbsolutePosition) / scale
 	local cx = top.X + anchor.AbsoluteSize.X / scale / 2
@@ -691,6 +714,7 @@ function Motion.alert(text: string)
 	end
 	local b = bubble(text, true)
 	currentReason = b
+	sfx("fx_alert")
 	b.AnchorPoint = Vector2.new(0.5, 0.5)
 	b.Position = UDim2.fromScale(0.5, 0.42)
 	Motion.bump(b, 0.08)

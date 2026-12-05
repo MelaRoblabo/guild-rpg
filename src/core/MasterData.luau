@@ -2381,6 +2381,38 @@ local function validateMusic(c: Checker, d: any)
 	c:number("Music.volume", M.volume, 0, 10)
 end
 
+-- 効果音の表（D-393、src/data/Sounds.luau）。asset のない行はまだ選んでいない音（鳴らさない）
+local function validateSounds(c: Checker, d: any)
+	local S = d.Sounds
+	if type(S) ~= "table" or type(S.sounds) ~= "table" then
+		c:error("Sounds", "sounds のあるテーブルが必要")
+		return
+	end
+	c:number("Sounds.volume", S.volume, 0, 10)
+	for key, r in S.sounds do
+		local p = `Sounds.sounds.{key}`
+		if type(key) ~= "string" or not string.match(key, "^[a-z][a-z0-9_]*$") then
+			c:error(p, "鍵は snake_case")
+		end
+		if type(r) ~= "table" then
+			c:error(p, "テーブルが必要")
+			continue
+		end
+		if r.asset ~= nil and (type(r.asset) ~= "string" or not string.match(r.asset, "^rbxassetid://%d+$")) then
+			c:error(`{p}.asset`, `rbxassetid://<数字> の形でない（{tostring(r.asset)}）`)
+		end
+		if r.by ~= nil then
+			c:string(`{p}.by`, r.by)
+		end
+		c:number(`{p}.volume`, r.volume, 0, 10)
+		c:number(`{p}.gap`, r.gap, 0, 5)
+		c:number(`{p}.jitter`, r.jitter, 0, 0.5)
+		if r.length ~= nil then
+			c:number(`{p}.length`, r.length, 0.05, 30)
+		end
+	end
+end
+
 -- 毎週の報告の判定の表（MA-3、src/data/AnalyticsReport.luau）。ゲームの動きには使わない。
 -- 指標の名前が tools/analytics にあるかはテスト（tests/AnalyticsReport.spec.luau）で確かめる
 local function validateAnalyticsReport(c: Checker, d: any)
@@ -2446,6 +2478,7 @@ function MasterData.validate(data: any): { Issue }
 	validateAnalytics(c, data)
 	validateAnalyticsReport(c, data)
 	validateMusic(c, data)
+	validateSounds(c, data)
 	return c.issues
 end
 
@@ -2582,6 +2615,7 @@ function MasterData.load(data: any): any
 		analytics = data.Analytics, -- 計測の名前と段の表（D-387・D-390）
 		analyticsReport = data.AnalyticsReport, -- ツール用（MA-3、D-388・D-390）
 		music = data.Music, -- BGM（D-392）
+		sounds = data.Sounds, -- 効果音（D-393）
 	})
 end
 
