@@ -2,6 +2,8 @@
 -- 効果音を鳴らす（D-393。表は src/data/Sounds.luau、間引きと音程は SfxGate）。
 --   Sfx.play(key)  鍵の音を1回鳴らす。まだ選んでいない音・読み込めない音（消された音など）は黙って飛ばす
 --   Sfx.loop(key)  ループの音（地鳴り・溜め・部屋の空気など）を鳴らし続ける。戻り値の関数で止める（0.2 秒で小さくして）
+--   Sfx.attach(key, inst)  3D の音：地図の物（inst）から鳴らし続ける（ループ）。聞こえる範囲は表の minDistance・maxDistance。
+--                  戻り値は (止める関数, 消す・戻す関数(muted))。物の中の BasePart に置く
 --   Sfx.hush(on)   確定演出の「止まる・無音」（D-321）：on で鳴っている効果音を全部止め、BGM も消す。false で BGM を戻す。
 --                  無音の間に新しく鳴らした音（鼓動など）は鳴る
 --   Sfx.start()    SoundGroup「SE」を作り、設定の効果音の音量に合わせる。ボタンを押した音をつなぐ
@@ -131,6 +133,50 @@ function Sfx.loop(key: string): () -> ()
 	s:Play()
 	return function()
 		fadeOut(s)
+	end
+end
+
+-- 物の中の、音を置ける BasePart（物そのもの・PrimaryPart・中の最初の BasePart）
+local function partOf(inst: Instance): BasePart?
+	if inst:IsA("BasePart") then
+		return inst
+	end
+	if inst:IsA("Model") and inst.PrimaryPart then
+		return inst.PrimaryPart
+	end
+	return inst:FindFirstChildWhichIsA("BasePart", true)
+end
+
+function Sfx.attach(key: string, inst: Instance): (() -> (), (boolean) -> ())
+	local asset = gate:asset(key)
+	local part = partOf(inst)
+	if asset == nil or part == nil then
+		return function() end, function(_m: boolean) end
+	end
+	local row = master.sounds.sounds[key]
+	local base = gate:volume(key)
+	local s = template(key, asset):Clone()
+	s.Looped = true
+	s.PlaybackSpeed = gate:speed(key, 0.5)
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = row.minDistance or 10
+	s.RollOffMaxDistance = row.maxDistance or 100
+	s.TimePosition = rng:NextNumber(0, 1) * math.max(s.TimeLength, 0) -- いくつも鳴るときに揃わないように
+	s.Parent = part
+	playing[s] = true
+	s.Destroying:Once(function()
+		playing[s] = nil
+	end)
+	s:Play()
+	local muted = false
+	return function()
+		fadeOut(s)
+	end, function(m: boolean)
+		if m == muted or s.Parent == nil then
+			return
+		end
+		muted = m
+		TweenService:Create(s, TweenInfo.new(FADE), { Volume = if m then 0 else base }):Play()
 	end
 end
 

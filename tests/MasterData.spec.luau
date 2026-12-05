@@ -194,6 +194,16 @@ return function(t)
 		end)
 	end)
 
+	describe("D-393 効果音の表", function()
+		it("D-393 3D の音の範囲は minDistance < maxDistance でないと失敗", function()
+			local data = clone(Data)
+			data.Sounds.sounds.map_battle.minDistance = 60
+			expect(#errorsOf(data) > 0).toBe(true)
+			data.Sounds.sounds.map_battle.minDistance = 20
+			expect(#errorsOf(data)).toBe(0)
+		end)
+	end)
+
 	describe("検証の補助", function()
 		it("id の重複と接頭辞を検出する", function()
 			local c = MasterData._newChecker()

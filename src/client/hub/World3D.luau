@@ -39,6 +39,7 @@ local PartyIcon = require("../ui/PartyIcon")
 local Root = require("../ui/Root")
 local Session = require("../Session")
 local Sfx = require("../audio/Sfx")
+local BattleSounds = require("./BattleSounds")
 local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
 local master = require("../Master")
@@ -1008,9 +1009,20 @@ function World3D.refresh(view: any)
 	-- パーティ：ギルド・ダンジョンの中ならアイコン、移動中なら馬車
 	local inPlace: { [BasePart]: { [number]: boolean } } = {}
 	table.clear(exploringIn)
+	local battles: { [Instance]: boolean } = {} -- 戦っている所の物（音を鳴らす：BattleSounds）
 	for _, party in view.parties or {} do
 		local i = party.index
 		local s = HubState.status(view, i)
+		-- ダンジョン・レアダンジョンを探索している間、レイドボスと戦っている間（商人は除く）
+		if s.state == "exploring" and not s.merchant then
+			local e = Game.query.expeditionOf(view, i)
+			local kind = if s.raid then "raid" elseif s.rareSlot then "rareDungeon" else nil
+			local obj: Instance? = if kind and e and e.eventSlot then EventWorld.model(kind, e.eventSlot) else nil
+			obj = obj or destOf(e)
+			if obj and not (obj:IsA("BasePart") and hidden[obj :: BasePart]) then
+				battles[obj] = true
+			end
+		end
 		-- ダンジョン（レアダンジョンを含む。商人・レイドは除く）から出たら結果のハンコ（D-307）
 		local prev = lastStatus[i]
 		if s.state == "exploring" and not s.merchant and not s.raid then
@@ -1133,6 +1145,7 @@ function World3D.refresh(view: any)
 	end
 	DailyWorld.refresh(daily)
 	EventWorld.refresh(view)
+	BattleSounds.update(battles)
 end
 
 -- 地図の上の模型の足もと（丸い台座なので楕円で見る）。cf の向きで、half は X・Z の半径

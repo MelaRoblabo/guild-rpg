@@ -10,6 +10,7 @@
 --   file    自分たちで作って上げた音の元のファイル（assets/se。by はグループ）。2026-12-05 の 41 個は Kenney（CC0）と ElevenLabs で作り、
 --           無音を切って音量をそろえてから上げた（ユーザーが聞き比べて選んだ）
 --   same    別の鍵と同じ音を使う（asset・length はその鍵のもの、volume は掛け合わせ）。似た音は1つにまとめる（2026-12-05）
+--   minDistance・maxDistance  3D の音（Sfx.attach で物から鳴らす）の聞こえる範囲。minDistance までは全部の大きさ、maxDistance で 0
 --   speed   いつもの速さ（音程）。same で同じ音を段ごとに高く・低く鳴らすとき（封印の割れ・昇格・商人の退場）
 -- 2026-12-05：UI の共通の音はユーザーが Studio で聞いて選んだ（音量の 2.5・2 と、耳で聞いて下げた音量・刻みの間もユーザーの指定）
 
@@ -121,6 +122,19 @@ return {
 			gap = 0.1,
 			jitter = 0,
 		}, -- 日替わりのダンジョンの目印が変わる
+		-- 戦っている所（ふつうのダンジョン・レアダンジョンを探索している間、レイドボスと戦っている間）の物から鳴らすループ。
+		-- 3D の音：カメラが minDistance より近いと全部の大きさ、maxDistance で聞こえなくなる（物へ寄ったときの距離は 26）。
+		-- パーティの面を開いている間は鳴らさない（hub/BattleSounds）
+		map_battle = {
+			asset = "rbxassetid://135328294455255",
+			by = "group 377268203",
+			file = "assets/se/From_outside_the_doo_#2-1796456302875.mp3",
+			volume = 1.5,
+			gap = 0,
+			jitter = 0,
+			minDistance = 20,
+			maxDistance = 50,
+		},
 		map_ambience = {
 			asset = "rbxassetid://121767679919573",
 			by = "group 377268203",

@@ -2413,6 +2413,17 @@ local function validateSounds(c: Checker, d: any)
 		if r.speed ~= nil then
 			c:number(`{p}.speed`, r.speed, 0.25, 4)
 		end
+		if r.minDistance ~= nil or r.maxDistance ~= nil then
+			c:number(`{p}.minDistance`, r.minDistance, 0, 1000)
+			c:number(`{p}.maxDistance`, r.maxDistance, 0, 1000)
+			if
+				type(r.minDistance) == "number"
+				and type(r.maxDistance) == "number"
+				and r.minDistance >= r.maxDistance
+			then
+				c:error(p, "minDistance は maxDistance より小さく")
+			end
+		end
 		if r.same ~= nil then
 			local t = if type(r.same) == "string" then S.sounds[r.same] else nil
 			if t == nil then

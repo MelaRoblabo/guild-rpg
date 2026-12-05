@@ -405,5 +405,5 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 ## 19. 効果音（Sounds.luau、D-393）
 
 - `volume`：効果音の音量が最大のときの SoundGroup「SE」の大きさ（設定の soundVolume ÷ volumeSteps を掛ける）。
-- `sounds`：鍵（snake_case。一覧は `docs/reports/SFX_list.md`）→ `asset`（rbxassetid。まだ選んでいない音は書かない＝鳴らさない）・`by`（上げた人。"Roblox" は公式）・`volume`（音ごとの大きさ）・`gap`（同じ音を続けて鳴らさない秒）・`jitter`（鳴らすたびの音程のばらし。0.05 なら 0.95〜1.05 倍）・`length`（長い音の頭だけ鳴らす秒。そのあと 0.2 秒で小さくして止める。書かなければ最後まで）・`file`（自分たちで作って上げた音の元のファイル。`assets/se`）・`same`（別の鍵と同じ音を使う。asset・length はその鍵のもの、volume は掛け合わせ。same の先に same は置かない）・`speed`（いつもの速さ＝音程。same で段ごとに高く・低く鳴らす）。
+- `sounds`：鍵（snake_case。一覧は `docs/reports/SFX_list.md`）→ `asset`（rbxassetid。まだ選んでいない音は書かない＝鳴らさない）・`by`（上げた人。"Roblox" は公式）・`volume`（音ごとの大きさ）・`gap`（同じ音を続けて鳴らさない秒）・`jitter`（鳴らすたびの音程のばらし。0.05 なら 0.95〜1.05 倍）・`length`（長い音の頭だけ鳴らす秒。そのあと 0.2 秒で小さくして止める。書かなければ最後まで）・`file`（自分たちで作って上げた音の元のファイル。`assets/se`）・`same`（別の鍵と同じ音を使う。asset・length はその鍵のもの、volume は掛け合わせ。same の先に same は置かない）・`speed`（いつもの速さ＝音程。same で段ごとに高く・低く鳴らす）・`minDistance`／`maxDistance`（地図の物から鳴らす 3D の音の聞こえる範囲。minDistance までは全部の大きさ、maxDistance で 0。minDistance < maxDistance）。
 - 検証：鍵の形、asset の形、数の範囲。ループは `Sfx.loop`（止める関数を返す）、確定演出の無音は `Sfx.hush`（鳴っている効果音を止め BGM を消す）。間引きと音程は `src/client/audio/SfxGate`（テスト `tests/ClientSfx.spec.luau`）、鳴らすのは `src/client/audio/Sfx`。
