@@ -47,7 +47,7 @@ return {
 	-- 文の言語（D-137・D-377・D-384：インドネシア語を足した）。ここにない言語のプレイヤーには en を出す
 	languages = { "en", "es", "pt", "fr", "de", "id", "ja" },
 	maxEnglishWords = 12, -- D-264
-	-- 本編のセリフ（D-372 ③）。face：normal / smile / surprise（D-380）。advance：tap / action / auto
+	-- 本編のセリフ（D-372 ③）。face：normal / smile / surprise / worried（D-380・D-385）。advance：tap / action / auto
 	lines = {
 		{ id = "tut_01", chapter = 0, face = "smile", advance = "tap" },
 		{ id = "tut_02", chapter = 0, face = "smile", advance = "tap" },
@@ -57,7 +57,7 @@ return {
 		{ id = "tut_06", chapter = 1, face = "surprise", advance = "tap" },
 		{ id = "tut_07", chapter = 1, face = "smile", advance = "action" },
 		{ id = "tut_08", chapter = 2, face = "normal", advance = "auto" },
-		{ id = "tut_09", chapter = 3, face = "surprise", advance = "tap" },
+		{ id = "tut_09", chapter = 3, face = "worried", advance = "tap" }, -- ボスにやられて戻った：心配（D-385）
 		{ id = "tut_10", chapter = 3, face = "normal", advance = "tap" },
 		{ id = "tut_11", chapter = 3, face = "smile", advance = "action" },
 		{ id = "tut_12", chapter = 4, face = "smile", advance = "action" },
@@ -80,7 +80,7 @@ return {
 		{ id = "hint_01", trigger = "partySlotAvailable", face = "smile" },
 		{ id = "hint_03", trigger = "rebirthReady", face = "normal" }, -- 顔が変わる注意を含むので笑顔にしない
 		{ id = "hint_04", trigger = "mapEventAppeared", face = "surprise" },
-		{ id = "hint_05", trigger = "riskyForecast", face = "normal" },
+		{ id = "hint_05", trigger = "riskyForecast", face = "worried" }, -- 危ない所を選んだ：心配（D-385）
 		{ id = "hint_06", trigger = "warehouseNearlyFull", face = "normal" },
 	},
 	hintWarehouseRatio = 0.9, -- 倉庫の使用がこの割合以上で hint_06（D-383）

@@ -12,7 +12,7 @@
 > - Q-6 **そのまま**：1サーバー8人は変えない
 > - 残りの Q（v0.3 の Q-K〜Q-N）は v0.3 のおすすめどおり：
 >   - 洞窟は土煙とともに現れ、入口が崩れて消える
->   - 受付嬢の表情は3つ（普通・笑顔・驚き）
+>   - 受付嬢の表情は3つ（普通・笑顔・驚き）（→ D-385：心配を足して4つ）
 >   - 声の設定（音量・オンオフ）を足す
 >   - TTS は規約を確かめてから選ぶ
 >
@@ -257,7 +257,7 @@
 
 - 英語は画面と声の元の文です。12語以内（D-264）。日本語は意味で、日本語版の文はこれを元に書きます。
 - **進み方**：「タップ」は、タップで次へ（声の途中でも止めて進む）。「操作」は、その操作をしたら消えて次へ。「自動」は数秒で消える。
-- **表情**：普＝普通、笑＝笑顔、驚＝驚き。
+- **表情**：普＝普通、笑＝笑顔、驚＝驚き、心＝心配（D-385）。
 - **指す所**は、光る輪と指で示す所。セリフでは押す所の名前を言わない。
 - 受付嬢の名前 Nora は固定の語なので、声に入れてよい（変わる語ではない）。
 
@@ -275,7 +275,7 @@
 | tut_06 | 1 最初の仕事 | 洞窟が現れる演出と同時 | Oh no! Monsters took over a cave near town! | 大変！街のそばの洞窟に、魔物が住みついてしまいました！ | 驚 | タップ | 洞窟 |
 | tut_07 | 1 最初の仕事 | 前の行の次 | Let's send our three to clear it! | 3人を送り出して、片付けてもらいましょう！ | 笑 | 操作 | 馬車 → Go → 洞窟 |
 | tut_08 | 2 待つ | 出発した瞬間 | They fight on their own. You just wait for them. | 戦いは冒険者にお任せ。マスターは帰りを待つだけで大丈夫です。 | 普 | 自動 | — |
-| tut_09 | 3 撤退 | 1回目の帰還 | They retreated! The boss was too strong. | 引き返してきました！ボスが強すぎたみたいです。 | 驚 | タップ | — |
+| tut_09 | 3 撤退 | 1回目の帰還 | They retreated! The boss was too strong. | 引き返してきました！ボスが強すぎたみたいです。 | 心 | タップ | — |
 | tut_10 | 3 撤退 | 前の行の次 | Even after a retreat, they keep what they found. | 途中で引き返しても、見つけたお宝とゴールドは持ち帰れます。 | 普 | タップ | — |
 | tut_11 | 3 撤退 | 前の行の次 | They brought chests, too. Let's open them! | 宝箱もありますね。開けてみましょう！ | 笑 | 操作 | 帰還の吹き出し |
 | tut_12 | 4 着せる | 確定の装備が明かされた後（小さい枠） | That beats their gear! Let's equip it. | 今の装備より強いですね！着せてあげましょう。 | 笑 | 操作 | Equip |
@@ -299,7 +299,7 @@
 | hint_01 | 2つ目のパーティ枠を買えるようになった（条件のダンジョンを踏破し、所持金が値段に届いた） | A second party is ready! Unlock the slot at the guild. | 2つ目のパーティを組めます！ギルドで新しい枠を開けましょう。 | 笑 |
 | hint_03 | 転生できる人が初めて出た（Lv の上限に届いた） | Growth limit reached! Rebirth raises it, but their face will change. | 成長の限界に届いた人がいます！転生で限界は伸びますが、顔が変わります。（顔が変わるのは損に感じやすいので、転生の前に必ず伝える） | 普 |
 | hint_04 | 初めてマップイベントが出た | Something's near town! Send a party before it leaves. | 街の近くに何か来ています！いなくなる前にパーティを送りましょう。 | 驚 |
-| hint_05 | 初めて目安が Hard か Hopeless のダンジョンを選んだ | This may be too risky for them. Get stronger first. | このパーティにはまだ危ないかも。強くなってから挑みましょう。 | 普 |
+| hint_05 | 初めて目安が Hard か Hopeless のダンジョンを選んだ | This may be too risky for them. Get stronger first. | このパーティにはまだ危ないかも。強くなってから挑みましょう。 | 心 |
 | hint_06 | 倉庫の使用が9割になった（hintWarehouseRatio） | The storage is almost full! Sell gear you don't need. | 倉庫がもうすぐいっぱいです！いらない装備は売りましょう。 | 普 |
 
 - あとの案内は上の帯の下の真ん中に小さく出て、数秒で消えます。操作は止めません（D-383）。

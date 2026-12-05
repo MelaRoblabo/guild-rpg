@@ -987,7 +987,7 @@ local function validateLootAndStarter(c: Checker, d: any)
 end
 
 -- チュートリアル（D-372〜D-380）。洞窟は普通のダンジョンとは別に検証する（D-373：一覧に入れない）
-local TUTORIAL_FACES = { normal = true, smile = true, surprise = true } -- D-380
+local TUTORIAL_FACES = { normal = true, smile = true, surprise = true, worried = true } -- D-380・D-385（心配）
 local TUTORIAL_ADVANCE = { tap = true, action = true, auto = true } -- D-372 ③
 local TUTORIAL_HINT_TRIGGERS = { -- D-379
 	partySlotAvailable = true,
@@ -1140,7 +1140,7 @@ local function validateTutorial(c: Checker, d: any)
 			end
 			c:integer(lp .. ".chapter", l.chapter, 0, (T.doneChapter or 1) - 1)
 			if not TUTORIAL_FACES[l.face] then
-				c:error(lp .. ".face", "normal / smile / surprise")
+				c:error(lp .. ".face", "normal / smile / surprise / worried")
 			end
 			if not TUTORIAL_ADVANCE[l.advance] then
 				c:error(lp .. ".advance", "tap / action / auto")
@@ -1161,7 +1161,7 @@ local function validateTutorial(c: Checker, d: any)
 				c:error(hp .. ".trigger", `未知のきっかけ: {h.trigger}`)
 			end
 			if not TUTORIAL_FACES[h.face] then
-				c:error(hp .. ".face", "normal / smile / surprise")
+				c:error(hp .. ".face", "normal / smile / surprise / worried")
 			end
 		end
 	end

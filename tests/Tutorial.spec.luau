@@ -352,6 +352,34 @@ return function(t)
 		end)
 	end)
 
+	describe("D-385 受付嬢の表情は4つ", function()
+		it("D-385 ボスにやられて戻った行と危ない所を選んだ案内は心配の顔", function()
+			local faces = {}
+			for _, l in master.tutorial.lines do
+				faces[l.id] = l.face
+			end
+			for _, h in master.tutorial.hints do
+				faces[h.id] = h.face
+			end
+			expect(faces.tut_09).toBe("worried")
+			expect(faces.hint_05).toBe("worried")
+		end)
+		it("D-385 決まっていない表情は検証で止まる", function()
+			local raw = Fixtures.clone(master.raw)
+			raw.Tutorial.lines[1].face = "angry"
+			local found = false
+			for _, i in MasterData.validate(raw) do
+				found = found
+					or (
+						string.find(i.path, "lines", 1, true) ~= nil
+						and string.find(i.path, ".face", 1, true) ~= nil
+						and i.level == "error"
+					)
+			end
+			expect(found).toBe(true)
+		end)
+	end)
+
 	describe("D-377・D-384 文は7言語", function()
 		it("D-384 言語はインドネシア語を足した7つ", function()
 			expect(table.concat(master.raw.Tutorial.languages, ",")).toBe("en,es,pt,fr,de,id,ja")
