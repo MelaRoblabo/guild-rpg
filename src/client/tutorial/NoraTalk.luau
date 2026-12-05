@@ -108,11 +108,13 @@ local function playVoice(id: string?)
 	sound = s
 	speaker.Visible = true
 	s.TimePosition = 0
-	s.Ended:Once(function()
+	local function done()
 		if sound == s then
 			speaker.Visible = false
 		end
-	end)
+	end
+	s.Ended:Once(done)
+	s.Stopped:Once(done) -- 設定で声を切ったとき（Lines が止める：D-377）
 	s:Play()
 end
 

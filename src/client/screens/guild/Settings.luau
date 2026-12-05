@@ -1,12 +1,14 @@
 --!strict
 -- S-61 設定（D-117・D-145・D-181・D-231 ⑧・D-237 ②③）。右上の歯車から開く羊皮紙のモーダル（後ろは幕 75%）。
---   - 左の列：Music・Sound の音量（棒を触った位置で 0〜volumeSteps。数字なし）、Chest opening、Less flashing。
---   - 右の列：Return alerts、Cut-ins、Notifications。各行のアイコンの右に短い語（D-231 ⑧）。Other carts は D-371 でなくした。
+--   - 左の列：Music・Sound・Voice の音量（棒を触った位置で 0〜volumeSteps。数字なし）、Chest opening。
+--     Voice は受付嬢の声で、行のアイコンは Nora の顔、棒の左にオンオフ（D-377）。切っている間は棒を薄くし、棒を触るとオンに戻す。
+--   - 右の列：Less flashing、Return alerts、Cut-ins、Notifications。各行のアイコンの右に短い語（D-231 ⑧）。Other carts は D-371 でなくした。
 --   - 押すとすぐ保存（SetSettings。サーバー：D-117）。Done ボタンはない。× は面の右上の角。
 --   - 通知：出せるなら茶のボタン（押すと Roblox の許可の画面）、出せないとき（許可済み・30日の待ち・13歳未満）は
 --     押せない色（D-237 ②。Roblox から理由は分からないので見分けない）。
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
+local Art = require("../../ui/Art")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local Nav = require("../../ui/Nav")
@@ -80,7 +82,8 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				Parent = body,
 			})
 		end
-		local function row(col: number, order: number, icon: string, word: string): Frame
+		local SLIDER_W = 130 -- Voice の行にオンオフも並べるため、3本とも同じ幅にする
+		local function row(col: number, order: number, icon: string, word: string, face: boolean?): Frame
 			local r: Frame = new("Frame", {
 				Name = "Row_" .. word,
 				LayoutOrder = order,
@@ -89,15 +92,48 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				[CHILDREN] = { Components.corner(6), Components.padding(0, 6, 0, 14) },
 				Parent = cols[col],
 			})
-			local ic = Components.text({ text = icon, size = 28, color = C.inkDark, font = Tokens.font.number })
-			ic.AnchorPoint = Vector2.new(0, 0.5)
-			ic.Position = UDim2.fromScale(0, 0.5)
-			ic.Parent = r
+			if face then
+				-- 受付嬢の声：アイコンの代わりに Nora の顔（大きな絵の上の方を切り抜く。会話の小さい枠の顔と同じ角）
+				local f: Frame = new("Frame", {
+					Name = "Face",
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(0, -4, 0.5, 0),
+					Size = UDim2.fromOffset(44, 44),
+					BackgroundColor3 = C.ch45,
+					ClipsDescendants = true,
+					[CHILDREN] = { Components.corner(6) },
+					Parent = r,
+				})
+				local art: Frame = new("Frame", {
+					Name = "Art",
+					BackgroundTransparency = 1,
+					AnchorPoint = Vector2.new(0.5, 0),
+					Position = UDim2.new(0.5, 0, 0, -3),
+					Size = UDim2.fromOffset(97, 114),
+					Parent = f,
+				})
+				Art.put(art, Art.npc("npc_receptionist"))
+			else
+				local ic = Components.text({ text = icon, size = 28, color = C.inkDark, font = Tokens.font.number })
+				ic.AnchorPoint = Vector2.new(0, 0.5)
+				ic.Position = UDim2.fromScale(0, 0.5)
+				ic.Parent = r
+			end
 			local w = Components.text({ text = word, size = 22, color = C.inkDark, font = Tokens.font.bodyStrong })
 			w.AnchorPoint = Vector2.new(0, 0.5)
 			w.Position = UDim2.new(0, 46, 0.5, 0)
 			w.Parent = r
 			return r
+		end
+		local function switchIn(r: Frame, key: string): TextButton
+			local sw = WarehouseCommon.switch("Switch_" .. key, p[key], function()
+				if not busy then
+					send({ type = "SetSettings", [key] = not p[key] })
+				end
+			end)
+			sw.AnchorPoint = Vector2.new(1, 0.5)
+			sw.Parent = r
+			return sw
 		end
 		local function switch(col: number, order: number, icon: string, word: string, key: string)
 			local r = row(col, order, icon, word)
@@ -110,15 +146,29 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			sw.Position = UDim2.fromScale(1, 0.5)
 			sw.Parent = r
 		end
-		local function slider(col: number, order: number, icon: string, word: string, key: string)
-			local r = row(col, order, icon, word)
+		-- onKey：棒の横のオンオフ（切っている間は棒を薄くし、触るとオンに戻す）
+		local function slider(
+			col: number,
+			order: number,
+			icon: string,
+			word: string,
+			key: string,
+			onKey: string?,
+			face: boolean?
+		)
+			local r = row(col, order, icon, word, face)
+			local off = onKey ~= nil and p[onKey] == false
+			if onKey then
+				local sw = switchIn(r, onKey)
+				sw.Position = UDim2.new(1, -SLIDER_W - 10, 0.5, 0)
+			end
 			local bar: TextButton = new("TextButton", {
 				Name = "Slider_" .. key,
 				Text = "",
 				AutoButtonColor = false,
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -6, 0.5, 0),
-				Size = UDim2.fromOffset(170, 66),
+				Size = UDim2.fromOffset(SLIDER_W, 66),
 				BackgroundTransparency = 1,
 				Parent = r,
 			})
@@ -136,6 +186,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				Position = UDim2.fromOffset(3, 3),
 				Size = UDim2.new(ratio, -6, 1, -6),
 				BackgroundColor3 = C.barFill,
+				BackgroundTransparency = if off then 0.6 else 0,
 				[CHILDREN] = { Components.corner(6) },
 				Parent = track,
 			})
@@ -145,8 +196,9 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				Position = UDim2.fromScale(ratio, 0.5),
 				Size = UDim2.fromOffset(48, 48),
 				BackgroundColor3 = C.ch75,
+				BackgroundTransparency = if off then 0.5 else 0,
 				ZIndex = 3,
-				[CHILDREN] = { Components.corner(24), Components.stroke(C.bronze, 3) },
+				[CHILDREN] = { Components.corner(24), Components.stroke(C.bronze, 3, if off then 0.5 else 0) },
 				Parent = bar,
 			})
 			-- 触った位置で段を決める
@@ -157,18 +209,24 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				end
 				local x = (input.Position.X - bar.AbsolutePosition.X) / math.max(1, bar.AbsoluteSize.X)
 				local v = math.clamp(math.floor(x * steps + 0.5), 0, steps)
-				if v ~= p[key] and not busy then
+				if busy then
+					return
+				end
+				if off and onKey then
+					send({ type = "SetSettings", [key] = v, [onKey] = true })
+				elseif v ~= p[key] then
 					send({ type = "SetSettings", [key] = v })
 				end
 			end)
 		end
 		slider(1, 1, "@music", "Music", "musicVolume")
 		slider(1, 2, "@sound", "Sound", "soundVolume")
-		switch(1, 3, "@chest_open", "Chest opening", "chestAnimation")
-		switch(1, 4, "@flash", "Less flashing", "lessFlashing")
-		switch(2, 1, "@alert", "Return alerts", "returnToast")
-		switch(2, 2, "@special", "Cut-ins", "cutIns")
-		local nr = row(2, 3, "@call", "Notifications")
+		slider(1, 3, "", "Voice", "voiceVolume", "voice", true) -- 受付嬢の声（D-377）
+		switch(1, 4, "@chest_open", "Chest opening", "chestAnimation")
+		switch(2, 1, "@flash", "Less flashing", "lessFlashing")
+		switch(2, 2, "@alert", "Return alerts", "returnToast")
+		switch(2, 3, "@special", "Cut-ins", "cutIns")
+		local nr = row(2, 4, "@call", "Notifications")
 		local ok = canNotify == true
 		local nb = Components.button({
 			kind = if ok then "brown" else "disabled",

@@ -140,6 +140,27 @@ return function(t)
 				expect(s.settings.prefs.cutIns).toBe(false)
 			end
 		)
+		it("D-377 受付嬢の声の音量とオンオフを保存する（初期は音量8・オン）", function()
+			local s = Game.newState(master, 1, T0)
+			local p = Game.query.preferences(s, master)
+			expect(p.voiceVolume).toBe(master.raw.StarterSet.preferences.voiceVolume)
+			expect(p.voice).toBe(true)
+			expect(exec(s, { type = "SetSettings", voiceVolume = 4, voice = false }).ok).toBe(true)
+			p = Game.query.preferences(s, master)
+			expect(p.voiceVolume).toBe(4)
+			expect(p.voice).toBe(false)
+			expect(p.musicVolume).toBe(master.raw.StarterSet.preferences.musicVolume)
+			expect(exec(s, { type = "SetSettings", voiceVolume = master.K.volumeSteps + 1 }).error).toBe(
+				"INVALID_VOLUME"
+			)
+		end)
+		it("D-377 声の設定がない古いセーブは初期値（オン）で読む", function()
+			local s = Game.newState(master, 1, T0)
+			s.settings = { prefs = { musicVolume = 3 } }
+			local p = Game.query.preferences(s, master)
+			expect(p.voice).toBe(true)
+			expect(p.voiceVolume).toBe(master.raw.StarterSet.preferences.voiceVolume)
+		end)
 		it("音量は 0〜volumeSteps", function()
 			local s = Game.newState(master, 1, T0)
 			expect(exec(s, { type = "SetSettings", soundVolume = master.K.volumeSteps + 1 }).error).toBe(

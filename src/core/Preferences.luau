@@ -1,6 +1,6 @@
 --!strict
 -- 設定（S-61、D-117・D-145・D-237 ③。05章 SetSettings）
---   音量・開封演出・点滅を減らす・帰還のトースト・カットインをサーバーに保存する（設定と一緒：D-117）。
+--   音量（音楽・効果音・声）・声のオンオフ（D-377）・開封演出・点滅を減らす・帰還のトースト・カットインをサーバーに保存する（設定と一緒：D-117）。
 --   他プレイヤーの馬車（otherCarts）は D-371 でなくした。セーブに残った値は SWITCHES にないので読まずに捨てる（次の保存で消える）。
 --   保存がなければ StarterSet.preferences の初期値。
 --   Preferences.get  今の設定（保存と初期値を合わせたもの）
@@ -8,8 +8,9 @@
 
 local Preferences = {}
 
-Preferences.VOLUMES = { "musicVolume", "soundVolume" }
-Preferences.SWITCHES = { "chestAnimation", "lessFlashing", "returnToast", "cutIns" }
+-- voiceVolume・voice は受付嬢の声の音量とオンオフ（D-377）
+Preferences.VOLUMES = { "musicVolume", "soundVolume", "voiceVolume" }
+Preferences.SWITCHES = { "chestAnimation", "lessFlashing", "returnToast", "cutIns", "voice" }
 
 function Preferences.get(state: any, master: any): any
 	local d = master.raw.StarterSet.preferences

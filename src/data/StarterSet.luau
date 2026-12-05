@@ -21,6 +21,8 @@ return {
 	preferences = {
 		musicVolume = 8,
 		soundVolume = 8,
+		voiceVolume = 8, -- 受付嬢の声（D-377）
+		voice = true, -- 声のオンオフ（D-377）
 		chestAnimation = true,
 		lessFlashing = false,
 		returnToast = true,
