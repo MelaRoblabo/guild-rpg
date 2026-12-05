@@ -35,14 +35,22 @@ local PIC = 48 -- 札の画像
 local SOURCE_W = 140 -- 出どころの語の幅
 local CLOSED_CHEST = 1 -- 閉じた宝箱の絵（レアリティを見せない：D-087）
 
+-- 中身の札（画像と数）。外の枠に丸札の下地（D-395）、中の列に画像と数を並べる（並べる枠には下地を敷けないため）
 local function pill(img: string?, text: string, face: boolean?): Frame
 	local f: Frame = new("Frame", {
 		Name = "Pill",
 		Size = UDim2.fromOffset(0, PIC + 8),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = C.ch13,
+		[CHILDREN] = { Components.corner((PIC + 8) / 2) },
+	})
+	local r: Frame = new("Frame", {
+		Name = "Row",
+		Size = UDim2.fromOffset(0, PIC + 8),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		ZIndex = 2,
 		[CHILDREN] = {
-			Components.corner((PIC + 8) / 2),
 			Components.padding(0, 16, 0, 6),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -51,6 +59,7 @@ local function pill(img: string?, text: string, face: boolean?): Frame
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
+		Parent = f,
 	})
 	local pic: ImageLabel = new("ImageLabel", {
 		Name = "Pic",
@@ -59,14 +68,15 @@ local function pill(img: string?, text: string, face: boolean?): Frame
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(PIC, PIC),
 		ScaleType = if face then Enum.ScaleType.Crop else Enum.ScaleType.Fit,
-		Parent = f,
+		Parent = r,
 	})
 	if face then
 		Components.corner(PIC / 2).Parent = pic
 	end
 	local t = Components.text({ text = text, size = T.label, color = C.numHi, font = Tokens.font.number })
 	t.LayoutOrder = 2
-	t.Parent = f
+	t.Parent = r
+	Components.backdrop(f, "pill", { material = "tag" })
 	return f
 end
 
@@ -123,13 +133,32 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		if not (blocked and onlyUnique) then
 			claimable += 1
 		end
+		-- 行はカードの部品（D-395）。外の枠に下地、中の列（Row）に出どころと中身を並べる
+		local card = Components.skin("card", {
+			name = "Entry_" .. tostring(entry.uid),
+			size = UDim2.new(1, -10, 0, ROW_H),
+			material = "card",
+			grain = 0.55,
+		})
+		card.LayoutOrder = i
+		card.Parent = list
+		if blocked then
+			-- 受け取れない行の赤い縁（部品の縁の上に重ねる）
+			new("Frame", {
+				Name = "Blocked",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 3,
+				[CHILDREN] = { Components.corner(8), Components.stroke(C.warnDark, 2) },
+				Parent = card,
+			})
+		end
 		local row: Frame = new("Frame", {
-			Name = "Entry_" .. tostring(entry.uid),
-			LayoutOrder = i,
-			Size = UDim2.new(1, -10, 0, ROW_H),
-			BackgroundColor3 = C.ch16,
+			Name = "Row",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ZIndex = 3,
 			[CHILDREN] = {
-				Components.corner(8),
 				Components.padding(0, 14, 0, 14),
 				new("UIListLayout", {
 					FillDirection = Enum.FillDirection.Horizontal,
@@ -138,12 +167,9 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 			},
-			Parent = list,
+			Parent = card,
 		})
-		if blocked then
-			Components.stroke(C.warnDark, 2).Parent = row
-		end
-		-- 出どころ（アイコンの丸と語：D-251 ①）
+		-- 出どころ（アイコンの丸と語：D-251 ①）。丸は押せない札の部品（D-395）
 		local disc: Frame = new("Frame", {
 			Name = "Source",
 			LayoutOrder = 0,
@@ -152,6 +178,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			[CHILDREN] = { Components.corner(28), Components.stroke(C.bronze, 2) },
 			Parent = row,
 		})
+		Components.backdrop(disc, "pill", { material = "tag" })
 		local icon = Components.text({
 			text = ChestCommon.sourceIcon[entry.source] or "@inbox",
 			size = 28,
@@ -160,6 +187,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		})
 		icon.AutomaticSize = Enum.AutomaticSize.None
 		icon.Size = UDim2.fromScale(1, 1)
+		icon.ZIndex = 2
 		icon.Parent = disc
 		local word = Components.text({
 			text = ChestCommon.sourceWord[entry.source] or W.title,
@@ -178,7 +206,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			order += 1
 			p.Parent = row
 			if firstPic[kind] == nil then
-				firstPic[kind] = p:FindFirstChild("Pic") :: GuiObject
+				firstPic[kind] = p:FindFirstChild("Pic", true) :: GuiObject -- 画像は札の中の列（Row）にある
 			end
 		end
 		if entry.uniqueId then

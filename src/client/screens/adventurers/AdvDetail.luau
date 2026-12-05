@@ -45,8 +45,15 @@ local deps = AdvCommon.deps
 local HOLD_START = 0.5
 local HOLD_STEP = 0.15
 
-local function pill(icon: string, text: string, size: number, iconColor: Color3?): Frame
-	return WarehouseCommon.pill(icon, text, size, iconColor)
+-- 札は質感の部品の丸札（D-395。既定は押せない札の tag、数字の下地は well）。2つ目の戻り値は中身を並べる列
+local function pill(
+	icon: string,
+	text: string | { string },
+	size: number,
+	iconColor: Color3?,
+	material: string?
+): (Frame, Frame)
+	return WarehouseCommon.pill(icon, text, size, iconColor, material or "tag")
 end
 
 local function vlist(parent: GuiObject, gap: number)
@@ -131,23 +138,31 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		-- 左：肖像（仮）と保護のピン、下の段の道具
 		local portrait = HireCommon.portrait(body, adv)
 		-- 保護のピン（D-217）。語を添える（D-245）
+		-- 押せる丸札の部品（保護中は金：D-395）。語は子の文字（ボタン自身の文字は下地に隠れるため）
 		local pin: TextButton = new("TextButton", {
 			Name = "Pin",
 			Text = "",
-			TextSize = 21,
-			FontFace = Tokens.font.display,
-			TextColor3 = if adv.locked then C.inkDark else C.inkLight,
 			AutoButtonColor = false,
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -12, 0, 12),
 			Size = UDim2.fromOffset(0, 66),
 			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = if adv.locked then C.selAmber else C.secondary,
+			BackgroundTransparency = 1,
 			ZIndex = 9,
-			[CHILDREN] = { Components.corner(33), Components.stroke(C.bronze, 3), Components.padding(0, 18, 0, 16) },
+			[CHILDREN] = { Components.padding(0, 18, 0, 16) },
 			Parent = portrait,
 		})
-		Components.setParts(pin, { I.pin, if adv.locked then Words.locked else Words.lock })
+		local pinText = Components.text({
+			text = "",
+			size = 21,
+			color = if adv.locked then C.inkDark else C.inkLight,
+			font = Tokens.font.display,
+		})
+		pinText.Size = UDim2.fromOffset(0, 66)
+		pinText.ZIndex = 2
+		pinText.Parent = pin
+		Components.setParts(pinText, { I.pin, if adv.locked then Words.locked else Words.lock })
+		Components.backdrop(pin, "pill", { material = if adv.locked then "on" else "tab" })
 		pin.Activated:Connect(function()
 			if not busy then
 				send({ type = "SetLock", uid = uid, locked = not adv.locked })
@@ -180,22 +195,25 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			enabled: boolean,
 			onClick: () -> ()
 		)
+			-- 押せる茶の丸札の部品（押せないときは押せない札の色：D-395）。語は子の文字
 			local b: TextButton = new("TextButton", {
 				Name = name,
 				LayoutOrder = order,
 				Text = "",
-				TextSize = 21,
-				FontFace = Tokens.font.display,
-				TextColor3 = C.inkLight,
-				TextTransparency = if enabled then 0 else 0.5,
 				AutoButtonColor = false,
 				Active = enabled,
-				BackgroundColor3 = if enabled then C.secondary else C.disabled,
+				BackgroundTransparency = 1,
 				ZIndex = 10,
-				[CHILDREN] = { Components.corner(18), Components.stroke(C.secondaryRim, 3) },
 				Parent = tools,
 			})
-			Components.setParts(b, { icon, word })
+			Components.backdrop(b, "pill", { material = if enabled then "tab" else "tag", height = 66 })
+			local bt = Components.text({ text = "", size = 21, color = C.inkLight, font = Tokens.font.display })
+			bt.AutomaticSize = Enum.AutomaticSize.None
+			bt.Size = UDim2.fromScale(1, 1)
+			bt.TextTransparency = if enabled then 0 else 0.5
+			bt.ZIndex = 2
+			bt.Parent = b
+			Components.setParts(bt, { icon, word })
 			if count then
 				local c = pill("", tostring(count), 21)
 				c.AnchorPoint = Vector2.new(1, 1)
@@ -332,13 +350,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			},
 			Parent = leftCol,
 		})
-		local a = pill(I.attack, tostring(snap.atk), 30, C.statStrDark)
+		-- 数字の下地はくぼみの部品（D-395）
+		local a = pill(I.attack, tostring(snap.atk), 30, C.statStrDark, "well")
 		a.LayoutOrder = 1
 		a.Parent = wells
-		local p = pill(I.pdef, tostring(snap.pdef), 25)
+		local p = pill(I.pdef, tostring(snap.pdef), 25, nil, "well")
 		p.LayoutOrder = 2
 		p.Parent = wells
-		local m = pill(I.mdef, tostring(snap.mdef), 25, C.statMagDark)
+		local m = pill(I.mdef, tostring(snap.mdef), 25, C.statMagDark, "well")
 		m.LayoutOrder = 3
 		m.Parent = wells
 
@@ -354,29 +373,26 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		for i, slot in { "weapon", "armor", "sub" } do
 			local itemUid = adv.equipment and adv.equipment[slot]
 			local item = if itemUid then view.equipment[itemUid] else nil
-			local b: TextButton = new("TextButton", {
-				Name = "Slot_" .. slot,
-				LayoutOrder = i,
-				Text = "",
-				AutoButtonColor = false,
-				Active = not exploring,
-				Size = UDim2.new(1, 0, 0, 78),
-				BackgroundColor3 = C.ch75,
-				BackgroundTransparency = if exploring then 0.4 else 0,
-				[CHILDREN] = { Components.corner(8) },
-				Parent = rightCol,
+			-- 装備の枠の行はカードの部品（探索中は面を薄く）、品の絵はくぼみの部品（D-395）。
+			-- エンチャントのランクは面の色（D-316）、レアリティは細い輪で残す
+			local b = Components.skin("card", {
+				name = "Slot_" .. slot,
+				button = true,
+				size = UDim2.new(1, 0, 0, 78),
+				material = "card",
+				grain = 0.55,
+				fillTransparency = if exploring then 0.4 else 0,
+			}) :: TextButton
+			b.LayoutOrder = i
+			b.Active = not exploring
+			b.Parent = rightCol
+			local well, wellFill = ChestCommon.equipWell(item, {
+				name = "Icon",
+				position = UDim2.fromOffset(6, 6),
+				size = UDim2.fromOffset(66, 66),
 			})
-			local well: Frame = new("Frame", {
-				Name = "Icon",
-				Position = UDim2.fromOffset(6, 6),
-				Size = UDim2.fromOffset(66, 66),
-				BackgroundColor3 = ChestCommon.equipBg(item, C.ch10), -- エンチャントのランク（D-316）
-				[CHILDREN] = {
-					Components.corner(8),
-					Components.stroke(if item then ChestCommon.rarityColor(item.rarity) else C.ch28, 3),
-				},
-				Parent = b,
-			})
+			well.ZIndex = 3
+			well.Parent = b
 			local ic = Components.text({
 				text = I[slot],
 				size = 34,
@@ -385,8 +401,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			})
 			ic.AnchorPoint = Vector2.new(0.5, 0.5)
 			ic.Position = UDim2.fromScale(0.5, 0.5)
+			ic.ZIndex = 3
 			ic.Parent = well
-			if Art.put(well, Art.equip(item), { inset = 4 }) then
+			if Art.put(wellFill, Art.equip(item), { inset = 4 }) then
 				ic.Visible = false -- 付けている品の絵（D-254）
 			end
 			if item then
@@ -400,6 +417,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					})
 					g.AnchorPoint = Vector2.new(1, 1)
 					g.Position = UDim2.new(1, -2, 1, 0)
+					g.ZIndex = 4
 					g.Parent = well
 				end
 				local vals: Frame = new("Frame", {
@@ -407,6 +425,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					Position = UDim2.fromOffset(84, 0),
 					Size = UDim2.new(1, -92, 1, 0),
 					BackgroundTransparency = 1,
+					ZIndex = 3,
 					[CHILDREN] = {
 						new("UIListLayout", {
 							FillDirection = Enum.FillDirection.Horizontal,
@@ -434,6 +453,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				up.AutomaticSize = Enum.AutomaticSize.None
 				up.BackgroundTransparency = 0
 				up.BackgroundColor3 = C.okGreen
+				up.ZIndex = 5
 				new("UICorner", { CornerRadius = UDim.new(0, 16), Parent = up })
 				up.Parent = b
 			end
@@ -444,13 +464,20 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		end
 		-- ギフト（最大 giftMax。空きは点線＝転生で増える：D-024）。押すと効果を1行の吹き出しで出す（D-315）
+		-- 台はくぼみの部品（D-395）。並べる枠には下地を敷けないので、外の枠（下地）と中の格子（Grid）に分ける
+		local giftsBox = Components.skin("well", {
+			name = "Gifts",
+			size = UDim2.new(1, 0, 0, 108),
+			material = "well",
+		})
+		giftsBox.LayoutOrder = 4
+		giftsBox.Parent = rightCol
 		local gifts: Frame = new("Frame", {
-			Name = "Gifts",
-			LayoutOrder = 4,
-			Size = UDim2.new(1, 0, 0, 108),
-			BackgroundColor3 = C.ch50,
+			Name = "Grid",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ZIndex = 3,
 			[CHILDREN] = {
-				Components.corner(8),
 				Components.padding(8, 8, 8, 8),
 				new("UIGridLayout", {
 					CellSize = UDim2.new(0.5, -3, 0, 44),
@@ -458,7 +485,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 			},
-			Parent = rightCol,
+			Parent = giftsBox,
 		})
 		for k = 1, master.K.giftMax do
 			local g = adv.giftIds[k]
@@ -480,11 +507,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					end
 				end)
 			else
+				-- 空き（転生で増える）は点線の枠のまま（くぼみの台の上の空きの印：D-024）
 				new("Frame", {
 					Name = "Empty" .. k,
 					LayoutOrder = k,
 					BackgroundTransparency = 1,
-					[CHILDREN] = { Components.corner(22), Components.stroke(C.inkMid, 2) },
+					[CHILDREN] = { Components.corner(22), Components.stroke(C.ch45, 2) },
 					Parent = gifts,
 				})
 			end
@@ -493,12 +521,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		-- 右下：メイン（トレーニング／Rebirth）と、探索中なら理由の札
 		local actions = Screen.actionRow(body)
 		if exploring then
-			local why = pill("", AdvCommon.partyBadge(view, uid) or "", 25)
-			-- 札の左にパーティのリーダーの顔（番号ではなく顔：D-288）
+			local why, whyRow = pill("", AdvCommon.partyBadge(view, uid) or "", 25)
+			-- 札の左にパーティのリーダーの顔（番号ではなく顔：D-288）。札の中の列に入れる（D-395）
 			local leaderFace = AdvCommon.partyIcon(view, uid, 34)
 			if leaderFace then
 				leaderFace.LayoutOrder = 0
-				leaderFace.Parent = why
+				leaderFace.Parent = whyRow
 			end
 			why.LayoutOrder = 1
 			why.Parent = actions
@@ -676,18 +704,26 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					local target = master.jobs[row.jobId]
 					local ok = JobChange.check(adv, row.jobId, master) == nil
 					local lost = #JobChange.unequippableSlots(view, adv, row.jobId, master)
-					local b: TextButton = new("TextButton", {
-						Name = "Job_" .. row.jobId,
-						LayoutOrder = n,
-						Text = "",
-						AutoButtonColor = false,
-						Active = ok,
-						Size = UDim2.new(1, 0, 0, 76),
-						BackgroundColor3 = C.ch75,
-						BackgroundTransparency = if ok then 0 else 0.4,
-						ZIndex = 33,
+					-- 行はカードの部品（押せないときは面を薄く：D-395）。並べる枠には下地を敷けないので、
+					-- 押す枠（下地）と中の列（Row）に分け、札は列に入れる
+					local btn = Components.skin("card", {
+						name = "Job_" .. row.jobId,
+						button = true,
+						size = UDim2.new(1, 0, 0, 76),
+						material = "card",
+						grain = 0.55,
+						fillTransparency = if ok then 0 else 0.4,
+					}) :: TextButton
+					btn.LayoutOrder = n
+					btn.Active = ok
+					btn.ZIndex = 33
+					btn.Parent = sc
+					local b: Frame = new("Frame", {
+						Name = "Row",
+						Size = UDim2.fromScale(1, 1),
+						BackgroundTransparency = 1,
+						ZIndex = 3,
 						[CHILDREN] = {
-							Components.corner(8),
 							Components.padding(0, 14, 0, 14),
 							new("UIListLayout", {
 								FillDirection = Enum.FillDirection.Horizontal,
@@ -696,7 +732,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 								SortOrder = Enum.SortOrder.LayoutOrder,
 							}),
 						},
-						Parent = sc,
+						Parent = btn,
 					})
 					local nm = pill(
 						if target and target.attackType == "magic" then "@job_magic" else "@job_physical",
@@ -710,7 +746,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					local gw = Components.text({
 						text = Words.growth,
 						size = 21,
-						color = C.inkMid,
+						color = C.ch45, -- 暗いカードの上の控えめな字（D-395）
 						font = Tokens.font.bodyStrong,
 					})
 					gw.LayoutOrder = 2
@@ -719,7 +755,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					local k = 3
 					for _, s in HireCommon.STATS do
 						if gm[s.key] then
-							local g = pill(I.up, s.label, 21, C.up)
+							local g = pill(I.up, s.label, 21, C.upDark)
 							g.LayoutOrder = k
 							g.Parent = b
 							k += 1
@@ -734,7 +770,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					c.LayoutOrder = 10
 					c.Parent = b
 					if ok then
-						b.Activated:Connect(function()
+						btn.Activated:Connect(function()
 							-- 押したらすぐ転職（確認なし：D-231 ①）
 							if not busy then
 								send({ type = "ChangeJob", adventurerUid = uid, jobId = row.jobId })

@@ -87,7 +87,8 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	end
 	-- 加算分をここで初めて知らせる札（D-370 ⑦）。引き直しのあと（前回の結果がある）は出さない
 	local function bonusBanner()
-		local banner: Frame = new("Frame", {
+		-- 札は金の題の札の部品（D-395）。部品ごとまとめて消すため CanvasGroup にする
+		local banner: CanvasGroup = new("CanvasGroup", {
 			Name = "RebirthBonus",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
@@ -99,6 +100,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		Components.corner(16).Parent = banner
 		Components.gradient(C.ctaGold, C.ctaGoldLow).Parent = banner
 		Components.stroke(C.ctaGoldRim, 4).Parent = banner
+		Components.backdrop(banner, "plate", { material = "on" })
 		local t =
 			Components.text({ text = Words.rebirthBonus, size = 40, color = C.inkDark, font = Tokens.font.display })
 		t.AutomaticSize = Enum.AutomaticSize.None
@@ -122,12 +124,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				{ Scale = 0.6 }
 			)
 			:Play()
-		TweenService:Create(banner, TweenInfo.new(BANNER_OUT / speed), { BackgroundTransparency = 1 }):Play()
-		TweenService:Create(t, TweenInfo.new(BANNER_OUT / speed), { TextTransparency = 1 }):Play()
-		local stroke = banner:FindFirstChildOfClass("UIStroke")
-		if stroke then
-			TweenService:Create(stroke, TweenInfo.new(BANNER_OUT / speed), { Transparency = 1 }):Play()
-		end
+		TweenService:Create(banner, TweenInfo.new(BANNER_OUT / speed), { GroupTransparency = 1 }):Play()
 		task.wait(BANNER_OUT / speed)
 		banner:Destroy()
 	end
@@ -170,7 +167,13 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			local q = RebirthCommon.quality(r.currentBonus[key], r.bonusMax[key])
 			if q then
 				Sfx.play(if q == "great" then "rebirth_high" else "hire_stat_good") -- 上限の9割以上は特別な音
-				row.frame.BackgroundColor3 = if q == "great" then C.rewardGlow else C.ch52
+				-- 行の地は質感の部品なので、面の色は setMaterial で替える（D-395。特別＝金、良い＝縁だけ）
+				if q == "great" then
+					Components.setMaterial(row.frame, "on")
+				end
+				if row.frame:FindFirstChildOfClass("UICorner") == nil then
+					Components.corner(6).Parent = row.frame -- 縁の線を部品の角に沿わせる
+				end
 				Components.stroke(if q == "great" then C.ctaGoldLow else C.bronzeHi, 3).Parent = row.frame
 				task.wait((if q == "great" then 0.5 else 0.2) / speed)
 			end

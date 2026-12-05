@@ -155,12 +155,19 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		close.ZIndex = 20
 		close.Parent = panel
 		-- 品のカード
+		-- 品を並べる台はくぼんだ溝の部品（D-395）。外の枠に下地、中の列（Row）に品のカードを並べる
+		local gridHolder = Components.skin("well", {
+			name = "Goods",
+			size = UDim2.new(1, 0, 1, -92),
+			material = "well",
+		})
+		gridHolder.Parent = content
 		local grid: Frame = new("Frame", {
-			Name = "Goods",
-			Size = UDim2.new(1, 0, 1, -92),
-			BackgroundColor3 = C.ch50,
+			Name = "Row",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ZIndex = 3,
 			[CHILDREN] = {
-				Components.corner(8),
 				Components.padding(10, 10, 10, 10),
 				new("UIListLayout", {
 					FillDirection = Enum.FillDirection.Horizontal,
@@ -168,25 +175,43 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 			},
-			Parent = content,
+			Parent = gridHolder,
 		})
 		for i, it in items do
 			local sel = i == pick
 			local base = if it.supply then nil else master.equipmentBases[it.baseId]
-			local card: TextButton = new("TextButton", {
-				Name = "Good" .. i,
-				LayoutOrder = i,
-				Text = "",
-				AutoButtonColor = false,
-				Active = not it.bought,
-				Size = UDim2.new(1 / #items, -12 * (#items - 1) / #items, 1, 0),
-				BackgroundColor3 = if it.bought then C.ch68 else C.ch75,
+			-- 品のカード：羊皮紙のカードの部品（D-395）。中身は中の列（Column）に縦に並べる
+			local cardBtn = Components.skin("card", {
+				name = "Good" .. i,
+				size = UDim2.new(1 / #items, -12 * (#items - 1) / #items, 1, 0),
+				button = true,
+				material = "parchment",
+				grain = 0.85,
+			}) :: TextButton
+			cardBtn.LayoutOrder = i
+			cardBtn.Active = not it.bought
+			cardBtn.Parent = grid
+			-- 選んだ品は琥珀、ほかはレアリティの色の縁（部品の縁の上に重ねる）
+			new("Frame", {
+				Name = "RarityRim",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 4,
 				[CHILDREN] = {
 					Components.corner(10),
 					Components.stroke(
 						if sel then C.selAmber elseif it.supply then C.bronze else ChestCommon.rarityColor(it.rarity),
 						if sel then 4 else 3
 					),
+				},
+				Parent = cardBtn,
+			})
+			local card: Frame = new("Frame", {
+				Name = "Column",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 3,
+				[CHILDREN] = {
 					Components.padding(12, 10, 10, 10),
 					new("UIListLayout", {
 						HorizontalAlignment = Enum.HorizontalAlignment.Center,
@@ -194,9 +219,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						SortOrder = Enum.SortOrder.LayoutOrder,
 					}),
 				},
-				Parent = grid,
+				Parent = cardBtn,
 			})
-			card.Activated:Connect(function()
+			cardBtn.Activated:Connect(function()
 				if not it.bought then
 					pick = i
 					render()
@@ -251,7 +276,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			local vals = if it.supply then {} else WarehouseCommon.values(it)
 			if vals[1] then
-				local p = WarehouseCommon.pill(vals[1].icon, vals[1].text, 23)
+				local p = WarehouseCommon.pill(vals[1].icon, vals[1].text, 23, nil, "tag") -- 質感の部品の札（D-395）
 				p.LayoutOrder = 4
 				p.Parent = card
 			end
@@ -266,7 +291,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					C.up
 				)
 			end
-			local price = WarehouseCommon.pill(Components.icon.coin, HubState.formatNumber(it.price), 23, nil)
+			-- 値段は数字の下地のくぼみ（D-395）
+			local price = WarehouseCommon.pill(Components.icon.coin, HubState.formatNumber(it.price), 23, nil, "well")
 			price.LayoutOrder = 6
 			if view.gold < it.price and not it.bought then
 				for _, c in price:GetDescendants() do

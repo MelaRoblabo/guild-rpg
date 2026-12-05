@@ -69,25 +69,36 @@ local function stopAll(loops: Loops)
 	table.clear(loops)
 end
 
--- 今の顔の肖像（ユニークで絵がなければ ID を仮に出す）
-local function portraitCard(appearanceId: string, w: number, h: number, rim: Color3, rimW: number): Frame
-	local card: Frame = new("Frame", {
-		Name = "Portrait",
-		Size = UDim2.fromOffset(w, h),
-		BackgroundColor3 = C.ch13,
-		[CHILDREN] = { Components.corner(10), Components.stroke(rim, rimW) },
+-- 今の顔の肖像（ユニークで絵がなければ ID を仮に出す）。肖像はくぼんだ溝の中（D-395）。
+-- rim を渡すと、溝の縁の上に色の縁を重ねる（Same Face の水色など）
+local function portraitCard(appearanceId: string, w: number, h: number, rim: Color3?, rimW: number?): GuiObject
+	local card, fill = Components.skin("well", {
+		name = "Portrait",
+		size = UDim2.fromOffset(w, h),
+		material = "well",
 	})
-	if not Portrait.fill(card, appearanceId) then
+	if rim then
+		new("Frame", {
+			Name = "ColorRim",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ZIndex = 4,
+			[CHILDREN] = { Components.corner(10), Components.stroke(rim, rimW or 3) },
+			Parent = card,
+		})
+	end
+	if not Portrait.fill(fill, appearanceId) then
 		local pl = Components.text({ text = appearanceId, size = 21, color = C.inkLight, font = Tokens.font.number })
 		pl.AnchorPoint = Vector2.new(0.5, 0.5)
 		pl.Position = UDim2.fromScale(0.5, 0.5)
+		pl.ZIndex = 3
 		pl.Parent = card
 	end
 	return card
 end
 
 -- 枠の下の札（New Face! ＝金・Same Face ＝水色）
-local function faceTag(parent: Frame, text: string, top: Color3, bottom: Color3, rim: Color3, ink: Color3): Frame
+local function faceTag(parent: GuiObject, text: string, top: Color3, bottom: Color3, rim: Color3, ink: Color3): Frame
 	local tag: Frame = new("Frame", {
 		Name = "FaceTag",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -223,14 +234,24 @@ end
 -- 前→後の札（D-370 ⑥）。tone：down＝下がるもの（暗い札）、up＝上がるもの（緑の札）
 local function fromTo(label: string, from: string, to: string, tone: "down" | "up"): Frame
 	local up = tone == "up"
+	-- 外の枠（下地）と中の列（Row）に分ける（並べる枠には下地を敷けないため：D-395）
 	local chip: Frame = new("Frame", {
 		Size = UDim2.fromOffset(0, 46),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = if up then C.forecastSafeBg else C.ch10,
 		[CHILDREN] = {
 			Components.corner(23),
-			Components.padding(0, 16, 0, 16),
 			if up then Components.stroke(C.forecastSafe, 2) else nil,
+		},
+	})
+	local row: Frame = new("Frame", {
+		Name = "Row",
+		Size = UDim2.fromOffset(0, 46),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+		[CHILDREN] = {
+			Components.padding(0, 16, 0, 16),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
@@ -238,7 +259,12 @@ local function fromTo(label: string, from: string, to: string, tone: "down" | "u
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
+		Parent = chip,
 	})
+	if not up then
+		-- 下がるもの＝押せない暗い札の部品。上がるもの（緑）は意味の色なので単色のまま
+		Components.backdrop(chip, "pill", { material = "tag" })
+	end
 	local ink = if up then C.forecastSafe else C.inkLight
 	local parts: { { any } } = {
 		{ label, if up then C.forecastSafe else C.ch68 },
@@ -252,7 +278,7 @@ local function fromTo(label: string, from: string, to: string, tone: "down" | "u
 	for i, t in parts do
 		local l = Components.text({ text = t[1], size = 21, color = t[2], font = Tokens.font.number })
 		l.LayoutOrder = i
-		l.Parent = chip
+		l.Parent = row
 	end
 	return chip
 end
@@ -265,6 +291,8 @@ local function halfRow(key: string, label: string, now: number, half: number, sc
 		BackgroundColor3 = C.ch75,
 		[CHILDREN] = { Components.corner(6) },
 	})
+	-- 行の地：羊皮紙のカードの部品（D-395。RebirthCommon.row と同じ）
+	Components.backdrop(row, "card", { material = "parchment", grain = 0.85 })
 	local icon = Components.text({
 		text = "@stat_" .. key,
 		size = 28,
@@ -430,7 +458,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		return l
 	end
 	local nowCol = column("Now", 1, 220)
-	local nowCard = portraitCard(adv.appearanceId, 220, 236, C.ch45, 3)
+	local nowCard = portraitCard(adv.appearanceId, 220, 236)
 	nowCard.LayoutOrder = 1
 	nowCard.Parent = nowCol
 	caption(nowCol, Words.faceNow, C.ch50)
@@ -456,7 +484,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		end
 		local same = keepOn or not canKeep
-		local card: Frame
+		local card: GuiObject
 		if same then
 			card = portraitCard(adv.appearanceId, 236, 236, C.ctaBlue, 4)
 			faceTag(card, Words.sameFace, C.ctaBlue, C.ctaBlueLow, C.ctaBlueRim, C.inkWhite)
@@ -697,6 +725,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			icon, text = "Lv", tostring(adv.levelCap)
 		end
 		local warn = Components.chip(icon, text, color)
+		-- chip は質感の部品で角が外れているので、赤い縁を札の丸みに沿わせる角を付け直す（D-395）
+		if warn:FindFirstChildOfClass("UICorner") == nil then
+			Components.corner(Tokens.size.chipH / 2).Parent = warn
+		end
 		Components.stroke(C.warnDark, 2).Parent = warn
 		warn.Name = "Blocked"
 		warn.LayoutOrder = 0
@@ -805,7 +837,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			},
 			Parent = sc,
 		})
-		local a = portraitCard(adv.appearanceId, 132, 152, C.ch45, 3)
+		local a = portraitCard(adv.appearanceId, 132, 152)
 		a.LayoutOrder = 1
 		a.Parent = row
 		local ar = Components.text({ text = "▶", size = 30, color = C.ctaGoldLow, font = Tokens.font.display })

@@ -85,26 +85,65 @@ local function image(img: string?, size: number): ImageLabel
 	})
 end
 
--- 面（枠の色 → 中の塗り）。中身は CanvasGroup（回る光などを角丸の中で切り抜くため）
-local function card(name: string, frameColor: Color3, fill: Color3, rim: Color3?): (CanvasGroup, CanvasGroup)
+-- 面。外の枠は質感の部品の窓（D-395。material＝wood・parchment）、中身は CanvasGroup（回る光などを角丸の中で切り抜くため）。
+-- 中の地は透明にして、部品の面（木・羊皮紙）を見せる
+local function card(name: string, material: string): (CanvasGroup, CanvasGroup)
 	local outer: CanvasGroup = new("CanvasGroup", {
 		Name = name,
-		BackgroundColor3 = frameColor,
+		BackgroundColor3 = C.ch16,
 		GroupTransparency = 1,
 		[CHILDREN] = { Components.corner(14) },
+	})
+	Components.backdrop(outer, "frame", {
+		material = material,
+		grain = if material == "parchment" then 0.85 else 0.45,
 	})
 	local inner: CanvasGroup = new("CanvasGroup", {
 		Name = "Inner",
 		Position = UDim2.fromOffset(10, 10),
 		Size = UDim2.new(1, -20, 1, -20),
-		BackgroundColor3 = fill,
+		BackgroundTransparency = 1,
 		[CHILDREN] = { Components.corner(6) },
 		Parent = outer,
 	})
-	if rim then
-		Components.stroke(rim, 2).Parent = inner
-	end
 	return outer, inner
+end
+
+-- くぼんだ数字の下地（D-395：well）。戻り値：下地と、中身を横に並べる列（並べる枠には下地を敷けないため分ける）
+local function wellRow(
+	name: string,
+	pos: UDim2,
+	size: UDim2,
+	gap: number,
+	z: number,
+	parent: GuiObject
+): (GuiObject, Frame)
+	local holder = Components.skin("well", {
+		name = name,
+		anchor = Vector2.new(0.5, 1),
+		position = pos,
+		size = size,
+		material = "well",
+	})
+	holder.ZIndex = z
+	holder.Parent = parent
+	local r: Frame = new("Frame", {
+		Name = "Row",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, gap),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = holder,
+	})
+	return holder, r
 end
 
 -- 横に並べる枠
@@ -124,26 +163,27 @@ local function row(gap: number, align: Enum.HorizontalAlignment?): Frame
 	})
 end
 
--- 札（アイコンと語）。dark＝暗い地の札
-local function pill(parts: { string }, fill: Color3, ink: Color3, rim: Color3?, height: number?): Frame
+-- 札（アイコンと語）。下地は質感の部品の丸札（D-395）。material＝tag（押せない札）・tab（題の札）・on（今日＝金）。
+-- 並べる枠には下地を敷けないので、縦の中央寄せは UIListLayout でなく文字の高さで行う
+local function pill(parts: { string }, material: string, ink: Color3, height: number?): Frame
 	local h = height or 40
 	local t = label("", T.label, ink, Tokens.font.bodyStrong)
 	Components.setParts(t, parts)
+	t.AutomaticSize = Enum.AutomaticSize.X
+	t.Size = UDim2.fromOffset(0, h)
+	t.ZIndex = 2
 	local f: Frame = new("Frame", {
 		Name = "Pill",
-		BackgroundColor3 = fill,
+		BackgroundColor3 = C.ch16,
 		Size = UDim2.fromOffset(0, h),
 		AutomaticSize = Enum.AutomaticSize.X,
 		[CHILDREN] = {
 			Components.corner(h / 2),
 			Components.padding(0, 16, 0, 14),
-			new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Center }),
 			t,
 		},
 	})
-	if rim then
-		Components.stroke(rim, 2).Parent = f
-	end
+	Components.backdrop(f, "pill", { material = material })
 	return f
 end
 
@@ -228,7 +268,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 
 	-------------------------------------------------------------------------
 	-- 左：7日目の札
-	local heroOuter, hero = card("Hero", C.ch16, C.ch10, nil)
+	local heroOuter, hero = card("Hero", "wood")
 	heroOuter.Position = UDim2.fromOffset(40 - 80, top + 6)
 	heroOuter.Size = UDim2.new(0, HERO_W, 1, -(top + 6) - 24)
 	heroOuter.Parent = frame
@@ -339,8 +379,8 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		r1.LayoutOrder = 2
 		r1.Parent = footList
 		local jobIcon = if job and job.attackType == "magic" then "@job_magic" else "@job_physical"
-		pill({ jobIcon, if job then (job.nameEn or job.name) else "" }, C.ch16, C.inkLight, C.bronze, 38).Parent = r1
-		pill({ "@special", W.unique }, C.ch16, C.inkLight, C.bronze, 38).Parent = r1
+		pill({ jobIcon, if job then (job.nameEn or job.name) else "" }, "tag", C.inkLight, 38).Parent = r1
+		pill({ "@special", W.unique }, "tag", C.inkLight, 38).Parent = r1
 	else
 		local nm = label("Rare Chest", T.title, C.inkLight, Tokens.font.display, true)
 		nm.LayoutOrder = 1
@@ -350,25 +390,20 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	r2.LayoutOrder = 3
 	r2.Parent = footList
 	if left > 0 then
-		pill(
-			{ "@time", if left == 1 then W.oneDayLeft else string.format(W.daysLeft, left) },
-			C.ch16,
-			C.inkLight,
-			C.bronze,
-			38
-		).Parent =
+		pill({ "@time", if left == 1 then W.oneDayLeft else string.format(W.daysLeft, left) }, "tag", C.inkLight, 38).Parent =
 			r2
 		label(W.joinsOnDay7, T.label, C.bronzeHi).Parent = r2
 	else
-		pill({ "@special", W.today }, C.ch16, C.numHi, C.ctaGoldLow, 38).Parent = r2
+		pill({ "@special", W.today }, "tag", C.numHi, 38).Parent = r2
 		label(W.joinsToday, T.label, C.bronzeHi).Parent = r2
-		Components.stroke(C.selAmber, 4).Parent = heroOuter -- 7日目は札そのものが今日
+		-- 7日目は札そのものが今日。外の枠は質感の部品なので、琥珀の縁は中身の枠に付ける（D-395）
+		Components.stroke(C.selAmber, 4).Parent = hero
 	end
 	if unique == nil then
 		r2.Visible = left > 0
 	end
 	-- 左上の札「★ Day 7 Reward」
-	local plaque = pill({ "@special", W.day7Reward }, C.ch45, C.inkLight, C.bronze, 52)
+	local plaque = pill({ "@special", W.day7Reward }, "tab", C.inkLight, 52)
 	plaque.Position = UDim2.fromOffset(14, 14)
 	plaque.ZIndex = 6
 	plaque.Parent = hero
@@ -391,23 +426,12 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		Parent = right,
 	})
 	local titleScale = new("UIScale", { Scale = 1.25, Parent = title })
-	local dayChip: Frame = new("Frame", {
-		Name = "DayOf",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.fromOffset(0, 44),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = C.ch13,
-		[CHILDREN] = {
-			Components.corner(22),
-			Components.stroke(C.bronze, 2),
-			Components.padding(0, 16, 0, 16),
-			new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Center }),
-		},
-		Parent = title,
-	})
-	local dayText = label(string.format(W.dayOf, today), T.label, C.inkLight, Tokens.font.bodyStrong)
-	dayText.Parent = dayChip
+	-- 「Day N of 7」の札（D-395：質感の部品の丸札）
+	local dayChip = pill({ string.format(W.dayOf, today) }, "tag", C.inkLight, 44)
+	dayChip.Name = "DayOf"
+	dayChip.AnchorPoint = Vector2.new(0, 0.5)
+	dayChip.Position = UDim2.fromScale(0, 0.5)
+	dayChip.Parent = title
 	local ribbon: Frame = new("Frame", {
 		Name = "Ribbon",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -422,6 +446,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		},
 		Parent = title,
 	})
+	Components.backdrop(ribbon, "plate", { material = "tab" }) -- 題の札（D-395）
 	local titleText = label(W.title, T.display, C.inkLight, Tokens.font.display, true)
 	titleText.AnchorPoint = Vector2.new(0.5, 0.5)
 	titleText.Position = UDim2.fromScale(0.5, 0.5)
@@ -459,6 +484,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		[CHILDREN] = { Components.corner(14), Components.stroke(C.ch16, 2) },
 		Parent = right,
 	})
+	Components.backdrop(track, "frame", { material = "wood", grain = 0.45 }) -- 7日の道の台（D-395）
 	local path: Frame = new("Frame", {
 		Name = "Path",
 		Position = UDim2.fromOffset(66, NODE_Y - 5),
@@ -500,6 +526,11 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 				),
 			},
 			Parent = track,
+		})
+		-- 日のマスはカードの部品（D-395）。今日は金（on）、ほかはカードの木
+		Components.backdrop(node, "card", {
+			material = if state == "today" then "on" else "card",
+			grain = if state == "today" then nil else 0.55,
 		})
 		nodes[d] = node
 		if d == DAYS and uniqueImg then
@@ -554,11 +585,11 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 
 	-- 今日のカード（羊皮紙）
 	local cardsTop = 96 + TRACK_H + 14
-	local todayOuter, todayInner = card("Today", C.ch16, C.ch68, C.ch75)
+	local todayOuter, todayInner = card("Today", "parchment")
 	todayOuter.Position = UDim2.fromOffset(0, cardsTop + 40)
 	todayOuter.Size = UDim2.new(1, -(SIDE_W + GAP), 1, -cardsTop)
 	todayOuter.Parent = right
-	local tag = pill({ string.format(W.todayDay, today) }, C.selAmber, C.inkDark, nil, 40)
+	local tag = pill({ string.format(W.todayDay, today) }, "on", C.inkDark, 40)
 	tag.Position = UDim2.fromOffset(14, 12)
 	tag.ZIndex = 5
 	tag.Parent = todayInner
@@ -589,25 +620,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		pic.ZIndex = 2
 		pic.Parent = todayInner
 		todayPic = pic
-		local well: Frame = new("Frame", {
-			Name = "Well",
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -16),
-			Size = UDim2.new(1, -32, 0, 64),
-			BackgroundColor3 = C.ch13,
-			ZIndex = 3,
-			[CHILDREN] = {
-				Components.corner(12),
-				new("UIListLayout", {
-					FillDirection = Enum.FillDirection.Horizontal,
-					HorizontalAlignment = Enum.HorizontalAlignment.Center,
-					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, 12),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-			},
-			Parent = todayInner,
-		})
+		local _, well = wellRow("Well", UDim2.new(0.5, 0, 1, -16), UDim2.new(1, -32, 0, 64), 12, 3, todayInner)
 		if todayLine.kind == "gold" then
 			local coin = label(Components.icon.coin, T.body, C.coinGold, Tokens.font.number)
 			coin.LayoutOrder = 1
@@ -651,12 +664,12 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		local jp = pill({
 			if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
 			if job then (job.nameEn or job.name) else "",
-		}, C.ch16, C.inkLight, C.bronze, 52)
+		}, "tag", C.inkLight, 52)
 		jp.LayoutOrder = 2
 		jp.Parent = list
 		local gift = master.gifts[(unique.giftIds or {})[1] or ""]
 		if gift then
-			local gp = pill({ "@special", gift.nameEn or gift.name }, C.ch16, C.inkLight, C.bronze, 52)
+			local gp = pill({ "@special", gift.nameEn or gift.name }, "tag", C.inkLight, 52)
 			gp.LayoutOrder = 3
 			gp.Parent = list
 			local d = label(gift.descEn or "", T.label, C.inkDark)
@@ -673,35 +686,18 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	end
 
 	-- 明日のカード（暗い木）
-	local tmrOuter, tmrInner = card("Tomorrow", C.ch16, C.ch10, nil)
+	local tmrOuter, tmrInner = card("Tomorrow", "wood")
 	tmrOuter.AnchorPoint = Vector2.new(1, 0)
 	tmrOuter.Position = UDim2.new(1, 40, 0, cardsTop)
 	tmrOuter.Size = UDim2.fromOffset(SIDE_W, 246) -- 下の Claim と 12 以上あける（Guild UI の余白）
 	tmrOuter.Parent = right
 	local clockLabel: TextLabel? = nil
 	if today < DAYS then
-		local tt = pill({ W.tomorrow }, C.ch28, C.inkLight, C.bronze, 40)
+		local tt = pill({ W.tomorrow }, "tab", C.inkLight, 40)
 		tt.Position = UDim2.fromOffset(12, 10)
 		tt.ZIndex = 5
 		tt.Parent = tmrInner
-		local well: Frame = new("Frame", {
-			Name = "Well",
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -54),
-			Size = UDim2.new(1, -24, 0, 46),
-			BackgroundColor3 = C.ch13,
-			[CHILDREN] = {
-				Components.corner(10),
-				new("UIListLayout", {
-					FillDirection = Enum.FillDirection.Horizontal,
-					HorizontalAlignment = Enum.HorizontalAlignment.Center,
-					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, 8),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-			},
-			Parent = tmrInner,
-		})
+		local _, well = wellRow("Well", UDim2.new(0.5, 0, 1, -54), UDim2.new(1, -24, 0, 46), 8, 1, tmrInner)
 		if today + 1 == DAYS and uniqueImg and unique then
 			local fc = face(uniqueImg, 72, C.ctaGoldLow)
 			fc.Position = UDim2.new(0.5, 0, 0, TMR_PIC_Y)
@@ -735,7 +731,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		ck.Parent = timer
 		clockLabel = ck
 	else
-		local tt = pill({ W.finalDay }, C.ch28, C.inkLight, C.bronze, 40)
+		local tt = pill({ W.finalDay }, "tab", C.inkLight, 40)
 		tt.Position = UDim2.fromOffset(12, 10)
 		tt.Parent = tmrInner
 		local endList: Frame = new("Frame", {
@@ -776,6 +772,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	local claimScale: UIScale
 
 	-- 受け取った物の札（右上。増えた瞬間だけ：D-218 ⑥）
+	-- 外の枠に丸札の下地（D-395）、中の列に絵と数を並べる（Components.chip と同じ作り）
 	local res: Frame = new("Frame", {
 		Name = "Received",
 		AnchorPoint = Vector2.new(1, 0),
@@ -788,6 +785,16 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		[CHILDREN] = {
 			Components.corner(26),
 			Components.stroke(C.ch16, 2),
+		},
+		Parent = frame,
+	})
+	local resRow: Frame = new("Frame", {
+		Name = "Row",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, 52),
+		AutomaticSize = Enum.AutomaticSize.X,
+		ZIndex = 2,
+		[CHILDREN] = {
 			Components.padding(0, 18, 0, 8),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -796,17 +803,18 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
-		Parent = frame,
+		Parent = res,
 	})
+	Components.backdrop(res, "pill", { material = "tag" })
 	local resPic = image(nil, 44)
 	resPic.LayoutOrder = 1
 	resPic.ZIndex = 21
 	resPic.AnchorPoint = Vector2.new()
-	resPic.Parent = res
+	resPic.Parent = resRow
 	local resN = label("+0", T.body, C.numHi, Tokens.font.number)
 	resN.LayoutOrder = 2
 	resN.ZIndex = 21
-	resN.Parent = res
+	resN.Parent = resRow
 
 	-------------------------------------------------------------------------
 	-- ずっと続く小さな動き（光の筋が回る・光が走る・主役が息をする・タイマー）

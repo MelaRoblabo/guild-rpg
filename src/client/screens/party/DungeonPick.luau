@@ -59,6 +59,22 @@ local deps = {
 	end,
 }
 
+-- 行の下地：一段明るい木のカード（D-395）。rim を渡すとその色の縁を部品の縁の上に重ねる（マップイベントの種類）
+local function skinRow(r: Frame, rim: Color3?)
+	Components.backdrop(r, "card", { material = "card", grain = 0.55 })
+	if rim then
+		Components.corner(8).Parent = r
+		Components.stroke(rim, 3).Parent = r
+	end
+end
+
+-- 行の左の絵の縁：溝の部品の縁だけを絵の上に重ねる（面は敷かない。内側の影が絵の縁にかかる：D-395）
+local function artRim(art: Frame)
+	local rim = Components.skin("well", { name = "Rim" })
+	rim.ZIndex = art.ZIndex + 3
+	rim.Parent = art
+end
+
 local function clock(seconds: number): string
 	local s = math.max(0, math.floor(seconds + 0.5))
 	return string.format("%d:%02d", s // 60, s % 60)
@@ -229,13 +245,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Name = "Row_event",
 				LayoutOrder = 0,
 				Size = UDim2.new(1, -8, 0, ROW_H),
-				BackgroundColor3 = C.ch75,
-				[CHILDREN] = {
-					Components.corner(8),
-					Components.stroke((C :: any)[EVENT_RIM[ev.kind]] or C.bronze, 3),
-				},
+				BackgroundTransparency = 1,
 				Parent = scroll,
 			})
+			skinRow(r, (C :: any)[EVENT_RIM[ev.kind]] or C.bronze)
 			local art: Frame = new("Frame", {
 				Name = "Art",
 				Position = UDim2.fromOffset(8, 8),
@@ -246,10 +259,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Parent = r,
 			})
 			Art.put(art, Art.eventBackground(ev.kind), { scaleType = Enum.ScaleType.Crop })
+			artRim(art)
 			local name = Components.text({
 				text = (Words :: any)[EVENT_WORD[ev.kind]],
 				size = Tokens.text.label,
-				color = C.inkDark,
+				color = C.inkLight, -- 暗い木のカードの上（D-395）
 				font = Tokens.font.display,
 				xAlign = Enum.TextXAlignment.Left,
 			})
@@ -329,13 +343,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Name = "Row_" .. d.id,
 				LayoutOrder = i,
 				Size = UDim2.new(1, -8, 0, ROW_H),
-				BackgroundColor3 = C.ch75,
-				[CHILDREN] = {
-					Components.corner(8),
-					Components.stroke(if isMain then C.bronze else C.ch50, 2),
-				},
+				BackgroundTransparency = 1,
 				Parent = scroll,
 			})
+			skinRow(r) -- 前回の行き先は金の Go で分かる（縁の色分けはやめた：D-395）
 			-- 中の背景の絵（左）
 			local art: Frame = new("Frame", {
 				Name = "Art",
@@ -352,11 +363,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				t.Position = UDim2.fromScale(0.5, 0.5)
 				t.Parent = art
 			end
+			artRim(art)
 			-- 名前（ローマ数字＋英語の名前）
 			local name = Components.text({
 				text = (ROMAN[d.tier] or tostring(d.tier)) .. "  " .. d.nameEn,
 				size = Tokens.text.label,
-				color = C.inkDark,
+				color = C.inkLight, -- 暗い木のカードの上（D-395）
 				font = Tokens.font.display,
 				xAlign = Enum.TextXAlignment.Left,
 			})
@@ -392,7 +404,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local timeText = Components.text({
 				text = "",
 				size = 21, -- 文字の最小（Tokens.text.caption）
-				color = C.inkMid,
+				color = C.bronzeHi, -- 脇役の語（暗い木の上）
 				font = Tokens.font.bodyStrong,
 			})
 			Components.setParts(timeText, { "@time", Words.oneWay .. " " .. clock(travel) })

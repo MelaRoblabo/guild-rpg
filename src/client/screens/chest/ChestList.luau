@@ -60,19 +60,20 @@ local function pileRow(
 	enabled: boolean,
 	onOpen: () -> ()
 ): Frame
-	local row: Frame = new("Frame", {
-		Name = "Pile_" .. info.pileKey,
-		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 0, 76),
-		BackgroundColor3 = C.ch16,
-		[CHILDREN] = { Components.corner(8) },
-	})
+	-- 行はカードの部品（D-395）。中身は ZIndex 3 以上
+	local row = Components.skin("card", {
+		name = "Pile_" .. info.pileKey,
+		size = UDim2.new(1, 0, 0, 76),
+		material = "card",
+		grain = 0.55,
+	}) :: Frame
+	row.LayoutOrder = order
 	-- 左に宝箱のアイコン
 	local chest = Components.text({ text = I.chest, size = CHEST_ICON, color = C.bronzeHi, font = Tokens.font.number })
 	chest.Name = "ChestIcon"
 	chest.AnchorPoint = Vector2.new(0, 0.5)
 	chest.Position = UDim2.new(0, 16, 0.5, 0)
-	chest.ZIndex = 2
+	chest.ZIndex = 3
 	chest.Parent = row
 	-- 持っている数の札：ボタンの ×N（1回で開ける数）より多いときだけ、宝箱のアイコンの下に重ねる（持ち物の個数と同じ置き方）。
 	-- 名前・ボタンとは重ならない（前に外した積んだ箱の札はボタンと重なっていた）
@@ -111,6 +112,7 @@ local function pileRow(
 	})
 	open.AnchorPoint = Vector2.new(1, 0.5)
 	open.Position = UDim2.new(1, -6, 0.5, 0)
+	open.ZIndex = 3
 	open.Parent = row
 	-- 特別な宝箱はアイコン＋語（「@login」の記号を文字のまま出していたのを直す）
 	local word = info.name
@@ -130,6 +132,7 @@ local function pileRow(
 	name.Position = UDim2.new(0, NAME_X, 0.5, 0)
 	name.Size = UDim2.new(1, -(NAME_X + 6 + OPEN_W + 12), 0, 40)
 	name.TextTruncate = Enum.TextTruncate.AtEnd
+	name.ZIndex = 3
 	if info.special then
 		Components.setParts(name, { info.icon, word })
 	else
@@ -188,24 +191,8 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 
 		-- 左上の列：題（D-264 ②）→ タブ（宝箱の数／受け取り箱。選んだ方が琥珀：D-223 ②）→ Auto Sell
 		local header = Screen.header(body, I.chest, Words.chests)
-		local tabs: Frame = new("Frame", {
-			Name = "Tabs",
-			LayoutOrder = 1,
-			Size = UDim2.fromOffset(0, 74),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = C.ch10,
-			ZIndex = 10,
-			[CHILDREN] = {
-				Components.corner(37),
-				Components.padding(4, 4, 4, 4),
-				new("UIListLayout", {
-					FillDirection = Enum.FillDirection.Horizontal,
-					Padding = UDim.new(0, 4),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-			},
-			Parent = header,
-		})
+		-- タブの台はくぼみ（D-395）
+		local _, tabs = WarehouseCommon.tray("Tabs", 1, UDim2.fromOffset(0, 74), true, 10, header)
 		local function tabButton(id: string, icon: string, word: string, count: number?, order: number)
 			local on = tab == id
 			local b: TextButton = new("TextButton", {
@@ -214,11 +201,12 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				Text = "",
 				AutoButtonColor = false,
 				Size = UDim2.fromOffset(if count then 250 else 180, 66),
-				BackgroundColor3 = if on then C.selAmber else C.ch16,
+				BackgroundTransparency = 1,
 				ZIndex = 11,
-				[CHILDREN] = { Components.corner(33) },
 				Parent = tabs,
 			})
+			-- 押せる丸札の部品（選んだ方が金：D-395）。中身は下の Inner に並べる
+			Components.backdrop(b, "pill", { material = if on then "on" else "tab" })
 			-- 中身は別の枠に並べる（「！」を並びの外、角に置くため）
 			local inner: Frame = new("Frame", {
 				Name = "Inner",
@@ -346,17 +334,25 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			-- 倉庫がいっぱい：右上の警告の札と Sell（D-130・D-223 ②）
 			if blocked then
 				local used, size = ChestCommon.warehouse(view)
-				local chip: Frame = new("Frame", {
+				-- 警告の札は丸札の部品（D-395。Components.chip と同じ作り：外の枠に下地、中の列に中身）。
+				-- 警告の色はアイコンと棒の色に残す
+				local chipBox: Frame = new("Frame", {
 					Name = "WarehouseFull",
 					AnchorPoint = Vector2.new(1, 0),
 					Position = UDim2.new(1, -120, 0, band + 19),
 					Size = UDim2.fromOffset(0, 52),
 					AutomaticSize = Enum.AutomaticSize.X,
-					BackgroundColor3 = C.ch10,
+					BackgroundTransparency = 1,
 					ZIndex = 12,
+					Parent = body,
+				})
+				local chip: Frame = new("Frame", {
+					Name = "Row",
+					Size = UDim2.fromOffset(0, 52),
+					AutomaticSize = Enum.AutomaticSize.X,
+					BackgroundTransparency = 1,
+					ZIndex = 2,
 					[CHILDREN] = {
-						Components.corner(26),
-						Components.stroke(C.warnDark, 2),
 						Components.padding(0, 18, 0, 14),
 						new("UIListLayout", {
 							FillDirection = Enum.FillDirection.Horizontal,
@@ -365,8 +361,9 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 							SortOrder = Enum.SortOrder.LayoutOrder,
 						}),
 					},
-					Parent = body,
+					Parent = chipBox,
 				})
+				Components.backdrop(chipBox, "pill", { material = "tag" })
 				local ic =
 					Components.text({ text = I.warehouse, size = 25, color = C.warnDark, font = Tokens.font.number })
 				ic.LayoutOrder = 1

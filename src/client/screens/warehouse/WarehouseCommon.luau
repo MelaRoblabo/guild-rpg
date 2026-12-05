@@ -121,24 +121,62 @@ end
 
 -- 暗い凹みの札（アイコンと文字）
 -- text は文字か、アイコンと語の並び（Components.setParts）
-function WarehouseCommon.pill(icon: string, text: string | { string }, size: number?, iconColor: Color3?): Frame
+-- material を渡すと質感の部品の丸札（D-395。"tag"＝押せない札、"well"＝数字の下地のくぼみ）。
+--   そのときは外の枠（下地）と中の列（Row：並べ方と余白）に分かれる。札に後から物を足すときは2つ目の戻り値（列）に入れる。
+--   material なし（今までの単色の札）では2つ目の戻り値も札そのもの（外の画面の呼び出しが札の中を探しているため既定は変えない）
+function WarehouseCommon.pill(
+	icon: string,
+	text: string | { string },
+	size: number?,
+	iconColor: Color3?,
+	material: string?
+): (Frame, Frame)
 	local h = if size and size < 25 then 36 else 44
-	local pill: Frame = new("Frame", {
-		Name = "Pill",
-		Size = UDim2.fromOffset(0, h),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = C.ch13,
-		[CHILDREN] = {
-			Components.corner(h / 2),
-			Components.padding(0, 14, 0, 10),
-			new("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 8),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		},
-	})
+	local pill: Frame
+	local row: Frame
+	if material then
+		pill = new("Frame", {
+			Name = "Pill",
+			Size = UDim2.fromOffset(0, h),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+		})
+		row = new("Frame", {
+			Name = "Row",
+			Size = UDim2.fromOffset(0, h),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			ZIndex = 2,
+			[CHILDREN] = {
+				Components.padding(0, 14, 0, 10),
+				new("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 8),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+			},
+			Parent = pill,
+		})
+	else
+		pill = new("Frame", {
+			Name = "Pill",
+			Size = UDim2.fromOffset(0, h),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundColor3 = C.ch13,
+			[CHILDREN] = {
+				Components.corner(h / 2),
+				Components.padding(0, 14, 0, 10),
+				new("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 8),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+			},
+		})
+		row = pill
+	end
 	if icon ~= "" then
 		local ic = Components.text({
 			text = icon,
@@ -147,7 +185,7 @@ function WarehouseCommon.pill(icon: string, text: string | { string }, size: num
 			font = Tokens.font.number,
 		})
 		ic.LayoutOrder = 1
-		ic.Parent = pill
+		ic.Parent = row
 	end
 	local t = Components.text({
 		text = if type(text) == "string" then text else "",
@@ -159,8 +197,96 @@ function WarehouseCommon.pill(icon: string, text: string | { string }, size: num
 		Components.setParts(t, text)
 	end
 	t.LayoutOrder = 2
-	t.Parent = pill
-	return pill
+	t.Parent = row
+	if material then
+		Components.backdrop(pill, "pill", { material = material })
+	end
+	return pill, row
+end
+
+-- 押せる丸札（タブ・並べ替え・切り替え）。選ばれているものは金（D-395。AdvList の pillButton と同じ作り）。
+-- 語は子の文字に置く（ボタン自身の文字は下地の部品に隠れるため）
+export type PillButtonProps = {
+	name: string,
+	order: number?,
+	size: UDim2,
+	text: string?,
+	parts: { string }?,
+	textSize: number?,
+	font: Font?,
+	color: Color3?, -- 文字の色（既定：選ばれていれば暗い字、そうでなければ明るい字）
+	textTransparency: number?,
+	on: boolean,
+	z: number,
+	parent: GuiObject?,
+}
+function WarehouseCommon.pillButton(p: PillButtonProps): (TextButton, TextLabel)
+	local b: TextButton = new("TextButton", {
+		Name = p.name,
+		LayoutOrder = p.order or 0,
+		Text = "",
+		AutoButtonColor = false,
+		Size = p.size,
+		BackgroundTransparency = 1,
+		ZIndex = p.z,
+		Parent = p.parent,
+	})
+	Components.backdrop(b, "pill", { material = if p.on then "on" else "tab", height = p.size.Y.Offset })
+	local t = Components.text({
+		text = "",
+		size = p.textSize or 21,
+		color = p.color or (if p.on then C.inkDark else C.inkLight),
+		font = p.font or Tokens.font.number,
+	})
+	t.AutomaticSize = Enum.AutomaticSize.None
+	t.Size = UDim2.fromScale(1, 1)
+	t.ZIndex = 2
+	t.TextTransparency = p.textTransparency or 0
+	t.Parent = b
+	if p.parts then
+		Components.setParts(t, p.parts)
+	else
+		Components.setText(t, p.text or "")
+	end
+	return b, t
+end
+
+-- 丸札を並べるくぼんだ台（D-395。AdvList の tray と同じ作り）。戻り値：台と、丸札を入れる列
+function WarehouseCommon.tray(
+	name: string,
+	order: number,
+	size: UDim2,
+	auto: boolean,
+	z: number,
+	parent: GuiObject?
+): (Frame, Frame)
+	local outer: Frame = new("Frame", {
+		Name = name,
+		LayoutOrder = order,
+		Size = size,
+		AutomaticSize = if auto then Enum.AutomaticSize.X else Enum.AutomaticSize.None,
+		BackgroundTransparency = 1,
+		ZIndex = z,
+		Parent = parent,
+	})
+	Components.backdrop(outer, "tray", { material = "well" })
+	local row: Frame = new("Frame", {
+		Name = "Row",
+		Size = if auto then UDim2.fromOffset(0, size.Y.Offset) else UDim2.fromScale(1, 1),
+		AutomaticSize = if auto then Enum.AutomaticSize.X else Enum.AutomaticSize.None,
+		BackgroundTransparency = 1,
+		ZIndex = 1,
+		[CHILDREN] = {
+			Components.padding(4, 4, 4, 4),
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				Padding = UDim.new(0, 4),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = outer,
+	})
+	return outer, row
 end
 
 -- 角の小さな丸（レアリティの形・ピン・選んだ印）
@@ -200,19 +326,13 @@ export type TileProps = {
 -- 格子のマス（106×104）：品の絵＋レアリティの色の枠＋グレード（右下）＋保護のピン（右上・小さく）。
 -- レアリティの形の印は出さない（枠の色で分かる）。エンチャント装備は背景の色、選んだ品は白い外の縁（D-303）
 function WarehouseCommon.tile(p: TileProps): TextButton
-	local rar = if p.rarity then ChestCommon.rarityColor(p.rarity) else C.ch28
-	local b: TextButton = new("TextButton", {
-		Name = p.name,
-		LayoutOrder = p.order,
-		Text = "",
-		AutoButtonColor = false,
-		BackgroundColor3 = ChestCommon.equipBg(p.item, C.ch13),
-		ZIndex = if p.selected then 9 else 8, -- 選んだマスの縁が隣のマスの下にならないように
-		[CHILDREN] = {
-			Components.corner(10),
-			Components.stroke(rar, 3),
-		},
-	})
+	-- 品のマスはカードの部品（D-395）。エンチャントは面の紫、レアリティは縁の細い輪で残す（ChestCommon.equipWell）
+	local b = ChestCommon.equipWell(p.item, { name = p.name, kind = "card", button = true, ring = 0 }) :: TextButton
+	b.LayoutOrder = p.order
+	b.ZIndex = if p.selected then 9 else 8 -- 選んだマスの縁が隣のマスの下にならないように
+	if p.rarity then
+		ChestCommon.ring(b, ChestCommon.rarityColor(p.rarity), 3)
+	end
 	if p.selected then
 		new("Frame", {
 			Name = "Selected",
@@ -247,7 +367,7 @@ function WarehouseCommon.tile(p: TileProps): TextButton
 		g.Parent = b
 	end
 	if p.count then
-		local c = WarehouseCommon.pill("", "×" .. p.count, 21)
+		local c = WarehouseCommon.pill("", "×" .. p.count, 21, nil, "tag")
 		c.AnchorPoint = Vector2.new(1, 1)
 		c.Position = UDim2.new(1, -4, 1, -4)
 		c.ZIndex = 10
@@ -274,10 +394,11 @@ function WarehouseCommon.tool(name: string, icon: string | { string }, width: nu
 		Text = "",
 		AutoButtonColor = false,
 		Size = UDim2.fromOffset(width, 66),
-		BackgroundColor3 = C.secondary,
+		BackgroundTransparency = 1,
 		ZIndex = 10,
-		[CHILDREN] = { Components.corner(18), Components.stroke(C.secondaryRim, 3) },
 	})
+	-- 押せる茶の丸札の部品（D-395。AdvList の並べ方のボタンと同じ）。語は下の子の文字
+	Components.backdrop(b, "pill", { material = "tab" })
 	-- 語を含むときは語の大きさ（D-245）
 	local parts = if type(icon) == "table" then icon else nil
 	local hasWord = parts ~= nil or (utf8.len(icon :: string) ~= nil and (utf8.len(icon :: string) :: number) > 3)
@@ -308,68 +429,51 @@ function WarehouseCommon.switch(name: string, on: boolean, onToggle: () -> ()): 
 		BackgroundTransparency = 1,
 		ZIndex = 12,
 	})
-	new("Frame", {
-		Name = "Track",
-		Position = UDim2.fromOffset(6, 11),
-		Size = UDim2.fromOffset(108, 44),
-		BackgroundColor3 = if on then C.selAmber else C.ch28,
-		ZIndex = 12,
-		[CHILDREN] = { Components.corner(22), Components.stroke(if on then C.ctaGoldRim else C.ch16, 3) },
-		Parent = b,
+	-- 溝は丸札の部品（入＝金、切＝茶：D-395）、つまみは丸いボタンの部品（真鍮の輪と羊皮紙の面）
+	local track = Components.skin("pill", {
+		name = "Track",
+		position = UDim2.fromOffset(6, 11),
+		size = UDim2.fromOffset(108, 44),
+		material = if on then "on" else "tab",
 	})
-	new("Frame", {
-		Name = "Knob",
-		Position = UDim2.fromOffset(if on then 60 else 4, 5),
-		Size = UDim2.fromOffset(56, 56),
-		BackgroundColor3 = C.ch75,
-		ZIndex = 13,
-		[CHILDREN] = { Components.corner(28), Components.stroke(C.bronze, 3) },
-		Parent = b,
+	track.ZIndex = 12
+	track.Parent = b
+	local knob = Components.skin("round", {
+		name = "Knob",
+		position = UDim2.fromOffset(if on then 60 else 4, 5),
+		size = UDim2.fromOffset(56, 56),
+		material = "parchment",
 	})
+	knob.ZIndex = 13
+	knob.Parent = b
 	b.Activated:Connect(onToggle)
 	return b
 end
 
--- レアリティの段（6つの形を並べ、上限まで色を付ける）
+-- レアリティの段（6つの形を並べ、上限まで色を付ける）。台はくぼみ、段は押せる丸札（選んだ段は金：D-395）。
+-- 形の色（レアリティの色）は文字の色に残す
 function WarehouseCommon.raritySteps(maxRarity: number, width: number, onPick: (number) -> ()): Frame
 	local n = master.rarityCount
-	local row: Frame = new("Frame", {
-		Name = "RaritySteps",
-		Size = UDim2.fromOffset(width, 74),
-		BackgroundColor3 = C.ch52,
-		ZIndex = 12,
-		[CHILDREN] = {
-			Components.corner(37),
-			Components.padding(4, 4, 4, 4),
-			new("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				Padding = UDim.new(0, 4),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		},
-	})
+	local outer, row = WarehouseCommon.tray("RaritySteps", 0, UDim2.fromOffset(width, 74), false, 12)
 	local w = math.floor((width - 8 - 4 * (n - 1)) / n)
 	for r = 1, n do
 		local sel = r == maxRarity
-		local b: TextButton = new("TextButton", {
-			Name = "Rarity" .. r,
-			LayoutOrder = r,
-			Text = ChestCommon.rarityShape(r),
-			TextSize = 30,
-			FontFace = Tokens.font.number,
-			TextColor3 = if r <= maxRarity then ChestCommon.rarityColor(r) else C.ch45,
-			AutoButtonColor = false,
-			Size = UDim2.fromOffset(w, 66),
-			BackgroundColor3 = if sel then C.selAmber else C.ch28,
-			ZIndex = 13,
-			[CHILDREN] = { Components.corner(33) },
-			Parent = row,
+		local b = WarehouseCommon.pillButton({
+			name = "Rarity" .. r,
+			order = r,
+			size = UDim2.fromOffset(w, 66),
+			text = ChestCommon.rarityShape(r),
+			textSize = 30,
+			color = if r <= maxRarity then ChestCommon.rarityColor(r) else C.ch45,
+			on = sel,
+			z = 13,
+			parent = row,
 		})
 		b.Activated:Connect(function()
 			onPick(r)
 		end)
 	end
-	return row
+	return outer
 end
 
 return WarehouseCommon

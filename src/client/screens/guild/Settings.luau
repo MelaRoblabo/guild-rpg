@@ -69,17 +69,25 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		local steps = master.K.volumeSteps
 		local cols: { Frame } = {}
 		for i = 1, 2 do
+			-- 列の台：くぼんだ溝の部品（D-395）。並べる列（Row）は部品の中に分ける（並べる枠には下地を敷けない）
+			local colOuter = Components.skin("well", {
+				name = "Col" .. i,
+				position = UDim2.new((i - 1) * 0.5, if i == 2 then 12 else 0, 0, 0),
+				size = UDim2.new(0.5, -12, 0, 4 * 72 + 3 * 10 + 16),
+				material = "well",
+				fillTransparency = 0.45,
+			})
+			colOuter.Parent = body
 			cols[i] = new("Frame", {
-				Name = "Col" .. i,
-				Position = UDim2.new((i - 1) * 0.5, if i == 2 then 12 else 0, 0, 0),
-				Size = UDim2.new(0.5, -12, 0, 4 * 72 + 3 * 10 + 16),
-				BackgroundColor3 = C.ch50,
+				Name = "Row",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 3,
 				[CHILDREN] = {
-					Components.corner(10),
 					Components.padding(8, 8, 8, 8),
 					new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 				},
-				Parent = body,
+				Parent = colOuter,
 			})
 		end
 		local SLIDER_W = 130 -- Voice の行にオンオフも並べるため、3本とも同じ幅にする
@@ -92,25 +100,29 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				[CHILDREN] = { Components.corner(6), Components.padding(0, 6, 0, 14) },
 				Parent = cols[col],
 			})
+			-- 行の地：羊皮紙のカードの部品（D-395。余白の外まで敷く）
+			Components.backdrop(r, "card", { material = "parchment", grain = 0.85 })
 			if face then
-				-- 受付嬢の声：アイコンの代わりに Nora の顔（大きな絵の上の方を切り抜く。会話の小さい枠の顔と同じ角）
-				local f: Frame = new("Frame", {
-					Name = "Face",
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.new(0, -4, 0.5, 0),
-					Size = UDim2.fromOffset(44, 44),
-					BackgroundColor3 = C.ch45,
-					ClipsDescendants = true,
-					[CHILDREN] = { Components.corner(6) },
-					Parent = r,
+				-- 受付嬢の声：アイコンの代わりに Nora の顔（大きな絵の上の方を切り抜く。会話の小さい枠の顔と同じ角）。
+				-- 顔の枠はくぼんだ溝の部品（D-395）。絵は溝の面の中で切り抜く
+				local f, fFill = Components.skin("well", {
+					name = "Face",
+					anchor = Vector2.new(0, 0.5),
+					position = UDim2.new(0, -4, 0.5, 0),
+					size = UDim2.fromOffset(44, 44),
+					material = "well",
 				})
+				f.ZIndex = 2
+				fFill.ClipsDescendants = true
+				f.Parent = r
 				local art: Frame = new("Frame", {
 					Name = "Art",
 					BackgroundTransparency = 1,
 					AnchorPoint = Vector2.new(0.5, 0),
 					Position = UDim2.new(0.5, 0, 0, -3),
 					Size = UDim2.fromOffset(97, 114),
-					Parent = f,
+					ZIndex = 2,
+					Parent = fFill,
 				})
 				Art.put(art, Art.npc("npc_receptionist"))
 			else
@@ -172,23 +184,24 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				BackgroundTransparency = 1,
 				Parent = r,
 			})
-			local track: Frame = new("Frame", {
-				Name = "Track",
-				Position = UDim2.fromOffset(0, 20),
-				Size = UDim2.new(1, 0, 0, 26),
-				BackgroundColor3 = C.barTrack,
-				[CHILDREN] = { Components.corner(8) },
-				Parent = bar,
+			-- 棒の溝：くぼんだ溝の部品（D-395）。中身の色の棒は溝の面の中に入れる（溝の内側の影がかかる）
+			local track, trackFill = Components.skin("well", {
+				name = "Track",
+				position = UDim2.fromOffset(0, 20),
+				size = UDim2.new(1, 0, 0, 26),
+				material = "well",
 			})
+			track.Parent = bar
 			local ratio = p[key] / math.max(1, steps)
 			new("Frame", {
-				Name = "Fill",
+				Name = "Level",
 				Position = UDim2.fromOffset(3, 3),
 				Size = UDim2.new(ratio, -6, 1, -6),
 				BackgroundColor3 = C.barFill,
 				BackgroundTransparency = if off then 0.6 else 0,
+				ZIndex = 2,
 				[CHILDREN] = { Components.corner(6) },
-				Parent = track,
+				Parent = trackFill,
 			})
 			new("Frame", {
 				Name = "Knob",

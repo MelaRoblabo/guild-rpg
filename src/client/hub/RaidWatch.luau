@@ -68,6 +68,18 @@ function RaidWatch.showFailed()
 		[CHILDREN] = {
 			Components.corner(18),
 			Components.stroke(C.bronze, 3),
+		},
+		Parent = Motion.layer(),
+	})
+	-- 暗い木の窓の部品（D-395）。外の札に下地、中の列に絵・語・ハンコの場所を並べる（並べる枠には下地を敷けないため）
+	Components.backdrop(band, "frame", { material = "wood", grain = 0.45 })
+	local row: Frame = new("Frame", {
+		Name = "Row",
+		Size = UDim2.fromOffset(0, 112),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		ZIndex = 1,
+		[CHILDREN] = {
 			Components.padding(0, 28, 0, 12),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -76,7 +88,7 @@ function RaidWatch.showFailed()
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
-		Parent = Motion.layer(),
+		Parent = band,
 	})
 	new("ImageLabel", {
 		Name = "Art",
@@ -87,7 +99,7 @@ function RaidWatch.showFailed()
 		ScaleType = Enum.ScaleType.Crop,
 		ZIndex = 941,
 		[CHILDREN] = { Components.corner(10) },
-		Parent = band,
+		Parent = row,
 	})
 	local t = Components.text({
 		text = W.escaped,
@@ -97,7 +109,7 @@ function RaidWatch.showFailed()
 	})
 	t.LayoutOrder = 2
 	t.ZIndex = 941
-	t.Parent = band
+	t.Parent = row
 	-- ハンコの場所（札の右の端）
 	local spot: Frame = new("Frame", {
 		Name = "StampSpot",
@@ -105,7 +117,7 @@ function RaidWatch.showFailed()
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(110, 88),
 		ZIndex = 941,
-		Parent = band,
+		Parent = row,
 	})
 	Motion.bump(band, 0.08)
 	task.delay(0.2, function()

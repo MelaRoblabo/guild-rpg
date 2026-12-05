@@ -351,7 +351,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				end
 				-- 持ち上げた隊列のカードは顔を薄くして「ここから動いている」を示す
 				local src = if d.from then cards[d.from] else nil
-				local srcFace = if src then src:FindFirstChild("Face") else nil
+				-- 肖像は溝の部品の中の面（Fill）に入っている（D-395）
+				local srcHolder = if src then src:FindFirstChild("Face") else nil
+				local srcFace = if srcHolder then srcHolder:FindFirstChild("Fill") else nil
 				if srcFace and srcFace:IsA("Frame") then
 					srcFace.BackgroundTransparency = 0.6
 					for _, g in srcFace:GetDescendants() do
@@ -437,37 +439,55 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		panel.Parent = body
 		local plaque = panel:FindFirstChild("TitlePlaque") :: Frame?
 		if plaque then
-			-- 札の中を横に並べる：顔のアイコン → タイトル（D-288）
-			new("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 10),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-				Parent = plaque,
+			-- 札の中を横に並べる：顔のアイコン → タイトル（D-288）。
+			-- 札には下地の部品があるので、並べるのは中の列（D-395：並べる枠に下地を置かない）
+			local plaqueRow: Frame = new("Frame", {
+				Name = "Row",
+				Size = UDim2.fromOffset(0, plaque.Size.Y.Offset),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundTransparency = 1,
+				ZIndex = 9,
+				[CHILDREN] = {
+					new("UIListLayout", {
+						FillDirection = Enum.FillDirection.Horizontal,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 10),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+				},
 			})
 			for _, c in plaque:GetChildren() do
 				if c:IsA("TextLabel") then
 					c.LayoutOrder = 2
+					c.Parent = plaqueRow
 				end
 			end
+			plaqueRow.Parent = plaque
 			local icon = PartyIcon.make(40)
 			icon.LayoutOrder = 1
-			icon.ZIndex = 7
-			icon.Parent = plaque
+			icon.ZIndex = 9
+			icon.Parent = plaqueRow
 			PartyIcon.set(icon, view, partyIndex)
 		end
 		-- 的の凡例（D-288）：小さい的 ▶ 大きい的＋「Gets hit more」。的だけでは何の印か分からなかった。数字は出さない
-		local legend: Frame = new("Frame", {
+		-- 外の枠に丸札の下地（D-395）、中の列に的と語を並べる（並べる枠には下地を敷けないため）
+		local legendOuter: Frame = new("Frame", {
 			Name = "HitLegend",
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -120, 0, 0), -- 右上の × （画面の右上の段）に重ねない
 			Size = UDim2.fromOffset(0, 44),
 			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = C.ch10,
+			BackgroundTransparency = 1,
+			ZIndex = 6,
+			Parent = panel,
+		})
+		local legend: Frame = new("Frame", {
+			Name = "Row",
+			Size = UDim2.fromOffset(0, 44),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
 			ZIndex = 6,
 			[CHILDREN] = {
-				Components.corner(22),
-				Components.stroke(C.bronze, 2),
 				Components.padding(0, 16, 0, 12),
 				new("UIListLayout", {
 					FillDirection = Enum.FillDirection.Horizontal,
@@ -476,8 +496,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 			},
-			Parent = panel,
+			Parent = legendOuter,
 		})
+		Components.backdrop(legendOuter, "pill", { material = "tag" })
 		local function legendMark(order: number, share: number)
 			local holder: Frame = new("Frame", {
 				Name = "Mark" .. order,
@@ -536,29 +557,30 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Text = "",
 				AutoButtonColor = false,
 				Size = UDim2.new(0.25, -8, 1, 0),
-				BackgroundColor3 = C.ch75,
+				BackgroundTransparency = 1,
 				[CHILDREN] = {
-					Components.corner(6),
 					Components.padding(10, 12, 10, 12),
-					Components.stroke(
-						if selected or pickAdv ~= nil then C.selAmber else C.ch68,
-						if selected then 4 else 2
-					),
 				},
 				Parent = content,
 			})
+			-- カード：細い真鍮の縁と一段明るい木（D-395）
+			Components.backdrop(card, "card", { material = "card", grain = 0.55 })
+			if selected or pickAdv ~= nil then
+				-- 選んだ・入れられる隊列は琥珀の縁（部品の縁の上に重ねる）
+				Components.corner(6).Parent = card
+				Components.stroke(C.selAmber, if selected then 4 else 2).Parent = card
+			end
 			cards[slot] = card
 			if pickAdv ~= nil then
 				table.insert(stops, Motion.pulse(card)) -- 控えを選んでいる：入れられる隊列が脈打つ
 			end
-			-- 肖像
-			local face: Frame = new("Frame", {
-				Name = "Face",
-				Size = UDim2.fromOffset(96, 120),
-				BackgroundColor3 = C.ch13,
-				[CHILDREN] = { Components.corner(8), Components.stroke(C.ch16, 2) },
-				Parent = card,
+			-- 肖像はくぼんだ溝の中（D-395。溝の内側の影が肖像の上にかかる）
+			local faceHolder, face = Components.skin("well", {
+				name = "Face",
+				size = UDim2.fromOffset(96, 120),
+				material = "well",
 			})
+			faceHolder.Parent = card
 			if not (adv and Portrait.fill(face, adv.appearanceId)) then
 				local t = Components.text({
 					text = if adv then I.party else "✚",
@@ -633,7 +655,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local nm = Components.text({
 					text = adv.name,
 					size = 23,
-					color = C.inkDark,
+					color = C.inkLight, -- 暗い木のカードの上（D-395）
 					font = Tokens.font.display,
 					xAlign = Enum.TextXAlignment.Left,
 				})
@@ -653,7 +675,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local lv = Components.text({
 					text = "",
 					size = 21,
-					color = C.inkDark,
+					color = C.inkLight,
 					font = Tokens.font.number,
 					xAlign = Enum.TextXAlignment.Left,
 				})
@@ -689,14 +711,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local function stat(order: number, key: string)
 					local b, a = before[key], after[key]
 					local mark = if a > b then "▲" elseif a < b then "▼" else ""
-					local well: Frame = new("Frame", {
-						Name = "Stat_" .. key,
-						LayoutOrder = order,
-						Size = UDim2.new(1 / 3, -3, 1, 0),
-						BackgroundColor3 = C.ch13,
-						[CHILDREN] = { Components.corner(10) },
-						Parent = stats,
-					})
+					local well = Components.skin("well", {
+						name = "Stat_" .. key,
+						size = UDim2.new(1 / 3, -3, 1, 0),
+						material = "well",
+					}) -- 数字の下地は溝（D-395）
+					well.LayoutOrder = order
+					well.Parent = stats
 					local w = Components.text({
 						text = STAT_WORD[key],
 						size = 21,
@@ -706,6 +727,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					w.AutomaticSize = Enum.AutomaticSize.None
 					w.Position = UDim2.fromOffset(0, 2)
 					w.Size = UDim2.new(1, 0, 0, 24)
+					w.ZIndex = 3
 					w.Parent = well
 					local n = Components.text({
 						text = tostring(a) .. mark,
@@ -716,29 +738,30 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					n.AutomaticSize = Enum.AutomaticSize.None
 					n.Position = UDim2.fromOffset(0, 26)
 					n.Size = UDim2.new(1, 0, 0, 26)
+					n.ZIndex = 3
 					n.Parent = well
 					statLabels[slot][key] = n
 				end
 				stat(1, "atk")
 				stat(2, "pdef")
 				stat(3, "mdef")
-				-- 最大HP の棒（語と数字は棒の中）
-				local hpTrack: Frame = new("Frame", {
-					Name = "HP",
-					Position = UDim2.fromOffset(30, 192),
-					Size = UDim2.new(1, -30, 0, 32),
-					BackgroundColor3 = C.barTrack,
-					[CHILDREN] = { Components.corner(8) },
-					Parent = card,
+				-- 最大HP の棒（語と数字は棒の中）。棒の溝は溝の部品（D-395）
+				local hpTrack = Components.skin("well", {
+					name = "HP",
+					position = UDim2.fromOffset(30, 192),
+					size = UDim2.new(1, -30, 0, 32),
+					material = "well",
 				})
+				hpTrack.Parent = card
 				local ht = Components.text({ text = I.hp, size = 21, color = C.statHp, font = Tokens.font.number })
 				ht.Position = UDim2.fromOffset(0, 196)
 				ht.Parent = card
 				new("Frame", {
-					Name = "Fill",
+					Name = "Value", -- 部品の面（Fill）と名前を分ける
 					Position = UDim2.fromOffset(2, 2),
 					Size = UDim2.new(math.clamp(after.maxHp / hpTop, 0, 1), -4, 1, -4),
 					BackgroundColor3 = C.barFill,
+					ZIndex = 3,
 					[CHILDREN] = { Components.corner(6) },
 					Parent = hpTrack,
 				})
@@ -751,6 +774,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				})
 				hn.AnchorPoint = Vector2.new(0.5, 0.5)
 				hn.Position = UDim2.fromScale(0.5, 0.5)
+				hn.ZIndex = 4
 				hn.Parent = hpTrack
 				-- 装備の枠3つ（押すと S-42）
 				local eqRow: Frame = new("Frame", {
@@ -778,30 +802,33 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 							end
 						end
 					end
-					local b: TextButton = new("TextButton", {
-						Name = "Slot_" .. s,
-						LayoutOrder = k,
-						Text = Components.plain(I[s]),
-						TextSize = 28,
-						FontFace = Tokens.font.number,
-						TextColor3 = if item then C.inkLight else C.ch45,
-						AutoButtonColor = false,
-						Size = UDim2.fromOffset(66, 66),
-						BackgroundColor3 = C.secondary,
-						[CHILDREN] = {
-							Components.corner(14),
-							Components.stroke(
-								if changing
-									then C.okGreen
-									elseif item then ChestCommon.rarityColor(item.rarity)
-									else C.secondaryRim,
-								3
-							),
-						},
-						Parent = eqRow,
-					})
-					if Art.put(b, Art.equip(item), { inset = 6 }) then
-						b.Text = "" -- 付けている品の絵（D-254）
+					-- 品のマスはカード、空きのマスは溝（D-395）。枠の記号は子の文字に置く（下地の部品より上に出すため）
+					local b = Components.skin(if item then "card" else "well", {
+						name = "Slot_" .. s,
+						size = UDim2.fromOffset(66, 66),
+						button = true,
+						material = if item then "card" else "well",
+						grain = if item then 0.55 else nil,
+					}) :: TextButton
+					b.LayoutOrder = k
+					if changing or item then
+						-- レアリティ（付け替わる枠は緑）の縁は部品の縁の上に重ねる
+						Components.corner(10).Parent = b
+						Components.stroke(if changing then C.okGreen else ChestCommon.rarityColor(item.rarity), 3).Parent =
+							b
+					end
+					b.Parent = eqRow
+					if not Art.put(b, Art.equip(item), { inset = 6, zIndex = 3 }) then
+						local g = Components.text({
+							text = Components.plain(I[s]),
+							size = 28,
+							color = if item then C.inkLight else C.ch45,
+							font = Tokens.font.number,
+						})
+						g.AutomaticSize = Enum.AutomaticSize.None
+						g.Size = UDim2.fromScale(1, 1)
+						g.ZIndex = 3
+						g.Parent = b
 					end
 					b.Activated:Connect(function()
 						if not equipMode and pickSlot == nil and pickAdv == nil and not dragging() then
@@ -824,9 +851,17 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			[CHILDREN] = { Components.corner(12), Components.padding(30, 12, 8, 12) },
 			Parent = body,
 		})
-		local ribbon = Components.text({ text = "Reserve", size = 21, color = C.bronzeHi, font = Tokens.font.display })
+		Components.backdrop(reserve, "frame", { material = "wood", grain = 0.45 }) -- 暗い木の窓（D-395）
+		-- 題は窓の上の外へ（窓の縁は太いので、内側の余白に置くと縁に重なる：D-395）
+		local ribbon = Components.text({
+			text = "Reserve",
+			size = 21,
+			color = C.bronzeHi,
+			font = Tokens.font.display,
+			stroke = true,
+		})
 		ribbon.AnchorPoint = Vector2.new(0, 1)
-		ribbon.Position = UDim2.fromOffset(4, -4)
+		ribbon.Position = UDim2.fromOffset(4, -34)
 		ribbon.Parent = reserve
 		if newcomer ~= nil then
 			-- 初めての人がいるときだけ1行の案内（D-264 ④）
@@ -838,7 +873,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				stroke = true,
 			})
 			hint.AnchorPoint = Vector2.new(0, 1)
-			hint.Position = UDim2.fromOffset(110, -4)
+			hint.Position = UDim2.fromOffset(110, -34)
 			hint.Parent = reserve
 		end
 		local scroll: ScrollingFrame = new("ScrollingFrame", {
@@ -862,19 +897,20 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		-- 隊列を先に選んでいるときだけ、左端に「外す」
 		if pickSlot ~= nil then
-			local empty: TextButton = new("TextButton", {
-				Name = "LeaveEmpty",
-				LayoutOrder = 0,
-				Text = "○",
-				TextSize = 28,
-				FontFace = Tokens.font.number,
-				TextColor3 = C.inkLight,
-				AutoButtonColor = false,
-				Size = UDim2.fromOffset(66, 66),
-				BackgroundColor3 = C.ch13,
-				[CHILDREN] = { Components.corner(12), Components.stroke(C.ch28, 2) },
-				Parent = scroll,
-			})
+			-- 空きにする所は溝（D-395）。記号は子の文字に置く
+			local empty = Components.skin("well", {
+				name = "LeaveEmpty",
+				size = UDim2.fromOffset(66, 66),
+				button = true,
+				material = "well",
+			}) :: TextButton
+			empty.LayoutOrder = 0
+			local ring = Components.text({ text = "○", size = 28, color = C.inkLight, font = Tokens.font.number })
+			ring.AutomaticSize = Enum.AutomaticSize.None
+			ring.Size = UDim2.fromScale(1, 1)
+			ring.ZIndex = 3
+			ring.Parent = empty
+			empty.Parent = scroll
 			empty.Activated:Connect(function()
 				if not busy and pickSlot then
 					local s = pickSlot
@@ -914,22 +950,28 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				AutoButtonColor = false,
 				Active = free,
 				Size = UDim2.fromOffset(176, 76),
-				BackgroundColor3 = if free then C.ch28 else C.ch13,
-				[CHILDREN] = {
-					Components.corner(12),
-					Components.stroke(if lit then C.selAmber else C.ch28, if lit then 4 else 2),
-				},
+				BackgroundTransparency = 1,
 				Parent = scroll,
 			})
+			-- 入れられる人はカード、ほかのパーティの人は沈めた溝（D-395）
+			Components.backdrop(
+				rc,
+				"card",
+				{ material = if free then "card" else "well", grain = if free then 0.55 else nil }
+			)
+			if lit then
+				-- 新しく来た人・選んだ人は琥珀の縁（部品の縁の上に重ねる）
+				Components.corner(12).Parent = rc
+				Components.stroke(C.selAmber, 4).Parent = rc
+			end
 			reserveCards[o.uid] = rc
-			local face: Frame = new("Frame", {
-				Name = "Face",
-				Position = UDim2.fromOffset(5, 5),
-				Size = UDim2.fromOffset(66, 66),
-				BackgroundColor3 = C.ch13,
-				[CHILDREN] = { Components.corner(10) },
-				Parent = rc,
-			})
+			local faceHolder, face = Components.skin("well", {
+				name = "Face",
+				position = UDim2.fromOffset(5, 5),
+				size = UDim2.fromOffset(66, 66),
+				material = "well",
+			}) -- 肖像はくぼんだ溝の中（D-395）
+			faceHolder.Parent = rc
 			Portrait.fill(face, o.adv.appearanceId, not free)
 			local job = master.jobs[o.adv.jobId]
 			local nm = Components.text({

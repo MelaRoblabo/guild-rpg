@@ -101,41 +101,21 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 
 		-- 枠のタブ
-		local tabs: Frame = new("Frame", {
-			Name = "Slots",
-			Position = UDim2.fromOffset(40, band + 12),
-			Size = UDim2.fromOffset(0, 74),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = C.ch52,
-			ZIndex = 10,
-			[CHILDREN] = {
-				Components.corner(37),
-				Components.padding(4, 4, 4, 4),
-				new("UIListLayout", {
-					FillDirection = Enum.FillDirection.Horizontal,
-					Padding = UDim.new(0, 4),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-			},
-			Parent = body,
-		})
+		-- 台はくぼみ、タブは押せる丸札（選んだ方が金：D-395）
+		local tray, tabs = WarehouseCommon.tray("Slots", 0, UDim2.fromOffset(0, 74), true, 10, body)
+		tray.Position = UDim2.fromOffset(40, band + 12)
 		for i, id in SLOTS do
 			local on = tab == id
-			local b: TextButton = new("TextButton", {
-				Name = "Tab_" .. id,
-				LayoutOrder = i,
-				Text = "", -- アイコン＋語（D-245・D-256）は下の setParts
-				TextSize = 21,
-				FontFace = Tokens.font.display,
-				TextColor3 = if on then C.inkDark else C.inkLight,
-				AutoButtonColor = false,
-				Size = UDim2.fromOffset(Words.slotWidth[id], 66),
-				BackgroundColor3 = if on then C.selAmber else C.ch28,
-				ZIndex = 11,
-				[CHILDREN] = { Components.corner(33) },
-				Parent = tabs,
+			local b = WarehouseCommon.pillButton({
+				name = "Tab_" .. id,
+				order = i,
+				size = UDim2.fromOffset(Words.slotWidth[id], 66),
+				parts = { I[id], Words.slot[id] }, -- アイコン＋語（D-245・D-256）
+				font = Tokens.font.display,
+				on = on,
+				z = 11,
+				parent = tabs,
 			})
-			Components.setParts(b, { I[id], Words.slot[id] })
 			b.Activated:Connect(function()
 				if tab ~= id then
 					tab = id
@@ -170,19 +150,19 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			Parent = leftContent,
 		})
 		local function row(order: number, id: string, selected: boolean): TextButton
-			local r: TextButton = new("TextButton", {
-				Name = "Row_" .. (if id == "" then "Unequip" else id),
-				LayoutOrder = order,
-				Text = "",
-				AutoButtonColor = false,
-				Size = UDim2.new(1, 0, 0, 80),
-				BackgroundColor3 = C.ch16,
-				[CHILDREN] = {
-					Components.corner(8),
-					Components.stroke(if selected then C.selAmber else C.ch16, 3),
-				},
-				Parent = scroll,
-			})
+			-- 行はカードの部品。選んだ行は琥珀の細い輪（D-395）
+			local r = Components.skin("card", {
+				name = "Row_" .. (if id == "" then "Unequip" else id),
+				button = true,
+				size = UDim2.new(1, 0, 0, 80),
+				material = "card",
+				grain = 0.55,
+			}) :: TextButton
+			r.LayoutOrder = order
+			r.Parent = scroll
+			if selected then
+				ChestCommon.ring(r, C.selAmber, 3)
+			end
 			r.Activated:Connect(function()
 				pick = id
 				render()
@@ -198,18 +178,19 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			image: string?,
 			item: any?
 		)
-			local w: Frame = new("Frame", {
-				Name = "Icon",
-				Position = UDim2.fromOffset(8, 7),
-				Size = UDim2.fromOffset(66, 66),
-				BackgroundColor3 = ChestCommon.equipBg(item, C.ch10), -- エンチャントのランク（D-316）
-				BackgroundTransparency = if dashed then 1 else 0,
-				[CHILDREN] = {
-					Components.corner(8),
-					Components.stroke(if rarity then ChestCommon.rarityColor(rarity) else C.ch28, 3),
-				},
-				Parent = parent,
+			-- 品の絵はくぼみの部品（D-395）。エンチャントのランクは面の色（D-316）、レアリティは細い輪。外す（空き）は半透明のくぼみ
+			local w, wFill = ChestCommon.equipWell(item, {
+				name = "Icon",
+				position = UDim2.fromOffset(8, 7),
+				size = UDim2.fromOffset(66, 66),
+				ring = 0,
+				fillTransparency = if dashed then 0.45 else 0,
 			})
+			w.ZIndex = 3
+			w.Parent = parent
+			if rarity then
+				ChestCommon.ring(w, ChestCommon.rarityColor(rarity), 3)
+			end
 			local t = Components.text({
 				text = icon,
 				size = 34,
@@ -218,8 +199,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			})
 			t.AnchorPoint = Vector2.new(0.5, 0.5)
 			t.Position = UDim2.fromScale(0.5, 0.5)
+			t.ZIndex = 3
 			t.Parent = w
-			if Art.put(w, image, { inset = 4 }) then
+			if Art.put(wFill, image, { inset = 4 }) then
 				t.Visible = false -- 品の絵（D-254）
 			end
 			if grade and grade > 0 then
@@ -232,6 +214,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				})
 				g.AnchorPoint = Vector2.new(1, 1)
 				g.Position = UDim2.new(1, -2, 1, 0)
+				g.ZIndex = 4
 				g.Parent = w
 			end
 		end
@@ -244,6 +227,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			d.AnchorPoint = Vector2.new(1, 0.5)
 			d.Position = UDim2.new(1, -14, 0.5, 0)
 			d.TextColor3 = if color == C.up then C.upDark else C.warnDark
+			d.ZIndex = 3
 			d.Parent = parent
 		end
 		-- 先頭：外す（空き）の行。外したときに下がる値を▼
@@ -267,6 +251,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Position = UDim2.fromOffset(86, 0),
 				Size = UDim2.new(1, -86 - 150, 1, 0),
 				BackgroundTransparency = 1,
+				ZIndex = 3,
 				[CHILDREN] = {
 					new("UIListLayout", {
 						FillDirection = Enum.FillDirection.Horizontal,
@@ -278,8 +263,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Parent = r,
 			})
 			for k, v in WarehouseCommon.values(item) do
-				local p =
-					WarehouseCommon.pill(v.icon, v.text, if v.icon == WarehouseCommon.icon.modifier then 21 else 23)
+				local p = WarehouseCommon.pill(
+					v.icon,
+					v.text,
+					if v.icon == WarehouseCommon.icon.modifier then 21 else 23,
+					nil,
+					"tag"
+				)
 				p.LayoutOrder = k
 				p.Parent = vals
 			end
@@ -304,18 +294,27 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local isXp = rr.key == "expRate"
 				local before = if isXp then 1 + rr.before else rr.before
 				local after = if isXp then 1 + rr.after else rr.after
+				-- 値の行はカードの部品（D-395）。余白は中の枠（Inner）に置く
+				local lineBox = Components.skin("card", {
+					name = "Row_" .. rr.key,
+					size = UDim2.new(1, 0, 0, 56),
+					material = "card",
+					grain = 0.55,
+				})
+				lineBox.LayoutOrder = i
+				lineBox.Parent = rc
 				local line: Frame = new("Frame", {
-					Name = "Row_" .. rr.key,
-					LayoutOrder = i,
-					Size = UDim2.new(1, 0, 0, 56),
-					BackgroundColor3 = C.ch75,
-					[CHILDREN] = { Components.corner(6), Components.padding(0, 12, 0, 12) },
-					Parent = rc,
+					Name = "Inner",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundTransparency = 1,
+					ZIndex = 3,
+					[CHILDREN] = { Components.padding(0, 12, 0, 12) },
+					Parent = lineBox,
 				})
 				local l = Components.text({
 					text = (lab.icon ~= "" and lab.icon or lab.text),
 					size = 25,
-					color = C.inkDark,
+					color = C.inkLight, -- 暗いカードの上なので明るい字
 					font = Tokens.font.number,
 				})
 				l.AnchorPoint = Vector2.new(0, 0.5)
@@ -331,6 +330,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					[CHILDREN] = { Components.corner(8) },
 					Parent = line,
 				})
+				Components.backdrop(track, "well", { material = "well" }) -- 棒の溝はくぼみの部品（D-395。色の棒は触らない）
 				new("Frame", {
 					Name = "Fill",
 					Position = UDim2.fromOffset(2, 2),
@@ -364,7 +364,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local d = Components.text({
 					text = (if up then "▲" else "▼") .. diff,
 					size = 25,
-					color = if up then C.up else C.warn,
+					color = if up then C.upDark else C.warnDark, -- 暗いカードの上の色（D-395）
 					font = Tokens.font.number,
 				})
 				d.AnchorPoint = Vector2.new(1, 0.5)

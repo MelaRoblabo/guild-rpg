@@ -89,23 +89,24 @@ local function row(parent: GuiObject, order: number, height: number): Frame
 	})
 end
 
-local function bar(parent: GuiObject, order: number, ratio: number, width: number, height: number): Frame
-	local track: Frame = new("Frame", {
-		Name = "Bar",
-		LayoutOrder = order,
-		Size = UDim2.fromOffset(width, height),
-		BackgroundColor3 = C.barTrack,
-		[CHILDREN] = { Components.corner(8) },
-		Parent = parent,
+-- 棒の溝は溝の部品（D-395）。中身の名前は Value（部品の面 Fill と分ける）
+local function bar(parent: GuiObject, order: number, ratio: number, width: number, height: number): GuiObject
+	local track = Components.skin("well", {
+		name = "Bar",
+		size = UDim2.fromOffset(width, height),
+		material = "well",
 	})
+	track.LayoutOrder = order
 	new("Frame", {
-		Name = "Fill",
+		Name = "Value",
 		Position = UDim2.fromOffset(2, 2),
 		Size = UDim2.new(math.clamp(ratio, 0, 1), -4, 1, -4),
 		BackgroundColor3 = C.barFill,
+		ZIndex = 3,
 		[CHILDREN] = { Components.corner(6) },
 		Parent = track,
 	})
+	track.Parent = parent
 	return track
 end
 
@@ -150,26 +151,17 @@ local function artFrame(parent: GuiObject, d: any, locked: boolean, image: strin
 			Parent = f,
 		})
 	end
-	-- 縁（絵の上に重ねる）
-	new("Frame", {
-		Name = "Rim",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		ZIndex = f.ZIndex + 3,
-		[CHILDREN] = { Components.corner(8), Components.stroke(C.ch16, 2) },
-		Parent = f,
-	})
+	-- 縁（絵の上に重ねる）：溝の部品の縁だけ。面は敷かず、内側の影が絵の縁にかかる（D-395）
+	local rim = Components.skin("well", { name = "Rim" })
+	rim.ZIndex = f.ZIndex + 3
+	rim.Parent = f
 	return f
 end
 
 -- 絵の上に重ねる札（左上の時計・右下の日替わり）。絵の中の物より上に出す
 local function onArt(art: Frame, g: GuiObject)
 	g.ZIndex = art.ZIndex + 5
-	for _, x in g:GetDescendants() do
-		if x:IsA("GuiObject") then
-			x.ZIndex = art.ZIndex + 6
-		end
-	end
+	Components.zAll(g, art.ZIndex + 6) -- 下地の部品は一段下（D-395）
 	g.Parent = art
 end
 
@@ -425,7 +417,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local hp = if raidInfo then math.max(1, raidInfo.hp or 1) else 1
 			local remain = if raidInfo then math.max(0, hp - (raidInfo.damage or 0)) else hp
 			local track = bar(rb, 1, remain / hp, 250, 26)
-			local fill = track:FindFirstChild("Fill") :: Frame?
+			local fill = track:FindFirstChild("Value") :: Frame? -- 棒の中身（D-395）
 			if fill then
 				fill.BackgroundColor3 = C.dangerRed
 			end
@@ -593,19 +585,20 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					Parent = sc,
 				})
 				for k, w in waiting do
-					local rowB: TextButton = new("TextButton", {
-						Name = "Party" .. w.index,
-						LayoutOrder = k,
-						Text = "",
-						AutoButtonColor = false,
-						Size = UDim2.new(1, 0, 0, 74),
-						BackgroundColor3 = C.ch28,
-						ZIndex = 42,
-						[CHILDREN] = { Components.corner(12), Components.stroke(C.bronze, 3) },
-						Parent = sc,
-					})
+					-- 押せる行：一段明るい木のカード（D-395）。中身は部品の面・縁より上（ZIndex 3 以上）
+					local rowB = Components.skin("card", {
+						name = "Party" .. w.index,
+						size = UDim2.new(1, 0, 0, 74),
+						button = true,
+						material = "card",
+						grain = 0.55,
+					}) :: TextButton
+					rowB.LayoutOrder = k
+					rowB.ZIndex = 42
+					rowB.Parent = sc
 					local icon = PartyIcon.make(56)
 					icon.Position = UDim2.fromOffset(10, 9)
+					icon.ZIndex = 3
 					icon.Parent = rowB
 					PartyIcon.set(icon, view, w.index, "waiting")
 					local nm = Components.text({
@@ -615,6 +608,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						font = Tokens.font.display,
 						xAlign = Enum.TextXAlignment.Left,
 					})
+					nm.ZIndex = 3
 					-- 送り出しの目安（D-352）：右端の一番目立つ所。レイドは踏破の形がないので出さない
 					local tag = if raidSlot
 						then nil
@@ -634,14 +628,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						cnt.Name = "Members"
 						cnt.AnchorPoint = Vector2.new(0, 1)
 						cnt.Position = UDim2.new(0, 80, 1, -8)
+						cnt.ZIndex = 3
 						cnt.Parent = rowB
 						tag.AnchorPoint = Vector2.new(1, 0.5)
 						tag.Position = UDim2.new(1, -12, 0.5, 0)
-						for _, x in tag:GetDescendants() do
-							if x:IsA("GuiObject") then
-								x.ZIndex = 44
-							end
-						end
+						Components.zAll(tag, 44) -- 下地の部品は一段下（D-395）
 						tag.ZIndex = 43
 						tag.Parent = rowB
 					else
@@ -651,6 +642,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						local cnt = WarehouseCommon.pill("@roster", tostring(w.members), 21)
 						cnt.AnchorPoint = Vector2.new(1, 0.5)
 						cnt.Position = UDim2.new(1, -12, 0.5, 0)
+						cnt.ZIndex = 3
 						cnt.Parent = rowB
 					end
 					rowB.Activated:Connect(function()
@@ -701,11 +693,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			})
 			local function raise(g: GuiObject)
 				g.ZIndex = art.ZIndex + 5
-				for _, x in g:GetDescendants() do
-					if x:IsA("GuiObject") then
-						x.ZIndex = art.ZIndex + 6
-					end
-				end
+				Components.zAll(g, art.ZIndex + 6) -- 下地の部品は一段下（D-395）
 			end
 			raise(label(cond, 1, "@locked", 48, C.inkLight))
 			if prev then
@@ -827,7 +815,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local timer = body:FindFirstChild("Timer", true)
 				if timer then
 					local labels = {}
-					for _, c in timer:GetChildren() do
+					for _, c in (timer:FindFirstChild("Row") or timer):GetChildren() do -- 札の中の列（D-395）
 						if c:IsA("TextLabel") then
 							table.insert(labels, c)
 						end

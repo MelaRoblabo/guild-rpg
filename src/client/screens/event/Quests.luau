@@ -206,6 +206,7 @@ local function rewardTile(parent: GuiObject, order: number, rw: Reward): Frame
 		[CHILDREN] = { Components.corner(10) },
 		Parent = tile,
 	})
+	Components.backdrop(pic, "well", { material = "well" }) -- 絵の下地はくぼんだ溝の部品（D-395）
 	if not Art.put(pic, rw.image, { inset = 6 }) then
 		local g = text(rw.glyph, 30, C.bronzeHi, Tokens.font.number)
 		g.AutomaticSize = Enum.AutomaticSize.None
@@ -319,6 +320,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				[CHILDREN] = { Components.corner(10), Components.padding(COL_PAD, COL_PAD, COL_PAD, COL_PAD) },
 				Parent = body,
 			})
+			Components.backdrop(b, "well", { material = "well" }) -- 列の台はくぼんだ溝の部品（D-395）
 			-- 見出し：Daily／Weekly と残り時間
 			local head: Frame = new("Frame", {
 				Name = "Head",
@@ -327,11 +329,12 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				[CHILDREN] = { Components.corner(10), Components.padding(0, 10, 0, 18) },
 				Parent = b,
 			})
+			Components.backdrop(head, "plate", { material = "tab" }) -- 見出しは題の札の部品（D-395）
 			local title = text(if period == "daily" then "Daily" else "Weekly", 26, C.inkLight, Tokens.font.display)
 			title.AnchorPoint = Vector2.new(0, 0.5)
 			title.Position = UDim2.fromScale(0, 0.5)
 			title.Parent = head
-			local left = WarehouseCommon.pill("@time", QuestView.left(period, now, deps), 23)
+			local left = WarehouseCommon.pill("@time", QuestView.left(period, now, deps), 23, nil, "tag") -- D-395
 			left.AnchorPoint = Vector2.new(1, 0.5)
 			left.Position = UDim2.fromScale(1, 0.5)
 			left.Parent = head
@@ -381,6 +384,8 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 						[CHILDREN] = { Components.corner(10), Components.padding(0, 14, 0, 14) },
 						Parent = scroll,
 					})
+					-- 行は羊皮紙のカードの部品（D-395）。受け取った行は面を薄く
+					Components.backdrop(r, "card", { material = "parchment", grain = 0.85, fillTransparency = 0.35 })
 					local ok = text("✓", 21, C.inkDark, Tokens.font.number)
 					ok.AutomaticSize = Enum.AutomaticSize.None
 					ok.AnchorPoint = Vector2.new(0, 0.5)
@@ -410,6 +415,16 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 					},
 					Parent = scroll,
 				})
+				-- 行は羊皮紙のカードの部品（D-395）。鍵の行は面を薄く。受け取れる行の金の縁は、部品が外した角と縁を付け直す
+				Components.backdrop(r, "card", {
+					material = "parchment",
+					grain = 0.85,
+					fillTransparency = if locked then 0.45 else nil,
+				})
+				if claimable and r:FindFirstChildOfClass("UIStroke") == nil then
+					Components.corner(10).Parent = r
+					Components.stroke(C.selAmber, 3).Parent = r
+				end
 				local list = rewardList(row and row.rewards, base)
 				rewardRow(r, list, 6)
 				local leftW = -(#list * (TILE_PIC + 14) + 16) -- 報酬の並びの分を空ける
@@ -488,6 +503,12 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				},
 				Parent = b,
 			})
+			-- ボーナスの札も羊皮紙のカードの部品（D-395）。全部済んだときの金の縁は、部品が外した角と縁を付け直す
+			Components.backdrop(bonusRow, "card", { material = "parchment", grain = 0.85 })
+			if all and bonusRow:FindFirstChildOfClass("UIStroke") == nil then
+				Components.corner(10).Parent = bonusRow
+				Components.stroke(C.selAmber, 3).Parent = bonusRow
+			end
 			local bonusWord = text(Words.bonus, 23, C.inkDark, Tokens.font.display)
 			bonusWord.Parent = bonusRow
 			local bonusList = rewardList(bonus, base)

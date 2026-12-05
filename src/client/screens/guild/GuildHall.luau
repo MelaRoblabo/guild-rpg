@@ -65,17 +65,27 @@ local function facts(view: any, now: number): HallInfo.Facts
 end
 
 local function card(parent: Frame, order: number, o: any): TextButton
-	local b: TextButton = new("TextButton", {
-		Name = o.name,
-		LayoutOrder = order,
-		Text = "",
-		AutoButtonColor = false,
-		Size = UDim2.new(1, 0, 0, 132),
-		BackgroundColor3 = C.ch75,
-		ZIndex = 6,
+	-- 札：羊皮紙のカードの部品（D-395）。新しいパーティ枠があるときは光の縁。並べる列（Row）は部品の中に分ける
+	local outer = Components.skin("card", {
+		name = o.name,
+		size = UDim2.new(1, 0, 0, 132),
+		button = true,
+		material = "parchment",
+		grain = 0.85,
+	}) :: TextButton
+	outer.LayoutOrder = order
+	outer.ZIndex = 6
+	if o.glow then
+		Components.corner(9).Parent = outer
+		Components.stroke(C.rewardGlow, 4).Parent = outer
+	end
+	outer.Parent = parent
+	local b: Frame = new("Frame", {
+		Name = "Row",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
 		[CHILDREN] = {
-			Components.corner(14),
-			Components.stroke(if o.glow then C.rewardGlow else C.bronze, if o.glow then 4 else 3),
 			Components.padding(0, 22, 0, 12),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -84,18 +94,17 @@ local function card(parent: Frame, order: number, o: any): TextButton
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
-		Parent = parent,
+		Parent = outer,
 	})
-	-- 絵の枠（仮：アイコン。分かれ道の3つの絵はアセット制作リストへ：D-326 ⑦）
-	local art: Frame = new("Frame", {
-		Name = "Art",
-		LayoutOrder = 1,
-		Size = UDim2.fromOffset(104, 104),
-		BackgroundColor3 = C.ch16,
-		ZIndex = 7,
-		[CHILDREN] = { Components.corner(10), Components.stroke(C.ch28, 2) },
-		Parent = b,
+	-- 絵の枠（仮：アイコン。分かれ道の3つの絵はアセット制作リストへ：D-326 ⑦）。くぼんだ溝の部品（D-395）
+	local art = Components.skin("well", {
+		name = "Art",
+		size = UDim2.fromOffset(104, 104),
+		material = "well",
 	})
+	art.LayoutOrder = 1
+	art.ZIndex = 7
+	art.Parent = b
 	local icon = Components.text({ text = o.icon, size = 52, color = C.bronzeHi, font = Tokens.font.number })
 	icon.AutomaticSize = Enum.AutomaticSize.None
 	icon.Size = UDim2.fromScale(1, 1)
@@ -176,8 +185,8 @@ local function card(parent: Frame, order: number, o: any): TextButton
 			Parent = art,
 		})
 	end
-	b.Activated:Connect(o.onClick)
-	return b
+	outer.Activated:Connect(o.onClick)
+	return outer
 end
 
 local function build(_params: any?, api: Nav.Api): Nav.Built

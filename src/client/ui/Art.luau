@@ -102,6 +102,11 @@ function Art.npc(npcId: string): string?
 end
 
 -- UIアイコン（白1色。色は ImageColor3 で塗る：D-149）。key は Images.ui のキー（例 "guild"）
+-- 面の質感の部品（Images.skin のキー：frame・card・well・pill など。D-395）
+function Art.skin(key: string): any?
+	return if images.skin then images.skin[key] else nil
+end
+
 function Art.ui(key: string): string?
 	return if images.ui then images.ui[key] else nil
 end

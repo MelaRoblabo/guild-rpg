@@ -369,14 +369,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			BackgroundTransparency = 1,
 			Parent = parent,
 		})
-		local pic: Frame = new("Frame", {
-			Name = "Picture",
-			Size = UDim2.fromOffset(150, 150),
-			BackgroundColor3 = ChestCommon.equipBg(item, C.ch13),
-			[CHILDREN] = { Components.corner(14), Components.stroke(ChestCommon.rarityColor(item.rarity), 4) },
-			Parent = card,
+		-- 絵の下地はくぼみの部品（D-395）。エンチャントのランクは面の色（D-316）、レアリティは縁の輪で残す
+		local pic, picFill = ChestCommon.equipWell(item, {
+			name = "Picture",
+			size = UDim2.fromOffset(150, 150),
+			ring = 4,
 		})
-		Art.put(pic, Art.equip(item), { inset = 10 })
+		pic.Parent = card
+		Art.put(picFill, Art.equip(item), { inset = 10 })
 		local nm = Components.text({
 			text = WarehouseCommon.fullName(item),
 			size = T.label,
@@ -420,7 +420,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		for k, v in vals do
 			if k <= 2 and v.icon ~= WarehouseCommon.icon.modifier then
-				local pill = WarehouseCommon.pill(v.icon, v.text, 21)
+				local pill = WarehouseCommon.pill(v.icon, v.text, 21, nil, "tag")
 				pill.LayoutOrder = k
 				pill.Parent = row
 			end
@@ -790,13 +790,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		elseif cell.kind == "item" and cell.itemId then
 			local def = master.items[cell.itemId]
-			local pic: Frame = new("Frame", {
-				Size = UDim2.fromOffset(150, 150),
-				BackgroundColor3 = C.ch13,
-				[CHILDREN] = { Components.corner(14) },
-				Parent = detail,
-			})
-			Art.put(pic, Art.item(cell.itemId), { inset = 10 })
+			-- 絵の下地はくぼみの部品（D-395）
+			local pic, picFill = Components.skin("well", { size = UDim2.fromOffset(150, 150), material = "well" })
+			pic.Parent = detail
+			Art.put(picFill, Art.item(cell.itemId), { inset = 10 })
 			local nm = lineText(detail, 0, (if def then def.nameEn or def.name else cell.itemId), C.inkLight, T.label)
 			nm.Position = UDim2.fromOffset(162, 0)
 			nm.Size = UDim2.new(1, -166, 0, 0)

@@ -57,31 +57,105 @@ local function dot(parent: GuiObject, text: string, fill: Color3, ink: Color3, p
 	return d
 end
 
-local function card(view: any, adv: any, order: number, onClick: () -> ()): TextButton
-	local job = master.jobs[adv.jobId]
+-- 押せる丸札（タブ・並べ替え）。選ばれているものは金（D-395）。語は子の文字に置く（下地の部品より上に出すため）
+local function pillButton(p: {
+	name: string,
+	order: number?,
+	size: UDim2,
+	text: string?,
+	parts: { string }?,
+	textSize: number?,
+	on: boolean,
+	z: number,
+	parent: GuiObject,
+}): TextButton
 	local b: TextButton = new("TextButton", {
-		Name = "Adv_" .. adv.uid,
-		LayoutOrder = order,
+		Name = p.name,
+		LayoutOrder = p.order or 0,
 		Text = "",
 		AutoButtonColor = false,
-		BackgroundColor3 = C.ch17,
-		ZIndex = 8,
-		[CHILDREN] = { Components.corner(10) },
+		Size = p.size,
+		BackgroundTransparency = 1,
+		ZIndex = p.z,
+		Parent = p.parent,
 	})
-	-- 肖像（仮）
-	local pic: Frame = new("Frame", {
-		Name = "Portrait",
-		Position = UDim2.fromOffset(6, 6),
-		Size = UDim2.new(1, -12, 0, 112),
-		BackgroundColor3 = C.ch13,
-		ZIndex = 9,
-		[CHILDREN] = { Components.corner(6) },
-		Parent = b,
+	Components.backdrop(b, "pill", { material = if p.on then "on" else "tab", height = p.size.Y.Offset })
+	local t = Components.text({
+		text = "",
+		size = p.textSize or 21,
+		color = if p.on then C.inkDark else C.inkLight,
+		font = Tokens.font.number,
 	})
-	local face = smallText(I.party, 56, C.ch45, pic, 10)
-	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	t.AutomaticSize = Enum.AutomaticSize.None
+	t.Size = UDim2.fromScale(1, 1)
+	t.ZIndex = 2
+	t.Parent = b
+	if p.parts then
+		Components.setParts(t, p.parts)
+	else
+		Components.setText(t, p.text or "")
+	end
+	return b
+end
+
+-- 丸札を並べるくぼんだ台（D-395）。戻り値：台と、丸札を入れる列
+local function tray(
+	name: string,
+	order: number,
+	size: UDim2,
+	auto: boolean,
+	z: number,
+	parent: GuiObject
+): (Frame, Frame)
+	local outer: Frame = new("Frame", {
+		Name = name,
+		LayoutOrder = order,
+		Size = size,
+		AutomaticSize = if auto then Enum.AutomaticSize.X else Enum.AutomaticSize.None,
+		BackgroundTransparency = 1,
+		ZIndex = z,
+		Parent = parent,
+	})
+	Components.backdrop(outer, "tray", { material = "well" })
+	local row: Frame = new("Frame", {
+		Name = "Row",
+		Size = if auto then UDim2.fromOffset(0, size.Y.Offset) else UDim2.fromScale(1, 1),
+		AutomaticSize = if auto then Enum.AutomaticSize.X else Enum.AutomaticSize.None,
+		BackgroundTransparency = 1,
+		ZIndex = 1,
+		[CHILDREN] = {
+			Components.padding(4, 4, 4, 4),
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				Padding = UDim.new(0, 4),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = outer,
+	})
+	return outer, row
+end
+
+local function card(view: any, adv: any, order: number, onClick: () -> ()): TextButton
+	local job = master.jobs[adv.jobId]
+	-- カード：細い真鍮の縁と一段明るい木（D-395）
+	local b =
+		Components.skin("card", { name = "Adv_" .. adv.uid, button = true, material = "card", grain = 0.55 }) :: TextButton
+	b.LayoutOrder = order
+	b.ZIndex = 8
+	-- 肖像はくぼんだ溝の中（溝の内側の影が肖像の上にかかる）
+	local pic, picFill = Components.skin("well", {
+		name = "Portrait",
+		position = UDim2.fromOffset(7, 7),
+		size = UDim2.new(1, -14, 0, 112),
+		material = "well",
+	})
+	pic.ZIndex = 9
+	pic.Parent = b
+	local face = smallText(I.party, 56, C.ch45, picFill, 3)
+	face.AnchorPoint = Vector2.new(0.5, 0.55)
 	face.Position = UDim2.fromScale(0.5, 0.55)
-	if Portrait.fill(pic, adv.appearanceId) then
+	if Portrait.fill(picFill, adv.appearanceId) then
 		face.Visible = false
 	end
 	-- 顔の下の帯：パーティのリーダーの顔と状態（顔にかからないように：D-269 ②。番号ではなく顔：D-288）
@@ -158,6 +232,7 @@ local function card(view: any, adv: any, order: number, onClick: () -> ()): Text
 		[CHILDREN] = { Components.corner(17), Components.padding(0, 8, 0, 8) },
 		Parent = b,
 	})
+	Components.backdrop(jobTag, "pill", { material = "tag" })
 	local jt = smallText("", 21, C.inkLight, jobTag, 11)
 	jt.Size = UDim2.fromOffset(0, 34)
 	Components.setParts(jt, {
@@ -175,6 +250,7 @@ local function card(view: any, adv: any, order: number, onClick: () -> ()): Text
 		[CHILDREN] = { Components.corner(17), Components.padding(0, 8, 0, 8) },
 		Parent = b,
 	})
+	Components.backdrop(lv, "pill", { material = "tag" })
 	smallText("Lv " .. adv.level, 21, C.lvOrange, lv, 11).Size = UDim2.fromOffset(0, 34)
 	b.Activated:Connect(onClick)
 	return b
@@ -214,39 +290,16 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 
 		-- 左上の列：題（D-264 ②）→ 職業系統のタブ → 並べ方
 		local header = Screen.header(body, "@roster", Words.adventurers)
-		local tabs: Frame = new("Frame", {
-			Name = "Lines",
-			LayoutOrder = 1,
-			Size = UDim2.fromOffset(0, 74),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = C.ch52,
-			ZIndex = 10,
-			[CHILDREN] = {
-				Components.corner(37),
-				Components.padding(4, 4, 4, 4),
-				new("UIListLayout", {
-					FillDirection = Enum.FillDirection.Horizontal,
-					Padding = UDim.new(0, 4),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-			},
-			Parent = header,
-		})
+		local _, tabs = tray("Lines", 1, UDim2.fromOffset(0, 74), true, 10, header)
 		for i, id in Roster.LINES do
-			local on = line == id
-			local b: TextButton = new("TextButton", {
-				Name = "Line_" .. id,
-				LayoutOrder = i,
-				Text = if id == "all" then Words.all else AdvCommon.lineWord[id], -- 語にする（D-245）
-				TextSize = 21,
-				FontFace = Tokens.font.number,
-				TextColor3 = if on then C.inkDark else C.inkLight,
-				AutoButtonColor = false,
-				Size = UDim2.fromOffset(96, 66),
-				BackgroundColor3 = if on then C.selAmber else C.ch28,
-				ZIndex = 11,
-				[CHILDREN] = { Components.corner(33) },
-				Parent = tabs,
+			local b = pillButton({
+				name = "Line_" .. id,
+				order = i,
+				size = UDim2.fromOffset(96, 66),
+				text = if id == "all" then Words.all else AdvCommon.lineWord[id], -- 語にする（D-245）
+				on = line == id,
+				z = 11,
+				parent = tabs,
 			})
 			b.Activated:Connect(function()
 				line = id
@@ -254,24 +307,18 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			end)
 		end
 		-- 並べ方のボタン（今の並べ方と向き）
-		local sortBtn: TextButton = new("TextButton", {
-			Name = "Sort",
-			Text = "",
-			TextSize = 21,
-			FontFace = Tokens.font.number,
-			TextColor3 = C.inkLight,
-			AutoButtonColor = false,
-			LayoutOrder = 2,
-			Size = UDim2.fromOffset(150, 66),
-			BackgroundColor3 = if sheetOpen then C.selAmber else C.secondary,
-			ZIndex = 10,
-			[CHILDREN] = { Components.corner(18), Components.stroke(C.secondaryRim, 3) },
-			Parent = header,
-		})
-		Components.setParts(sortBtn, {
-			Words.sort,
-			SORT_GLYPH[prefs.advSort],
-			if prefs.advDesc then Components.icon.down else Components.icon.up,
+		local sortBtn = pillButton({
+			name = "Sort",
+			order = 2,
+			size = UDim2.fromOffset(150, 66),
+			parts = {
+				Words.sort,
+				SORT_GLYPH[prefs.advSort],
+				if prefs.advDesc then Components.icon.down else Components.icon.up,
+			},
+			on = sheetOpen,
+			z = 10,
+			parent = header,
 		})
 		sortBtn.Activated:Connect(function()
 			sheetOpen = not sheetOpen
@@ -298,6 +345,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			size = UDim2.new(1, -80, 0, 492),
 			position = UDim2.fromOffset(40, band + 98),
 			dark = true,
+			skinned = true,
 		})
 		panel.Name = "Adventurers"
 		panel.Parent = body
@@ -332,15 +380,12 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		-- 上限までの残りを点線の空き枠で（絞り込んでいないときだけ）
 		if line == "all" and stateFilter == "all" then
 			for k = 1, math.max(0, cap - count) do
-				new("Frame", {
-					Name = "Empty" .. k,
-					LayoutOrder = #uids + k,
-					BackgroundColor3 = C.ch17,
-					BackgroundTransparency = 0.75,
-					ZIndex = 8,
-					[CHILDREN] = { Components.corner(10), Components.stroke(C.ch28, 3) },
-					Parent = scroll,
-				})
+				-- 空き枠はくぼんだ溝（D-395）
+				local empty =
+					Components.skin("well", { name = "Empty" .. k, material = "well", fillTransparency = 0.45 })
+				empty.LayoutOrder = #uids + k
+				empty.ZIndex = 8
+				empty.Parent = scroll
 			end
 		end
 
@@ -349,6 +394,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			local sheet, sc = Components.panel({
 				size = UDim2.fromOffset(620, 250),
 				position = UDim2.fromOffset(40 + 8 + 74 + 4 * 96 + 4 * 4 + 28, band + 92),
+				skinned = true,
 			})
 			sheet.Name = "SortSheet"
 			sheet.ZIndex = 30
@@ -359,39 +405,18 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				opts: { { id: string, text: string, on: boolean } },
 				onPick: (string) -> ()
 			)
-				local r: Frame = new("Frame", {
-					Name = "Row" .. order,
-					LayoutOrder = order,
-					Size = UDim2.new(1, 0, 0, 74),
-					BackgroundColor3 = C.ch52,
-					ZIndex = 32,
-					[CHILDREN] = {
-						Components.corner(37),
-						Components.padding(4, 4, 4, 4),
-						new("UIListLayout", {
-							FillDirection = Enum.FillDirection.Horizontal,
-							Padding = UDim.new(0, 4),
-							SortOrder = Enum.SortOrder.LayoutOrder,
-						}),
-					},
-					Parent = sc,
-				})
+				local _, r = tray("Row" .. order, order, UDim2.new(1, 0, 0, 74), false, 32, sc)
 				for i, o in opts do
-					local b: TextButton = new("TextButton", {
-						Name = "Opt_" .. o.id,
-						LayoutOrder = i,
-						Text = o.text,
-						TextSize = 25,
-						FontFace = Tokens.font.number,
-						TextColor3 = if o.on then C.inkDark else C.inkLight,
-						AutoButtonColor = false,
-						Size = UDim2.new(1 / #opts, -4, 0, 66),
-						BackgroundColor3 = if o.on then C.selAmber else C.ch28,
-						ZIndex = 33,
-						[CHILDREN] = { Components.corner(33) },
-						Parent = r,
+					local b = pillButton({
+						name = "Opt_" .. o.id,
+						order = i,
+						size = UDim2.new(1 / #opts, -4, 0, 66),
+						text = o.text, -- アイコンなら絵に
+						textSize = 25,
+						on = o.on,
+						z = 33,
+						parent = r,
 					})
-					Components.setText(b, o.text) -- アイコンなら絵に
 					b.Activated:Connect(function()
 						onPick(o.id)
 					end)

@@ -104,7 +104,9 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		local l = Components.text({ text = t, size = size, color = color, font = font, stroke = true })
 		l.Position = UDim2.fromScale(0, 0.5)
 		l.AnchorPoint = Vector2.new(0, 0.5)
+		l.ZIndex = 2
 		l.Parent = p
+		Components.backdrop(p, "plate", { material = "tab" }) -- 名前の札の下地は質感の部品（D-395）
 		return p
 	end
 	local d = master.dungeons[cut.dungeonId]

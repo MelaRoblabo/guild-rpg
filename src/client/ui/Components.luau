@@ -423,6 +423,295 @@ function Components.padGlyph(letter: string, parent: GuiObject)
 end
 
 ---------------------------------------------------------------------------
+-- 面の質感の部品（D-395）。縁の絵（9スライス・真ん中は透明）と、その下に敷く面の色・明暗・木目。
+-- frame＝窓／plate＝札／card＝カード／well＝溝（くぼみ）／pill＝丸札／tray＝丸札の台／round＝丸いボタン。
+-- 光は上から：面は fill（上）→ fillLow（下）のグラデーション。中身は戻り値の外側の枠に ZIndex 3 以上で入れる。
+
+-- 部品の下に敷く面の色（上 → 下）。画面ごとに色を決めず、ここから選ぶ（D-222：色相1つ・明るさで奥行き・彩度は押せるものだけ）
+Components.material = {
+	wood = { fill = C.ch16, fillLow = C.ch10 }, -- 窓の暗い木
+	parchment = { fill = C.ch75, fillLow = C.ch68 }, -- 窓の羊皮紙
+	card = { fill = C.ch17:Lerp(C.ch28, 0.4), fillLow = C.ch13 }, -- カード（窓より一段明るい木）
+	well = { fill = C.ch05, fillLow = C.ch10 }, -- 溝（いちばん暗い）
+	tag = { fill = C.ch16, fillLow = C.ch05 }, -- 丸札（職業・Lv など、押せない札）
+	tab = { fill = C.ch28, fillLow = C.ch13 }, -- 押せる茶の丸札（タブ・並べ替え）
+	on = { fill = C.ctaGold, fillLow = C.ctaGoldLow }, -- 選ばれている丸札（金）
+}
+
+local function skinOf(kind: string): any?
+	if artModule == nil then
+		local ok, m = pcall(function()
+			return require("./Art") :: any
+		end)
+		artModule = if ok then m else false
+	end
+	return if artModule then artModule.skin(kind) else nil
+end
+
+export type SkinProps = {
+	size: UDim2?,
+	position: UDim2?,
+	anchor: Vector2?,
+	name: string?,
+	material: string?, -- Components.material のキー（fill・fillLow の代わり）
+	fill: Color3?, -- 面の色（上）。なしなら面を敷かない
+	fillLow: Color3?, -- 面の色（下）。なしなら fill の1色
+	fillTransparency: number?,
+	grain: number?, -- 木目の透明度（0〜1。なしなら木目なし）
+	height: number?, -- pill・tray の高さ（角の大きさを決める。既定は size の高さの px）
+	button: boolean?, -- 外側を押せる TextButton にする
+}
+
+-- 部品を作る。戻り値：外側の枠（中身を入れる）と、下に敷いた面
+function Components.skin(kind: string, p0: SkinProps): (GuiObject, Frame)
+	local s = skinOf(kind)
+	local p: any = p0
+	if p0.material then
+		local m = Components.material[p0.material]
+		p = table.clone(p0)
+		p.fill = m.fill
+		p.fillLow = m.fillLow
+	end
+	local size = p.size or UDim2.fromScale(1, 1)
+	local holder: GuiObject = new(if p.button then "TextButton" else "Frame", {
+		Name = p.name or kind,
+		Size = size,
+		Position = p.position or UDim2.new(),
+		AnchorPoint = p.anchor or Vector2.new(),
+		BackgroundTransparency = 1,
+	})
+	holder:SetAttribute("Skin", true) -- 下地の部品の印（Components.zAll が中を触らない）
+	if p.button then
+		local b = holder :: TextButton
+		b.Text = ""
+		b.AutoButtonColor = false
+	end
+	-- pill・tray は高さに合わせて角・内側の幅を縮める
+	local h = p.height or size.Y.Offset
+	local k = if s and s.designH and h > 0 then h / s.designH else 1
+	local inset = if s then (s.inset or 0) * k else 0
+	local radius = if s
+		then (if s.designH then math.max(0, h / 2 - inset) else (s.radius or 0))
+		else Tokens.radius.radiusSm
+	local fill: Frame = new("Frame", {
+		Name = "Fill",
+		Position = UDim2.fromOffset(inset, inset),
+		Size = UDim2.new(1, -inset * 2, 1, -inset * 2),
+		BackgroundColor3 = p.fill or C.ch10,
+		BackgroundTransparency = if p.fill then (p.fillTransparency or 0) else 1,
+		ZIndex = 1,
+		[CHILDREN] = {
+			Components.corner(radius),
+			if p.fill and p.fillLow then Components.gradient(Color3.new(1, 1, 1), Color3.new(1, 1, 1)) else nil,
+		},
+		Parent = holder,
+	})
+	if p.fill and p.fillLow then
+		-- 白の面にグラデーションの色をかける（BackgroundColor3 は白）
+		fill.BackgroundColor3 = Color3.new(1, 1, 1)
+		local g = fill:FindFirstChildOfClass("UIGradient")
+		if g then
+			g.Color = ColorSequence.new(p.fill, p.fillLow)
+		end
+	end
+	local grainSkin = if p.grain then skinOf("grain") else nil
+	if grainSkin then
+		new("ImageLabel", {
+			Name = "Grain",
+			Image = grainSkin.image,
+			ImageTransparency = p.grain,
+			ScaleType = Enum.ScaleType.Tile,
+			TileSize = UDim2.fromOffset(grainSkin.tile, grainSkin.tile),
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 1,
+			[CHILDREN] = { Components.corner(radius) },
+			Parent = fill,
+		})
+	end
+	if s then
+		local rim: ImageLabel = new("ImageLabel", {
+			Name = "Rim",
+			Image = s.image,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 2,
+			Parent = holder,
+		})
+		if s.slice then
+			rim.ScaleType = Enum.ScaleType.Slice
+			rim.SliceCenter = Rect.new(s.slice[1], s.slice[2], s.slice[3], s.slice[4])
+			local sliceScale = s.scale * k
+			-- 角のマスが枠より大きいとつぶれるので、低い・細い枠では角を縮める（高さ 26px の棒の溝など）
+			if not s.designH then
+				local needH = (s.slice[2] + s.size[2] - s.slice[4]) * s.scale
+				local needW = (s.slice[1] + s.size[1] - s.slice[3]) * s.scale
+				local hh = if size.Y.Scale == 0 then size.Y.Offset else (p.height or 0)
+				local ww = if size.X.Scale == 0 then size.X.Offset else 0
+				local f = 1
+				if hh > 0 and hh < needH then
+					f = math.min(f, hh / needH)
+				end
+				if ww > 0 and ww < needW then
+					f = math.min(f, ww / needW)
+				end
+				sliceScale *= f
+			end
+			rim.SliceScale = sliceScale
+		end
+	else
+		-- 絵が読めないとき（Lune・読み込み前）は線の縁で代わりに
+		Components.stroke(C.bronze, 2).Parent = fill
+	end
+	return holder, fill
+end
+
+-- 今ある枠（札・ボタン）の下地を部品にする：枠の地を透明にして、枠いっぱいの部品を一番下に敷く。
+-- 枠の大きさが中身で決まる（AutomaticSize）ものにも使える。height は pill・tray の高さ。
+-- 並べる枠（UIListLayout・UIGridLayout がある枠）には使えない（下地も並べられてしまう）
+function Components.backdrop(parent: GuiObject, kind: string, p: SkinProps?): GuiObject
+	if parent:FindFirstChildWhichIsA("UIGridStyleLayout") then
+		warn(`Components.backdrop：{parent:GetFullName()} は中身を並べる枠なので下地を敷けない`)
+	end
+	local q: any = table.clone(p or {})
+	q.size = UDim2.fromScale(1, 1)
+	q.name = q.name or "Skin"
+	if q.height == nil then
+		q.height = parent.Size.Y.Offset
+	end
+	local bg = Components.skin(kind, q)
+	bg.ZIndex = 0
+	if skinOf(kind) then
+		parent.BackgroundTransparency = 1
+		local c = parent:FindFirstChildOfClass("UICorner")
+		if c then
+			c:Destroy()
+		end
+		local st = parent:FindFirstChildOfClass("UIStroke")
+		if st then
+			st:Destroy()
+		end
+	end
+	-- 余白（UIPadding）の内側に入らないよう、余白のぶん外へ広げる
+	local pad = parent:FindFirstChildOfClass("UIPadding")
+	if pad then
+		bg.Position = UDim2.fromOffset(-pad.PaddingLeft.Offset, -pad.PaddingTop.Offset)
+		bg.Size = UDim2.new(
+			1,
+			pad.PaddingLeft.Offset + pad.PaddingRight.Offset,
+			1,
+			pad.PaddingTop.Offset + pad.PaddingBottom.Offset
+		)
+	end
+	bg.Parent = parent
+	if parent.AutomaticSize == Enum.AutomaticSize.X then
+		Components.fitWidth(parent, bg)
+	end
+	return bg
+end
+
+-- 中身の重なりの順をまとめて z にする。下地の部品（Skin の印）は z − 1 にして中は触らない
+-- （部品の中の面・縁の順を保ち、文字や絵より下に置くため：D-395）
+function Components.zAll(root: Instance, z: number)
+	for _, d in root:GetChildren() do
+		if d:IsA("GuiObject") then
+			if d:GetAttribute("Skin") then
+				d.ZIndex = z - 1
+				continue
+			end
+			d.ZIndex = z
+		end
+		Components.zAll(d, z)
+	end
+end
+
+-- 下地の部品の面の色を替える（選ばれた・受け取れるなどで金にする）。backdrop で敷いた枠か、skin の外側の枠を渡す
+function Components.setMaterial(g: GuiObject, material: string)
+	local m = Components.material[material]
+	local holder = g:FindFirstChild("Skin") or g
+	local fill = holder:FindFirstChild("Fill") :: Frame?
+	if m == nil or fill == nil then
+		return
+	end
+	fill.BackgroundColor3 = Color3.new(1, 1, 1)
+	fill.BackgroundTransparency = 0
+	local grad = fill:FindFirstChildOfClass("UIGradient")
+	if grad == nil then
+		grad = Components.gradient(m.fill, m.fillLow);
+		(grad :: UIGradient).Parent = fill
+	end
+	(grad :: UIGradient).Color = ColorSequence.new(m.fill, m.fillLow)
+end
+
+-- 中身で幅が決まる枠（AutomaticSize X）を、中身の幅を測って決まった幅にする。
+-- 枠いっぱいの下地（大きさが割合の子）があると AutomaticSize が伸び続けるため（D-395）。高さは決まっていること
+function Components.fitWidth(parent: GuiObject, ignore: GuiObject?)
+	parent.AutomaticSize = Enum.AutomaticSize.None
+	local pad = parent:FindFirstChildOfClass("UIPadding")
+	local padL = if pad then pad.PaddingLeft.Offset else 0
+	local padR = if pad then pad.PaddingRight.Offset else 0
+	local function update()
+		local sy = parent.Size.Y.Offset
+		if sy <= 0 or parent.AbsoluteSize.Y <= 0 then
+			return
+		end
+		local k = parent.AbsoluteSize.Y / sy -- 画面の縮尺（UIScale）
+		local w = 0
+		for _, c in parent:GetChildren() do
+			if c:IsA("GuiObject") and c ~= ignore and c.Visible then
+				local right = (c.AbsolutePosition.X + c.AbsoluteSize.X - parent.AbsolutePosition.X) / k
+				w = math.max(w, right - padL)
+			end
+		end
+		local x = math.ceil(w + padL + padR)
+		if parent.Size.X.Offset ~= x then
+			parent.Size = UDim2.new(parent.Size.X.Scale, x, parent.Size.Y.Scale, sy)
+		end
+	end
+	local function hook(c: Instance)
+		if c:IsA("GuiObject") and c ~= ignore then
+			c:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+		end
+	end
+	for _, c in parent:GetChildren() do
+		hook(c)
+	end
+	parent.ChildAdded:Connect(function(c)
+		hook(c)
+		task.defer(update)
+	end)
+	parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+	task.defer(update)
+end
+
+-- 落とし影（窓の下に敷く。target と同じ親に、target のすぐ下の ZIndex で置く）
+function Components.dropShadow(target: GuiObject, offsetY: number?): ImageLabel?
+	local s = skinOf("shadow")
+	if s == nil or target.Parent == nil then
+		return nil
+	end
+	local pad = s.pad
+	local img: ImageLabel = new("ImageLabel", {
+		Name = target.Name .. "Shadow",
+		Image = s.image,
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = Rect.new(s.slice[1], s.slice[2], s.slice[3], s.slice[4]),
+		SliceScale = s.scale,
+		AnchorPoint = target.AnchorPoint,
+		-- 影は target より四方に pad 大きい。左上を pad だけ外へ出す（AnchorPoint に合わせて換算）
+		Position = target.Position + UDim2.fromOffset(
+			pad * (2 * target.AnchorPoint.X - 1),
+			pad * (2 * target.AnchorPoint.Y - 1) + (offsetY or 10)
+		),
+		Size = target.Size + UDim2.fromOffset(pad * 2, pad * 2),
+		ZIndex = math.max(0, target.ZIndex - 1),
+		Parent = target.Parent,
+	})
+	return img
+end
+
+---------------------------------------------------------------------------
 -- 面
 
 -- 四隅の飾り（仮：青銅の鋲。9スライスの角のマス 32×32 の中に収める）
@@ -447,10 +736,108 @@ export type PanelProps = {
 	anchor: Vector2?,
 	title: (string | { string })?, -- 題の札（固有名など）。アイコンと語の並びも可（Components.setParts）
 	dark: boolean?, -- 暗い木の面（一覧・情報）。既定は羊皮紙（D-222 ⑨）
+	skinned: boolean?, -- false で古い単色の窓（D-395 の前の形）。既定は質感の部品の窓（真鍮の二重の縁・鋲・木目・落とし影）
 }
+
+-- 題の札（固有名など）。窓の上の縁にまたがって置く
+local function titlePlaque(p: PanelProps, outer: Frame)
+	local skinned = p.skinned ~= false and skinOf("plate") ~= nil
+	local plaque: Frame = new("Frame", {
+		Name = "TitlePlaque",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromOffset(20, 0),
+		Size = UDim2.fromOffset(0, Tokens.size.plaqueH),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = if p.dark then C.ch16 else C.ch45,
+		BackgroundTransparency = if skinned then 1 else 0,
+		ZIndex = 6,
+		[CHILDREN] = {
+			if skinned then nil else Components.corner(6),
+			if skinned then nil else Components.stroke(C.bronze, 2),
+			Components.padding(0, 30, 0, 30),
+			(function()
+				local parts = if type(p.title) == "table" then p.title else nil
+				local t = Components.text({
+					text = if parts then "" else p.title :: string,
+					size = Tokens.text.title,
+					color = C.inkLight,
+					font = Tokens.font.display,
+					stroke = true,
+				})
+				if parts or not Components.isIcon(p.title :: string) then
+					t.Size = UDim2.fromOffset(0, Tokens.size.plaqueH)
+				end
+				if parts then
+					Components.setParts(t, parts)
+				end
+				t.ZIndex = 9
+				return t
+			end)(),
+		},
+		Parent = outer,
+	})
+	if skinned then
+		-- 札の地と縁は文字の幅に合わせて伸びる部品（D-395）
+		-- 題の文字は明るいので、札はどちらの窓でも暗い茶（羊皮紙にすると読めない）
+		local bg = Components.backdrop(plaque, "plate", { material = "tab" })
+		bg.ZIndex = 7
+	end
+end
+
+-- 質感の部品の窓（D-395）。外の枠・落とし影・真鍮の縁と木目の面・中身の枠
+local function skinnedPanel(p: PanelProps): (Frame, Frame)
+	local outer: Frame = new("Frame", {
+		Name = "Panel",
+		Size = p.size,
+		Position = p.position or UDim2.new(),
+		AnchorPoint = p.anchor or Vector2.new(),
+		BackgroundTransparency = 1,
+	})
+	local s = skinOf("shadow")
+	if s then
+		new("ImageLabel", {
+			Name = "Shadow",
+			Image = s.image,
+			BackgroundTransparency = 1,
+			ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = Rect.new(s.slice[1], s.slice[2], s.slice[3], s.slice[4]),
+			SliceScale = s.scale,
+			Position = UDim2.fromOffset(-s.pad, -s.pad + 10),
+			Size = UDim2.new(1, s.pad * 2, 1, s.pad * 2),
+			ZIndex = 0,
+			Parent = outer,
+		})
+	end
+	local frame, fill = Components.skin("frame", {
+		name = "Frame",
+		fill = if p.dark then C.ch16 else C.ch75,
+		fillLow = if p.dark then C.ch10 else C.ch68,
+		grain = if p.dark then 0.45 else 0.85,
+	})
+	frame.ZIndex = 2
+	frame.Parent = outer
+	fill.Name = "Fill"
+	local inset = (skinOf("frame") or { inset = Tokens.spacing.frame }).inset
+	local padTop = if p.title then Tokens.spacing.panelPadPlaque else Tokens.spacing.panelPad
+	local content: Frame = new("Frame", {
+		Name = "Content",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 3,
+		[CHILDREN] = { Components.padding(inset + padTop - 10, inset + 4, inset + 4, inset + 4) },
+		Parent = frame,
+	})
+	if p.title then
+		titlePlaque(p, outer)
+	end
+	return outer, content
+end
 
 -- 面を作る。戻り値：面全体と、中身を入れる枠
 function Components.panel(p: PanelProps): (Frame, Frame)
+	if p.skinned ~= false and skinOf("frame") then
+		return skinnedPanel(p)
+	end
 	local outer: Frame = new("Frame", {
 		Name = "Panel",
 		Size = p.size,
@@ -495,40 +882,7 @@ function Components.panel(p: PanelProps): (Frame, Frame)
 		Parent = fill,
 	})
 	if p.title then
-		local plaque: Frame = new("Frame", {
-			Name = "TitlePlaque",
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(20, 0),
-			Size = UDim2.fromOffset(0, Tokens.size.plaqueH),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = if p.dark then C.ch16 else C.ch45,
-			ZIndex = 6,
-			[CHILDREN] = {
-				Components.corner(6),
-				Components.stroke(C.bronze, 2),
-				Components.padding(0, 30, 0, 30),
-				(function()
-					local parts = if type(p.title) == "table" then p.title else nil
-					local t = Components.text({
-						text = if parts then "" else p.title :: string,
-						size = Tokens.text.title,
-						color = C.inkLight,
-						font = Tokens.font.display,
-						stroke = true,
-					})
-					if parts or not Components.isIcon(p.title :: string) then
-						t.Size = UDim2.fromOffset(0, Tokens.size.plaqueH)
-					end
-					if parts then
-						Components.setParts(t, parts)
-					end
-					t.ZIndex = 7
-					return t
-				end)(),
-			},
-			Parent = outer,
-		})
-		plaque.Name = "TitlePlaque"
+		titlePlaque(p, outer)
 	end
 	return outer, content
 end
@@ -553,12 +907,54 @@ export type ButtonProps = {
 	blocked: { reason: string, target: string }?, -- 押せない色で押したとき計測に知らせる種類（D-390 Blocked。Track）
 }
 
+-- rimHi・rim：縁の金属の光（上）と影（下）。縁の線にグラデーションをかけて光沢を出す（D-395）
 local KIND = {
-	gold = { top = C.ctaGold, bottom = C.ctaGoldLow, rim = C.ctaGoldRim, ink = C.inkDark, lip = C.ctaGoldRim },
-	blue = { top = C.ctaBlue, bottom = C.ctaBlueLow, rim = C.ctaBlueRim, ink = C.inkWhite, lip = C.ctaBlueRim },
-	brown = { top = C.ch28, bottom = C.ch28, rim = C.bronze, ink = C.inkLight, lip = C.ch13 },
-	disabled = { top = C.ch16, bottom = C.ch16, rim = C.ch17, ink = C.inkLight, lip = C.ch16 },
+	gold = {
+		top = C.ctaGold,
+		bottom = C.ctaGoldLow,
+		rim = C.ctaGoldRim,
+		rimHi = C.ctaGold,
+		ink = C.inkDark,
+		lip = C.ctaGoldRim,
+	},
+	blue = {
+		top = C.ctaBlue,
+		bottom = C.ctaBlueLow,
+		rim = C.ctaBlueRim,
+		rimHi = C.ctaBlue,
+		ink = C.inkWhite,
+		lip = C.ctaBlueRim,
+	},
+	brown = { top = C.ch28, bottom = C.ch13, rim = C.ch13, rimHi = C.bronzeHi, ink = C.inkLight, lip = C.ch05 },
+	disabled = { top = C.ch16, bottom = C.ch16, rim = C.ch17, rimHi = C.ch17, ink = C.inkLight, lip = C.ch16 },
 }
+
+-- 縁の線の金属の光：上が明るく下が暗いグラデーション（線の色は白にしてグラデーションで色を付ける）
+local function rimGradient(stroke: UIStroke, hi: Color3, lo: Color3)
+	stroke.Color = Color3.new(1, 1, 1)
+	local g = stroke:FindFirstChildOfClass("UIGradient")
+	if g == nil then
+		g = new("UIGradient", { Rotation = 90, Parent = stroke })
+	end
+	(g :: UIGradient).Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, hi),
+		ColorSequenceKeypoint.new(0.45, hi:Lerp(lo, 0.45)),
+		ColorSequenceKeypoint.new(1, lo),
+	})
+end
+
+-- 面の明暗：上の縁ほど明るく、真ん中で一段落ちる（光沢の帯）→ 下へ暗く（D-395）
+local function faceSequence(top: Color3, bottom: Color3, shine: boolean): ColorSequence
+	if not shine then
+		return ColorSequence.new(top, bottom)
+	end
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, top:Lerp(Color3.new(1, 1, 1), 0.28)),
+		ColorSequenceKeypoint.new(0.46, top:Lerp(Color3.new(1, 1, 1), 0.06)),
+		ColorSequenceKeypoint.new(0.54, top:Lerp(bottom, 0.45)),
+		ColorSequenceKeypoint.new(1, bottom),
+	})
+end
 
 -- 押したときの効果音の鍵（D-393。Sfx がボタンの属性 Sfx を読む）。押せない色は Motion.reason が鳴らすので none
 local function sfxOf(kind: string): string
@@ -575,11 +971,11 @@ function Components.setButtonKind(holder: Frame, kind: string)
 	end
 	local g = face:FindFirstChildOfClass("UIGradient")
 	if g then
-		g.Color = ColorSequence.new(k.top, k.bottom)
+		g.Color = faceSequence(k.top, k.bottom, kind ~= "disabled")
 	end
 	local stroke = face:FindFirstChildOfClass("UIStroke")
 	if stroke then
-		stroke.Color = k.rim
+		rimGradient(stroke, k.rimHi, k.rim)
 	end
 	local enabled = kind ~= "disabled"
 	face.Active = enabled
@@ -630,7 +1026,7 @@ function Components.button(p: ButtonProps): Frame
 		ZIndex = 2,
 		[CHILDREN] = {
 			Components.corner(radius),
-			Components.gradient(k.top, k.bottom),
+			new("UIGradient", { Rotation = 90, Color = faceSequence(k.top, k.bottom, enabled) }),
 			Components.stroke(k.rim, Tokens.spacing.rim),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -642,6 +1038,7 @@ function Components.button(p: ButtonProps): Frame
 		},
 		Parent = holder,
 	})
+	rimGradient(face:FindFirstChildOfClass("UIStroke") :: UIStroke, k.rimHi, k.rim)
 	face:SetAttribute("Sfx", sfxOf(p.kind))
 	local ink = k.ink
 	local inkTransparency = if enabled then 0 else Tokens.transparency.disabledInk
@@ -831,16 +1228,40 @@ end
 -- 閉じる ×（右上。重ねた面なら面の右上の角、画面いっぱいなら帯のすぐ下：D-222）
 function Components.closeButton(onClick: () -> ()): TextButton
 	local size = Tokens.size.closeSize
+	local round = skinOf("round") -- 二重の真鍮の輪（D-395）。読めなければ線の縁
 	local b: TextButton = new("TextButton", {
 		Name = "Close",
 		Text = "",
 		AutoButtonColor = false,
 		Size = UDim2.fromOffset(size, size),
 		BackgroundColor3 = C.closeFill,
+		BackgroundTransparency = if round then 1 else 0,
 		ZIndex = 30,
 		[CHILDREN] = {
 			Components.corner(size / 2),
-			Components.stroke(C.bronze, 3),
+			if round then nil else Components.stroke(C.bronze, 3),
+			if round
+				then new("Frame", {
+					Name = "Fill",
+					Position = UDim2.fromOffset(round.inset, round.inset),
+					Size = UDim2.new(1, -round.inset * 2, 1, -round.inset * 2),
+					BackgroundColor3 = Color3.new(1, 1, 1),
+					ZIndex = 30,
+					[CHILDREN] = {
+						Components.corner(size / 2),
+						Components.gradient(C.closeFill:Lerp(C.selOrangeLow, 0.35), C.closeFill:Lerp(C.ch05, 0.3)),
+					},
+				})
+				else nil,
+			if round
+				then new("ImageLabel", {
+					Name = "Rim",
+					Image = round.image,
+					BackgroundTransparency = 1,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = 30,
+				})
+				else nil,
 			(function()
 				local t = Components.text({
 					text = Components.icon.close,
@@ -952,6 +1373,10 @@ function Components.statRow(p: StatRowProps): Frame
 			Parent = track,
 		})
 	end
+	-- 溝の内側の影を棒の上に重ねる（くぼんで見せる：D-395。面は敷かない）
+	local groove = Components.skin("well", { name = "Groove", height = barH })
+	groove.ZIndex = 3
+	groove.Parent = track
 	local num = Components.text({
 		text = tostring(p.value),
 		size = 23,
@@ -1022,7 +1447,8 @@ function Components.chip(icon: string, text: string | { string }, iconColor: Col
 	if type(text) == "table" then
 		Components.setParts(word, text)
 	end
-	return new("Frame", {
+	-- 外の枠に丸札の下地（D-395）、中の列にアイコンと語を並べる（並べる枠には下地を敷けないため）
+	local chip: Frame = new("Frame", {
 		Name = "Chip",
 		Size = UDim2.fromOffset(0, Tokens.size.chipH),
 		AutomaticSize = Enum.AutomaticSize.X,
@@ -1030,17 +1456,33 @@ function Components.chip(icon: string, text: string | { string }, iconColor: Col
 		[CHILDREN] = {
 			Components.corner(Tokens.size.chipH / 2),
 			Components.stroke(C.ch16, 2),
-			Components.padding(0, 18, 0, 14),
-			new("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 10),
-				SortOrder = Enum.SortOrder.LayoutOrder,
+			new("Frame", {
+				Name = "Row",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(0, Tokens.size.chipH),
+				AutomaticSize = Enum.AutomaticSize.X,
+				ZIndex = 2,
+				[CHILDREN] = {
+					Components.padding(0, 18, 0, 14),
+					new("UIListLayout", {
+						FillDirection = Enum.FillDirection.Horizontal,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 10),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+					Components.text({
+						text = icon,
+						size = 25,
+						color = iconColor or C.coinGold,
+						font = Tokens.font.number,
+					}),
+					word,
+				},
 			}),
-			Components.text({ text = icon, size = 25, color = iconColor or C.coinGold, font = Tokens.font.number }),
-			word,
 		},
 	})
+	Components.backdrop(chip, "pill", { material = "tag" })
+	return chip
 end
 
 -- NPC の吹き出し（D-220：NPC の台詞は文字で出してよい）

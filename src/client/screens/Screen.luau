@@ -147,6 +147,7 @@ local function titleBlock(icon: string, word: string, wordSize: number?): Frame
 		[CHILDREN] = { Components.corner(26), Components.stroke(C.bronze, 2) },
 		Parent = holder,
 	})
+	Components.backdrop(disc, "round", { material = "tag" }) -- 二重の真鍮の輪（D-395）
 	local i = Components.text({ text = icon, size = 28, color = C.bronzeHi, font = Tokens.font.number })
 	i.AutomaticSize = Enum.AutomaticSize.None
 	i.Size = UDim2.fromScale(1, 1)

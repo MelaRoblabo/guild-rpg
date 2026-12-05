@@ -144,11 +144,7 @@ function Motion.fly(o: FlyOpts)
 	g.Size = UDim2.fromOffset(size, size)
 	g.Position = UDim2.fromOffset(a.X, a.Y)
 	g.ZIndex = 901
-	for _, d in g:GetDescendants() do
-		if d:IsA("GuiObject") then
-			d.ZIndex = 902
-		end
-	end
+	Components.zAll(g, 902) -- 下地の部品は一段下（D-395）
 	g.Parent = Motion.layer()
 	local total = dur(o.duration or Motion.T.fly)
 	local arc = o.arc or math.clamp((b - a).Magnitude * 0.25, 40, 200)

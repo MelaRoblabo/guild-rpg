@@ -115,6 +115,12 @@ function HireCommon.totalRow(total: number, prevTotal: number?): Frame
 			Components.padding(0, 12, 0, 12),
 		},
 	})
+	-- 行の地：羊皮紙のカードの部品（D-395）。段の金は paintTotal が面の色を替える
+	Components.backdrop(row, "card", { material = "parchment", grain = 0.85 })
+	-- 段の縁（脈打つ動き Motion.pulse もこの線を使う）。下地の部品の外側に沿うよう角を付け直す
+	if row:FindFirstChildOfClass("UICorner") == nil then
+		Components.corner(9).Parent = row
+	end
 	local stroke = Components.stroke(C.ctaGoldLow, 3, 1)
 	stroke.Name = "TierStroke"
 	stroke.Parent = row
@@ -157,20 +163,21 @@ function HireCommon.totalRow(total: number, prevTotal: number?): Frame
 		[CHILDREN] = { Components.corner(18), Components.padding(0, 14, 0, 14) },
 		Parent = right,
 	})
+	Components.backdrop(tag, "pill", { material = "on" }) -- 段の札は金の丸札の部品（D-395）
 	local tagText =
 		Components.text({ text = "", size = 21, color = C.inkWhite, font = Tokens.font.display, stroke = true })
 	tagText.Name = "Word"
 	tagText.Size = UDim2.fromOffset(0, 36)
+	tagText.ZIndex = 2
 	tagText.Parent = tag
-	-- 数字は暗い凹みに白（D-222 ⑨）
-	local well: Frame = new("Frame", {
-		Name = "Well",
-		LayoutOrder = 2,
-		Size = UDim2.fromOffset(96, 38),
-		BackgroundColor3 = C.ch13,
-		[CHILDREN] = { Components.corner(6) },
-		Parent = right,
+	-- 数字は暗い凹みに白（D-222 ⑨）。くぼんだ溝の部品（D-395）
+	local well = Components.skin("well", {
+		name = "Well",
+		size = UDim2.fromOffset(96, 38),
+		material = "well",
 	})
+	well.LayoutOrder = 2
+	well.Parent = right
 	local value = Components.text({
 		text = tostring(total),
 		size = Tokens.text.body,
@@ -180,6 +187,7 @@ function HireCommon.totalRow(total: number, prevTotal: number?): Frame
 	value.Name = "Value"
 	value.AutomaticSize = Enum.AutomaticSize.None
 	value.Size = UDim2.fromScale(1, 1)
+	value.ZIndex = 3
 	value.Parent = well
 	if prevTotal then
 		-- 前回との差（各行と同じ ▲▼：D-220 の S-21d）
@@ -214,6 +222,7 @@ function HireCommon.paintTotal(row: Frame, total: number?, tierOverride: (string
 		tier = HireCommon.totalTier(total)
 	end
 	row.BackgroundColor3 = if tier then C.rewardGlow else C.ch75
+	Components.setMaterial(row, if tier then "on" else "parchment") -- 下地の部品の面の色（D-395）
 	local stroke = row:FindFirstChild("TierStroke") :: UIStroke?
 	if stroke then
 		stroke.Transparency = if tier then 0 else 1
@@ -295,6 +304,7 @@ function HireCommon.statPanel(parent: Frame, candidate: any, roll: any, prev: an
 			},
 			Parent = tags,
 		})
+		Components.backdrop(t, "pill", { material = "tag" }) -- 押せない丸札の部品（D-395）
 		local l = Components.text({
 			text = if type(text) == "string" then text else "",
 			size = 21,

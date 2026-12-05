@@ -280,16 +280,17 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		end
 
 		-- 画面下の共通の帯（いまの情報）
-		new("Frame", {
-			Name = "Strip",
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromScale(0, 1),
-			Size = UDim2.new(1, 0, 0, STRIP_H),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			ZIndex = 8,
-			[CHILDREN] = { Components.gradient(C.ch28, C.ch16), Components.stroke(C.ch28, 3) },
-			Parent = body,
+		-- 帯の地：暗い木の窓の部品（D-395）
+		local stripBg = Components.skin("frame", {
+			name = "Strip",
+			anchor = Vector2.new(0, 1),
+			position = UDim2.fromScale(0, 1),
+			size = UDim2.new(1, 0, 0, STRIP_H),
+			material = "wood",
+			grain = 0.45,
 		})
+		stripBg.ZIndex = 8
+		stripBg.Parent = body
 		local members = count(v.adventurers)
 		local roster = v.expansions.rosterSize
 		local full = members >= roster

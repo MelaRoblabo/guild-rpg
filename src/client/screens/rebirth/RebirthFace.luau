@@ -45,21 +45,30 @@ local function faceCard(name: string, caption: string, appearanceId: string, w: 
 	})
 	cap.LayoutOrder = 1
 	cap.Parent = col
-	local pic: Frame = new("Frame", {
-		Name = "Portrait",
-		LayoutOrder = 2,
-		Size = UDim2.fromOffset(w, h),
-		BackgroundColor3 = C.ch13,
-		[CHILDREN] = {
-			Components.corner(10),
-			Components.stroke(if dim then C.ch16 else C.ctaGoldRim, if dim then 4 else 6),
-		},
-		Parent = col,
+	-- 肖像はくぼんだ溝の中（D-395。AdvList のカードと同じ）
+	local pic, picFill = Components.skin("well", {
+		name = "Portrait",
+		size = UDim2.fromOffset(w, h),
+		material = "well",
 	})
-	if not Portrait.fill(pic, appearanceId, dim) then
+	pic.LayoutOrder = 2
+	pic.Parent = col
+	if not dim then
+		-- 新しい顔の金の縁（溝の縁の上に重ねる）
+		new("Frame", {
+			Name = "NewRim",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ZIndex = 4,
+			[CHILDREN] = { Components.corner(10), Components.stroke(C.ctaGoldRim, 6) },
+			Parent = pic,
+		})
+	end
+	if not Portrait.fill(picFill, appearanceId, dim) then
 		local pl = Components.text({ text = appearanceId, size = 21, color = C.inkLight, font = Tokens.font.number })
 		pl.AnchorPoint = Vector2.new(0.5, 0.5)
 		pl.Position = UDim2.fromScale(0.5, 0.5)
+		pl.ZIndex = 3
 		pl.Parent = pic
 	end
 	return col
@@ -133,7 +142,8 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	-- ギフトが増える回（D-024）：枠の下の帯
 	if r.giftId then
 		local gift = master.gifts[r.giftId]
-		local strip: Frame = new("Frame", {
+		-- 金の丸札の部品（D-395）。外の枠に下地、中の列に語を並べる（並べる枠には下地を敷けないため）
+		local stripOuter: Frame = new("Frame", {
 			Name = "NewGift",
 			LayoutOrder = 2,
 			Size = UDim2.fromOffset(0, 48),
@@ -142,6 +152,16 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			[CHILDREN] = {
 				Components.corner(24),
 				Components.stroke(C.ctaGoldRim, 3),
+			},
+			Parent = content,
+		})
+		local strip: Frame = new("Frame", {
+			Name = "Row",
+			Size = UDim2.fromOffset(0, 48),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			ZIndex = 2,
+			[CHILDREN] = {
 				Components.padding(0, 20, 0, 20),
 				new("UIListLayout", {
 					FillDirection = Enum.FillDirection.Horizontal,
@@ -150,8 +170,9 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 			},
-			Parent = content,
+			Parent = stripOuter,
 		})
+		Components.backdrop(stripOuter, "pill", { material = "on" })
 		for i, t in
 			{
 				{ "◆ " .. Words.giftNew, C.inkMid, Tokens.font.bodyStrong },

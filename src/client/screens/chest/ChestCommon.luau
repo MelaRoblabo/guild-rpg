@@ -136,6 +136,58 @@ function ChestCommon.equipBg(item: any, default: Color3): Color3
 	return if key then (Tokens.color :: any)[key] else default
 end
 
+-- 部品の上に置く色の細い輪（D-395）。レアリティ・選んだ印など、色に意味のある縁を部品にしても消さないため。
+-- 縁の金具の上に重ねる（ZIndex 3。中身の文字や絵は 3 以上に置く）
+function ChestCommon.ring(parent: GuiObject, color: Color3, thickness: number?, inset: number?, radius: number?): Frame
+	local i = inset or 5
+	return new("Frame", {
+		Name = "Ring",
+		Position = UDim2.fromOffset(i, i),
+		Size = UDim2.new(1, -i * 2, 1, -i * 2),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+		[CHILDREN] = { Components.corner(radius or 6), Components.stroke(color, thickness or 3) },
+		Parent = parent,
+	})
+end
+
+export type EquipWellProps = {
+	name: string?,
+	size: UDim2?,
+	position: UDim2?,
+	kind: string?, -- "well"（既定：絵の下地のくぼみ）か "card"（押せる品のマス）
+	button: boolean?,
+	ring: number?, -- レアリティの輪の太さ（0 で出さない。既定 3）
+	fillTransparency: number?,
+}
+
+-- 装備の絵の下地（D-395）：くぼんだ溝（well）か品のマス（card）の部品。
+-- エンチャント装備は面をランクの紫にし（D-316）、レアリティの色は縁の細い輪で残す（色の意味を消さない）。
+-- 戻り値：外側の枠（中身は ZIndex 3 以上で入れる）と、下に敷いた面（絵を入れると溝の影が絵にかかる）
+function ChestCommon.equipWell(item: any?, p: EquipWellProps): (GuiObject, Frame)
+	local kind = p.kind or "well"
+	local props: any = {
+		name = p.name,
+		size = p.size,
+		position = p.position,
+		button = p.button,
+		fillTransparency = p.fillTransparency,
+	}
+	if ChestCommon.enchantTier(item) > 0 then
+		props.fill = ChestCommon.equipBg(item, C.ch13)
+	else
+		props.material = kind
+		if kind == "card" then
+			props.grain = 0.55
+		end
+	end
+	local holder, fill = Components.skin(kind, props)
+	if item and p.ring ~= 0 then
+		ChestCommon.ring(holder, ChestCommon.rarityColor(item.rarity), p.ring)
+	end
+	return holder, fill
+end
+
 -- エンチャントの効果の1行（「Enchant: STR +2%」：D-315）。エンチャントがなければ nil
 function ChestCommon.enchantText(item: any): string?
 	local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
@@ -319,12 +371,17 @@ end
 
 -- 比べる値の行（明かす画面と結果のカード）：アイコン、棒（今の装備の位置に目盛り）、数字、▲差（D-130・D-218 ③）
 function ChestCommon.compareRow(slot: string, value: number, current: number): Frame
+	-- 行はカードの部品（D-395）。並べる枠には下地を敷けないので、外の枠（下地）と中の列（Row）に分ける
+	local outer = Components.skin(
+		"card",
+		{ name = "Compare", size = UDim2.new(1, 0, 0, 52), material = "card", grain = 0.55 }
+	) :: Frame
 	local row: Frame = new("Frame", {
-		Name = "Compare",
-		Size = UDim2.new(1, 0, 0, 52),
-		BackgroundColor3 = C.ch75,
+		Name = "Row",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
 		[CHILDREN] = {
-			Components.corner(6),
 			Components.padding(0, 12, 0, 12),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -333,11 +390,12 @@ function ChestCommon.compareRow(slot: string, value: number, current: number): F
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
+		Parent = outer,
 	})
 	local icon = Components.text({
 		text = if slot == "weapon" then ChestCommon.icon.sword else ChestCommon.icon.armor,
 		size = 25,
-		color = C.inkDark,
+		color = C.inkLight, -- 暗いカードの上なので明るい字（D-395）
 		font = Tokens.font.number,
 	})
 	icon.AutomaticSize = Enum.AutomaticSize.None
@@ -353,6 +411,7 @@ function ChestCommon.compareRow(slot: string, value: number, current: number): F
 		[CHILDREN] = { Components.corner(Tokens.radius.radiusBar) },
 		Parent = row,
 	})
+	Components.backdrop(track, "well", { material = "well" }) -- 棒の溝はくぼみの部品（D-395。中身の色の棒は触らない）
 	-- 棒の右端は大きい方の値（新しい品が右端に届く。差は目盛りとの間に見える）
 	local top = math.max(value, current, 1)
 	new("Frame", {
@@ -389,7 +448,7 @@ function ChestCommon.compareRow(slot: string, value: number, current: number): F
 	local delta = Components.text({
 		text = if d > 0 then Components.plain(Components.icon.up) .. d else "",
 		size = 25,
-		color = C.up,
+		color = C.upDark, -- 暗いカードの上の緑（D-395）
 		font = Tokens.font.number,
 		xAlign = Enum.TextXAlignment.Left,
 	})
@@ -397,11 +456,28 @@ function ChestCommon.compareRow(slot: string, value: number, current: number): F
 	delta.Size = UDim2.fromOffset(80, 32)
 	delta.LayoutOrder = 3
 	delta.Parent = row
-	return row
+	return outer
 end
 
--- バストアップの仮の枠
-function ChestCommon.bust(size: Vector2, appearanceId: string?): Frame
+-- バストアップの仮の枠。skinned なら絵の下地のくぼみの部品（D-395。3D の板の中で使う FxDirector は今までの枠のまま）
+function ChestCommon.bust(size: Vector2, appearanceId: string?, skinned: boolean?): Frame
+	if skinned then
+		local holder, fill = Components.skin("well", {
+			name = "Bust",
+			size = UDim2.fromOffset(size.X, size.Y),
+			material = "well",
+		})
+		local label = Components.text({ text = "Bust-up", size = 21, color = C.ch45 })
+		label.AutomaticSize = Enum.AutomaticSize.None
+		label.Size = UDim2.fromScale(1, 1)
+		label.ZIndex = 3
+		label.Parent = holder
+		-- 肖像は溝の面の中（溝の内側の影が肖像にかかる。AdvList と同じ）
+		if Portrait.fill(fill, appearanceId) then
+			label.Visible = false
+		end
+		return holder :: Frame
+	end
 	local f: Frame = new("Frame", {
 		Name = "Bust",
 		Size = UDim2.fromOffset(size.X, size.Y),

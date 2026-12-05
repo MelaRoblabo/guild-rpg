@@ -281,21 +281,54 @@ end
 
 local function buildList(parent: Frame)
 	local band = Root.bandBottom()
-	listFrame = new("Frame", {
+	-- 外の枠（暗い木の窓の部品）と、行を並べる中の列に分ける（並べる枠には下地を敷けないため：D-395）
+	local outer: Frame = new("Frame", {
 		Name = "PartyList",
 		Position = UDim2.fromOffset(16, band + 12),
 		Size = UDim2.fromOffset(Tokens.spacing.partyListW, 0), -- D-354
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = C.ch10,
+		BackgroundTransparency = 1,
 		ZIndex = 20,
+		Parent = parent,
+	})
+	-- 窓の縁の内側（inset）が行の外側にそろうよう、余白（8）との差だけ外へ広げる
+	local inset = ((Art.skin("frame") or {}) :: any).inset or 8
+	local grow = math.max(0, inset - 8)
+	local skin = Components.skin("frame", {
+		name = "Skin",
+		position = UDim2.fromOffset(-grow, -grow),
+		size = UDim2.new(1, grow * 2, 1, grow * 2),
+		material = "wood",
+		grain = 0.45,
+	})
+	skin.ZIndex = 0
+	skin.Parent = outer
+	listFrame = new("Frame", {
+		Name = "Rows",
+		Size = UDim2.fromOffset(Tokens.spacing.partyListW, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 1,
 		[CHILDREN] = {
-			Components.corner(Tokens.radius.radiusMd),
-			Components.stroke(C.ch16, 3),
 			Components.padding(8, 8, 8, 8),
 			new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		},
-		Parent = parent,
+		Parent = outer,
 	})
+	-- 外の枠の高さを中の列に合わせる（大きさが割合の下地があると AutomaticSize が伸び続けるため。UIScale の縮尺で戻す）
+	local function fit()
+		local sx = outer.Size.X.Offset
+		if sx <= 0 or outer.AbsoluteSize.X <= 0 then
+			return
+		end
+		local k = outer.AbsoluteSize.X / sx
+		local h = math.ceil(listFrame.AbsoluteSize.Y / k)
+		if outer.Size.Y.Offset ~= h then
+			outer.Size = UDim2.fromOffset(sx, h)
+		end
+	end
+	listFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	outer:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	task.defer(fit)
 end
 
 local function rowFor(partyIndex: number)
@@ -304,26 +337,24 @@ local function rowFor(partyIndex: number)
 		return r
 	end
 	local ring = Components.stroke(C.selAmber, 3, 1)
-	local button: TextButton = new("TextButton", {
-		Name = "Party" .. partyIndex,
-		Text = "",
-		AutoButtonColor = false,
-		LayoutOrder = partyIndex,
-		Size = UDim2.fromOffset(Tokens.spacing.partyListW - 16, 66),
-		BackgroundColor3 = C.ch17,
-		ZIndex = 21,
-		[CHILDREN] = { Components.corner(8), ring },
-		Parent = listFrame,
-	})
+	-- 行は押せるカードの部品（細い真鍮の縁と一段明るい木：D-395）。選んだ印の輪は部品の上に重ねる
+	local button = Components.skin("card", {
+		name = "Party" .. partyIndex,
+		button = true,
+		size = UDim2.fromOffset(Tokens.spacing.partyListW - 16, 66),
+		material = "card",
+		grain = 0.55,
+	}) :: TextButton
+	button.LayoutOrder = partyIndex
+	button.ZIndex = 21
+	Components.corner(8).Parent = button
+	ring.Parent = button
+	button.Parent = listFrame
 	-- リーダーのアイコン（番号の代わり：D-271 ③）。右上に動く状態の印（D-271 ④）。帰るまでの時間は出さない（D-271 ⑤）
 	local icon = PartyIcon.make(50)
 	icon.Position = UDim2.fromOffset(8, 8)
 	icon.ZIndex = 22
-	for _, d in icon:GetDescendants() do
-		if d:IsA("GuiObject") then
-			d.ZIndex = 23
-		end
-	end
+	Components.zAll(icon, 23) -- 下地の部品は一段下（D-395）
 	icon.Parent = button
 	local name = Components.text({
 		text = "",
@@ -399,11 +430,7 @@ local function rowFor(partyIndex: number)
 		g.ZIndex = 25
 		g.Parent = chestPic
 	end
-	for _, d in chestPic:GetDescendants() do
-		if d:IsA("GuiObject") then
-			d.ZIndex = 25
-		end
-	end
+	Components.zAll(chestPic, 25) -- 下地の部品は一段下（D-395）
 	haul.Activated:Connect(function()
 		openHaul(partyIndex)
 	end)
@@ -443,20 +470,21 @@ local function topButton(icon: string, word: string, uiKey: string?): (Frame, Te
 		BackgroundTransparency = 1,
 		ZIndex = 20,
 	})
-	local circle: TextButton = new("TextButton", {
-		Name = "Circle",
-		Text = "",
-		AutoButtonColor = false,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0),
-		BackgroundColor3 = C.ch28,
-		ZIndex = 20,
-		[CHILDREN] = {
-			new("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
-			Components.stroke(C.bronze, 2),
-		},
-		Parent = holder,
-	})
+	-- 丸いボタンの部品（二重の真鍮の輪と茶の面：D-395）。輪の太さは placeTopRow で大きさに合わせる
+	local circle = Components.skin("round", {
+		name = "Circle",
+		button = true,
+		anchor = Vector2.new(0.5, 0),
+		position = UDim2.fromScale(0.5, 0),
+		material = "tab",
+	}) :: TextButton
+	circle.ZIndex = 20
+	local circleFill = circle:FindFirstChild("Fill")
+	local fillCorner = circleFill and circleFill:FindFirstChildOfClass("UICorner")
+	if fillCorner then
+		fillCorner.CornerRadius = UDim.new(0.5, 0) -- 大きさが変わっても丸のまま
+	end
+	circle.Parent = holder
 	local img = Art.icon(iconImage, 30, 1, C.inkLight, 21)
 	if img then
 		img.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -490,16 +518,24 @@ local CORNER_ON_WORD = UDim2.new(1, 16 - 6, 0.5, -33 + 6)
 local function edgeButton(icon: string, word: string, uiKey: string?): TextButton
 	-- UIアイコンの絵があれば記号の代わりに使う（白1色を文字の色で塗る：D-149）
 	local iconImage = if uiKey then Art.ui(uiKey) else nil
-	return new("TextButton", {
+	-- 押せる茶の丸札の部品（D-395）。外のボタンに下地、中の列にアイコンと語を並べる（並べる枠には下地を敷けないため）
+	local b: TextButton = new("TextButton", {
 		Text = "",
 		AutoButtonColor = false,
 		Size = UDim2.fromOffset(0, 66),
 		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = C.ch28,
+		BackgroundTransparency = 1,
 		ZIndex = 20,
+	})
+	Components.backdrop(b, "pill", { material = "tab", height = 66 })
+	new("Frame", {
+		Name = "Row",
+		Size = UDim2.fromOffset(0, 66),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		ZIndex = 1,
+		Parent = b,
 		[CHILDREN] = {
-			Components.corner(33),
-			Components.stroke(C.bronze, 3),
 			Components.padding(0, 20, 0, 16),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -526,6 +562,7 @@ local function edgeButton(icon: string, word: string, uiKey: string?): TextButto
 			end)(),
 		},
 	})
+	return b
 end
 
 local function buildEdges(parent: Frame)
@@ -657,10 +694,18 @@ local function buildEdges(parent: Frame)
 		local btn = m.button
 		local centerY = m.centerY
 		local labelH = 16 / scale
+		-- 丸いボタンの部品の面は、輪の絵の内側（inset）に敷く。絵は伸ばして使うので inset も大きさの比で（D-395）
+		local round = Art.skin("round") :: any
+		local inset = if round then round.inset * btn / (round.size[2] / 2) else 0
 		for _, h in holders do
 			local circle = h:FindFirstChild("Circle") :: TextButton
 			local word = h:FindFirstChild("Word") :: TextLabel
 			circle.Size = UDim2.fromOffset(btn, btn)
+			local fill = circle:FindFirstChild("Fill") :: Frame?
+			if fill and round then
+				fill.Position = UDim2.fromOffset(inset, inset)
+				fill.Size = UDim2.new(1, -inset * 2, 1, -inset * 2)
+			end
 			word.Size = UDim2.fromOffset(btn + 30 / scale, labelH)
 			word.Position = UDim2.new(0.5, 0, 0, btn + 1 / scale)
 			word.TextSize = 13 / scale
@@ -755,7 +800,7 @@ local function buildEdges(parent: Frame)
 				Visible = false,
 				ZIndex = 22,
 				[CHILDREN] = { Components.corner(14), Components.stroke(C.ch75, 2) },
-				Parent = b:FindFirstChild("Word"),
+				Parent = b:FindFirstChild("Word", true), -- 語は中の列の中（D-395）
 			})
 		end
 		if i == 3 then
@@ -783,7 +828,7 @@ local function buildEdges(parent: Frame)
 				Visible = false,
 				ZIndex = 22,
 				[CHILDREN] = { Components.corner(16), Components.stroke(C.ch13, 2) },
-				Parent = b:FindFirstChild("Word"),
+				Parent = b:FindFirstChild("Word", true), -- 語は中の列の中（D-395）
 			})
 			Components.setText(up, "@up")
 			levelUpBadge = up
@@ -983,7 +1028,7 @@ local function refreshPlaytime(view: any)
 		chip:SetAttribute("Key", key)
 		local word = playText
 		if word == nil then
-			for _, d in chip:GetChildren() do
+			for _, d in (chip:FindFirstChild("Row") or chip):GetChildren() do
 				if
 					d:IsA("TextLabel")
 					and d.LayoutOrder ~= 1
@@ -1000,6 +1045,7 @@ local function refreshPlaytime(view: any)
 			word.TextColor3 = if claimable then C.inkDark else C.inkLight
 		end
 		chip.BackgroundColor3 = if claimable then C.ctaGoldLow else C.ch10
+		Components.setMaterial(chip, if claimable then "on" else "tag") -- 札の下地の部品（D-395）
 		local st = chip:FindFirstChildOfClass("UIStroke")
 		if claimable and playPulseStop == nil then
 			if st then

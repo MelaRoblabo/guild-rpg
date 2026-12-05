@@ -124,6 +124,47 @@ local function label(text: string, size: number, color: Color3, font: Font?, str
 	return Components.text({ text = text, size = size, color = color, font = font, stroke = stroke })
 end
 
+-- 背景の上の丸札（時計・宝箱の数）。外の枠に丸札の下地、中の列（Row）に中身を並べる（D-395。並べる枠には下地を敷けない）。
+-- 戻り値：札（位置・弾む動き）と、中身を入れる列
+local function chipFrame(
+	name: string,
+	pos: UDim2,
+	anchor: Vector2,
+	h: number,
+	padRight: number,
+	padLeft: number,
+	gap: number
+): (Frame, Frame)
+	local outer: Frame = new("Frame", {
+		Name = name,
+		AnchorPoint = anchor,
+		Position = pos,
+		Size = UDim2.fromOffset(0, h),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		ZIndex = 20,
+	})
+	local row: Frame = new("Frame", {
+		Name = "Row",
+		Size = UDim2.fromOffset(0, h),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		ZIndex = 21,
+		[CHILDREN] = {
+			Components.padding(0, padRight, 0, padLeft),
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, gap),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = outer,
+	})
+	Components.backdrop(outer, "pill", { material = "tag" })
+	return outer, row
+end
+
 -- 揺らす：元の位置を覚えておき、小刻みに動かしてから戻す
 local function shake(g: GuiObject, amp: number, dur: number)
 	if Motion.reduced() then
@@ -345,9 +386,13 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		Size = UDim2.new(1, 0, 0, SCENE_H),
 		BackgroundColor3 = C.ch05,
 		ClipsDescendants = true,
-		[CHILDREN] = { Components.corner(8), Components.stroke(C.ch16, 2) },
+		[CHILDREN] = { Components.corner(8) },
 		Parent = content,
 	})
+	-- 背景の縁は溝の部品の縁だけを重ねる（面は敷かない。内側の影が絵の縁にかかる：D-395）。札・数字より下
+	local sceneRim = Components.skin("well", { name = "Rim" })
+	sceneRim.ZIndex = 19
+	sceneRim.Parent = scene
 	-- 揺らすための舞台（背景から下の物を全部載せる）
 	local stage: Frame = new("Frame", {
 		Name = "Stage",
@@ -489,58 +534,19 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		Parent = stage,
 	})
 	-- 左上：帰るまでの残り
-	local clockChip: Frame = new("Frame", {
-		Name = "Clock",
-		Position = UDim2.fromOffset(10, 10),
-		Size = UDim2.fromOffset(0, 40),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = C.ch10,
-		BackgroundTransparency = 0.15,
-		ZIndex = 20,
-		[CHILDREN] = {
-			Components.corner(20),
-			Components.stroke(C.ch16, 2),
-			Components.padding(0, 14, 0, 10),
-			new("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 8),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		},
-		Parent = scene,
-	})
+	local clockChip, clockRow = chipFrame("Clock", UDim2.fromOffset(10, 10), Vector2.new(0, 0), 40, 14, 10, 8)
+	clockChip.Parent = scene
 	local ci = label("@time", T.caption, C.inkLight, Tokens.font.number)
 	ci.LayoutOrder = 1
 	ci.ZIndex = 21
-	ci.Parent = clockChip
+	ci.Parent = clockRow
 	local clockText = label("", T.caption, C.inkLight, Tokens.font.number)
 	clockText.LayoutOrder = 2
 	clockText.ZIndex = 21
-	clockText.Parent = clockChip
+	clockText.Parent = clockRow
 	-- 右上：確保した宝箱
-	local chestChip: Frame = new("Frame", {
-		Name = "Chests",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0, 10),
-		Size = UDim2.fromOffset(0, 44),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = C.ch10,
-		BackgroundTransparency = 0.15,
-		ZIndex = 20,
-		[CHILDREN] = {
-			Components.corner(22),
-			Components.stroke(C.ch16, 2),
-			Components.padding(0, 14, 0, 6),
-			new("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 6),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		},
-		Parent = scene,
-	})
+	local chestChip, chestRow = chipFrame("Chests", UDim2.new(1, -10, 0, 10), Vector2.new(1, 0), 44, 14, 6, 6)
+	chestChip.Parent = scene
 	local chestPic: ImageLabel = new("ImageLabel", {
 		Name = "Pic",
 		Image = Art.chest(1, false) or "",
@@ -549,12 +555,12 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		ScaleType = Enum.ScaleType.Fit,
 		LayoutOrder = 1,
 		ZIndex = 21,
-		Parent = chestChip,
+		Parent = chestRow,
 	})
 	local chestN = label("0", T.label, C.numHi, Tokens.font.number)
 	chestN.LayoutOrder = 2
 	chestN.ZIndex = 21
-	chestN.Parent = chestChip
+	chestN.Parent = chestRow
 	-- 上の真ん中：フロアの道のり（時計・宝箱の札と高さをそろえる）
 	local marks: Frame = new("Frame", {
 		Name = "Floors",
@@ -595,14 +601,21 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 	})
 
 	-- テキストのログ
+	-- 外の枠に溝の下地（D-395）、中の列に行を並べる（並べる枠には下地を敷けないため）
+	local logOuter = Components.skin("well", {
+		name = "Log",
+		position = UDim2.fromOffset(0, SCENE_H + 10),
+		size = UDim2.new(1, 0, 1, -(SCENE_H + 10) - 64),
+		material = "well",
+	})
+	logOuter.Parent = content
 	local logBox: Frame = new("Frame", {
-		Name = "Log",
-		Position = UDim2.fromOffset(0, SCENE_H + 10),
-		Size = UDim2.new(1, 0, 1, -(SCENE_H + 10) - 64),
-		BackgroundColor3 = C.ch13,
+		Name = "Lines",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
 		ClipsDescendants = true,
+		ZIndex = 3,
 		[CHILDREN] = {
-			Components.corner(8),
 			Components.padding(8, 16, 8, 16),
 			new("UIListLayout", {
 				VerticalAlignment = Enum.VerticalAlignment.Bottom,
@@ -610,7 +623,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
-		Parent = content,
+		Parent = logOuter,
 	})
 	local logOrder = 0
 	local function addLog(text: string, color: Color3?)

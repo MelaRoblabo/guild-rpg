@@ -80,17 +80,10 @@ local function show(ups: { Up }, done: () -> ())
 		Active = false,
 		Parent = Root.canvas,
 	})
-	local face0: Frame = new("Frame", {
-		Name = "Card",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = C.ch10,
-		ZIndex = 801,
-		[CHILDREN] = {
-			Components.corner(14),
-			Components.stroke(C.bronze, 3),
-		},
-		Parent = card,
-	})
+	-- 札は暗い木の窓の部品（真鍮の縁と木目：D-395）。題と顔の列は部品の外側の枠に入れる
+	local face0 = Components.skin("frame", { name = "Card", material = "wood", grain = 0.45 }) :: Frame
+	face0.ZIndex = 801
+	face0.Parent = card
 	-- 札の後ろの光
 	local glow = Art.fx("rays")
 	if glow then

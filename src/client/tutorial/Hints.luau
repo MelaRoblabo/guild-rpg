@@ -24,7 +24,6 @@ local master = require("../Master")
 
 local C = Tokens.color
 local new = Create.new
-local CHILDREN = Create.Children
 
 local Hints = {}
 
@@ -46,36 +45,62 @@ local frame: Frame? = nil
 local textLabel: TextLabel
 local faceImg: ImageLabel? = nil -- 案内の顔（案内の表情で替える：D-380）
 local speaker: TextLabel
+local plateFill: Frame? = nil -- 枠の部品の面（出入りで薄くする）
+local plateRim: ImageLabel? = nil -- 枠の部品の縁の絵
+
+-- 枠の部品の面と縁の透明度を t へ（time 0 ならすぐ。D-395：枠そのものは透明なので中の部品を薄くする）
+local function fade(t: number, time: number, style: Enum.EasingStyle, dir: Enum.EasingDirection)
+	local info = TweenInfo.new(time, style, dir)
+	local fill = plateFill
+	if fill then
+		if time > 0 then
+			TweenService:Create(fill, info, { BackgroundTransparency = t }):Play()
+		else
+			fill.BackgroundTransparency = t
+		end
+	end
+	local rim = plateRim
+	if rim then
+		if time > 0 then
+			TweenService:Create(rim, info, { ImageTransparency = t }):Play()
+		else
+			rim.ImageTransparency = t
+		end
+	end
+end
 
 local function build(): Frame
-	local f: Frame = new("Frame", {
-		Name = "NoraHint",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(W, H),
-		BackgroundColor3 = C.ch16,
-		Visible = false,
-		ZIndex = Z,
-		[CHILDREN] = { Components.corner(12), Components.stroke(C.ch28, 2) },
-		Parent = Root.canvas,
+	-- 枠：会話の枠と同じ暗い木の四角い札の部品（D-395）。出入りの薄さは部品の面と縁で変える（fade）
+	local holder, holderFill = Components.skin("plate", {
+		name = "NoraHint",
+		anchor = Vector2.new(0.5, 0),
+		size = UDim2.fromOffset(W, H),
+		material = "wood",
 	})
-	local face: Frame = new("Frame", {
-		Name = "Face",
-		Position = UDim2.fromOffset(9, 9),
-		Size = UDim2.fromOffset(FACE, FACE),
-		BackgroundColor3 = C.ch28,
-		ClipsDescendants = true,
-		ZIndex = Z + 1,
-		[CHILDREN] = { Components.corner(8) },
-		Parent = f,
+	local f = holder :: Frame
+	f.Visible = false
+	f.ZIndex = Z
+	f.Parent = Root.canvas
+	plateFill = holderFill
+	plateRim = f:FindFirstChild("Rim") :: ImageLabel?
+	-- 顔の枠はくぼんだ溝の部品（D-395）。絵は溝の面の中で切り抜く
+	local face, faceFill = Components.skin("well", {
+		name = "Face",
+		position = UDim2.fromOffset(9, 9),
+		size = UDim2.fromOffset(FACE, FACE),
+		material = "well",
 	})
+	face.ZIndex = Z + 1
+	faceFill.ClipsDescendants = true
+	face.Parent = f
 	local art: Frame = new("Frame", {
 		Name = "Art",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, -5),
 		Size = UDim2.fromOffset(172, 202),
-		ZIndex = Z + 1,
-		Parent = face,
+		ZIndex = 2,
+		Parent = faceFill,
 	})
 	local img = Art.put(art, Lines.faceImage("normal"))
 	faceImg = img
@@ -136,12 +161,12 @@ local function showOne(h: any)
 	end
 	-- 出す（上から少し降りてくる）
 	f.Position = topPos(-16)
-	f.BackgroundTransparency = 0.2
+	fade(0.2, 0, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	f.Visible = true
 	TweenService:Create(f, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Position = topPos(0),
-		BackgroundTransparency = 0,
 	}):Play()
+	fade(0, 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local sound: Sound? = nil
 	local voice = Lines.voice(h.id)
 	if voice then
@@ -169,8 +194,8 @@ local function showOne(h: any)
 	-- 消す（上へ少し戻りながら）
 	local out = TweenService:Create(f, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
 		Position = topPos(-16),
-		BackgroundTransparency = 1,
 	})
+	fade(1, 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	textLabel.Text = ""
 	out:Play()
 	out.Completed:Wait()

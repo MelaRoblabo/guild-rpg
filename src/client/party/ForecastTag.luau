@@ -60,13 +60,27 @@ function ForecastTag.make(grade: string?, textSize: number?): Frame?
 	local size = textSize or 21
 	local pipH = math.floor(size * 0.8)
 	local pipW = math.max(5, math.floor(size * 0.3))
+	local h = size + 14
 	local tag: Frame = new("Frame", {
 		Name = "Forecast",
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, size + 14),
+		Size = UDim2.fromOffset(0, h),
 		BackgroundColor3 = st.bg,
 		[CHILDREN] = {
-			Components.corner(math.floor((size + 14) / 2)),
+			Components.corner(math.floor(h / 2)),
+		},
+	})
+	tag:SetAttribute("Grade", grade)
+	-- 丸札の部品（真鍮の縁：D-395）。面は段ごとの地の色のまま（段の意味を色で見せるため）。
+	-- 外の札に下地、中の列に目盛りと語を並べる（並べる枠には下地を敷けないため）
+	Components.backdrop(tag, "pill", { fill = st.bg, height = h })
+	local row: Frame = new("Frame", {
+		Name = "Row",
+		Size = UDim2.fromOffset(0, h),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		ZIndex = 1,
+		[CHILDREN] = {
 			Components.padding(0, math.floor(size * 0.6), 0, math.floor(size * 0.5)), -- 上・右・下・左
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -75,8 +89,8 @@ function ForecastTag.make(grade: string?, textSize: number?): Frame?
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
+		Parent = tag,
 	})
-	tag:SetAttribute("Grade", grade)
 	local meter: Frame = new("Frame", {
 		Name = "Meter",
 		LayoutOrder = 1,
@@ -90,7 +104,7 @@ function ForecastTag.make(grade: string?, textSize: number?): Frame?
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
-		Parent = tag,
+		Parent = row,
 	})
 	for i = 1, 4 do
 		new("Frame", {
@@ -111,7 +125,7 @@ function ForecastTag.make(grade: string?, textSize: number?): Frame?
 	})
 	word.Name = "Word"
 	word.LayoutOrder = 2
-	word.Parent = tag
+	word.Parent = row
 	return tag
 end
 

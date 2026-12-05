@@ -195,16 +195,16 @@ function RewardBurst.play(o: Opts)
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, -140),
 		Size = UDim2.fromOffset(440, 84),
-		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundColor3 = C.ch28,
 		ClipsDescendants = true,
 		ZIndex = 810,
 		[CHILDREN] = {
 			Components.corner(6),
-			Components.gradient(C.ch28, C.ch13),
 			Components.stroke(C.ctaGoldLow, 3),
 		},
 		Parent = overlay,
 	})
+	Components.backdrop(ribbon, "plate", { material = "tab" }) -- 題の札の部品（D-395）
 	local titleText = Components.text({
 		text = o.title or Words.rewardBurst.title,
 		size = T.display,
@@ -293,17 +293,24 @@ function RewardBurst.play(o: Opts)
 			mark.ZIndex = 824
 			mark.Parent = pic
 		end
-		local well: Frame = new("Frame", {
+		-- 数の札：外の枠に丸札の下地の部品（D-395）、中の列（Row）に数を並べる（並べる枠には下地を敷けない）
+		local wellOuter: Frame = new("Frame", {
 			Name = "Well",
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 1, 18),
 			Size = UDim2.fromOffset(0, 56),
 			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = C.ch13,
+			BackgroundTransparency = 1,
 			ZIndex = 825,
+			Parent = cell,
+		})
+		local well: Frame = new("Frame", {
+			Name = "Row",
+			Size = UDim2.fromOffset(0, 56),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			ZIndex = 1,
 			[CHILDREN] = {
-				Components.corner(14),
-				Components.stroke(C.bronze, 2),
 				Components.padding(0, 18, 0, 18),
 				new("UIListLayout", {
 					FillDirection = Enum.FillDirection.Horizontal,
@@ -312,8 +319,9 @@ function RewardBurst.play(o: Opts)
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 			},
-			Parent = cell,
+			Parent = wellOuter,
 		})
+		Components.backdrop(wellOuter, "pill", { material = "tag" })
 		if it.coin then
 			local coin = Components.text({
 				text = Components.icon.coin,

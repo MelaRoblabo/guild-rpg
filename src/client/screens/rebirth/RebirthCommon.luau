@@ -151,6 +151,8 @@ function RebirthCommon.row(p: RowProps): Row
 		BackgroundColor3 = C.ch75,
 		[CHILDREN] = { Components.corner(6) },
 	})
+	-- 行の地：羊皮紙のカードの部品（D-395。雇用の Total の行 HireCommon.totalRow と同じ）
+	Components.backdrop(row, "card", { material = "parchment", grain = 0.85 })
 	-- 能力のアイコン（Components.statRow と同じ絵と色）
 	local icon = Components.text({
 		text = "@stat_" .. p.stat,
@@ -184,8 +186,7 @@ function RebirthCommon.row(p: RowProps): Row
 		ClipsDescendants = true,
 		[CHILDREN] = { Components.corner(Tokens.radius.radiusBar) },
 		Parent = row,
-	})
-	-- 棒の尺度は面の5行で共通（値の大小と棒の長さをそろえる）。scale がなければこの行の上限
+	}) -- 棒の尺度は面の5行で共通（値の大小と棒の長さをそろえる）。scale がなければこの行の上限
 	local total = math.max(1, p.scale or (p.inherited + p.bonusMax))
 	local inhFrac = p.inherited / total
 	-- 引き継ぐ分（くすんだ茶）。▼ の印と加算分の余地の縁は出さない（D-370 ⑨）

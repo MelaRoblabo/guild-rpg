@@ -85,8 +85,17 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		Size = UDim2.fromOffset(0, PIC + 10),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = C.ch13,
+		[CHILDREN] = { Components.corner((PIC + 10) / 2) },
+		Parent = content,
+	})
+	-- 外の枠に丸札の下地（D-395）、中の列に絵と数を並べる（並べる枠には下地を敷けないため）
+	local pillRow: Frame = new("Frame", {
+		Name = "Row",
+		Size = UDim2.fromOffset(0, PIC + 10),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		ZIndex = 2,
 		[CHILDREN] = {
-			Components.corner((PIC + 10) / 2),
 			Components.padding(0, 20, 0, 8),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -95,8 +104,9 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
-		Parent = content,
+		Parent = pill,
 	})
+	Components.backdrop(pill, "pill", { material = "tag" })
 	new("ImageLabel", {
 		Name = "Pic",
 		LayoutOrder = 1,
@@ -104,7 +114,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(PIC, PIC),
 		ScaleType = Enum.ScaleType.Fit,
-		Parent = pill,
+		Parent = pillRow,
 	})
 	local count = Components.text({
 		text = "×" .. HubState.formatNumber(shown),
@@ -113,7 +123,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		font = Tokens.font.number,
 	})
 	count.LayoutOrder = 2
-	count.Parent = pill
+	count.Parent = pillRow
 
 	local claimed = false
 	local busy = false

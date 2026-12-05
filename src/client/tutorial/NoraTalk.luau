@@ -224,7 +224,13 @@ local function build()
 		[CHILDREN] = { Components.corner(12) },
 		Parent = area,
 	})
-	boxStroke = Components.stroke(C.ch28, 2)
+	-- 縁と地：暗い木の四角い札の部品（D-395）
+	Components.backdrop(box, "plate", { material = "wood", grain = 0.45 })
+	-- 新しい行で一度だけ金に光る縁（ふだんは見せない。部品の外側に沿うよう角を付け直す）
+	if box:FindFirstChildOfClass("UICorner") == nil then
+		Components.corner(8).Parent = box
+	end
+	boxStroke = Components.stroke(C.rewardGlow, 2, 1)
 	boxStroke.Parent = box
 	box.Activated:Connect(tapNext)
 	boxButton = box
@@ -239,6 +245,7 @@ local function build()
 		[CHILDREN] = { Components.corner(8), Components.stroke(C.ch75, 2) },
 		Parent = box,
 	})
+	Components.backdrop(paper, "card", { material = "parchment", grain = 0.85 }) -- 羊皮紙のカードの部品（D-395）
 	paperFrame = paper
 	textLabel = new("TextLabel", {
 		Name = "Text",
@@ -294,17 +301,18 @@ local function build()
 		Parent = autoTrack,
 	})
 	-- 小さい枠の顔（大きな絵の上の方を切り抜く。だれが話しているかを小さい枠でも見せる）
-	faceFrame = new("Frame", {
-		Name = "Face",
-		Position = UDim2.fromOffset(4, 4),
-		Size = UDim2.fromOffset(FACE, FACE),
-		BackgroundColor3 = C.ch45,
-		ClipsDescendants = true,
-		Visible = false,
-		ZIndex = 5,
-		[CHILDREN] = { Components.corner(6) },
-		Parent = paper,
+	-- 顔の枠はくぼんだ溝の部品（D-395）。絵は溝の面の中で切り抜く
+	local faceHolder, faceFill = Components.skin("well", {
+		name = "Face",
+		position = UDim2.fromOffset(4, 4),
+		size = UDim2.fromOffset(FACE, FACE),
+		material = "well",
 	})
+	faceFrame = faceHolder :: Frame
+	faceFrame.Visible = false
+	faceFrame.ZIndex = 5
+	faceFill.ClipsDescendants = true
+	faceFrame.Parent = paper
 	local faceArt: Frame = new("Frame", {
 		Name = "Art",
 		BackgroundTransparency = 1,
@@ -312,23 +320,30 @@ local function build()
 		Position = UDim2.new(0.5, 0, 0, -4),
 		Size = UDim2.fromOffset(150, 176),
 		ZIndex = 5,
-		Parent = faceFrame,
+		Parent = faceFill,
 	})
 	faceImg = Art.put(faceArt, Lines.faceImage("normal"))
 	if faceImg then
 		faceImg.ZIndex = 5
 	end
 	-- 名前の札とスピーカー（声が出ている間だけ揺れる）
-	local chip: Frame = new("Frame", {
+	-- 名前の札：四角い札の部品（D-395）。外の枠に下地、中の列（Row）に名前とスピーカーを並べる（並べる枠には下地を敷けない）
+	local chipOuter: Frame = new("Frame", {
 		Name = "NameChip",
 		Position = UDim2.fromOffset(20, -22),
 		Size = UDim2.fromOffset(0, 44),
 		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = C.ch45,
+		BackgroundTransparency = 1,
 		ZIndex = 6,
+		Parent = box,
+	})
+	local chip: Frame = new("Frame", {
+		Name = "Row",
+		Size = UDim2.fromOffset(0, 44),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		ZIndex = 1,
 		[CHILDREN] = {
-			Components.corner(6),
-			Components.stroke(C.ch28, 2),
 			Components.padding(0, 18, 0, 18),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -337,9 +352,10 @@ local function build()
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
-		Parent = box,
+		Parent = chipOuter,
 	})
-	nameChip = chip
+	Components.backdrop(chipOuter, "plate", { material = "tab" })
+	nameChip = chipOuter
 	local name = Components.text({ text = "Nora", size = 23, color = C.inkLight, font = Tokens.font.display })
 	name.ZIndex = 7
 	name.LayoutOrder = 1
@@ -462,10 +478,11 @@ function NoraTalk.show(line: Line, key: string)
 		afterTyping = startAuto
 		startTyping(line.text)
 		-- 新しい行のたびに縁を一度金に光らせる
-		boxStroke.Color = C.rewardGlow
+		-- （縁は部品の絵なので、光の線は消えていく：D-395）
+		boxStroke.Transparency = 0
 		boxStroke.Thickness = 4
 		TweenService:Create(boxStroke, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Color = C.ch28,
+			Transparency = 1,
 			Thickness = 2,
 		}):Play()
 	else
@@ -556,6 +573,9 @@ function NoraTalk.openConfirm()
 		[CHILDREN] = { Components.corner(8), Components.stroke(C.ch75, 2) },
 		Parent = frame,
 	})
+	-- 会話の枠と同じ部品：暗い木の四角い札の中に羊皮紙のカード（D-395）
+	Components.backdrop(frame, "plate", { material = "wood", grain = 0.45 })
+	Components.backdrop(paper, "card", { material = "parchment", grain = 0.85 })
 	local title = Components.text({ text = words.confirm, size = 29, color = C.inkDark, font = Tokens.font.display })
 	title.AnchorPoint = Vector2.new(0.5, 0)
 	title.Position = UDim2.new(0.5, 0, 0, 44)

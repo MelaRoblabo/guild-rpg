@@ -379,7 +379,8 @@ end
 
 local function setChip(chip: Frame, icon: string, text: string, color: Color3?)
 	local labels = {}
-	for _, c in chip:GetChildren() do
+	-- 中身は札の中の列（D-395：札の下地の部品と分けた）
+	for _, c in (chip:FindFirstChild("Row") or chip):GetChildren() do
 		if c:IsA("TextLabel") then
 			table.insert(labels, c)
 		end

@@ -47,12 +47,20 @@ local function memberRow(
 	compact: boolean?,
 	isLeader: boolean?
 ): Frame
-	local row: Frame = new("Frame", {
-		Name = "Member",
-		Size = UDim2.new(1, 0, 0, if compact then 60 else 64), -- 顔を大きく（D-336 ⑨）
-		BackgroundColor3 = C.ch75,
+	-- 行はカードの部品（D-395）。羊皮紙の面の上なので面は羊皮紙のまま（文字は暗いインクのまま読める）。
+	-- 外の枠に下地、中の列に顔と2段を並べる（並べる枠には下地を敷けないため）
+	local row = Components.skin("card", {
+		name = "Member",
+		size = UDim2.new(1, 0, 0, if compact then 60 else 64), -- 顔を大きく（D-336 ⑨）
+		material = "parchment",
+		grain = 0.85,
+	}) :: Frame
+	local list: Frame = new("Frame", {
+		Name = "Row",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
 		[CHILDREN] = {
-			Components.corner(6),
 			Components.padding(0, 12, 0, 12),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -61,18 +69,18 @@ local function memberRow(
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
-	})
-	local down = hp ~= nil and hp <= 0
-	-- 顔（仮：バストアップの代わりの丸）
-	local face: Frame = new("Frame", {
-		Name = "Face",
-		LayoutOrder = 1,
-		Size = UDim2.fromOffset(52, 52),
-		BackgroundColor3 = if down then C.ch45 else C.ch50,
-		[CHILDREN] = { Components.corner(10), Components.stroke(C.ch16, 2) },
 		Parent = row,
 	})
-	Portrait.fill(face, adv.appearanceId, down)
+	local down = hp ~= nil and hp <= 0
+	-- 顔：くぼんだ溝の中に肖像（溝の内側の影が肖像の上にかかる：D-395）。戦闘不能は肖像を薄くする
+	local face, faceFill = Components.skin("well", {
+		name = "Face",
+		size = UDim2.fromOffset(52, 52),
+		material = "well",
+	})
+	face.LayoutOrder = 1
+	face.Parent = list
+	Portrait.fill(faceFill, adv.appearanceId, down)
 	-- リーダーの印（王冠：D-271）
 	if isLeader then
 		local crown = Components.text({ text = "👑", size = 21, color = C.inkDark, font = Tokens.font.number })
@@ -95,7 +103,7 @@ local function memberRow(
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
-		Parent = row,
+		Parent = list,
 	})
 	local top: Frame = new("Frame", {
 		Name = "Top",
@@ -203,11 +211,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	titleIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	titleIcon.Position = UDim2.fromOffset(Tokens.spacing.sidePanelX + 6, band + 40 - 2)
 	titleIcon.ZIndex = 12
-	for _, d in titleIcon:GetDescendants() do
-		if d:IsA("GuiObject") then
-			d.ZIndex = 13
-		end
-	end
+	Components.zAll(titleIcon, 13) -- 下地の部品は一段下（D-395）
 	titleIcon.Parent = frame
 	-- パーティを選んだときは、カメラがそのパーティへ寄って旋回する（メニューから開いたときも：D-270 ⑤）
 	World3D.focusParty(partyIndex)

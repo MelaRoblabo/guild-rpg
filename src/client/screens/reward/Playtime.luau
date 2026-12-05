@@ -92,25 +92,27 @@ local function glow(size: number, transparency: number): ImageLabel
 	})
 end
 
--- 面（枠の色 → 中の塗り）。中身は CanvasGroup（回る光を角丸の中で切り抜くため）
-local function card(name: string, frameColor: Color3, fill: Color3, rim: Color3?): (CanvasGroup, CanvasGroup)
+-- 面。外の枠は質感の部品の窓（D-395。material＝wood・parchment）、中身は CanvasGroup（回る光を角丸の中で切り抜くため）。
+-- 中の地は透明にして、部品の面（木・羊皮紙）を見せる
+local function card(name: string, material: string): (CanvasGroup, CanvasGroup)
 	local outer: CanvasGroup = new("CanvasGroup", {
 		Name = name,
-		BackgroundColor3 = frameColor,
+		BackgroundColor3 = C.ch16,
 		GroupTransparency = 1,
 		[CHILDREN] = { Components.corner(14) },
+	})
+	Components.backdrop(outer, "frame", {
+		material = material,
+		grain = if material == "parchment" then 0.85 else 0.45,
 	})
 	local inner: CanvasGroup = new("CanvasGroup", {
 		Name = "Inner",
 		Position = UDim2.fromOffset(10, 10),
 		Size = UDim2.new(1, -20, 1, -20),
-		BackgroundColor3 = fill,
+		BackgroundTransparency = 1,
 		[CHILDREN] = { Components.corner(6) },
 		Parent = outer,
 	})
-	if rim then
-		Components.stroke(rim, 2).Parent = inner
-	end
 	return outer, inner
 end
 
@@ -130,25 +132,27 @@ local function hlist(gap: number, align: Enum.HorizontalAlignment?): Frame
 	})
 end
 
-local function pill(parts: { string }, fill: Color3, ink: Color3, rim: Color3?, height: number?): Frame
+-- 札（アイコンと語）。下地は質感の部品の丸札（D-395）。material＝tag（押せない札）・tab・on（受け取れる＝金）。
+-- 並べる枠には下地を敷けないので、縦の中央寄せは UIListLayout でなく文字の高さで行う
+local function pill(parts: { string }, material: string, ink: Color3, height: number?): Frame
 	local h = height or 40
 	local t = label("", T.label, ink, Tokens.font.bodyStrong)
 	Components.setParts(t, parts)
+	t.AutomaticSize = Enum.AutomaticSize.X
+	t.Size = UDim2.fromOffset(0, h)
+	t.ZIndex = 2
 	local f: Frame = new("Frame", {
 		Name = "Pill",
-		BackgroundColor3 = fill,
+		BackgroundColor3 = C.ch16,
 		Size = UDim2.fromOffset(0, h),
 		AutomaticSize = Enum.AutomaticSize.X,
 		[CHILDREN] = {
 			Components.corner(h / 2),
 			Components.padding(0, 16, 0, 14),
-			new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Center }),
 			t,
 		},
 	})
-	if rim then
-		Components.stroke(rim, 2).Parent = f
-	end
+	Components.backdrop(f, "pill", { material = material })
 	return f
 end
 
@@ -231,6 +235,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		},
 		Parent = title,
 	})
+	Components.backdrop(ribbon, "plate", { material = "tab" }) -- 題の札（D-395）
 	local titleRow = hlist(14, Enum.HorizontalAlignment.Center)
 	titleRow.AnchorPoint = Vector2.new(0.5, 0.5)
 	titleRow.Position = UDim2.fromScale(0.5, 0.5)
@@ -262,13 +267,8 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		},
 		Parent = ribbon,
 	})
-	local maxChip = pill(
-		{ "@time", string.format(W.dailyMax, PlaytimeFlow.stepLabel(capSeconds // 60)) },
-		C.ch13,
-		C.inkLight,
-		C.bronze,
-		44
-	)
+	local maxChip =
+		pill({ "@time", string.format(W.dailyMax, PlaytimeFlow.stepLabel(capSeconds // 60)) }, "tag", C.inkLight, 44)
 	maxChip.AnchorPoint = Vector2.new(0, 0.5)
 	maxChip.Position = UDim2.new(0, 380 + GAP, 0.5, 0)
 	maxChip.Parent = title
@@ -284,6 +284,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		[CHILDREN] = { Components.corner(14), Components.stroke(C.ch16, 2) },
 		Parent = frame,
 	})
+	Components.backdrop(track, "frame", { material = "wood", grain = 0.45 }) -- 道の台（D-395）
 	local path: Frame = new("Frame", {
 		Name = "Path",
 		Position = UDim2.fromOffset(PATH_PAD, NODE_Y - 5),
@@ -336,6 +337,11 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 				),
 			},
 			Parent = track,
+		})
+		-- 段のマスはカードの部品（D-395）。受け取れる段は金（on）、ほかはカードの木
+		Components.backdrop(node, "card", {
+			material = if state == "ready" then "on" else "card",
+			grain = if state == "ready" then nil else 0.55,
 		})
 		nodes[i] = node
 		if state == "ready" then
@@ -395,13 +401,15 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 			Components.corner(17),
 			Components.stroke(C.rewardGlow, 2),
 			Components.padding(0, 12, 0, 10),
-			new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Center }),
 		},
 		Parent = marker,
 	})
 	local nowText = label("0:00", T.label, C.numHi, Tokens.font.number)
+	nowText.AutomaticSize = Enum.AutomaticSize.X
+	nowText.Size = UDim2.fromOffset(0, 34)
 	nowText.ZIndex = 6
 	nowText.Parent = nowPill
+	Components.backdrop(nowPill, "pill", { material = "tag" }) -- 今の時間の札（D-395）
 	local function markerFor(secs: number): UDim2
 		local p = xOf(PlaytimeFlow.fill(secs, steps))
 		return UDim2.new(p.X.Scale, p.X.Offset, 0, NODE_Y) -- 線は道まで下ろし、札は丸の上に出す
@@ -410,8 +418,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	-------------------------------------------------------------------------
 	-- 左下：受け取れる中身（羊皮紙）
 	local cardsTop = top + 96 + TRACK_H + 16
-	local mainOuter, mainInner =
-		card("Rewards", C.ch16, if ready then C.ch68 else C.ch13, if ready then C.ch75 else nil)
+	local mainOuter, mainInner = card("Rewards", if ready then "parchment" else "wood")
 	mainOuter.Position = UDim2.fromOffset(EDGE, cardsTop + 40)
 	mainOuter.Size = UDim2.new(1, -(2 * EDGE + SIDE_W + GAP), 1, -cardsTop - 24)
 	mainOuter.Parent = frame
@@ -429,18 +436,12 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 			Parent = mainInner,
 		})
 	end
-	local tag = pill(
-		{
-			if ready
-				then W.ready
-				elseif nextStep then string.format(W.next, PlaytimeFlow.stepLabel(nextStep.minutes))
-				else W.allDone,
-		},
-		if ready then C.selAmber else C.ch28,
-		if ready then C.inkDark else C.inkLight,
-		if ready then nil else C.bronze,
-		40
-	)
+	local tag = pill({
+		if ready
+			then W.ready
+			elseif nextStep then string.format(W.next, PlaytimeFlow.stepLabel(nextStep.minutes))
+			else W.allDone,
+	}, if ready then "on" else "tab", if ready then C.inkDark else C.inkLight, 40)
 	tag.Position = UDim2.fromOffset(14, 12)
 	tag.ZIndex = 5
 	tag.Parent = mainInner
@@ -475,7 +476,8 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		pic.ImageTransparency = if ready then 0 else 0.4
 		pic.Parent = cell
 		table.insert(cellPics, pic)
-		local well: Frame = new("Frame", {
+		-- 数の下地はくぼんだ溝（D-395）。外の枠に下地、中の列に数を並べる（並べる枠には下地を敷けないため）
+		local wellOuter: Frame = new("Frame", {
 			Name = "Well",
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.fromScale(0.5, 1),
@@ -483,8 +485,16 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundColor3 = C.ch13,
 			ZIndex = 4,
+			[CHILDREN] = { Components.corner(12) },
+			Parent = cell,
+		})
+		local well: Frame = new("Frame", {
+			Name = "Row",
+			Size = UDim2.fromOffset(0, 50),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			ZIndex = 2,
 			[CHILDREN] = {
-				Components.corner(12),
 				Components.padding(0, 14, 0, 14),
 				new("UIListLayout", {
 					FillDirection = Enum.FillDirection.Horizontal,
@@ -493,8 +503,9 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 			},
-			Parent = cell,
+			Parent = wellOuter,
 		})
+		Components.backdrop(wellOuter, "well", { material = "well" })
 		if l.kind == "gold" then
 			local coin = label(Components.icon.coin, T.label, C.coinGold, Tokens.font.number)
 			coin.LayoutOrder = 1
@@ -524,7 +535,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 
 	-------------------------------------------------------------------------
 	-- 右：次の段のカード（暗い木）
-	local nextOuter, nextInner = card("Next", C.ch16, C.ch10, nil)
+	local nextOuter, nextInner = card("Next", "wood")
 	nextOuter.AnchorPoint = Vector2.new(1, 0)
 	nextOuter.Position = UDim2.new(1, -EDGE, 0, cardsTop)
 	nextOuter.Size = UDim2.new(0, SIDE_W, 1, -cardsTop - 24 - Tokens.size.btnPrimaryH - 24)
@@ -533,9 +544,8 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	local resetAt = Calendar.nextDayStart(Session.now())
 	local nt = pill(
 		{ if nextStep then string.format(W.next, PlaytimeFlow.stepLabel(nextStep.minutes)) else W.allDone },
-		C.ch28,
+		"tab",
 		C.inkLight,
-		C.bronze,
 		40
 	)
 	nt.Position = UDim2.fromOffset(12, 10)

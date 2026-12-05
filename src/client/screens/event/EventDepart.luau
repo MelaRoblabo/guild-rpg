@@ -53,14 +53,22 @@ local function clock(s: number): string
 	return string.format("%d:%02d", s // 60, s % 60)
 end
 
+-- 情報の行：羊皮紙のカードの部品（D-395）。外の枠に下地、戻り値の中の列（Row）に中身を並べる
 local function row(parent: GuiObject, order: number, height: number): Frame
+	local card = Components.skin("card", {
+		name = "Row" .. order,
+		size = UDim2.new(1, 0, 0, height),
+		material = "parchment",
+		grain = 0.85,
+	})
+	card.LayoutOrder = order
+	card.Parent = parent
 	return new("Frame", {
-		Name = "Row" .. order,
-		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 0, height),
-		BackgroundColor3 = C.ch75,
+		Name = "Row",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
 		[CHILDREN] = {
-			Components.corner(8),
 			Components.padding(0, 12, 0, 12),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -69,7 +77,7 @@ local function row(parent: GuiObject, order: number, height: number): Frame
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
-		Parent = parent,
+		Parent = card,
 	})
 end
 
@@ -199,7 +207,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			Parent = content,
 		})
 		-- 残り時間
-		local timer = WarehouseCommon.pill("@time", clock(ev.closesIn or 0), 30)
+		local timer = WarehouseCommon.pill("@time", clock(ev.closesIn or 0), 30, nil, "tag") -- 質感の部品の札（D-395）
 		timer.Name = "Timer"
 		timer.LayoutOrder = 1
 		timer.Parent = content
@@ -230,7 +238,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		elseif not raid and target then
 			local d = master.dungeons[target.dungeonId]
 			local r1 = row(box, 1, 60)
-			local num = WarehouseCommon.pill("✓", if d then ROMAN[d.tier] or tostring(d.tier) else "?", 23)
+			local num =
+				WarehouseCommon.pill("✓", if d then ROMAN[d.tier] or tostring(d.tier) else "?", 23, nil, "tag")
 			num.LayoutOrder = 1
 			num.Parent = r1
 			label(r1, 2, "@job_physical", 25)
@@ -309,15 +318,16 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			label(r2, 2, "@party", 25)
 			for i, p in joined do
 				-- 参加したパーティ：✓＋リーダーの顔（番号ではなく顔：D-288）
-				local j = WarehouseCommon.pill("✓", "", 21, C.okGreen)
-				for _, c in j:GetChildren() do
+				-- 札は質感の部品（D-395）。中身は中の列（jr）にある
+				local j, jr = WarehouseCommon.pill("✓", "", 21, C.okGreen, "tag")
+				for _, c in jr:GetChildren() do
 					if c:IsA("TextLabel") and c.LayoutOrder == 2 then
 						c:Destroy() -- 空の語の枠は要らない
 					end
 				end
 				local face = PartyIcon.make(30)
 				face.LayoutOrder = 3
-				face.Parent = j
+				face.Parent = jr
 				PartyIcon.set(face, view, p)
 				j.LayoutOrder = 2 + i
 				j.Parent = r2
@@ -345,15 +355,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local done = table.find(joined, p) ~= nil
 				local ok = canGo(p)
 				local sel = pick == p
+				-- パーティの札はカードの部品（D-395）。選んだ札は金（on）、選べない札はくぼんだ溝
 				local b: TextButton = new("TextButton", {
 					Name = "Party" .. p,
 					LayoutOrder = p,
-					Text = if done then "✓" elseif ok then "▶" else "●", -- 状態の印は右、顔は左（D-288）
-					TextSize = 25,
-					FontFace = Tokens.font.display,
-					TextColor3 = if done then C.okGreen else C.inkLight,
-					TextTransparency = if ok or done then 0 else 0.5,
-					TextXAlignment = Enum.TextXAlignment.Right,
+					Text = "",
 					AutoButtonColor = false,
 					Active = ok,
 					Size = UDim2.fromOffset(109, 88),
@@ -361,9 +367,26 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					[CHILDREN] = {
 						Components.corner(14),
 						Components.stroke(if sel then C.selAmber elseif ok then C.bronze else C.ch28, 3),
-						Components.padding(0, 14, 0, 0),
 					},
 					Parent = picks,
+				})
+				Components.backdrop(b, "card", {
+					material = if sel then "on" elseif ok then "card" else "well",
+					grain = if sel then nil else 0.55,
+				})
+				-- 状態の印は右、顔は左（D-288）。印は子の文字に置く（ボタン自身の文字は下地の部品に隠れるため）
+				new("TextLabel", {
+					Name = "Mark",
+					Text = if done then "✓" elseif ok then "▶" else "●",
+					TextSize = 25,
+					FontFace = Tokens.font.display,
+					TextColor3 = if done then C.okGreen elseif sel then C.inkDark else C.inkLight,
+					TextTransparency = if ok or done then 0 else 0.5,
+					TextXAlignment = Enum.TextXAlignment.Right,
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, -14, 1, 0),
+					ZIndex = 2,
+					Parent = b,
 				})
 				local face = PartyIcon.make(56)
 				face.AnchorPoint = Vector2.new(0, 0.5)

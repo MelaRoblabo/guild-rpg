@@ -61,10 +61,12 @@ local function changeText(changes: { any }): (string, Color3)
 			end
 		end
 	end
+	-- 行は暗いカードの部品なので、暗い面の上の色（upDark・warnDark・明るい字：D-395）
 	if #parts == 0 then
-		return "±0", C.inkMid
+		return "±0", C.ch45
 	end
-	return table.concat(parts, "   "), if up and not down then C.up elseif down and not up then C.warn else C.inkDark
+	return table.concat(parts, "   "),
+		if up and not down then C.upDark elseif down and not up then C.warnDark else C.inkLight
 end
 
 local function build(params: any?, api: Nav.Api): Nav.Built
@@ -147,41 +149,43 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	local busy = false
 	for i, r in rows do
-		local row: TextButton = new("TextButton", {
-			Name = "Adv_" .. r.uid,
-			LayoutOrder = i,
-			Text = "",
-			AutoButtonColor = false,
-			Size = UDim2.new(1, -8, 0, 84),
-			BackgroundColor3 = C.ch75,
-			[CHILDREN] = {
-				Components.corner(10),
-				Components.stroke(if r.delta > 0 then C.okGreen else C.ch68, if r.delta > 0 then 3 else 2),
-			},
-			Parent = scroll,
+		-- 行はカードの部品（D-395）。強くなる人の行は緑の細い輪で残す（色の意味を消さない）
+		local row = Components.skin("card", {
+			name = "Adv_" .. r.uid,
+			button = true,
+			size = UDim2.new(1, -8, 0, 84),
+			material = "card",
+			grain = 0.55,
+		}) :: TextButton
+		row.LayoutOrder = i
+		row.Parent = scroll
+		if r.delta > 0 then
+			ChestCommon.ring(row, C.okGreen, 3)
+		end
+		-- 顔はくぼみの部品。肖像は溝の面の中（溝の影が肖像にかかる）
+		local face, faceFill = Components.skin("well", {
+			name = "Face",
+			position = UDim2.fromOffset(8, 8),
+			size = UDim2.fromOffset(68, 68),
+			material = "well",
 		})
-		local face: Frame = new("Frame", {
-			Name = "Face",
-			Position = UDim2.fromOffset(8, 8),
-			Size = UDim2.fromOffset(68, 68),
-			BackgroundColor3 = C.ch13,
-			[CHILDREN] = { Components.corner(10) },
-			Parent = row,
-		})
-		Portrait.fill(face, r.adv.appearanceId)
+		face.ZIndex = 3
+		face.Parent = row
+		Portrait.fill(faceFill, r.adv.appearanceId)
 		local nm = Components.text({
 			text = r.adv.name,
 			size = 23,
-			color = C.inkDark,
+			color = C.inkLight,
 			font = Tokens.font.display,
 			xAlign = Enum.TextXAlignment.Left,
 		})
 		nm.Position = UDim2.fromOffset(90, 10)
+		nm.ZIndex = 3
 		nm.Parent = row
 		local lv = Components.text({
 			text = "",
 			size = 20,
-			color = C.inkDark,
+			color = C.inkLight,
 			font = Tokens.font.number,
 			xAlign = Enum.TextXAlignment.Left,
 		})
@@ -192,11 +196,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			"Lv" .. r.adv.level,
 		})
 		lv.Position = UDim2.fromOffset(90, 46)
+		lv.ZIndex = 3
 		lv.Parent = row
 		local txt, col = changeText(r.changes)
 		local d = Components.text({ text = txt, size = 23, color = col, font = Tokens.font.number })
 		d.AnchorPoint = Vector2.new(1, 0.5)
 		d.Position = UDim2.new(1, -16, 0.5, 0)
+		d.ZIndex = 3
 		d.Parent = row
 		if i == 1 and r.delta > 0 and Guide.is("equip") then
 			Guide.mark(row, true, 18, true) -- 初回の誘導：Equip（D-244 ①・D-246 ①）

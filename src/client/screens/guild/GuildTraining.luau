@@ -95,29 +95,25 @@ local function label(text: string, size: number, color: Color3, font: Font?): Te
 	return Components.text({ text = text, size = size, color = color, font = font or Tokens.font.bodyStrong })
 end
 
--- 肖像の枠（画像がなければ人の印）
-local function portraitBox(size: UDim2, corner: number, glyphSize: number, adv: any): Frame
-	local box: Frame = new("Frame", {
-		Name = "Portrait",
-		Size = size,
-		BackgroundColor3 = C.ch13,
-		ClipsDescendants = true,
-		ZIndex = 8,
-		[CHILDREN] = { Components.corner(corner) },
-	})
+-- 肖像の枠（画像がなければ人の印）。くぼんだ溝の部品の面の中に肖像を入れる（溝の内側の影が肖像にかかる：D-395）。
+-- 戻り値：外側の枠と、肖像を入れた面
+local function portraitBox(size: UDim2, glyphSize: number, adv: any): (GuiObject, Frame)
+	local box, pic = Components.skin("well", { name = "Portrait", size = size, material = "well" })
+	box.ZIndex = 8
+	pic.ClipsDescendants = true
 	local face = label(Components.icon.party, glyphSize, C.ch45, Tokens.font.number)
 	face.AutomaticSize = Enum.AutomaticSize.None
 	face.Size = UDim2.fromScale(1, 1)
-	face.ZIndex = 9
-	face.Parent = box
-	if Portrait.fill(box, adv.appearanceId) then
+	face.ZIndex = 3
+	face.Parent = pic
+	if Portrait.fill(pic, adv.appearanceId) then
 		face.Visible = false
-		local bust = box:FindFirstChild("Bust") :: ImageLabel?
+		local bust = pic:FindFirstChild("Bust") :: ImageLabel?
 		if bust then
 			bust.ScaleType = Enum.ScaleType.Crop -- 枠いっぱいに（縦長の枠でも下が空かない）
 		end
 	end
-	return box
+	return box, pic
 end
 
 -- 棒（戻り値の Fill を動かす）
@@ -301,20 +297,21 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local cap = Training.levelCap(a, view, master)
 			local atCap = a.level >= cap
 			local isSel = a.uid == selected
-			local row: TextButton = new("TextButton", {
-				Name = "Row_" .. a.uid,
-				LayoutOrder = i,
-				Text = "",
-				AutoButtonColor = false,
-				Size = UDim2.new(1, 0, 0, ROW_H),
-				BackgroundColor3 = if isSel then C.ch28 else C.ch17,
-				ZIndex = 7,
-				[CHILDREN] = {
-					Components.corner(10),
-					Components.stroke(if isSel then C.selAmber else C.ch17, 3),
-				},
-				Parent = scroll,
-			})
+			-- 行：カードの部品（D-395）。選んだ行は一段明るい木と金の縁
+			local row = Components.skin("card", {
+				name = "Row_" .. a.uid,
+				size = UDim2.new(1, 0, 0, ROW_H),
+				button = true,
+				material = if isSel then "tab" else "card",
+				grain = 0.55,
+			}) :: TextButton
+			row.LayoutOrder = i
+			row.ZIndex = 7
+			if isSel then
+				Components.corner(9).Parent = row
+				Components.stroke(C.selAmber, 3).Parent = row
+			end
+			row.Parent = scroll
 			row.Activated:Connect(function()
 				if selected ~= a.uid then
 					selected = a.uid
@@ -322,14 +319,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					render()
 				end
 			end)
-			local pic = portraitBox(UDim2.fromOffset(ROW_PIC, ROW_PIC), 8, 40, a)
+			local pic, picFill = portraitBox(UDim2.fromOffset(ROW_PIC, ROW_PIC), 40, a)
 			pic.AnchorPoint = Vector2.new(0, 0.5)
 			pic.Position = UDim2.new(0, 10, 0.5, 0)
 			pic.Parent = row
 			if busyNow then
 				-- 冒険中は薄く（押せる。選ぶと右の面とボタンの理由で分かる）
-				pic.BackgroundTransparency = 0.5
-				local bust = pic:FindFirstChild("Bust") :: ImageLabel?
+				picFill.BackgroundTransparency = 0.5
+				local bust = picFill:FindFirstChild("Bust") :: ImageLabel?
 				if bust then
 					bust.ImageTransparency = 0.5
 				end
@@ -488,7 +485,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if adv then
 			local cap = Training.levelCap(adv, view, master)
 			local atCap = adv.level >= cap
-			local pic = portraitBox(UDim2.new(0, HERO_PIC_W, 1, 0), 10, 120, adv)
+			local pic = portraitBox(UDim2.new(0, HERO_PIC_W, 1, 0), 120, adv)
 			pic.Parent = heroContent
 			local info: Frame = new("Frame", {
 				Name = "Info",
@@ -577,13 +574,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			local delta = if gained and gained.uid == adv.uid then gained.stats else nil
 			local marks = HireCommon.growthMarks(adv.jobId)
-			local function statCell(key: string, word: string): Frame
-				local cell: Frame = new("Frame", {
-					Name = "Stat_" .. key,
-					BackgroundColor3 = C.ch13,
-					ZIndex = 7,
-					[CHILDREN] = { Components.corner(10) },
-				})
+			-- 能力の札：数字の下地はくぼんだ溝の部品（D-395）
+			local function statCell(key: string, word: string): GuiObject
+				local cell = Components.skin("well", { name = "Stat_" .. key, material = "well" })
+				cell.ZIndex = 7
 				local icon = label("@stat_" .. key, 22, STAT_COLOR[key] or C.inkLight, Tokens.font.number)
 				icon.AnchorPoint = Vector2.new(0, 0.5)
 				icon.Position = UDim2.new(0, 10, 0.5, 0)

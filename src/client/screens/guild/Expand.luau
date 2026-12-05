@@ -74,16 +74,26 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			if sel then
 				cur = r
 			end
-			local b: TextButton = new("TextButton", {
-				Name = "Row_" .. r.kind,
-				LayoutOrder = i,
-				Text = "",
-				AutoButtonColor = false,
-				Size = UDim2.new(1, 0, 0, 66),
-				BackgroundColor3 = if sel then C.ch28 else C.ch17,
+			-- 行：カードの部品（D-395）。選んだ行は一段明るい木と金の縁。並べる列（Row）は部品の中に分ける
+			local outer = Components.skin("card", {
+				name = "Row_" .. r.kind,
+				size = UDim2.new(1, 0, 0, 66),
+				button = true,
+				material = if sel then "tab" else "card",
+				grain = 0.55,
+			}) :: TextButton
+			outer.LayoutOrder = i
+			if sel then
+				Components.corner(9).Parent = outer
+				Components.stroke(C.selAmber, 3).Parent = outer
+			end
+			outer.Parent = list
+			local b: Frame = new("Frame", {
+				Name = "Row",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 3,
 				[CHILDREN] = {
-					Components.corner(8),
-					Components.stroke(if sel then C.selAmber else C.ch17, 3),
 					Components.padding(0, 10, 0, 12),
 					new("UIListLayout", {
 						FillDirection = Enum.FillDirection.Horizontal,
@@ -92,9 +102,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						SortOrder = Enum.SortOrder.LayoutOrder,
 					}),
 				},
-				Parent = list,
+				Parent = outer,
 			})
-			b.Activated:Connect(function()
+			outer.Activated:Connect(function()
 				select = r.kind
 				render()
 			end)

@@ -78,6 +78,8 @@ local function show(group: { any }, levelUps: number, onEnd: (() -> ())?)
 		[CHILDREN] = { Components.corner(40), Components.stroke(C.bronze, 3) },
 		Parent = Root.canvas,
 	})
+	-- 暗い木のカプセルの部品（丸札の縁と木目：D-395）
+	Components.backdrop(toast, "pill", { material = "wood", grain = 0.45 })
 	current = toast
 	require("../audio/Sfx").play("fx_toast") -- 馬車の鈴（D-393）
 	local ended = false
@@ -184,10 +186,7 @@ local function show(group: { any }, levelUps: number, onEnd: (() -> ())?)
 	-- 右の端：同じ所へもう一度（待機のパーティだけ）
 	local go: TextButton = new("TextButton", {
 		Name = "Go",
-		Text = "▶ " .. Words.go, -- パーティの面の Go と同じ（↺ は Roblox の書体で出ない）。語を添える（D-245）
-		TextSize = 21,
-		FontFace = Tokens.font.display,
-		TextColor3 = C.inkLight,
+		Text = "",
 		AutoButtonColor = false,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -7, 0.5, 0),
@@ -196,6 +195,19 @@ local function show(group: { any }, levelUps: number, onEnd: (() -> ())?)
 		ZIndex = 52,
 		[CHILDREN] = { Components.corner(33), Components.stroke(C.secondaryRim, 3) },
 		Parent = toast,
+	})
+	-- 押せる茶の丸札の部品（D-395）。語は子の文字に置く（下地の部品より上に出すため）
+	Components.backdrop(go, "pill", { material = "tab", height = 66 })
+	new("TextLabel", {
+		Name = "Label",
+		Text = "▶ " .. Words.go, -- パーティの面の Go と同じ（↺ は Roblox の書体で出ない）。語を添える（D-245）
+		TextSize = 21,
+		FontFace = Tokens.font.display,
+		TextColor3 = C.inkLight,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 2,
+		Parent = go,
 	})
 	go.Activated:Connect(function()
 		local view = Session.view

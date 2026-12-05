@@ -128,10 +128,8 @@ function GoldBand.mount()
 	c.Name = "GoldBand" -- 獲得の演出でゴールドが飛ぶ先（ui/RewardBurst.hubTarget("Gold")）
 	c.AnchorPoint = Vector2.new(1, 0)
 	c.ZIndex = Z
+	Components.zAll(c, Z + 1) -- 下地の部品は一段下（D-395）
 	for _, d in c:GetDescendants() do
-		if d:IsA("GuiObject") then
-			d.ZIndex = Z + 1
-		end
 		if d:IsA("TextLabel") and d.Text == HubState.formatNumber(start) then
 			label = d
 		end

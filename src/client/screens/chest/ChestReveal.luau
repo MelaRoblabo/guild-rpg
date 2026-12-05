@@ -61,24 +61,25 @@ local function itemCard(parent: Frame, item: any, x: number, band: number, onPin
 	shapes.LayoutOrder = 1
 	shapes.Parent = content
 	-- 絵（仮）と保護のピン
-	local art: Frame = new("Frame", {
-		Name = "Art",
-		LayoutOrder = 2,
-		Size = UDim2.new(1, 0, 0, 220),
-		BackgroundColor3 = ChestCommon.equipBg(item, C.ch52), -- エンチャントのランク（D-316）
-		[CHILDREN] = { Components.corner(6) },
-		Parent = content,
+	-- 絵の下地はくぼみの部品（D-395）。エンチャントのランクは面の色（D-316）。レアリティはカードの縁と上の形の色で見せるので輪は出さない
+	local art, artFill = ChestCommon.equipWell(item, {
+		name = "Art",
+		size = UDim2.new(1, 0, 0, 220),
+		ring = 0,
 	})
+	art.LayoutOrder = 2
+	art.Parent = content
 	local g = Components.text({
 		text = if master.equipmentBases[item.baseId].slot == "weapon" then I.sword else I.armor,
 		size = 40,
-		color = C.inkDark,
+		color = C.ch45, -- くぼみの上の仮の印
 		font = Tokens.font.number,
 	})
 	g.AutomaticSize = Enum.AutomaticSize.None
 	g.Size = UDim2.fromScale(1, 1)
+	g.ZIndex = 3
 	g.Parent = art
-	if Art.put(art, Art.equip(item), { inset = 8 }) then
+	if Art.put(artFill, Art.equip(item), { inset = 8 }) then
 		g.Visible = false -- 品の絵（D-254）
 	end
 	local pin: TextButton = new("TextButton", {
@@ -88,11 +89,12 @@ local function itemCard(parent: Frame, item: any, x: number, band: number, onPin
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -12, 0, 12),
 		Size = UDim2.fromOffset(66, 66),
-		BackgroundColor3 = if item.locked then C.selAmber else C.ch28,
+		BackgroundTransparency = 1,
 		ZIndex = 5,
-		[CHILDREN] = { Components.corner(33), Components.stroke(C.bronze, 3) },
 		Parent = art,
 	})
+	-- 押せる丸札の部品（保護中は金：D-395）。記号は下の子の文字
+	Components.backdrop(pin, "pill", { material = if item.locked then "on" else "tab" })
 	local pinGlyph = Components.text({
 		text = I.pin,
 		size = 30,
@@ -312,7 +314,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		panel.Name = "WhoGetsStronger"
 		panel.Parent = revealed
-		local bust = ChestCommon.bust(Vector2.new(230, 380), adv.appearanceId)
+		local bust = ChestCommon.bust(Vector2.new(230, 380), adv.appearanceId, true) -- 肖像の下地はくぼみの部品（D-395）
 		bust.Position = UDim2.fromOffset(0, 6)
 		bust.Parent = content
 		local busy = ChestCommon.isBusy(view, adv.uid)
@@ -320,6 +322,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local chip = Components.chip("▶", "", C.bronzeHi)
 			chip.AnchorPoint = Vector2.new(0.5, 1)
 			chip.Position = UDim2.new(0.5, 0, 1, -8)
+			chip.ZIndex = 4
 			chip.Parent = bust
 		end
 		-- 職業と Lv の札

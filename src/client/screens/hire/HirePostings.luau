@@ -51,37 +51,36 @@ type Sheet = {
 
 local function sheet(candidate: any, index: number): Sheet
 	local unique = candidate.kind == "unique"
+	-- 票：カードの部品（D-395）。ふつうは羊皮紙、特別な訪問者は金。選んだ票の金の縁（ring）は部品の外側に沿わせる
 	local ring = Components.stroke(C.selAmber, 4, 1)
-	local b: TextButton = new("TextButton", {
-		Name = "Sheet" .. index,
-		Text = "",
-		AutoButtonColor = false,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(SHEET_W, SHEET_H),
-		BackgroundColor3 = if unique then C.rewardGlow else C.ch68,
-		ZIndex = 2,
-		[CHILDREN] = {
-			Components.corner(10),
-			Components.stroke(if unique then C.ctaGoldRim else C.ch50, 3),
-			ring,
-		},
-	})
+	local b = Components.skin("card", {
+		name = "Sheet" .. index,
+		size = UDim2.fromOffset(SHEET_W, SHEET_H),
+		anchor = Vector2.new(0.5, 0.5),
+		button = true,
+		material = if unique then "on" else "parchment",
+		grain = if unique then nil else 0.85,
+	}) :: TextButton
+	b.ZIndex = 2
+	Components.corner(9).Parent = b
+	ring.Parent = b
 	local zoom = new("UIScale", { Name = "Zoom", Parent = b })
 	local job = master.jobs[candidate.jobId]
 
-	-- 絵（バストアップ。票の中でいちばん大きい）
-	local art: Frame = new("Frame", {
-		Name = "Art",
-		Position = UDim2.fromOffset(12, 12),
-		Size = UDim2.new(1, -24, 0, ART_H),
-		BackgroundColor3 = C.ch45,
-		[CHILDREN] = { Components.corner(8), Components.stroke(C.ch16, 2) },
-		Parent = b,
+	-- 絵（バストアップ。票の中でいちばん大きい）。くぼんだ溝の部品の面の中に入れる（D-395）
+	local art, artFill = Components.skin("well", {
+		name = "Art",
+		position = UDim2.fromOffset(12, 12),
+		size = UDim2.new(1, -24, 0, ART_H),
+		material = "well",
 	})
-	if not Portrait.fill(art, candidate.appearanceId) then
+	art.ZIndex = 3
+	art.Parent = b
+	if not Portrait.fill(artFill, candidate.appearanceId) then
 		local ph = Components.text({ text = "Bust-up (placeholder)", size = 21, color = C.inkLight })
 		ph.AutomaticSize = Enum.AutomaticSize.None
 		ph.Size = UDim2.fromScale(1, 1)
+		ph.ZIndex = 3
 		ph.Parent = art
 	end
 	-- 黄色い票（特別な訪問者）には「Unique」の帯（D-269 ④。色だけでは分からなかった）
@@ -95,6 +94,7 @@ local function sheet(candidate: any, index: number): Sheet
 			[CHILDREN] = { Components.corner(6) },
 			Parent = b,
 		})
+		Components.backdrop(band, "plate", { material = "on" }) -- 金の四角い札の部品（D-395）
 		local w =
 			Components.text({ text = "", size = 21, color = C.inkWhite, font = Tokens.font.display, stroke = true })
 		w.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -114,9 +114,10 @@ local function sheet(candidate: any, index: number): Sheet
 	})
 	name.Name = "Name"
 	name.Position = UDim2.fromOffset(14, ART_H + 20)
+	name.ZIndex = 3
 	name.Parent = b
 
-	-- 職業（押せる札。押すと Growth の札を開く・閉じる）。押せるので茶のボタンと同じ縁（D-222）
+	-- 職業（押せる札。押すと Growth の札を開く・閉じる）。押せる茶の丸札の部品（D-222・D-395）
 	local jobButton: TextButton = new("TextButton", {
 		Name = "Job",
 		Text = "",
@@ -133,6 +134,7 @@ local function sheet(candidate: any, index: number): Sheet
 		},
 		Parent = b,
 	})
+	Components.backdrop(jobButton, "pill", { material = "tab" })
 	local jobText = Components.text({ text = "", size = 23, color = C.inkLight, font = Tokens.font.bodyStrong })
 	jobText.Size = UDim2.fromOffset(0, 44)
 	jobText.ZIndex = 4
