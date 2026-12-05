@@ -7,6 +7,7 @@
 --   gap     同じ音を続けて鳴らさない秒（カウントアップの刻みなど連打する音）
 --   jitter  鳴らすたびに音程をばらす幅（0.05 なら 0.95〜1.05 倍の速さ）
 --   length  長い音の頭だけ鳴らす秒（その後 0.2 秒で小さくして止める）。書かなければ最後まで
+--   file    自分たちで作って上げた音の元のファイル（assets/se。by はグループ）
 -- 2026-12-05：UI の共通の音はユーザーが Studio で聞いて選んだ（音量の 2.5・2 と、耳で聞いて下げた音量・刻みの間もユーザーの指定）
 
 return {
@@ -52,7 +53,14 @@ return {
 			gap = 0.1,
 			jitter = 0,
 		}, -- カウントアップの止まり
-		fx_stamp = { asset = "rbxassetid://9114026231", by = "ProSoundEffects", volume = 2, gap = 0.2, jitter = 0 }, -- ハンコ
+		fx_stamp = {
+			asset = "rbxassetid://130312067692211",
+			by = "group 377268203",
+			file = "assets/se/fx_stamp.mp3",
+			volume = 1,
+			gap = 0.2,
+			jitter = 0,
+		}, -- ハンコ（ユーザーが作った音）
 		fx_alert = { asset = "rbxassetid://15675043410", by = "Roblox", volume = 1, gap = 0.3, jitter = 0 }, -- 知らせ（画面の中央のアラート）
 		fx_toast = {
 			asset = "rbxassetid://9125485591",
