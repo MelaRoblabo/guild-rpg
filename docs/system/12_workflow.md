@@ -109,6 +109,14 @@ M8 は 2026-11-25 に完了した。M8 の後へ持ち越すもの（アイコ�
 | MA-3 | `tools/analytics`（Analytics Query API の取り込みと比べた表）、Notion の報告の形、クラウドの予定の仕事 | 途中（環境に依存しない部分は済。キー・JourneysConfig の公開・予定の仕事は本番の場所ができてから） |
 | MA-4 | A/B テストの上書きの仕組み（ConfigService）と最初のテスト（1日約1,000人そろってから） | 途中（上書きの仕組みは済。最初のテストは本番で1日約1,000人そろってから） |
 
+**開発環境での作業はここまで（2026-12-05、ユーザーの判断）**。動作の確かめは本番の場所で行う。本番で行うこと：
+1. キーを作る（Creator Hub）：分析を読むだけ（universe.analytics:read）と、Configs・Experiments に書ける（universe:read・universe:write）。
+2. JourneysConfig を公開する：`lune run tools/analytics -- journeys --upload --universe <id>` で下書き → 人が確かめて `--publish`。
+3. 公開して1日おいてから最初の取り込み：`fetch` で、オンボーディングの FunnelName・Journeys の次元 ToNode・CustomField の値が送ったとおりかを確かめ、違えば `Queries`・`Snapshot`・`AnalyticsReport.onboardingFunnelName` を直す。
+4. クラウドの予定の仕事（毎週）を作る：読むだけのキーと universe を置き、`fetch` → 週報を Notion へ。
+5. 1日約1,000人そろったら最初の A/B テストを決め（決定ログ）、値を `Analytics.overrides` に足して、Creator Hub か Experiments API でテストを作る。
+決まっていないこと：A/B テストの結果を読む方法（結果は Creator Hub だけ。設計書 §11）、手引き P7・P10〜P14 のしきい値、P6 の最少回数。
+
 ## 2. 1回の作業の流れ（AI）
 
 1. `CLAUDE.md` → `00_index.md` → 該当章を読む。
