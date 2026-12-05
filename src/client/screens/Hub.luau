@@ -106,6 +106,14 @@ end
 -- パーティを選ぶ：パーティの面を開く（面がカメラをそのパーティへ寄せて旋回させる：D-270 ⑤）
 local function openParty(partyIndex: number)
 	HubState.selected = partyIndex
+	-- 移動中（行き・帰り）のパーティを選んだら、馬車が走る音を1回（D-393。左の一覧からも地図の馬車からも）
+	local view = Session.view
+	if view then
+		local st = HubState.status(view, partyIndex)
+		if st and (st.state == "moving" or st.state == "returning") then
+			require("../audio/Sfx").play("map_cart_depart")
+		end
+	end
 	PickMode.stop() -- 行き先を選ぶのをやめる
 	-- 前に選んだパーティの面・行き先の一覧（DungeonPick）を下に残さない（古い一覧が残っていた）
 	closeMapPanels()
