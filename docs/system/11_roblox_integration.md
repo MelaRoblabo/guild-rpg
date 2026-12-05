@@ -366,3 +366,14 @@ Roblox のエクスペリエンス通知で、遊んでいないプレイヤー�
 - **送る量**：1分に `send.perMinuteBase + send.perMinutePerPlayer × 人数`（Roblox の上限 120 + 20 × 同時の人数）まで。超えた分は捨てて、1分ごとに捨てた数を warn する。送るのに失敗してもゲームは止めない。
 - **Studio**：Roblox は Studio から受け取らないので、送らずに出力へ `[Analytics] <名前> <種類> …` を書く。
 - **JourneysConfig**：`lune run tools/analytics -- journeys` で表から作る（`out/analytics/JourneysConfig.json`）。`--upload --universe <id>` で Open Cloud の下書きを置き換え、`--publish` で公開（キーは環境変数 `ROBLOX_CONFIG_KEY`、権限 universe:write）。公開は人が確かめてから。
+
+## 11. A/B テストの上書き（D-389、MA-4）
+
+- **上書きできる値**：`src/data/Analytics.luau` の `overrides` に載せた値だけ（`config`＝ConfigService のキー、`path`＝src/data の中の場所、`min`・`max`・`integer`）。一覧が空のあいだは ConfigService を呼ばない。
+- **読む**：`src/server/Experiments.luau`。参加時（`PlayerSessions` の読み込み、退出の確認より前）に `ConfigService:GetConfigForPlayerAsync(player)` を1回呼び、一覧のキーを `GetValue` で読む。範囲の外・型の違い・整数でない値は使わない（`src/core/Overrides.resolve`）。
+  - Roblox の仕様：`GetValue` を呼んだときに、そのキーで動いている A/B テストへの割り当てが決まり、テストの間は同じ人に同じ値が返る。読むのは参加時なので、そのキーの場面まで進まない人も割り当てられる（結果は薄まるが偏らない）。
+- **その人のマスターデータ**：`Overrides.master(master.raw, 値, 一覧)` が元のデータを写して値を書き、`MasterData.load` で作り直す（検証も通す）。失敗したら元のマスターデータで遊ぶ。セッションの `master` に持ち、コマンド・時間経過・留守番の ctx、状態の要約、問い合わせはそれを使う（`PlayerSessions.masterOf`）。core は ctx の master を使うだけで、ConfigService を知らない。
+- **端末**：参加時の通知（`reason = "load"`）と `Sync` の返事に `overrides`（値）を入れる。端末は同じ `Overrides` で作り直し、`Overrides.sync` で今のマスターデータの表に書き写す（画面が持っている表にも届く。表示の金額などがサーバーと合う）。
+- **セーブ**：上書きの値はセーブに書かない。値の結果（所持金など）はそのまま残る（D-389）。
+- **Studio**：`ConfigService:SetTestingValue(config, 値)` で試せる（その遊びの間だけ）。2026-12-05 に、テスト値が人ごとの `GetValue` に届くこと、作り直したマスターデータに値が入ること、端末で表の同一性を保ったまま書き写せることを確かめた。
+- **まだ使っていないもの**：通知（Notifications）・紹介（Referral）・管理者モードは共通のマスターデータのまま（上書きの対象にする値を足すときに見直す）。

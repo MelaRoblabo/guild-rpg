@@ -48,12 +48,12 @@ function Network.start(sessions: any)
 			return nil
 		end
 		if q.kind == "merchant" and type(q.eventSlot) == "number" then
-			local ok, r = pcall(Game.query.merchant, session.state, q.eventSlot, os.time(), sessions.master)
+			local ok, r = pcall(Game.query.merchant, session.state, q.eventSlot, os.time(), sessions:masterOf(session))
 			return if ok then r else nil
 		end
 		-- レイドのボスの HP も seed から作る（D-152）。出発済みのダメージは要約の raid にある
 		if q.kind == "raid" and type(q.eventSlot) == "number" then
-			local ok, r = pcall(Game.query.raid, session.state, q.eventSlot, sessions.master)
+			local ok, r = pcall(Game.query.raid, session.state, q.eventSlot, sessions:masterOf(session))
 			return if ok then r else nil
 		end
 		return nil
@@ -61,7 +61,7 @@ function Network.start(sessions: any)
 
 	-- 状態を通知する。load は全体、それ以外は差分（変化も events もなければ送らない）
 	local function push(session: any, reason: string, events: { any })
-		local view = Protocol.view(session.state, sessions.master)
+		local view = Protocol.view(session.state, sessions:masterOf(session))
 		local redacted = Protocol.redactEvents(events)
 		if reason == "load" or session.lastView == nil then
 			session.seq += 1
@@ -72,6 +72,7 @@ function Network.start(sessions: any)
 				view = view,
 				events = redacted,
 				serverTime = os.time(),
+				overrides = session.overrides, -- A/B テストの上書き（D-389）。端末も同じ値で表示を計算する
 			})
 			return
 		end
@@ -132,7 +133,7 @@ function Network.start(sessions: any)
 			return { ok = false, error = "RATE_LIMITED" }
 		end
 		if type(command) == "table" and command.type == "Sync" then
-			return { ok = true, seq = session.seq, view = session.lastView }
+			return { ok = true, seq = session.seq, view = session.lastView, overrides = session.overrides }
 		end
 		local valid, reason = Protocol.validateCommand(command)
 		if not valid then
@@ -151,7 +152,7 @@ function Network.start(sessions: any)
 			local ctx = sessions:ctxFor(session, true)
 			local before = AnalyticsCore.snapshot(session.state)
 			local advanced = Game.advance(session.state, ctx)
-			local forecast = AnalyticsCore.forecastBefore(session.state, command, sessions.master, ctx.now) -- D-390 RiskyDispatch
+			local forecast = AnalyticsCore.forecastBefore(session.state, command, ctx.master, ctx.now) -- D-390 RiskyDispatch
 			local result = Game.execute(session.state, command, ctx)
 			return { advanced = advanced, result = result, before = before, forecast = forecast }
 		end)
@@ -187,7 +188,7 @@ function Network.start(sessions: any)
 				if not session.busy then
 					session.busy = true
 					local before = AnalyticsCore.snapshot(session.state)
-					local ok, eventsOrErr = pcall(Game.advance, session.state, sessions:ctx(true))
+					local ok, eventsOrErr = pcall(Game.advance, session.state, sessions:ctxFor(session, true))
 					session.busy = false
 					if not ok then
 						warn(`[Network] 時間経過の処理でエラー（{session.userId}）：{eventsOrErr}`)

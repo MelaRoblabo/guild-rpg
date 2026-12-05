@@ -2312,7 +2312,40 @@ local function validateAnalytics(c: Checker, d: any)
 			c:error(`Analytics.send.{key}`, "0 以上の数が必要")
 		end
 	end
-	c:array("Analytics.overrides", A.overrides)
+	-- A/B テストで上書きできる値（D-389。src/core/Overrides）
+	if c:array("Analytics.overrides", A.overrides) then
+		local configs = {}
+		for i, e in A.overrides do
+			local p = `Analytics.overrides[{i}]`
+			if type(e.config) ~= "string" or not string.match(e.config, "^[%w_]+$") or #e.config > 256 then
+				c:error(`{p}.config`, "英数字と _ の文字（256字まで）が必要")
+			elseif configs[e.config] then
+				c:error(`{p}.config`, `重複: {e.config}`)
+			end
+			configs[e.config or ""] = true
+			c:number(`{p}.min`, e.min)
+			c:number(`{p}.max`, e.max)
+			if type(e.min) == "number" and type(e.max) == "number" and e.min > e.max then
+				c:error(p, "min が max より大きい")
+			end
+			-- 場所の今の値が数で、範囲の中にある
+			local cur: any = d
+			if type(e.path) ~= "string" then
+				c:error(`{p}.path`, "src/data の中の場所（「.」区切り）が必要")
+			else
+				for part in string.gmatch(e.path, "[^%.]+") do
+					cur = if type(cur) == "table" then cur[tonumber(part) or part] else nil
+				end
+				if type(cur) ~= "number" then
+					c:error(`{p}.path`, `数の値がない: {e.path}`)
+				elseif type(e.min) == "number" and type(e.max) == "number" and (cur < e.min or cur > e.max) then
+					c:error(`{p}.path`, `今の値 {cur} が範囲の外`)
+				elseif e.integer and cur ~= math.floor(cur) then
+					c:error(`{p}.path`, `今の値 {cur} が整数でない`)
+				end
+			end
+		end
+	end
 end
 
 -- 毎週の報告の判定の表（MA-3、src/data/AnalyticsReport.luau）。ゲームの動きには使わない。

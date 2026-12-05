@@ -5,8 +5,10 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Overrides = require("@game/ReplicatedStorage/Core/Overrides")
 local Protocol = require("@game/ReplicatedStorage/Core/Protocol")
 local Signal = require("./ui/Signal")
+local master = require("./Master")
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local commandRemote = remotes:WaitForChild("Command") :: RemoteFunction
@@ -26,6 +28,33 @@ Session.loadEvents = nil :: { any }?
 Session.loaded = Signal.new() :: Signal.Signal<{ any }>
 
 local syncing = false
+
+-- A/B テストの上書き（D-389）。サーバーと同じ値でマスターデータを作り直し、今のマスターデータの表に書き写す
+-- （画面が持っている表にも届く）。同じ値なら何もしない。値の確かめはサーバーと同じ Overrides で行う
+local appliedOverrides = ""
+local function applyOverrides(values: any)
+	if type(values) ~= "table" then
+		return
+	end
+	local list = master.analytics.overrides
+	local resolved = Overrides.resolve(list, function(key: string): any
+		return values[key]
+	end)
+	local keys = {}
+	for k, v in resolved do
+		table.insert(keys, `{k}={v}`)
+	end
+	table.sort(keys)
+	local sig = table.concat(keys, ",")
+	if sig == appliedOverrides or sig == "" then
+		return
+	end
+	local rebuilt = Overrides.master(master.raw, resolved, list)
+	if rebuilt then
+		Overrides.sync(master, rebuilt)
+		appliedOverrides = sig
+	end
+end
 
 function Session.now(): number
 	return math.floor(workspace:GetServerTimeNow())
@@ -71,6 +100,7 @@ function Session.resync()
 	while true do
 		local r = Session.send({ type = "Sync" })
 		if r and r.ok and r.view then
+			applyOverrides(r.overrides)
 			Session.view, Session.seq = r.view, r.seq
 			break
 		end
@@ -82,6 +112,7 @@ end
 
 stateRemote.OnClientEvent:Connect(function(msg: any)
 	if msg.reason == "load" then
+		applyOverrides(msg.overrides) -- 画面が要約を読む前に
 		Session.loadEvents = msg.events or {}
 		-- 取り直し（Sync）の途中でも鳴らす。受け取る側は要約がそろうのを待つ
 		task.defer(function()

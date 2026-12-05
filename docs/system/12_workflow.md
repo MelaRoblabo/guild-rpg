@@ -107,7 +107,7 @@ M8 は 2026-11-25 に完了した。M8 の後へ持ち越すもの（アイコ�
 | MA-1 | `src/data/Analytics.luau`・`src/core/Analytics.luau`（出来事 → 記録）とテスト | 済 |
 | MA-2 | `src/server/Analytics.luau`（送る）、Studio で出力を確かめる、JourneysConfig を表から出すツール | 済（Open Cloud への公開はキーができてから） |
 | MA-3 | `tools/analytics`（Analytics Query API の取り込みと比べた表）、Notion の報告の形、クラウドの予定の仕事 | 途中（環境に依存しない部分は済。キー・JourneysConfig の公開・予定の仕事は本番の場所ができてから） |
-| MA-4 | A/B テストの上書きの仕組み（ConfigService）と最初のテスト（1日約1,000人そろってから） | |
+| MA-4 | A/B テストの上書きの仕組み（ConfigService）と最初のテスト（1日約1,000人そろってから） | 途中（上書きの仕組みは済。最初のテストは本番で1日約1,000人そろってから） |
 
 ## 2. 1回の作業の流れ（AI）
 

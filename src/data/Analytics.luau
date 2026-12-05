@@ -151,6 +151,9 @@ return {
 		clientPerMinute = 10, -- 1人が端末から知らせてよい回数（1分あたり。超えた分は捨てる）
 	},
 
-	-- A/B テストで上書きできる値（D-389）。MA-4 で足す：{ key = "Constants.hireCost", min = 300, max = 1200 } の形
+	-- A/B テストで上書きできる値（D-389。src/core/Overrides、MA-4）。ここに載せた値だけを、範囲の中で人ごとに上書きする。
+	-- 1行：{ config = "hire_cost", path = "Constants.hireCost", min = 300, max = 1200, integer = true }
+	--   config＝ConfigService のキー（Creator Hub の Configs と同じ名前）。path＝src/data の中の場所。今の値が範囲の中にあること。
+	-- 値を足すのはテストを決めたとき（決定ログ）。ゲームの数値を変えるテストは先に成績表で確かめる（D-389）。
 	overrides = {},
 }

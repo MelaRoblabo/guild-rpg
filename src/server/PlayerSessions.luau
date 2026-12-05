@@ -18,6 +18,7 @@ local Notify = require("@game/ReplicatedStorage/Core/Notify")
 local Analytics = require("./Analytics")
 local Config = require("./Config")
 local Deliveries = require("./Deliveries")
+local Experiments = require("./Experiments")
 local FriendCounter = require("./FriendCounter")
 local Persistence = require("./Persistence")
 local Referral = require("./Referral")
@@ -41,6 +42,9 @@ export type Session = {
 	referralRetryAt: number?, -- 書けなかったとき、次に試す時刻（箱がいっぱいなら math.huge：次のログインまで試さない。D-197）
 	-- 計測（D-387。Analytics.join が作り、leave で消す。セーブしない）
 	analytics: any?,
+	-- A/B テスト（D-389）：その人のマスターデータ（上書きがなければ共通のもの）と上書きの値（端末へ送る）
+	master: any?,
+	overrides: { [string]: number }?,
 }
 
 local MSG_LOCKED =
@@ -87,13 +91,19 @@ function PlayerSessions.new(master: any)
 	return self
 end
 
-function PlayerSessions.ctx(self: any, online: boolean): any
-	return { now = os.time(), master = self.master, online = online }
+-- master：その人のマスターデータ（A/B テストの上書き：D-389）。省略時は共通のもの
+function PlayerSessions.ctx(self: any, online: boolean, master: any?): any
+	return { now = os.time(), master = master or self.master, online = online }
+end
+
+-- そのセッションのマスターデータ（A/B テストの上書きがあればその人のもの：D-389）
+function PlayerSessions.masterOf(self: any, session: Session): any
+	return session.master or self.master
 end
 
 -- そのプレイヤーのコマンド用の ctx。同じサーバーにいる友達の数を friendCount に入れる（D-157。ClaimFriendReward が読む）
 function PlayerSessions.ctxFor(self: any, session: Session, online: boolean): any
-	local ctx = self:ctx(online)
+	local ctx = self:ctx(online, session.master)
 	ctx.friendCount = self.friends:count(session.userId)
 	return ctx
 end
@@ -185,6 +195,8 @@ local function loadPlayer(self: any, player: Player)
 
 	-- 届け物の読み出し（D-180）。待ちが入る処理は、退出の確認より前に済ませる
 	local deliveries = readDeliveries(self, userId)
+	-- A/B テストの値（D-389）。待ちが入るので、退出の確認より前に読む
+	local playerMaster, overrideValues = Experiments.forPlayer(player, self.master)
 
 	-- 読み込み中に退出した、またはサーバーが終了中：取ったロックを、中身を変えずに解放する。
 	-- 留守番を計算していないので lastSavedAt も変えない（次のログインで同じ留守を1回だけ計算する）
@@ -217,7 +229,7 @@ local function loadPlayer(self: any, player: Player)
 	-- 留守番（05章 §3、06章 §13・§14、D-161・D-172・D-186）。ログイン1回につきここで1回だけ。
 	-- 留守の始まりは core の Game.offlineStart（lastSavedAt と lastAdvancedAt の遅いほう）。
 	-- ここから session を登録するまで待ちを入れない（途中で退出・定期の advance が割り込まないように）
-	local ctx = self:ctx(false)
+	local ctx = self:ctx(false, playerMaster)
 	local analyticsBefore = AnalyticsCore.snapshot(state) -- 留守番・届け物で入ったゴールドも計測に入れる（D-387 ⑤）
 	local offlineEvents = Game.advance(state, ctx)
 	-- ログインした時刻を記録する（「いつも遊ぶ時刻」＝直近7回の中央値：D-196、11章 §8.2）。ログイン1回につきここで1回だけ
@@ -248,6 +260,8 @@ local function loadPlayer(self: any, player: Player)
 		lastView = nil,
 		commandTimes = {},
 		busy = false,
+		master = if playerMaster ~= self.master then playerMaster else nil,
+		overrides = if next(overrideValues) then overrideValues else nil,
 	}
 	self.sessions[userId] = session
 	print(
