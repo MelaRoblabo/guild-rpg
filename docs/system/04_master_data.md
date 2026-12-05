@@ -383,3 +383,13 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 - `send`：送る量。1分の上限 `perMinuteBase + perMinutePerPlayer × 人数`（Roblox の上限）と、1人が端末から知らせてよい回数 `clientPerMinute`（1分あたり）。
 - `overrides`：A/B テストで上書きできる値の範囲（D-389。MA-4 で足す）。
 - 検証：名前の字（英数字と `._-`、先頭に `_` なし、50字まで）、帯の昇順、章の昇順、ファネルの本数、Journeys の once と session のどちらか片方・段と分かれ道の数・重複、取引の種類、独自のイベントの数と項目の数、`clientValues` は端末から作るイベントの項目だけ、`riskyForecasts` の段、`send` の数。
+
+## 17. 毎週の報告の判定（AnalyticsReport.luau、MA-3。D-388・D-390）
+
+ゲームの動きには使わない、計測の週報のツール（`tools/analytics`、09章 §6）のための表。
+
+- `onboardingFunnelName`：Analytics Query API でのオンボーディングのファネルの名前（資料にないので、最初の取り込みで確かめる）。
+- `tutorialSecondsExpected`：チュートリアルを終えるまでの想定の秒（手引き §2.2 の約5分）。P2 はこの2倍と比べる。
+- `bigChange`：前の週から「大きく変わった」とする差の割合（報告の先頭に印）。
+- `rules`：手引き §3 の P1〜P15。`kind = "auto"` は指標（`metric`）を `op`（`>` `>=` `<` `<=`）と `value` で判定する。`kind = "observe"` は手引きにしきい値の数がない、または分析で取れないもので、判定せず `look` の数字を並べて人が見る（`why` にわけ）。`think`・`try`・`next`・`check` は手引きの欄。
+- 検証：P と番号、重複、kind、auto の metric・op・value、observe の why、欄の文字。指標の名前が `tools/analytics/Indicators` にあることはテスト（`tests/AnalyticsReport.spec.luau`）で確かめる。

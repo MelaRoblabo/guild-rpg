@@ -31,4 +31,5 @@ return {
 	BalanceTargets = require("@self/BalanceTargets"), -- バランスの目標（ツール用。MB）
 	ExperienceScores = require("@self/ExperienceScores"), -- 体験スコアの線（ツール用。MX、D-301）
 	Analytics = require("@self/Analytics"), -- 計測の名前と段の表（D-387・D-390）
+	AnalyticsReport = require("@self/AnalyticsReport"), -- 毎週の報告の判定の表（ツール用。MA-3、D-388・D-390）
 }

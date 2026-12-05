@@ -2315,6 +2315,47 @@ local function validateAnalytics(c: Checker, d: any)
 	c:array("Analytics.overrides", A.overrides)
 end
 
+-- 毎週の報告の判定の表（MA-3、src/data/AnalyticsReport.luau）。ゲームの動きには使わない。
+-- 指標の名前が tools/analytics にあるかはテスト（tests/AnalyticsReport.spec.luau）で確かめる
+local function validateAnalyticsReport(c: Checker, d: any)
+	local R = d.AnalyticsReport
+	if type(R) ~= "table" then
+		c:error("AnalyticsReport", "テーブルが必要")
+		return
+	end
+	c:string("AnalyticsReport.onboardingFunnelName", R.onboardingFunnelName)
+	c:number("AnalyticsReport.tutorialSecondsExpected", R.tutorialSecondsExpected, 1)
+	c:number("AnalyticsReport.bigChange", R.bigChange, 0)
+	if not c:array("AnalyticsReport.rules", R.rules) then
+		return
+	end
+	local seen = {}
+	for i, r in R.rules do
+		local p = `AnalyticsReport.rules[{i}]`
+		if type(r.id) ~= "string" or not string.match(r.id, "^P%d+$") then
+			c:error(`{p}.id`, "P と番号（P1 など）が必要")
+		elseif seen[r.id] then
+			c:error(`{p}.id`, `重複: {r.id}`)
+		end
+		seen[r.id or ""] = true
+		if r.kind == "auto" then
+			c:string(`{p}.metric`, r.metric)
+			if r.op ~= ">" and r.op ~= ">=" and r.op ~= "<" and r.op ~= "<=" then
+				c:error(`{p}.op`, "「>」「>=」「<」「<=」のどれか")
+			end
+			c:number(`{p}.value`, r.value)
+		elseif r.kind == "observe" then
+			c:string(`{p}.why`, r.why)
+		else
+			c:error(`{p}.kind`, "auto か observe")
+		end
+		c:array(`{p}.look`, r.look)
+		for _, key in { "think", "try", "next", "check" } do
+			c:string(`{p}.{key}`, r[key])
+		end
+	end
+end
+
 function MasterData.validate(data: any): { Issue }
 	local c = newChecker()
 	if type(data) ~= "table" then
@@ -2337,6 +2378,7 @@ function MasterData.validate(data: any): { Issue }
 	validateBalanceTargets(c, data)
 	validateExperienceScores(c, data)
 	validateAnalytics(c, data)
+	validateAnalyticsReport(c, data)
 	return c.issues
 end
 
@@ -2471,6 +2513,7 @@ function MasterData.load(data: any): any
 		balanceTargets = data.BalanceTargets, -- ツール用（MB）
 		experienceScores = data.ExperienceScores, -- ツール用（MX、D-301）
 		analytics = data.Analytics, -- 計測の名前と段の表（D-387・D-390）
+		analyticsReport = data.AnalyticsReport, -- ツール用（MA-3、D-388・D-390）
 	})
 end
 

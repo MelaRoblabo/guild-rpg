@@ -181,4 +181,8 @@ lune run tools/balance -- --quick                       # 動くかだけ（tool
 
 - `lune run tools/analytics -- journeys`：計測の表（`src/data/Analytics.luau` の journeys）から Journeys の設定（JourneysConfig）を作り、`out/analytics/JourneysConfig.json` に書く。
 - `--upload --universe <universeId>`：Open Cloud の下書きを置き換える。`--publish` で公開まで。キーは環境変数 `ROBLOX_CONFIG_KEY`（universe:write）。公開は人が確かめてから行う。
-- Analytics Query API の取り込みと比べた表は MA-3 で足す。
+- `fetch --universe <id> --start YYYY-MM-DD --end YYYY-MM-DD [--prev <要約.json>]`：Analytics Query API から1週間分を取り（`Queries.luau` の13件、1分に30回まで）、`out/analytics/<end>-raw.json`（答え）・`<end>.json`（次の週と比べる要約）・`<end>.md`（Notion に貼る報告）を書く。キーは環境変数 `ROBLOX_ANALYTICS_KEY`（universe.analytics:read）。
+- `report --raw <答え.json> --start … --end … [--prev …]`：取り込んだ答えから報告だけを作り直す。
+- `sample`：見本の答え（`Sample.luau`、資料の形）で報告を作る（`out/analytics/sample.md`）。報告の形を確かめる用。
+- 中身：`Snapshot`（答え → 次元つきの系列）→ `Indicators`（手引きの指標）→ `Rules`（`src/data/AnalyticsReport.luau` の P1〜P15 で判定）→ `Report`（Markdown）。答えの形・指標の名前に関わるのは `Queries` と `Snapshot` だけ。
+- 場所（universe）とキーは外から渡すので、テスト環境と本番で同じツールを使う。本物の場所ではまだ試していない（最初の取り込みで、オンボーディングの FunnelName・Journeys の次元 ToNode・CustomField の値を確かめる）。
