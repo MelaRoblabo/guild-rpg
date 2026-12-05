@@ -27,6 +27,7 @@ local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Guide = require("../../hub/Guide")
 local Upgrades = require("../../chest/Upgrades")
@@ -480,6 +481,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 		if c then
 			removeCell(c)
+			if not skip and r.fxLevel ~= ChestFx.LIST then
+				Sfx.play("chest_open_small") -- 演出なしで1つ開く（一覧の段は ListGlint の見せ方）
+			end
 		end
 		local sub = 0
 		for _, uid in r.equipmentUids or {} do
@@ -820,14 +824,19 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			return
 		end
 		finished = true
+		local soldAny = false
 		for _, t in soldTemps do
 			if t.uid then
+				soldAny = true
 				toGoldCell(t)
 			else
 				removeCell(t) -- 空の宝箱
 			end
 		end
 		table.clear(soldTemps)
+		if soldAny then
+			Sfx.play("chest_autosell") -- 自動売却の品がゴールドのマスに変わった
+		end
 		refreshBadges()
 		-- 最初に見せる詳細：強くなる品があればそれ（初回の誘導の Equip もここ）
 		local first: Cell? = nil

@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local MapCamera = require("./MapCamera")
+local Sfx = require("../audio/Sfx")
 
 local MapAmbience = {}
 
@@ -77,6 +78,7 @@ local VIGNETTE_WIDTH = 0.22 -- 暗くなり始める幅（画面に対する割�
 local dof: DepthOfFieldEffect? = nil
 local paused = false -- 開封演出（D-321）が光とピントを使う間は、毎フレームの合わせ込みを止める
 local dustPart: Part? = nil
+local stopAir: (() -> ())? = nil -- 部屋の空気の音（ループ）を止める
 
 local function effect<T>(className: string, name: string): T
 	local e = Lighting:FindFirstChild(name)
@@ -260,8 +262,25 @@ local function makeDust(mapTopY: number)
 	dustPart = p
 end
 
+-- 部屋の空気の音（ループ）。地図を出している間ずっと鳴らす
+local function startAir()
+	if stopAir == nil then
+		stopAir = Sfx.loop("map_ambience")
+	end
+end
+
 function MapAmbience.pause(on: boolean)
 	paused = on
+	-- 開封演出・転生の舞台の間は部屋の空気の音を止め、地図に戻ったら鳴らし直す（Sfx.hush で消えても戻る）
+	if on then
+		local stop = stopAir
+		stopAir = nil
+		if stop then
+			stop()
+		end
+	else
+		startAir()
+	end
 end
 
 function MapAmbience.mount(mapPart: BasePart?)
@@ -279,6 +298,7 @@ function MapAmbience.mount(mapPart: BasePart?)
 	local topY = if mapPart then mapPart.Position.Y + mapPart.Size.Y / 2 else 5
 	makeRoom(topY)
 	makeDust(topY)
+	startAir()
 
 	RunService.RenderStepped:Connect(function()
 		if paused then

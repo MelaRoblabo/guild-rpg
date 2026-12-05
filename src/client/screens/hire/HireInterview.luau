@@ -15,6 +15,7 @@ local HireCommon = require("./HireCommon")
 local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 
@@ -146,6 +147,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	end)
 	local alive = true
 	local stopPulse: (() -> ())? = nil
+	local stopRoll: (() -> ())? = nil -- 数字が回る音（ループ）
 	-- Total の段の演出（共通の動きの部品＋光の輪・筋・閃光：D-283・D-269 ⑤）
 	local function celebrate(tier: string)
 		local fx = FX[tier]
@@ -159,6 +161,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			ring(at, fx.reach * 1.4, C.ctaGold, 0.15)
 		end
 		rays(at, if reduced then math.floor(fx.rays / 2) else fx.rays, fx.reach, fx.color)
+		Sfx.play(if tier == "amazing" then "hire_total_amazing" else "hire_total_great")
 		Motion.bump(panel.total, if tier == "amazing" then 0.25 else 0.15)
 		stopPulse = Motion.pulse(panel.total)
 		local word = string.upper(if tier == "amazing" then Words.amazing else Words.great) .. "!"
@@ -169,6 +172,10 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		local running = 0 -- ここまでに決まった4項目（HP を除く）の合計
 		local total = Hiring.total(h.currentRoll)
 		local tier: string? = nil
+		if not alive then
+			return
+		end
+		stopRoll = Sfx.loop("hire_stat_roll")
 		for _, s in HireCommon.STATS do
 			if not alive then
 				return
@@ -184,7 +191,12 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			t:Play()
 			task.wait(STEP / speed)
 			nums[key].Text = tostring(h.currentRoll[key])
+			Sfx.play("hire_stat_lock")
 			if key == "hp" then
+				if stopRoll then
+					stopRoll() -- 最後の数字が決まったら回る音を止める
+					stopRoll = nil
+				end
 				-- 最後の HP と同時に Total を確定する（D-312）
 				panel.totalValue.Text = tostring(total)
 				HireCommon.paintTotal(panel.total, total)
@@ -200,6 +212,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			end
 			local q = HireCommon.quality(key, h.currentRoll[key])
 			if q then
+				Sfx.play("hire_stat_good")
 				local row = panel.rows[key]
 				row.BackgroundColor3 = if q == "max" then C.rewardGlow else C.ch52
 				Components.stroke(if q == "max" then C.ctaGoldLow else C.bronzeHi, 3).Parent = row
@@ -222,6 +235,10 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		scrim = 1,
 		destroy = function()
 			alive = false
+			if stopRoll then
+				stopRoll()
+				stopRoll = nil
+			end
 			if stopPulse then
 				stopPulse()
 			end

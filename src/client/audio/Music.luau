@@ -24,9 +24,13 @@ local tweens: { [string]: Tween } = {}
 local active: string? = nil
 local plan: any = nil
 local rng = Random.new()
+local muted = false -- 確定演出の無音（Sfx.hush）の間は鳴らさない
 
 -- 設定の音楽の音量（0〜1）× 表の音量
 local function targetVolume(): number
+	if muted then
+		return 0
+	end
 	local ratio = 1
 	local view = Session.view
 	if view then
@@ -139,6 +143,22 @@ end
 onEnded = function(id: string)
 	if id == active then
 		step(id)
+	end
+end
+
+-- 確定演出の「止まる・無音」（D-321）。true で今の曲をすぐ消し、false でフェードで戻す
+function Music.setMuted(on: boolean)
+	muted = on
+	if active then
+		if on then
+			if tweens[active] then
+				tweens[active]:Cancel()
+				tweens[active] = nil
+			end
+			sounds[active].Volume = 0
+		else
+			fadeTo(active, targetVolume())
+		end
 	end
 end
 

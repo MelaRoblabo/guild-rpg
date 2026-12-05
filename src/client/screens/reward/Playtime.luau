@@ -27,6 +27,7 @@ local RewardBurst = require("../../ui/RewardBurst")
 local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local Screen = require("../Screen")
@@ -824,6 +825,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 					else nil,
 			})
 		end
+		Sfx.play("reward_get") -- 包みを開ける音（D-393）
 		RewardBurst.play({
 			items = items,
 			onCollect = function()

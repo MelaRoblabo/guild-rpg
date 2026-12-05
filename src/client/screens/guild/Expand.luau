@@ -17,6 +17,7 @@ local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Track = require("../../Track")
 local Words = require("../../ui/Words")
@@ -224,8 +225,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					return
 				end
 				busy = true
-				Session.sendAndWait({ type = "BuyExpansion", expansionId = cur.id })
+				local r = Session.sendAndWait({ type = "BuyExpansion", expansionId = cur.id })
 				busy = false
+				if r and r.ok then
+					Sfx.play("gold_spend") -- D-393
+					Sfx.play("expand_buy")
+				end
 				render()
 			end,
 		})

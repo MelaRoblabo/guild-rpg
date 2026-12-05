@@ -11,6 +11,7 @@ local Create = require("../../ui/Create")
 local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 
@@ -118,6 +119,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		table.insert(counters, { label = value, n = t.n, prefix = prefix })
 	end
 	task.defer(function()
+		Sfx.play("reward_get") -- 包みを開ける音（D-393）
 		for i, c in counters do
 			task.delay((i - 1) * 0.12, function()
 				if c.label.Parent then

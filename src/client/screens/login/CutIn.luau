@@ -9,6 +9,7 @@ local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local master = require("../../Master")
 
@@ -110,6 +111,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	medalText(if d then ROMAN[d.tier] or tostring(d.tier) else "?", 40, C.inkLight, Tokens.font.display)
 	side.Position = UDim2.new(0.5, 124, 0, center + 40 - 32)
 	plaque(1, if d then d.nameEn else cut.dungeonId, 30, C.inkLight, Tokens.font.display).Name = "Dungeon"
+	Sfx.play("dungeon_unlock") -- 扉が開く音（D-118・D-393）
 	task.delay(SHOW_SECONDS, function()
 		if frame.Parent then
 			go()

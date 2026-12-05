@@ -16,6 +16,7 @@ local Portrait = require("../../ui/Portrait")
 local RewardBurst = require("../../ui/RewardBurst")
 local Root = require("../../ui/Root")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local ChestCommon = require("../chest/ChestCommon")
@@ -304,6 +305,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			Nav.replace("Post")
 			return
 		end
+		Sfx.play("reward_get") -- 包みを開ける音（D-393）
 		RewardBurst.play({
 			items = items,
 			onCollect = function()

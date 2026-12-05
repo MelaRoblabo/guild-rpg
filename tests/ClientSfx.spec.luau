@@ -10,6 +10,9 @@ return function(t)
 			a = { asset = "rbxassetid://1", volume = 1, gap = 0.1, jitter = 0.05 },
 			b = { asset = "rbxassetid://2", volume = 1, gap = 0, jitter = 0 },
 			none = { volume = 1, gap = 0, jitter = 0 }, -- まだ選んでいない
+			c = { asset = "rbxassetid://3", volume = 0.5, gap = 0, jitter = 0, length = 1.5 },
+			alias = { same = "c", speed = 1.2, volume = 2, gap = 0, jitter = 0 },
+			aliasNone = { same = "none", volume = 1, gap = 0, jitter = 0 },
 		},
 	}
 
@@ -26,6 +29,25 @@ return function(t)
 			expect(g:allow("a", 1.05)).toBe(false)
 			expect(g:allow("b", 1.05)).toBe(true)
 			expect(g:allow("a", 1.11)).toBe(true)
+		end)
+	end)
+
+	describe("D-393 同じ音（same）", function()
+		it("D-393 same の鍵は、その鍵の音と長さを使い、音量は掛け合わせる", function()
+			local g = SfxGate.new(table_)
+			expect(g:asset("alias")).toBe("rbxassetid://3")
+			expect(g:length("alias")).toBe(1.5)
+			expect(g:volume("alias")).toBe(1)
+			expect(g:volume("c")).toBe(0.5)
+		end)
+		it("D-393 same の鍵は speed の速さで鳴らす（段ごとに高くする）", function()
+			local g = SfxGate.new(table_)
+			expect(g:speed("alias", 0.5)).toBe(1.2)
+		end)
+		it("D-393 same の先がまだ選んでいない音なら鳴らさない", function()
+			local g = SfxGate.new(table_)
+			expect(g:allow("aliasNone", 0)).toBe(false)
+			expect(g:allow("alias", 0)).toBe(true)
 		end)
 	end)
 

@@ -2410,6 +2410,20 @@ local function validateSounds(c: Checker, d: any)
 		if r.length ~= nil then
 			c:number(`{p}.length`, r.length, 0.05, 30)
 		end
+		if r.speed ~= nil then
+			c:number(`{p}.speed`, r.speed, 0.25, 4)
+		end
+		if r.same ~= nil then
+			local t = if type(r.same) == "string" then S.sounds[r.same] else nil
+			if t == nil then
+				c:error(`{p}.same`, `表にない鍵: {tostring(r.same)}`)
+			elseif t.same ~= nil then
+				c:error(`{p}.same`, "same の先に same は置かない（1段だけ）")
+			end
+			if r.asset ~= nil then
+				c:error(p, "asset と same は片方だけ")
+			end
+		end
 	end
 end
 

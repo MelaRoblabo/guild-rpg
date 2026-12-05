@@ -16,6 +16,7 @@ local Motion = require("../ui/Motion")
 local Portrait = require("../ui/Portrait")
 local Root = require("../ui/Root")
 local Session = require("../Session")
+local Sfx = require("../audio/Sfx")
 local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
 
@@ -186,6 +187,7 @@ local function show(ups: { Up }, done: () -> ())
 	end
 	-- 落ちてくる → 1人ずつはじける（顔が膨らみ、光が散り、Lv を数え上げて ▲）
 	tween(card, TIME.drop, { Position = UDim2.new(0.5, 0, 0, band + 12) }, Enum.EasingStyle.Back)
+	Sfx.play("party_levelup") -- 「Level Up!」の札が落ちてくる（何人上がっても1回）
 	for i, s in slots do
 		task.delay(TIME.drop + (i - 1) * TIME.each, function()
 			if card.Parent == nil then

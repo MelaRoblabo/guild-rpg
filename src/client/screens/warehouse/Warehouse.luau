@@ -27,6 +27,7 @@ local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Stock = require("../../warehouse/Stock")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
@@ -181,6 +182,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 		local r = send({ type = "Sell", equipmentUids = uids })
 		if r and r.ok then
+			Sfx.play("sell") -- D-393
 			selected = {}
 			overlay = nil
 		end
@@ -858,6 +860,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						size = 96,
 						endSize = 56,
 						onArrive = function()
+							Sfx.play("equip_change") -- 装備の金具の音（D-393）
 							overlay, equipItem = nil, nil
 							selected = {}
 							render()

@@ -27,6 +27,7 @@ local PartyIcon = require("../ui/PartyIcon")
 local Hints = require("../tutorial/Hints")
 local Interrupts = require("../tutorial/Interrupts")
 local Session = require("../Session")
+local Sfx = require("../audio/Sfx")
 local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
 local master = require("../Master")
@@ -75,6 +76,8 @@ local onOpen: ((kind: string, eventSlot: number) -> ())? = nil
 local entries: { [string]: Entry } = {} -- "種類:時間帯" → 物
 local leavingCrystals: { { crystals: { Crystal }, core: BasePart, t0: number } } = {} -- 散っていく宝石（D-304）
 local first = true -- 最初の表示（読み込んだときから出ている物）は演出なし
+local ENDING_TICKS = 3 -- 締め切り間近の時計の刻みは3回まで
+local endingTicks: { [Entry]: { n: number, sec: number } } = {} -- 物ごとの刻んだ回数と、最後に刻んだ残り秒
 
 local function clock(s: number): string
 	s = math.max(0, math.ceil(s))
@@ -357,6 +360,7 @@ local function makeBoard(anchor: Part, kind: string, eventSlot: number): Billboa
 		},
 		Parent = b,
 	})
+	btn:SetAttribute("Sfx", "map_tap_object") -- 地図の物を触った音（D-393）
 	btn.Activated:Connect(function()
 		if onOpen then
 			(onOpen :: (string, number) -> ())(kind, eventSlot)
@@ -456,12 +460,14 @@ local function spawn(kind: string, p: any): Entry?
 		if kind == "rareDungeon" then
 			-- 金の魔法陣が広がり、祠が下からせり上がる（D-304。地図より下は机に隠れて見えない）
 			magicCircle(base, math.max(size.X, size.Z))
+			Sfx.play("map_rare_appear")
 			if not Motion.reduced() then
 				slide(model, rot, size.Y * 1.05, 0, 1, RISE_SECONDS)
 			end
 		else
 			puff(base, math.max(size.X, size.Z))
 			scaleModel(model, MIN_SCALE, 1)
+			Sfx.play(if kind == "raid" then "map_raid_appear" else "map_merchant_appear")
 		end
 	end
 	return entry
@@ -475,6 +481,7 @@ local function despawn(key: string, e: Entry)
 		-- 宝石が光の粒になって散り、祠が沈む（D-304）
 		local core = e.core
 		shatter(cf.Position, math.max(size.X, size.Z))
+		Sfx.play("map_rare_leave")
 		if core and #e.crystals > 0 then
 			table.insert(leavingCrystals, { crystals = e.crystals, core = core, t0 = os.clock() })
 		end
@@ -485,6 +492,15 @@ local function despawn(key: string, e: Entry)
 		return
 	end
 	puff(Vector3.new(cf.Position.X, cf.Position.Y - size.Y / 2, cf.Position.Z), math.max(size.X, size.Z))
+	if e.kind == "merchant" then
+		Sfx.play("map_merchant_leave")
+	elseif e.kind == "raid" then
+		-- 討伐して去るときだけ鳴らす（倒せずに去るときは RaidWatch の失敗の札とハンコ）
+		local r = Game.query.raid(Session.view, e.slot, master)
+		if r and r.defeated then
+			Sfx.play("map_raid_defeat")
+		end
+	end
 	scaleModel(e.model, 1, MIN_SCALE, function()
 		e.model:Destroy()
 	end)
@@ -554,6 +570,24 @@ function EventWorld.folder(): Folder?
 	return folder
 end
 
+-- 締め切り間近（警告の色）に入ったら、1秒ごとに時計を刻む（3回まで）
+local function endingTick(e: Entry, left: number)
+	if left > ENDING_SECONDS or left <= 0 then
+		return
+	end
+	local t = endingTicks[e]
+	if t == nil then
+		t = { n = 0, sec = -1 }
+		endingTicks[e] = t
+	end
+	local sec = math.ceil(left)
+	if t.n < ENDING_TICKS and sec ~= t.sec then
+		t.n += 1
+		t.sec = sec
+		Sfx.play("map_event_ending")
+	end
+end
+
 local function timerText(left: number): (string, Color3?)
 	return Words.leavesIn .. " " .. clock(left), if left <= ENDING_SECONDS then C.warn else nil
 end
@@ -593,6 +627,7 @@ function EventWorld.refresh(view: any)
 			local icon, chip = parts(e)
 			if p.phase == "open" then
 				icon.Visible = false
+				endingTick(e, p.closesIn or 0)
 				local text, color = timerText(p.closesIn or 0)
 				setChip(chip, "@time", text, color)
 			else
@@ -612,6 +647,7 @@ function EventWorld.refresh(view: any)
 			local icon, chip = parts(e)
 			if p.phase == "open" then
 				icon.Visible = false
+				endingTick(e, p.closesIn or 0)
 				local text, color = timerText(p.closesIn or 0)
 				setChip(chip, "@time", text, color)
 			else
@@ -656,6 +692,7 @@ function EventWorld.refresh(view: any)
 				PartyIcon.set(icon, view, r.party, if r.inside then "exploring" else "moving")
 			end
 			if slot == openSlot then
+				endingTick(e, cur.closesIn or 0)
 				local text, color = timerText(cur.closesIn or 0)
 				setChip(chip, "@time", text, color)
 			else
@@ -665,6 +702,7 @@ function EventWorld.refresh(view: any)
 	end
 	for key, e in entries do
 		if not seen[key] then
+			endingTicks[e] = nil
 			despawn(key, e)
 		end
 	end

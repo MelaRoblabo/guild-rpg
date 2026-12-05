@@ -29,6 +29,7 @@ local Root = require("../../ui/Root")
 local Roster = require("../../adventurers/Roster")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
@@ -614,7 +615,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					end
 					if not busy then
 						markTrain()
-						send({ type = "Train", adventurerUid = uid, sessions = 1 })
+						local r = send({ type = "Train", adventurerUid = uid, sessions = 1 })
+						if r and r.ok then
+							Sfx.play("gold_spend") -- D-393
+						end
 						render()
 					end
 				end,
@@ -642,6 +646,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 								holding = false
 								break
 							end
+							Sfx.play("gold_spend") -- D-393（続けて鳴るときは Sounds の gap で間引く）
 							task.wait(HOLD_STEP)
 						end
 						render()

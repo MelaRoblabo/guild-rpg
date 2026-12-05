@@ -361,6 +361,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end,
 		})
 		equip.LayoutOrder = 2
+		local equipFace = equip:FindFirstChild("Face")
+		if equipFace and not busy then
+			equipFace:SetAttribute("Sfx", "fx_equip") -- 装備を身に付ける音（押せないときは理由の吹き出しの音のまま）
+		end
 		equip.Parent = actions
 		Guide.mark(equip, Guide.is("equip"), 18, true) -- 初回の誘導：Equip（最後の段）
 	end

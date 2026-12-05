@@ -191,6 +191,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				local res = Session.sendAndWait({ type = "RebirthAppearanceReroll" })
 				busy = false
 				if res and res.ok then
+					require("../../audio/Sfx").play("look_change") -- 見た目の引き直し（D-393）
 					api.replace("RebirthTransform", { from = was })
 				end
 			end,

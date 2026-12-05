@@ -15,6 +15,7 @@ local RebirthCommon = require("./RebirthCommon")
 local RebirthStage = require("../../rebirth/RebirthStage")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 
 local C = Tokens.color
@@ -22,6 +23,15 @@ local new = Create.new
 
 -- 2D の仮の動きの拍の秒（見た目の長さ。ゲームの数値ではない）
 local BEAT = { hold = 0.6, glow = 0.9, swap = 0.35, reveal = 0.8 }
+
+local stopCharge: (() -> ())? = nil -- 2D の溜めの音（ループ）
+
+local function endCharge()
+	if stopCharge then
+		stopCharge()
+		stopCharge = nil
+	end
+end
 
 -- 2D の仮の動き：肖像が光に包まれ、顔が替わる
 local function play2D(
@@ -53,7 +63,9 @@ local function play2D(
 		TweenService:Create(glow, TweenInfo.new(BEAT.glow / speed(), Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
 			BackgroundTransparency = 0,
 		}):Play()
+		stopCharge = Sfx.loop("rebirth_charge_loop")
 		task.wait(BEAT.glow / speed())
+		endCharge()
 		if not alive() then
 			return
 		end
@@ -132,6 +144,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		locked = true,
 		destroy = function()
 			alive = false
+			endCharge()
 			if showBelow then
 				showBelow()
 			end

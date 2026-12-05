@@ -23,6 +23,7 @@ local FxLighting = require("../chest/FxLighting")
 local FxVfx = require("../chest/FxVfx")
 local Motion = require("../ui/Motion")
 local Portrait = require("../ui/Portrait")
+local Sfx = require("../audio/Sfx")
 
 local new = Create.new
 local part = FxVfx.part
@@ -56,6 +57,14 @@ type Stage = {
 
 local stage: Stage? = nil
 local generation = 0
+local stopCharge: (() -> ())? = nil -- 溜めの音（ループ）
+
+local function endCharge()
+	if stopCharge then
+		stopCharge()
+		stopCharge = nil
+	end
+end
 
 local function mapTop(): (Vector3, Vector3)
 	local map = Workspace:FindFirstChild("MAP")
@@ -262,6 +271,7 @@ end
 -- 演出を再生する。終わったら done（舞台は残す。片付けは release）
 function RebirthStage.play(ctx: Ctx, done: () -> ())
 	generation += 1
+	endCharge()
 	local old = stage
 	if old then
 		cleanup(old)
@@ -313,6 +323,7 @@ function RebirthStage.play(ctx: Ctx, done: () -> ())
 
 	-- 2. 溜め：魔法陣が速まり、光が吸い込まれ、稲妻が走る
 	FxLighting.scene("dark", 0.8)
+	stopCharge = Sfx.loop("rebirth_charge_loop")
 	move("front", 1.6, "inOut")
 	animate(12, 220, 1.6, Enum.EasingStyle.Quad, function(v)
 		st.circleSpeed = v
@@ -326,6 +337,7 @@ function RebirthStage.play(ctx: Ctx, done: () -> ())
 	local light = st.card:FindFirstChild("CardLight") :: PointLight?
 	for i = 1, 5 do
 		if not ctx.alive() then
+			endCharge()
 			return
 		end
 		local a = i * 1.3
@@ -339,6 +351,7 @@ function RebirthStage.play(ctx: Ctx, done: () -> ())
 	end
 
 	-- 3. 呑み込む：光の柱・白い閃き・速い回転。横を向いた瞬間に顔を替える
+	endCharge()
 	local pillar = FxVfx.pillar(st.folder, st.origin.Position, 30, 5, SOUL_HI)
 	FxVfx.screenFlash(ctx.holder, WHITE, if reduced then 0.3 else 0.85)
 	FxLighting.flash(1)
@@ -408,6 +421,7 @@ end
 
 -- 舞台を片付けてカメラと光を戻す（演出の画面を閉じたとき）
 function RebirthStage.release()
+	endCharge()
 	local gen = generation
 	task.delay(0.12, function()
 		if gen ~= generation then

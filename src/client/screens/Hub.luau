@@ -74,6 +74,7 @@ local claimingHaul = false -- 帰還の宝箱を受け取ってすぐ開けて�
 local chestButton: Frame
 local questButton: TextButton -- 誘導の最後の段で光らせる（D-246 ②）
 local questBadge: TextLabel -- 受け取れるクエストの数（D-286）
+local questBadgeShown = false -- 一度は印を出し直した（ログインの最初の表示では達成の音を鳴らさない）
 local postHolder: Frame -- Post ボタン（受け取り箱に物があるときだけ出す：D-356）
 local postBadge: TextLabel -- Post ボタンの赤い丸（D-357）
 local loginHolder: Frame -- Login ボタン（今日のログインボーナスを受け取っていないときだけ出す：D-356）
@@ -818,8 +819,12 @@ local function refreshStatic(view: any)
 	if questBadge then
 		if claimable > 0 and not questBadge.Visible then
 			Motion.bump(questBadge)
+			if questBadgeShown then
+				require("../audio/Sfx").play("quest_done") -- 受け取れるクエストができた（D-393）
+			end
 		end
 		questBadge.Visible = claimable > 0
+		questBadgeShown = true
 		questBadge.Text = "" -- 数字は入れない小さな印（D-338）
 	end
 	local total = 0

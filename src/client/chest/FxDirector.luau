@@ -26,6 +26,7 @@ local FxLighting = require("./FxLighting")
 local FxVfx = require("./FxVfx")
 local Motion = require("../ui/Motion")
 local Session = require("../Session")
+local Sfx = require("../audio/Sfx")
 local Tokens = require("../ui/Tokens")
 local Upgrades = require("./Upgrades")
 local Words = require("../ui/Words")
@@ -96,6 +97,7 @@ type Stage = {
 
 local stage: Stage? = nil
 local generation = 0
+local quietCurrent: (() -> ())? = nil -- 今の舞台のループの音を止め、無音を戻す（片付けで呼ぶ）
 
 local function mapTop(): (Vector3, Vector3)
 	local map = Workspace:FindFirstChild("MAP")
@@ -610,6 +612,11 @@ export type Player = {
 	tempo: number,
 	shot: (name: string, seconds: number, ease: string?) -> (),
 	impact: (power: number, color: Color3?) -> (), -- 衝撃（画角の締め・揺れ・集中線）
+	sfx: (key: string) -> (), -- 効果音（D-393。飛ばしている間は鳴らさない）
+	loop: (key: string) -> (), -- ループの効果音を鳴らし始める
+	stopLoop: (key: string) -> (),
+	hush: () -> (), -- 確定演出の無音（舞台の終わりか片付けで戻す）
+	revealed: boolean, -- 最後の表の音（fx_reveal_rank_N）を鳴らしたか
 }
 FxDirector.elements = {} :: { [string]: (p: Player) -> () }
 local E = FxDirector.elements
@@ -667,6 +674,8 @@ E.lock = function(p)
 	local st = p.st
 	-- 「プツッ」：電源が落ちたように画面も部品も全部消える。「あれ？」と思う間を置く（効果音もここで全部止める）
 	local restore = FxVfx.powerOff()
+	p.hush()
+	p.sfx("fx_power_off")
 	FxLighting.scene("black", 0)
 	st.spot.Brightness = 0
 	st.circleSpeed = 0
@@ -674,6 +683,7 @@ E.lock = function(p)
 	p.wait(1.4)
 	restore()
 	for beat = 1, 3 do
+		p.sfx("fx_heartbeat")
 		FxCamera.punch(2 + beat)
 		FxCamera.shake(0.18 + 0.08 * beat)
 		st.glow.Brightness = 3 + beat * 2
@@ -689,6 +699,7 @@ E.lock = function(p)
 	end
 	local base = st.origin.Position
 	local pillar = FxVfx.pillar(st.folder, base + Vector3.new(0, 60, 0), 60, 7, Color3.fromRGB(255, 240, 200))
+	p.sfx("fx_pillar")
 	if pillar:IsA("BasePart") then
 		-- 空から落ちてくる（光の柱の根元を地面まで下げる）
 		tween(
@@ -701,15 +712,18 @@ E.lock = function(p)
 	end
 	p.wait(0.22)
 	p.impact(1, WHITE)
+	p.sfx("fx_impact")
 	FxVfx.impactFrame()
 	FxVfx.impactBurst(st.folder, st.body, glow(4), 30, Vector3.new(0, 2, 0))
 	FxVfx.hitSparks(st.folder, st.origin * CFrame.new(0, 1, 0), glow(4), 80, 60)
 	FxVfx.screenFlash(p.ctx.holder, WHITE, 0.9)
 	FxVfx.shockwave(st.folder, st.origin * CFrame.new(0, 0.1, 0), glow(4), 22, 0.8)
+	p.sfx("fx_shockwave")
 	FxVfx.floor(st.folder, st.origin * CFrame.new(0, 0.06, 0), "crack", glow(4), 14, 0)
 	FxVfx.debris(st.folder, base + Vector3.new(0, 0.5, 0), Color3.fromRGB(120, 112, 100), 28, 26)
 	FxVfx.burst(st.folder, st.origin * CFrame.new(0, 2, 0), glow(4), 90, 30, 0.8)
 	FxVfx.feathers(st.folder, st.origin * CFrame.new(0, 14, 0), glow(4), 60, 16)
+	p.sfx("fx_feathers")
 	local _, rays =
 		FxVfx.glow(st.folder, st.body, "rays", glow(4), 26, { spin = 25, grow = 0.5, alpha = 0.15, front = -5 })
 	st.rays = rays
@@ -725,9 +739,11 @@ E.omen = function(p)
 	local st = p.st
 	-- 暗転はプツッと切る（ゆっくり暗くしない）。一瞬だけ真っ黒になってから戻る
 	local restore = FxVfx.powerOff()
+	p.sfx("fx_power_off")
 	FxLighting.scene("dark", 0)
 	task.wait(0.22)
 	restore()
+	p.loop("fx_rumble") -- 地鳴りはふたが開くまで続ける
 	FxCamera.shake(0.3, 0.22)
 	st.spot.Brightness = 3.5
 	st.circleSpeed = 60
@@ -755,12 +771,14 @@ E.seals = function(p)
 	for i = 1, p.sc.seals do
 		local s = st.seals[i]
 		local col = glow(i)
+		p.sfx("fx_seal_break_" .. math.min(i, 4))
 		FxVfx.burst(st.folder, s.CFrame, col, 24 + 16 * i, 10 + 6 * i, 0.4)
 		FxVfx.glow(st.folder, s, "flare", col, 3 + 2 * i, { dur = 0.45, grow = 0.12 })
 		FxVfx.debris(st.folder, s.Position, SEAL_BLUE, 4 + i, 8)
 		FxVfx.hitSparks(st.folder, s.CFrame, col, 14 + 8 * i, 30)
 		FxVfx.impactBurst(st.folder, s, col, 2.5 + 1.2 * i)
 		if i == 4 then
+			p.sfx("fx_impact")
 			FxVfx.impactFrame()
 		end
 		s.Transparency = 1
@@ -786,6 +804,8 @@ E.falseStarts = function(p)
 		p.shot(if k % 2 == 1 then "orbitL" else "orbitR", 0.3 * p.tempo)
 		-- 溜め：小刻みに震え、稲妻が走る
 		FxCamera.shake(0.12 + 0.05 * k)
+		p.sfx("fx_lid_rattle")
+		p.sfx("fx_lightning")
 		for _ = 1, 1 + k do
 			local a = math.random() * math.pi * 2
 			FxVfx.lightning(
@@ -816,6 +836,7 @@ E.falseStarts = function(p)
 		setLid(st, 22 + 12 * k, 0.18, Enum.EasingStyle.Quad)
 		task.wait(0.12)
 		local stopRays = FxVfx.lidRays(st.folder, gapCFrame(st), col, 5 + 3 * k, 9 + 3 * k)
+		p.sfx("fx_lid_burst")
 		FxVfx.glow(
 			st.folder,
 			st.body,
@@ -837,6 +858,7 @@ E.falseStarts = function(p)
 		setLid(st, 0, 0.1, Enum.EasingStyle.Quad)
 		moveChest(st, CFrame.new(), 0.14, Enum.EasingStyle.Quad)
 		task.wait(0.14)
+		p.sfx("fx_lid_slam")
 		FxCamera.shake(0.5 + 0.12 * k)
 		FxCamera.punch(4)
 		FxVfx.shockwave(st.folder, st.origin * CFrame.new(0, 0.08, 0), col, 8 + 3 * k, 0.5)
@@ -890,6 +912,7 @@ E.cutIn = function(p)
 		{ CFrame = camCf * CFrame.new(-2.6, -0.3, -8) * CFrame.Angles(0, 0, math.rad(-6)) },
 		Enum.EasingStyle.Back
 	)
+	p.sfx("fx_cutin")
 	task.wait(0.2)
 	p.impact(0.35, col)
 	p.wait(0.95 * p.tempo)
@@ -926,6 +949,11 @@ E.chance = function(p)
 			pressed = true
 		end,
 	})
+	local face = btn:FindFirstChild("Face")
+	if face then
+		face:SetAttribute("Sfx", "none") -- 押した音はふたが開く fx_open（E.open）で鳴らす
+	end
+	p.loop("fx_chance_loop")
 	btn.AnchorPoint = Vector2.new(0.5, 1)
 	btn.Position = UDim2.new(0.5, 0, 1, -150)
 	btn.ZIndex = 25
@@ -941,6 +969,7 @@ E.chance = function(p)
 		st.glow.Brightness = 2 + 3 * k + math.sin(os.clock() * 12)
 		if os.clock() > nextArc then
 			nextArc = os.clock() + 0.25 - 0.15 * k
+			p.sfx("fx_lightning")
 			local a = math.random() * math.pi * 2
 			FxVfx.lightning(
 				st.folder,
@@ -954,6 +983,7 @@ E.chance = function(p)
 		task.wait(0.05)
 	end
 	aura.Enabled = false
+	p.stopLoop("fx_chance_loop")
 	btn:Destroy()
 	FxCamera.punch(6)
 end
@@ -966,10 +996,14 @@ E.open = function(p)
 	if vx then
 		vx.Enabled = false
 	end
+	p.stopLoop("fx_rumble")
 	p.shot("lid", 0.22 * p.tempo)
 	p.wait(0.15 * p.tempo)
+	p.sfx("fx_open")
 	setLid(st, LID_OPEN, 0.4, Enum.EasingStyle.Back)
 	task.wait(0.06)
+	p.sfx("fx_burst")
+	p.sfx("fx_impact")
 	local stopRays = FxVfx.lidRays(st.folder, gapCFrame(st), col, 6 + 3 * sc.level, 10 + 4 * sc.level)
 	task.delay(0.45, stopRays) -- カードが出る前に消す（光線がカードを突き抜けて見えないように）
 	FxVfx.impactFrame()
@@ -1004,6 +1038,7 @@ E.open = function(p)
 	p.impact(0.35 + 0.15 * sc.level, col)
 	if sc.level >= 2 then
 		FxVfx.shockwave(st.folder, st.origin * CFrame.new(0, 0.08, 0), col, 10 + 5 * sc.level, 0.6)
+		p.sfx("fx_shockwave")
 	end
 	if sc.level >= 3 then
 		FxVfx.ringUp(st.folder, st.root * CFrame.new(0, 3, 0), col, 10, 0.6)
@@ -1013,6 +1048,7 @@ E.open = function(p)
 	makeCard(st, p.ctx.item, sc.climbFrom)
 	st.cardBase = st.root * CFrame.new(0, 1.6, 0)
 	spinCard(st, 0.6 * p.tempo, 2, Enum.EasingStyle.Quad)
+	p.sfx("fx_card_spin")
 	local v = Instance.new("CFrameValue")
 	v.Value = st.cardBase :: CFrame
 	local conn = v.Changed:Connect(function(cf)
@@ -1062,6 +1098,7 @@ E.climb = function(p)
 		local last = i == steps
 		local spin = if last then 0.95 * p.tempo else 0.4 * p.tempo
 		spinCard(st, spin, if last then 2 else 1, if last then Enum.EasingStyle.Quint else Enum.EasingStyle.Quad)
+		p.sfx("fx_card_spin")
 		if last then
 			p.shot("cardClose", spin, "inOut")
 		else
@@ -1071,7 +1108,12 @@ E.climb = function(p)
 		show(rank)
 		if last then
 			revealFace(card) -- 最後の回転で初めて品が見える（閃光で入れ替わりを隠す）
+			p.sfx("fx_reveal_rank_" .. math.clamp(rank, 1, 6))
+			p.revealed = not p.ctx.skipped()
+			p.sfx("fx_impact")
 			FxVfx.impactFrame()
+		else
+			p.sfx("fx_climb_" .. math.clamp(rank - 1, 1, 5)) -- 格が1つ上がる（格ごとに高い音）
 		end
 		local col = ChestCommon.rarityColor(rank)
 		FxVfx.hitSparks(st.folder, card.CFrame, col, if last then 60 else 24, if last then 50 else 30)
@@ -1098,10 +1140,12 @@ E.climb = function(p)
 			FxVfx.screenFlash(p.ctx.holder, col, 0.8)
 			FxLighting.flash(1)
 			FxVfx.shockwave(st.folder, st.origin * CFrame.new(0, 0.08, 0), col, 26, 0.8)
+			p.sfx("fx_shockwave")
 			label.TextSize = 80
 			tween(label, 0.35, { TextSize = 52 }, Enum.EasingStyle.Back)
 			if sc.level >= 3 or rank >= 4 then
 				FxVfx.feathers(st.folder, st.origin * CFrame.new(0, 13, 0), col, 50 + 10 * sc.level, 14)
+				p.sfx("fx_feathers")
 			end
 		end
 		p.wait(if last then 0.5 else 0.15)
@@ -1110,8 +1154,11 @@ E.climb = function(p)
 		-- 上がらない（小）：1回転して表を見せる
 		local spin = 0.45 * p.tempo
 		spinCard(st, spin, 1, Enum.EasingStyle.Quad)
+		p.sfx("fx_card_spin")
 		p.wait(spin * 0.6)
 		revealFace(card)
+		p.sfx("fx_reveal_rank_" .. math.clamp(sc.rank, 1, 6))
+		p.revealed = not p.ctx.skipped()
 		local col = ChestCommon.rarityColor(sc.rank)
 		FxVfx.burst(st.folder, card.CFrame, col, 30, 12, 0.45)
 		FxVfx.hitSparks(st.folder, card.CFrame, col, 18, 25)
@@ -1143,6 +1190,7 @@ E.enchant = function(p)
 		tween(bg, 0.3, { BackgroundColor3 = ChestCommon.equipBg(item, C.ch13) })
 	end
 	FxVfx.burst(st.folder, card.CFrame, bright, 30 + 30 * sc.enchantTier, 14, 0.5)
+	p.sfx("fx_enchant")
 	FxVfx.ringUp(st.folder, inFront(card, 1.2), bright, 4 + 3 * sc.enchantTier, 0.5)
 	local aura = FxVfx.emitter(card, "sparkle", {
 		Rate = FxVfx.count(20 * sc.enchantTier),
@@ -1177,10 +1225,12 @@ E.finale = function(p)
 		return
 	end
 	local col = ChestCommon.rarityColor(sc.rank)
+	p.sfx("fx_finale_sting")
 	if sc.level >= 4 then
 		FxVfx.spinFloor(st.folder, st.origin * CFrame.new(0, 0.3, 0), "rune", col, 16, -30, 0.4)
 		FxVfx.spinFloor(st.folder, st.origin * CFrame.new(0, 8.5, 0), "rune", col, 7, 50, 0.3)
 		FxVfx.feathers(st.folder, st.origin * CFrame.new(0, 14, 0), col, 40, 18)
+		p.sfx("fx_feathers")
 	end
 	p.shot("cardOrbitR", 1.1 * p.tempo, "inOut")
 	p.wait(0.6 * p.tempo)
@@ -1272,6 +1322,29 @@ function FxDirector.play(ctx: Ctx, done: () -> ())
 	FxLighting.begin()
 	letterbox(ctx.holder)
 	local tempo = TEMPO[math.clamp(sc.level, 1, #TEMPO)]
+	local myGen = generation
+	local loops: { [string]: () -> () } = {}
+	local hushed = false
+	local function stopLoop(key: string)
+		local stop = loops[key]
+		if stop then
+			loops[key] = nil
+			stop()
+		end
+	end
+	-- 舞台の終わり・飛ばした・片付け：ループの音を止め、無音（hush）を戻す
+	local function quiet()
+		for key in loops do
+			stopLoop(key)
+		end
+		if hushed then
+			hushed = false
+			if myGen == generation then
+				Sfx.hush(false)
+			end
+		end
+	end
+	quietCurrent = quiet
 	local p: Player = {
 		st = st,
 		sc = sc,
@@ -1301,6 +1374,27 @@ function FxDirector.play(ctx: Ctx, done: () -> ())
 				FxVfx.speedLines(ctx.holder, color, 0.35 + 0.2 * power)
 			end
 		end,
+		sfx = function(key: string)
+			if ctx.skipped() or not ctx.alive() then
+				return
+			end
+			Sfx.play(key)
+		end,
+		loop = function(key: string)
+			if ctx.skipped() or not ctx.alive() or loops[key] then
+				return
+			end
+			loops[key] = Sfx.loop(key)
+		end,
+		stopLoop = stopLoop,
+		hush = function()
+			if ctx.skipped() or not ctx.alive() then
+				return
+			end
+			hushed = true
+			Sfx.hush(true)
+		end,
+		revealed = false,
 	}
 	-- 期待の光（保留の光）。保留変化なら一段下から上げる
 	local hold = sc.hold or 0
@@ -1313,9 +1407,11 @@ function FxDirector.play(ctx: Ctx, done: () -> ())
 	st.spot.Brightness = 1.5
 	FxLighting.scene("dim", 0.4)
 	p.shot("wide", 0.8, "inOut")
+	p.sfx("fx_stage_in")
 	p.wait(0.8)
 	if hold > 0 and from < hold and ctx.full then
 		-- 保留変化：光が一段上がる瞬間
+		p.sfx("chest_hold_up")
 		st.aura.Color = ColorSequence.new(glow(hold))
 		st.aura.Rate = FxVfx.count(10 * hold)
 		FxVfx.burst(st.folder, st.root * CFrame.new(0, 1.6, 0), glow(hold), 40, 10, 0.5)
@@ -1327,6 +1423,7 @@ function FxDirector.play(ctx: Ctx, done: () -> ())
 	p.wait(0.4 * tempo)
 	for _, name in order(sc, ctx.full) do
 		if not ctx.alive() then
+			quiet()
 			return
 		end
 		local fn = FxDirector.elements[name]
@@ -1346,12 +1443,21 @@ function FxDirector.play(ctx: Ctx, done: () -> ())
 		local cf, fov = shotCFrame(st, "card")
 		FxCamera.cut(cf, fov)
 	end
+	quiet()
+	if ctx.skipped() and ctx.alive() and not p.revealed then
+		Sfx.play("fx_reveal_rank_" .. math.clamp(sc.rank, 1, 6)) -- 飛ばしたときも、表が見えた瞬間の音は1回鳴らす
+	end
 	if ctx.alive() then
 		done()
 	end
 end
 
 function FxDirector.release()
+	local q = quietCurrent
+	quietCurrent = nil
+	if q then
+		q()
+	end
 	local gen = generation
 	task.delay(0.12, function()
 		if gen ~= generation then

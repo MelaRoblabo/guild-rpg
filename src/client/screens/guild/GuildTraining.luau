@@ -30,6 +30,7 @@ local Portrait = require("../../ui/Portrait")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Track = require("../../Track")
 local Words = require("../../ui/Words")
@@ -453,7 +454,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				if busy or not facRow.canBuy then
 					return
 				end
-				send({ type = "BuyExpansion", expansionId = facRow.id })
+				local r = send({ type = "BuyExpansion", expansionId = facRow.id })
+				if r and r.ok then
+					Sfx.play("gold_spend") -- D-393
+					Sfx.play("expand_buy")
+				end
 				render()
 			end,
 		})
@@ -701,6 +706,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				if not busy and can and adv then
 					local before = snapshot(adv)
 					local r = send({ type = "Train", adventurerUid = adv.uid, sessions = 1 })
+					if r and r.ok then
+						Sfx.play("gold_spend") -- D-393
+					end
 					render(if r and r.ok then before else nil)
 				end
 			end,
@@ -737,6 +745,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 							break
 						end
 						sent += 1
+						Sfx.play("gold_spend") -- D-393（続けて鳴るときは Sounds の gap で間引く）
 						task.wait(HOLD_STEP)
 					end
 					before.gain *= sent

@@ -38,6 +38,7 @@ local EventWorld = require("./EventWorld")
 local PartyIcon = require("../ui/PartyIcon")
 local Root = require("../ui/Root")
 local Session = require("../Session")
+local Sfx = require("../audio/Sfx")
 local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
 local master = require("../Master")
@@ -791,6 +792,7 @@ local function open(t: Target?)
 	if t == nil or h == nil then
 		return
 	end
+	Sfx.play("map_tap_object") -- 地図の上の物に触れた（木の駒を触る音）
 	if t.kind == "party" then
 		h.onParty(t.index :: number)
 	elseif t.kind == "guild" then
@@ -1025,6 +1027,12 @@ function World3D.refresh(view: any)
 			exploringResult[i] = nil
 		end
 		lastStatus[i] = s
+		-- 馬車がギルドを出た・ギルドに帰り着いた（ログイン直後の最初の1回は鳴らさない）
+		if prev and prev.state == "waiting" and s.state == "moving" then
+			Sfx.play("map_cart_depart")
+		elseif prev and prev.state == "returning" and s.state == "waiting" then
+			Sfx.play("map_cart_return")
+		end
 		if s.state == "exploring" and s.dungeonId and not s.merchant and not s.rareSlot then
 			local d = dungeonObjs[s.dungeonId]
 			if d and not hidden[d] then

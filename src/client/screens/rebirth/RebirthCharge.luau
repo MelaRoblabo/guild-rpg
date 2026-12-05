@@ -17,6 +17,7 @@ local Nav = require("../../ui/Nav")
 local RebirthCommon = require("./RebirthCommon")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 
@@ -77,6 +78,13 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		speed = 4
 	end)
 	local alive = true
+	local stopRoll: (() -> ())? = nil -- 数字が回る音（ループ。雇用の面接と同じ音）
+	local function endRoll()
+		if stopRoll then
+			stopRoll()
+			stopRoll = nil
+		end
+	end
 	-- 加算分をここで初めて知らせる札（D-370 ⑦）。引き直しのあと（前回の結果がある）は出さない
 	local function bonusBanner()
 		local banner: Frame = new("Frame", {
@@ -128,6 +136,10 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		if r.previousBonus == nil and alive then
 			bonusBanner()
 		end
+		if not alive then
+			return
+		end
+		stopRoll = Sfx.loop("hire_stat_roll")
 		for _, key in RebirthCommon.chargeOrder() do
 			if not alive then
 				return
@@ -142,6 +154,10 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			task.wait(STEP / speed)
 			row.number.Text = tostring(r.inherited[key] + r.currentBonus[key])
 			row.delta.Text = RebirthCommon.plus(r.currentBonus[key])
+			Sfx.play("hire_stat_lock")
+			if key == "hp" then
+				endRoll() -- 最後の数字が決まったら回る音を止める
+			end
 			if key ~= "hp" and panel.totalValue then
 				local from = totalNow
 				totalNow += r.currentBonus[key]
@@ -153,6 +169,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			end
 			local q = RebirthCommon.quality(r.currentBonus[key], r.bonusMax[key])
 			if q then
+				Sfx.play(if q == "great" then "rebirth_high" else "hire_stat_good") -- 上限の9割以上は特別な音
 				row.frame.BackgroundColor3 = if q == "great" then C.rewardGlow else C.ch52
 				Components.stroke(if q == "great" then C.ctaGoldLow else C.bronzeHi, 3).Parent = row.frame
 				task.wait((if q == "great" then 0.5 else 0.2) / speed)
@@ -165,6 +182,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			HireCommon.paintTotal(panel.total, total, tier)
 			if tier then
 				Motion.bump(panel.total)
+				Sfx.play(if tier == "amazing" then "rebirth_high" else "hire_total_great")
 			end
 			task.wait((if tier then 0.8 else 0.3) / speed)
 		end
@@ -179,6 +197,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		locked = true,
 		destroy = function()
 			alive = false
+			endRoll()
 		end,
 	}
 end

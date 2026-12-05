@@ -15,6 +15,7 @@ local ChestCommon = require("../chest/ChestCommon")
 local HubState = require("../../hub/HubState")
 local LoginFlow = require("../../login/LoginFlow")
 local RewardBurst = require("../../ui/RewardBurst")
+local Sfx = require("../../audio/Sfx")
 local Words = require("../../ui/Words")
 
 local CLOSED_CHEST = 1 -- レアリティが分からない宝箱の絵（閉じた箱。レアリティを見せない：D-087）
@@ -88,6 +89,7 @@ function LoginSummary.play(sum: LoginFlow.Summary, onDone: () -> ())
 		onDone()
 		return
 	end
+	Sfx.play("login_summary") -- 朝の和音（D-393）
 	RewardBurst.play({
 		items = items,
 		title = Words.title.welcomeBack,

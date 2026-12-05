@@ -29,6 +29,7 @@ local QuestView = require("../../quest/QuestView")
 local RewardBurst = require("../../ui/RewardBurst")
 local Root = require("../../ui/Root")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local Words = require("../../ui/Words")
@@ -165,6 +166,7 @@ local function claim(cmd: any)
 		HubState.release("chests")
 		return
 	end
+	Sfx.play(if cmd.type == "ClaimQuestBonus" then "quest_bonus" else "quest_claim") -- D-393
 	RewardBurst.play({
 		items = items,
 		onDone = function()

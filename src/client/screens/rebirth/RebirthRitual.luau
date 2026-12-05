@@ -28,6 +28,7 @@ local Root = require("../../ui/Root")
 local RebirthCommon = require("./RebirthCommon")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
@@ -740,6 +741,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local r = Session.sendAndWait({ type = "RebirthStart", adventurerUid = adv.uid, keepAppearance = keep })
 		busy = false
 		if r and r.ok then
+			Sfx.play("gold_spend") -- 転生の費用を払った
 			api.replace("RebirthTransform", { from = adv.appearanceId })
 		end
 	end

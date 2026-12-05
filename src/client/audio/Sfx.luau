@@ -1,6 +1,9 @@
 --!strict
 -- 効果音を鳴らす（D-393。表は src/data/Sounds.luau、間引きと音程は SfxGate）。
 --   Sfx.play(key)  鍵の音を1回鳴らす。まだ選んでいない音・読み込めない音（消された音など）は黙って飛ばす
+--   Sfx.loop(key)  ループの音（地鳴り・溜め・部屋の空気など）を鳴らし続ける。戻り値の関数で止める（0.2 秒で小さくして）
+--   Sfx.hush(on)   確定演出の「止まる・無音」（D-321）：on で鳴っている効果音を全部止め、BGM も消す。false で BGM を戻す。
+--                  無音の間に新しく鳴らした音（鼓動など）は鳴る
 --   Sfx.start()    SoundGroup「SE」を作り、設定の効果音の音量に合わせる。ボタンを押した音をつなぐ
 --
 -- ボタンの音：PlayerGui の中のボタン（GuiButton）を押すと、ボタンの属性 Sfx の鍵を鳴らす（なければ ui_tap）。
@@ -25,6 +28,7 @@ local gate = SfxGate.new(master.sounds)
 local rng = Random.new()
 local group: SoundGroup? = nil
 local templates: { [string]: Sound } = {}
+local playing: { [Sound]: boolean } = {} -- 鳴っている写し（hush で止める）
 
 local function ratio(): number
 	local view = Session.view
@@ -59,13 +63,24 @@ local function template(key: string, asset: string): Sound
 		local s = Instance.new("Sound")
 		s.Name = "SE_" .. key
 		s.SoundId = asset
-		s.Volume = master.sounds.sounds[key].volume or 1
+		s.Volume = gate:volume(key)
 		s.SoundGroup = ensureGroup()
 		s.Parent = ensureGroup()
 		templates[key] = s
 		t = s
 	end
 	return t :: Sound
+end
+
+local function fadeOut(s: Sound)
+	if s.Parent == nil then
+		return
+	end
+	local tw = TweenService:Create(s, TweenInfo.new(FADE), { Volume = 0 })
+	tw.Completed:Once(function()
+		s:Destroy()
+	end)
+	tw:Play()
 end
 
 function Sfx.play(key: string)
@@ -78,21 +93,19 @@ function Sfx.play(key: string)
 	local s = t:Clone()
 	s.PlaybackSpeed = gate:speed(key, rng:NextNumber())
 	s.Parent = t.Parent
+	playing[s] = true
+	s.Destroying:Once(function()
+		playing[s] = nil
+	end)
 	s.Ended:Once(function()
 		s:Destroy()
 	end)
 	s:Play()
-	local length = master.sounds.sounds[key].length
+	local length = gate:length(key)
 	if length then
 		-- 長い音は頭だけ：length 秒で小さくして止める
 		task.delay(length, function()
-			if s.Parent then
-				local tw = TweenService:Create(s, TweenInfo.new(FADE), { Volume = 0 })
-				tw.Completed:Once(function()
-					s:Destroy()
-				end)
-				tw:Play()
-			end
+			fadeOut(s)
 		end)
 	end
 	task.delay(10, function()
@@ -100,6 +113,39 @@ function Sfx.play(key: string)
 			s:Destroy()
 		end
 	end)
+end
+
+function Sfx.loop(key: string): () -> ()
+	local asset = gate:asset(key)
+	if asset == nil then
+		return function() end
+	end
+	local s = template(key, asset):Clone()
+	s.Looped = true
+	s.PlaybackSpeed = gate:speed(key, 0.5)
+	s.Parent = ensureGroup()
+	playing[s] = true
+	s.Destroying:Once(function()
+		playing[s] = nil
+	end)
+	s:Play()
+	return function()
+		fadeOut(s)
+	end
+end
+
+function Sfx.hush(on: boolean)
+	if on then
+		local list = {}
+		for s in playing do
+			table.insert(list, s)
+		end
+		for _, s in list do
+			s:Destroy()
+		end
+	end
+	local Music = require("./Music") :: any
+	Music.setMuted(on)
 end
 
 local function hook(b: GuiButton)

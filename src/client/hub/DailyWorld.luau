@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Create = require("../ui/Create")
 local Motion = require("../ui/Motion")
+local Sfx = require("../audio/Sfx")
 
 local new = Create.new
 
@@ -28,6 +29,7 @@ local SPARK_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 type Mark = { sun: Model, glow: Part, center: Vector3, phase: number }
 
 local template: Model? = nil
+local primed = false -- 最初の表示（読み込んだときから付いている目印）では鳴らさない
 local folder: Folder? = nil
 local marks: { [string]: Mark } = {} -- dungeonId → 目印
 
@@ -175,8 +177,12 @@ function DailyWorld.refresh(shown: { [string]: Shown })
 				center = center,
 				phase = (#id % 7) * 0.9, -- ダンジョンごとに揺れをずらす
 			}
+			if primed then
+				Sfx.play("map_daily") -- 目印が新しく付いた（日が変わった・ダンジョンが地図に出た）
+			end
 		end
 	end
+	primed = true
 end
 
 return DailyWorld

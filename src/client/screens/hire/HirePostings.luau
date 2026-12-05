@@ -22,6 +22,7 @@ local Nav = require("../../ui/Nav")
 local Portrait = require("../../ui/Portrait")
 local Root = require("../../ui/Root")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Track = require("../../Track")
 local Words = require("../../ui/Words")
@@ -405,6 +406,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				selected = i -- 押した票を真ん中に大きく
 				growthOpen = nil
 				refresh()
+				Sfx.play("hire_card_zoom")
 			else
 				backToRow() -- 大きく出した票をもう一度押しても並びに戻る（採用は Hire だけ：D-283）
 			end
@@ -455,6 +457,8 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			leaving = true
 			local r = Session.sendAndWait({ type = "HireRerollCandidates" })
 			if r and r.ok then
+				Sfx.play("gold_spend") -- 引き直しの費用を払った
+				Sfx.play("hire_reroll")
 				api.replace("HirePostings")
 			else
 				leaving = false
@@ -485,6 +489,13 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		end
 	end)
 	refresh()
+	-- 特別な訪問者（金の票）が机に乗っていたら鈴の和音
+	for _, c in h.candidates do
+		if c.kind == "unique" then
+			Sfx.play("hire_unique")
+			break
+		end
+	end
 	return {
 		frame = frame,
 		scrim = 1,

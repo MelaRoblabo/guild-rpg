@@ -10,6 +10,7 @@ local Nav = require("../../ui/Nav")
 local RebirthCommon = require("./RebirthCommon")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
@@ -47,6 +48,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		chip.Parent = panel.footer -- 面の下の段（右上の札と重ならない）
 	end
 	Motion.stamp(portrait, Words.reborn, C.warn, 320) -- 雇用の HIRED と同じ色
+	Sfx.play("rebirth_done") -- 転生の完了（ハンコの音は Motion.stamp が鳴らす）
 
 	local actions = Screen.actionRow(frame)
 	local done = Components.button({

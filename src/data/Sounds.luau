@@ -7,7 +7,10 @@
 --   gap     同じ音を続けて鳴らさない秒（カウントアップの刻みなど連打する音）
 --   jitter  鳴らすたびに音程をばらす幅（0.05 なら 0.95〜1.05 倍の速さ）
 --   length  長い音の頭だけ鳴らす秒（その後 0.2 秒で小さくして止める）。書かなければ最後まで
---   file    自分たちで作って上げた音の元のファイル（assets/se。by はグループ）
+--   file    自分たちで作って上げた音の元のファイル（assets/se。by はグループ）。2026-12-05 の 41 個は Kenney（CC0）と ElevenLabs で作り、
+--           無音を切って音量をそろえてから上げた（ユーザーが聞き比べて選んだ）
+--   same    別の鍵と同じ音を使う（asset・length はその鍵のもの、volume は掛け合わせ）。似た音は1つにまとめる（2026-12-05）
+--   speed   いつもの速さ（音程）。same で同じ音を段ごとに高く・低く鳴らすとき（封印の割れ・昇格・商人の退場）
 -- 2026-12-05：UI の共通の音はユーザーが Studio で聞いて選んだ（音量の 2.5・2 と、耳で聞いて下げた音量・刻みの間もユーザーの指定）
 
 return {
@@ -70,5 +73,385 @@ return {
 			jitter = 0,
 			length = 1.5,
 		}, -- 左の帰還のトースト（馬車の鈴）
+
+		-- 2. メイン画面（3D マップ）（まだ選んでいない音は asset なし）
+		map_tap_object = { same = "ui_select", volume = 1, gap = 0.1, jitter = 0 }, -- ダンジョン・ギルド・馬車を押した
+		map_cart_depart = { volume = 1, gap = 0.1, jitter = 0 }, -- 馬車が出発（ダンジョンへ。ユーザーが作る音）
+		map_cart_return = {
+			asset = "rbxassetid://78566812571277",
+			by = "group 377268203",
+			file = "assets/se/map_cart_return.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 馬車が帰還
+		map_merchant_appear = {
+			asset = "rbxassetid://83716269776593",
+			by = "group 377268203",
+			file = "assets/se/map_merchant_appear.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 旅の商人が現れる（煙）
+		map_merchant_leave = { same = "map_merchant_appear", speed = 0.8, volume = 1, gap = 0.1, jitter = 0 }, -- 商人が去る
+		map_raid_appear = {
+			asset = "rbxassetid://134705199118654",
+			by = "group 377268203",
+			file = "assets/se/map_raid_appear.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- レイドボスが現れる
+		map_raid_defeat = { same = "fx_shockwave", volume = 1, gap = 0.1, jitter = 0 }, -- レイドボスを討伐
+		map_rare_appear = { same = "dungeon_unlock", volume = 1, gap = 0.1, jitter = 0 }, -- 水晶の祠がせり上がる
+		map_rare_leave = { same = "dungeon_unlock", volume = 1, gap = 0.1, jitter = 0 }, -- 祠が沈む
+		map_event_ending = { same = "fx_count_tick", volume = 1, gap = 0.1, jitter = 0 }, -- マップイベントの締め切り間近（3回まで）
+		map_daily = {
+			asset = "rbxassetid://139760236997706",
+			by = "group 377268203",
+			file = "assets/se/map_daily.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 日替わりのダンジョンの目印が変わる
+		map_ambience = {
+			asset = "rbxassetid://121767679919573",
+			by = "group 377268203",
+			file = "assets/se/map_ambience.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 部屋の空気（ループ）
+
+		-- 3.1 宝箱の開封中・一覧（まだ選んでいない音は asset なし）
+		chest_open_small = {
+			asset = "rbxassetid://115452283395136",
+			by = "group 377268203",
+			file = "assets/se/chest_open_small.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 宝箱が1つ開く（演出なし。連打）
+		chest_hold = { volume = 1, gap = 0.1, jitter = 0 }, -- 演出つきの箱が取り置きの列へ
+		chest_hold_up = {
+			asset = "rbxassetid://108826059477733",
+			by = "group 377268203",
+			file = "assets/se/chest_hold_up.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 取り置きの光が1段上がる
+		chest_foreshadow = { volume = 1, gap = 0.1, jitter = 0 }, -- 取り置きの箱がカタカタ
+		chest_swarm = { volume = 1, gap = 0.1, jitter = 0 }, -- 金の羽根の群れ
+		chest_autosell = { same = "sell", volume = 1, gap = 0.1, jitter = 0 }, -- 自動売却（コインのチャリン）
+
+		-- 3.2 宝箱の1箱ずつ（3D の舞台）（まだ選んでいない音は asset なし）
+		fx_stage_in = { same = "fx_fly_start", volume = 1, gap = 0.1, jitter = 0 }, -- 地図から舞台へカメラが移る
+		fx_power_off = {
+			asset = "rbxassetid://123620126633632",
+			by = "group 377268203",
+			file = "assets/se/fx_power_off.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 暗転「プツッ」
+		fx_heartbeat = {
+			asset = "rbxassetid://82832847004526",
+			by = "group 377268203",
+			file = "assets/se/fx_heartbeat.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 確定演出の鼓動
+		fx_pillar = {
+			asset = "rbxassetid://85370147970346",
+			by = "group 377268203",
+			file = "assets/se/fx_pillar.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 光の柱が落ちる
+		fx_rumble = {
+			asset = "rbxassetid://94007523112695",
+			by = "group 377268203",
+			file = "assets/se/fx_rumble.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 予告の地鳴り（ループ）
+		fx_seal_break_1 = {
+			asset = "rbxassetid://88164887219984",
+			by = "group 377268203",
+			file = "assets/se/fx_seal_break_1.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 封印の石が割れる 1つ目
+		fx_seal_break_2 = { same = "fx_seal_break_1", speed = 1.08, volume = 1, gap = 0.1, jitter = 0 }, -- 封印の石が割れる 2つ目
+		fx_seal_break_3 = { same = "fx_seal_break_1", speed = 1.17, volume = 1, gap = 0.1, jitter = 0 }, -- 封印の石が割れる 3つ目
+		fx_seal_break_4 = { same = "fx_seal_break_1", speed = 1.26, volume = 1, gap = 0.1, jitter = 0 }, -- 封印の石が割れる 4つ目（強く）
+		fx_lid_rattle = {
+			asset = "rbxassetid://98769047261659",
+			by = "group 377268203",
+			file = "assets/se/fx_lid_rattle.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 擬似連の溜め（箱が震える）
+		fx_lid_burst = {
+			asset = "rbxassetid://122176473680566",
+			by = "group 377268203",
+			file = "assets/se/fx_lid_burst.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 擬似連でふたが弾けて光が漏れる
+		fx_lid_slam = { same = "fx_shockwave", volume = 1, gap = 0.1, jitter = 0 }, -- 擬似連でふたが叩きつけるように閉じる
+		fx_lightning = {
+			asset = "rbxassetid://107626030617013",
+			by = "group 377268203",
+			file = "assets/se/fx_lightning.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 稲妻
+		fx_cutin = {
+			asset = "rbxassetid://121112311366107",
+			by = "group 377268203",
+			file = "assets/se/fx_cutin.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- カットインの板が飛び込む
+		fx_chance_loop = {
+			asset = "rbxassetid://90321272618186",
+			by = "group 377268203",
+			file = "assets/se/fx_chance_loop.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- Open を待つ間（ループ）
+		fx_open = {
+			asset = "rbxassetid://107250733335525",
+			by = "group 377268203",
+			file = "assets/se/fx_open.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- Open を押した・ふたが開く
+		fx_burst = {
+			asset = "rbxassetid://97585309542868",
+			by = "group 377268203",
+			file = "assets/se/fx_burst.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 開いた瞬間の光の爆発
+		fx_card_spin = { same = "fx_fly_start", volume = 1, gap = 0.1, jitter = 0 }, -- カードが回る
+		fx_climb_1 = {
+			asset = "rbxassetid://100458375474413",
+			by = "group 377268203",
+			file = "assets/se/fx_climb_1.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 昇格で格が上がる 1段目
+		fx_climb_2 = { same = "fx_climb_1", speed = 1.06, volume = 1, gap = 0.1, jitter = 0 }, -- 昇格 2段目
+		fx_climb_3 = { same = "fx_climb_1", speed = 1.12, volume = 1, gap = 0.1, jitter = 0 }, -- 昇格 3段目
+		fx_climb_4 = { same = "fx_climb_1", speed = 1.19, volume = 1, gap = 0.1, jitter = 0 }, -- 昇格 4段目
+		fx_climb_5 = { same = "fx_climb_1", speed = 1.26, volume = 1, gap = 0.1, jitter = 0 }, -- 昇格 5段目
+		fx_reveal_rank_1 = {
+			asset = "rbxassetid://74620681022264",
+			by = "group 377268203",
+			file = "assets/se/fx_reveal_rank_1～fx_reveal_rank_4.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 最後の表が見えた（Common）
+		fx_reveal_rank_2 = {
+			asset = "rbxassetid://74620681022264",
+			by = "group 377268203",
+			file = "assets/se/fx_reveal_rank_1～fx_reveal_rank_4.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 最後の表（Uncommon）
+		fx_reveal_rank_3 = {
+			asset = "rbxassetid://74620681022264",
+			by = "group 377268203",
+			file = "assets/se/fx_reveal_rank_1～fx_reveal_rank_4.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 最後の表（Rare）
+		fx_reveal_rank_4 = {
+			asset = "rbxassetid://74620681022264",
+			by = "group 377268203",
+			file = "assets/se/fx_reveal_rank_1～fx_reveal_rank_4.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 最後の表（Epic）
+		fx_reveal_rank_5 = {
+			asset = "rbxassetid://136314338446861",
+			by = "group 377268203",
+			file = "assets/se/fx_reveal_rank_5.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 最後の表（Legendary）
+		fx_reveal_rank_6 = {
+			asset = "rbxassetid://78912408664059",
+			by = "group 377268203",
+			file = "assets/se/fx_reveal_rank_6.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 最後の表（Mythic）
+		fx_enchant = {
+			asset = "rbxassetid://111866924803943",
+			by = "group 377268203",
+			file = "assets/se/fx_enchant.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- エンチャント開眼
+		fx_impact = {
+			asset = "rbxassetid://71089770202703",
+			by = "group 377268203",
+			file = "assets/se/fx_impact.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 衝撃（ヒットストップ）
+		fx_shockwave = {
+			asset = "rbxassetid://122303981133702",
+			by = "group 377268203",
+			file = "assets/se/fx_shockwave.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 衝撃波の輪
+		fx_feathers = {
+			asset = "rbxassetid://136000603085044",
+			by = "group 377268203",
+			file = "assets/se/fx_feathers.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 羽根が舞う
+		fx_finale_sting = { same = "fx_reveal_rank_6", volume = 1, gap = 0.1, jitter = 0 }, -- 大以上の最後（短いファンファーレ）
+		fx_equip = {
+			asset = "rbxassetid://130167244146847",
+			by = "group 377268203",
+			file = "assets/se/fx_equip.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 明かす画面で Equip
+
+		-- 4. 雇用（まだ選んでいない音は asset なし）
+		hire_greet = { same = "fx_toast", volume = 1, gap = 0.1, jitter = 0 }, -- 受付嬢に話しかける（ベル）
+		hire_card_zoom = {
+			asset = "rbxassetid://76760729293538",
+			by = "group 377268203",
+			file = "assets/se/hire_card_zoom.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 求人票が真ん中に大きくなる
+		hire_reroll = { same = "hire_card_zoom", volume = 1, gap = 0.1, jitter = 0 }, -- 求人票を引き直す
+		hire_stat_roll = {
+			asset = "rbxassetid://81494798949899",
+			by = "group 377268203",
+			file = "assets/se/hire_stat_roll.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 面接で数字が回る（ループ。転生でも使う）
+		hire_stat_lock = { same = "ui_select", volume = 1, gap = 0.1, jitter = 0 }, -- 数字が1つ決まる（転生でも使う）
+		hire_stat_good = { same = "quest_done", volume = 1, gap = 0.1, jitter = 0 }, -- 良い数字・最高値
+		hire_total_great = { same = "fx_reveal_rank_4", volume = 1, gap = 0.1, jitter = 0 }, -- Total が Great
+		hire_total_amazing = { same = "fx_reveal_rank_5", volume = 1, gap = 0.1, jitter = 0 }, -- Total が Amazing
+		hire_unique = { same = "dungeon_unlock", volume = 1, gap = 0.1, jitter = 0 }, -- 特別な訪問者・ユニーク
+
+		-- 5. 転生（まだ選んでいない音は asset なし）
+		rebirth_charge_loop = { same = "fx_chance_loop", volume = 1, gap = 0.1, jitter = 0 }, -- 転生の溜め（ループ）
+		rebirth_high = { same = "fx_reveal_rank_5", volume = 1, gap = 0.1, jitter = 0 }, -- 上限の9割を超えた特別な演出
+		rebirth_done = {
+			asset = "rbxassetid://85588310220110",
+			by = "group 377268203",
+			file = "assets/se/rebirth_done.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 転生の完了
+
+		-- 6. 冒険・成長・ギルド（まだ選んでいない音は asset なし）
+		party_levelup = {
+			asset = "rbxassetid://91034624649163",
+			by = "group 377268203",
+			file = "assets/se/party_levelup.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 冒険者のレベルアップ
+		guild_levelup = { volume = 1, gap = 0.1, jitter = 0 }, -- ギルドLvアップ
+		dungeon_unlock = {
+			asset = "rbxassetid://90140095575525",
+			by = "group 377268203",
+			file = "assets/se/dungeon_unlock.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- ダンジョン解放
+		expand_buy = {
+			asset = "rbxassetid://72850377078209",
+			by = "group 377268203",
+			file = "assets/se/expand_buy.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 拡張を買った
+		gold_spend = {
+			asset = "rbxassetid://131317086677794",
+			by = "group 377268203",
+			file = "assets/se/gold_spend.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- ゴールドを使った（コインを払う）
+		sell = {
+			asset = "rbxassetid://90694915582519",
+			by = "group 377268203",
+			file = "assets/se/sell.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 売却（コインのチャリン。一括売却はジャラジャラ）
+		equip_change = { same = "fx_equip", volume = 1, gap = 0.1, jitter = 0 }, -- 装備の付け替え
+		look_change = {
+			asset = "rbxassetid://104247411254056",
+			by = "group 377268203",
+			file = "assets/se/look_change.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 見た目の変更
+
+		-- 7. ログイン・クエスト・報酬（まだ選んでいない音は asset なし）
+		login_summary = { same = "quest_done", volume = 1, gap = 0.1, jitter = 0 }, -- ログイン時のまとめ
+		quest_done = {
+			asset = "rbxassetid://129447684199866",
+			by = "group 377268203",
+			file = "assets/se/quest_done.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- クエストを達成した
+		quest_claim = { same = "map_daily", volume = 1, gap = 0.1, jitter = 0 }, -- クエストの報酬を受け取る
+		quest_bonus = { same = "fx_reveal_rank_4", volume = 1, gap = 0.1, jitter = 0 }, -- 全部達成のボーナス
+		reward_get = { same = "map_daily", volume = 1, gap = 0.1, jitter = 0 }, -- 報酬の受け取り
+		merchant_buy = { same = "gold_spend", volume = 1, gap = 0.1, jitter = 0 }, -- 商人で買う
 	},
 }

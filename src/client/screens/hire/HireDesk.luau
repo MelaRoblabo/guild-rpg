@@ -23,6 +23,7 @@ local Portrait = require("../../ui/Portrait")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
@@ -331,12 +332,18 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			onClick = function()
 				local r = Session.sendAndWait({ type = "HireStart" })
 				if r and r.ok then
+					Sfx.play("gold_spend") -- 雇用費を払った
 					api.replace("HirePostings")
 				end
 			end,
 		})
 		call.LayoutOrder = 2
 		call.Parent = actions
+		-- 押せるときはベルを鳴らす（受付嬢を呼ぶ）。押せない色は Components の none のまま
+		local callFace = call:FindFirstChild("Face")
+		if callFace and not (full or not canPay) then
+			callFace:SetAttribute("Sfx", "hire_greet")
+		end
 		Guide.mark(call, Guide.is("hire") and not full and canPay, 18, true) -- チュートリアルの雇う章（D-372 ②）
 		Screen.backButton(actions, api.close)
 		-- 新しいパーティ枠（空のパーティ）があるときだけ、Hire の左上の角に光る印（D-232 ①）

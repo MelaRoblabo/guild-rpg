@@ -19,6 +19,7 @@ local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
@@ -395,6 +396,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				end
 				busy = false
 				if r and r.ok then
+					Sfx.play("equip_change") -- 装備の金具の音（D-393）
 					api.close()
 				else
 					render()
