@@ -149,7 +149,7 @@ function Analytics.sendOne(self: any, player: Player, record: any)
 			fields
 		)
 	elseif kind == "custom" then
-		AnalyticsService:LogCustomEvent(player, record.name, 1, fields)
+		AnalyticsService:LogCustomEvent(player, record.name, record.value or 1, fields)
 	end
 end
 

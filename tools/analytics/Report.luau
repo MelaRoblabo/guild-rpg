@@ -15,6 +15,7 @@ local RATE = {
 	firstOwnDispatchChurn = true,
 	skipRate = true,
 	firstRunRetreatRate = true,
+	retreatRateMax = true,
 	dailyQuestRate = true,
 	hireCancelRate = true,
 	rebirthCompletion = true,
@@ -196,6 +197,28 @@ function Report.build(
 	-- 4. ダンジョン・ゴールド
 	line("## 4. ダンジョンとゴールド")
 	line()
+	line(
+		`- 撤退率のいちばん高いダンジョン：{Report.format("", indicators.retreatRateMaxAt)}（{Report.format(
+			"retreatRateMax",
+			indicators.retreatRateMax
+		)}）`
+	)
+	local rates = indicators.retreatRateByDungeon
+	if type(rates) == "table" then
+		local parts = {}
+		local keys = {}
+		for d in rates do
+			table.insert(keys, d)
+		end
+		table.sort(keys, function(a, b)
+			return rates[a] > rates[b]
+		end)
+		for _, d in keys do
+			local n = (indicators.dungeonRuns or {})[d] or 0
+			table.insert(parts, string.format("%s %.0f%%（%d 回）", d, rates[d] * 100, math.floor(n + 0.5)))
+		end
+		line(`- ダンジョンごとの撤退率：{joined(parts)}`)
+	end
 	line(`- 撤退（Retreated）の多いダンジョン：{Report.format("", indicators.retreatsByDungeon)}`)
 	line(`- 押せない理由（Blocked）の多い所：{Report.format("", indicators.blockedByTarget)}`)
 	line(

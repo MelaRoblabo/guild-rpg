@@ -14,7 +14,7 @@
 --   journey     { journey, node, session? }               session＝その回の ID（session の journey だけ）
 --   progression { status = "start"|"complete"|"fail", path, level, levelName }
 --   economy     { flow = "source"|"sink", currency, amount, balance, transaction, sku }
---   custom      { name, fields }                          fields＝{ [項目名] = 文字 }
+--   custom      { name, fields, value? }                  fields＝{ [項目名] = 文字 }。value＝数（ないときは 1。DungeonResult は回数：D-391）
 --
 -- セーブに足すもの：state.analytics = { once = { [鍵] = true } }。1人1回の記録（FirstDay の分かれ道・初めて自分で送り出した）を
 -- 二度送らないための印。collect と onJoin が書く（古いセーブにはないので、ないときは作る）。
@@ -175,6 +175,9 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 
 	-- オンボーディング：章が進んだ分
 	local after = if t then t.chapter or 0 else 0
+	-- 普通のダンジョンの帰還の結果を、ダンジョンと結果ごとにまとめる（D-391）
+	local results: { [string]: number } = {}
+	local resultOrder: { string } = {}
 	if not before.tutorialDone then
 		for _, s in A.onboarding do
 			if s.chapter and s.chapter > before.chapter and s.chapter <= after then
@@ -217,6 +220,12 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 				local clear = ev.result == "clear"
 				b.progression(if clear then "complete" else "fail", ev.dungeonId)
 				if isNormalDungeon(ev.dungeonId, master) then
+					local rk = `{ev.dungeonId}|{if clear then "clear" else "retreat"}`
+					if results[rk] == nil then
+						results[rk] = 0
+						table.insert(resultOrder, rk)
+					end
+					results[rk] += 1
 					b.firstDay(if clear then "Cleared" else "Retreated")
 					if not clear then
 						b.custom("Retreated", {
@@ -346,6 +355,17 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 				end
 			end
 		end
+	end
+
+	-- 帰還の結果（D-391）：ダンジョンと結果ごとに1つ、値に回数
+	for _, rk in resultOrder do
+		local dungeon, result = string.match(rk, "^(.*)|(%a+)$")
+		table.insert(b.out, {
+			kind = "custom",
+			name = "DungeonResult",
+			fields = { dungeon = dungeon :: string, result = result :: string },
+			value = results[rk],
+		})
 	end
 
 	-- 経済：所持金が変わったら入りか出を1つ

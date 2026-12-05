@@ -471,4 +471,45 @@ return function(t)
 			end
 		end)
 	end)
+	describe("D-391 ダンジョンの結果（DungeonResult）", function()
+		it(
+			"D-391 普通のダンジョンの帰還を、ダンジョンと結果ごとに1つにまとめ、値に回数を入れる",
+			function()
+				local s = oldPlayer()
+				local before = Analytics.snapshot(s)
+				local function ret(dungeonId: string, result: string): any
+					return {
+						type = "ExpeditionReturned",
+						at = T0,
+						partyIndex = 1,
+						dungeonId = dungeonId,
+						result = result,
+						reachedFloor = 3,
+					}
+				end
+				local r = Analytics.collect(before, s, {
+					ret(FIRST, "retreat"),
+					ret(FIRST, "clear"),
+					ret(FIRST, "retreat"),
+					ret(CAVE, "retreat"),
+				}, master, { now = T0 })
+				local got = {}
+				for _, x in r do
+					if x.kind == "custom" and x.name == "DungeonResult" then
+						got[`{x.fields.dungeon}|{x.fields.result}`] = x.value
+					end
+				end
+				expect(got[FIRST .. "|retreat"]).toBe(2)
+				expect(got[FIRST .. "|clear"]).toBe(1)
+				expect(got[CAVE .. "|retreat"]).toBe(nil) -- 洞窟は数えない
+			end
+		)
+		it("D-391 帰還がなければ送らない", function()
+			local s = oldPlayer()
+			local r = Analytics.collect(Analytics.snapshot(s), s, {}, master, { now = T0 })
+			expect(find(r, function(x)
+				return x.name == "DungeonResult"
+			end)).toBe(nil)
+		end)
+	end)
 end

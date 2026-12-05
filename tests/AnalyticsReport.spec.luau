@@ -133,6 +133,29 @@ return function(t)
 			expect(I.tutorialSecondsRatio).toBe(600 / R.tutorialSecondsExpected)
 			expect(ids(Rules.evaluate(I, R).matched).P2).toBe(true)
 		end)
+		it(
+			"D-391 P6：ダンジョンごとの撤退率（DungeonResult の値の合計）が 50% を超えたら当てはまる",
+			function()
+				local I = indicatorsOf()
+				expect(near(I.retreatRateMax, 80 / 240)).toBe(true)
+				expect(I.retreatRateMaxAt).toBe("dng_tower（240 回）")
+				expect(ids(Rules.evaluate(I, R).matched).P6).toBe(nil)
+				local function s(d: string, res: string, n: number): any
+					return {
+						breakdowns = {
+							{ dimension = "CustomField1", value = d },
+							{ dimension = "CustomField2", value = res },
+						},
+						dataPoints = { { time = "t", value = n } },
+					}
+				end
+				local I2 = indicatorsOf({
+					dungeonResults = { s("dng_tower", "clear", 40), s("dng_tower", "retreat", 60) },
+				})
+				expect(near(I2.retreatRateMax, 0.6)).toBe(true)
+				expect(ids(Rules.evaluate(I2, R).matched).P6).toBe(true)
+			end
+		)
 		it("D-390 P8・P15：デイリーの達成率 30% 未満、雇用をやめた率 30% 超え", function()
 			local I = indicatorsOf({ dailyQuests = 1000, hire = { 400, 300, 200 } })
 			local hit = ids(Rules.evaluate(I, R).matched)

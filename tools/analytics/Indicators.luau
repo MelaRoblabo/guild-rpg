@@ -28,6 +28,10 @@ Indicators.NAMES = {
 	"hireCancelRate",
 	"rebirthCompletion",
 	"retreatsByDungeon",
+	"dungeonRuns",
+	"retreatRateByDungeon",
+	"retreatRateMax",
+	"retreatRateMaxAt",
 	"playtimeClaimedByMinutes",
 	"blockedGoldPerDau",
 	"blockedByTarget",
@@ -216,6 +220,41 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 		I.blockedGoldPerDau = ratio(total(only(cc, { CustomEventName = "Blocked", CustomField1 = "gold" })), I.dauDays)
 		I.blockedByTarget = byDim(only(cc, { CustomEventName = "Blocked" }), "CustomField2")
 		I.warehouseFullPerDau = ratio(total(only(cc, { CustomEventName = "WarehouseFull" })), I.dauDays)
+	end
+	-- P6：ダンジョンごとの撤退率（D-391 DungeonResult。値＝回数。CustomField1＝ダンジョン、CustomField2＝結果）
+	if series.dungeonResults then
+		local runs: { [string]: number } = {}
+		local retreats: { [string]: number } = {}
+		for _, s in series.dungeonResults do
+			local d = s.dims.CustomField1 or "?"
+			local n = Snapshot.sum(s)
+			runs[d] = (runs[d] or 0) + n
+			if lower(s.dims.CustomField2) == "retreat" then
+				retreats[d] = (retreats[d] or 0) + n
+			end
+		end
+		local rates: { [string]: number } = {}
+		local worst, at = -1, nil
+		local order = {}
+		for d in runs do
+			table.insert(order, d)
+		end
+		table.sort(order)
+		for _, d in order do
+			if runs[d] > 0 then
+				local r = (retreats[d] or 0) / runs[d]
+				rates[d] = r
+				if r > worst then
+					worst, at = r, d
+				end
+			end
+		end
+		if at then
+			I.dungeonRuns = runs
+			I.retreatRateByDungeon = rates
+			I.retreatRateMax = worst
+			I.retreatRateMaxAt = `{at}（{math.floor(runs[at] + 0.5)} 回）`
+		end
 	end
 	if cu then
 		I.playtimeClaimedByMinutes = byDim(only(cu, { CustomEventName = "PlaytimeClaimed" }), "CustomField1")

@@ -93,6 +93,12 @@ function Sample.answers(master: any, opts: { [string]: any }?): { [string]: any 
 		customUsers = answer(customUsers),
 		customCount = answer(custom),
 		journeyNodes = answer(nodes),
+		dungeonResults = answer(o.dungeonResults or {
+			series({ CustomField1 = "dng_graveyard", CustomField2 = "clear" }, { 900 }),
+			series({ CustomField1 = "dng_graveyard", CustomField2 = "retreat" }, { 120 }),
+			series({ CustomField1 = "dng_tower", CustomField2 = "clear" }, { 160 }),
+			series({ CustomField1 = "dng_tower", CustomField2 = "retreat" }, { 80 }),
+		}),
 		economy = answer({
 			series({ FlowType = "Source", TransactionType = "Gameplay" }, { 900000 }),
 			series({ FlowType = "Source", TransactionType = "TimedReward" }, { 100000 }),

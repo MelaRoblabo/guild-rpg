@@ -80,10 +80,12 @@ return {
 		},
 		{
 			id = "P6",
-			kind = "observe",
-			why = "撤退率（進行のイベント）は Analytics Query API で取れない。Retreated の数だけ並べる",
-			look = { "retreatsByDungeon" },
-			think = "そのダンジョンの壁が高い",
+			kind = "auto",
+			metric = "retreatRateMax", -- ダンジョンごとの撤退率のいちばん高いもの（D-391 DungeonResult）
+			op = ">",
+			value = 0.5,
+			look = { "retreatRateMaxAt", "retreatRateMax", "dungeonRuns" },
+			think = "そのダンジョンの壁が高い（「撤退のあと離れる人が多い」かは SessionEnded を人が見る。回数が少ないダンジョンにも注意）",
 			try = "目安・案内（A）",
 			next = "そのダンジョンの報酬・解放の時期（B）",
 			check = "Retreated、SessionEnded",

@@ -112,6 +112,9 @@ return {
 		TutorialSkipped = { fields = { "chapter" } },
 		RiskyDispatch = { fields = { "forecast", "dungeon" } }, -- 自分で送り出す直前の目安（Game.query.forecast）が riskyForecasts のとき（MA-2：サーバーで判定）
 		Retreated = { fields = { "dungeon", "floor" } },
+		-- 普通のダンジョンの帰還の結果（D-391）。result＝clear か retreat。1回の処理でまとめ、値に回数を入れる
+		-- （留守番・自動再派遣で帰還が続いても1つの記録。撤退率＝retreat の合計 ÷ 全部の合計。手引き P6）
+		DungeonResult = { fields = { "dungeon", "result" } },
 		HintShown = { fields = { "hint" } },
 		WarehouseFull = { fields = { "where" } },
 		AutoRepeatStopped = { fields = { "reason" } },

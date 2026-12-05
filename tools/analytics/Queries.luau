@@ -7,7 +7,7 @@
 --   - オンボーディングのファネルの FunnelName（AnalyticsReport.onboardingFunnelName）
 --   - Journeys の分かれ道の次元（ここでは ToNode）
 --   - CustomField の値が送った文字のまま返るか
---   - 進行のイベント（LogProgression…）の指標は資料にない。撤退は独自のイベント Retreated で見る
+--   - 進行のイベント（LogProgression…）の指標は資料にない。撤退率は独自のイベント DungeonResult の値の合計で見る（D-391）
 
 local Queries = {}
 
@@ -51,6 +51,13 @@ function Queries.list(startTime: string, endTime: string, report: any): { Query 
 		),
 		q("customUsers", "CustomEventCountUser", "None", { "CustomEventName", "CustomField1", "CustomField2" }),
 		q("customCount", "CustomEventCount", "None", { "CustomEventName", "CustomField1", "CustomField2" }),
+		q(
+			"dungeonResults",
+			"CustomEventSumValue",
+			"None",
+			{ "CustomField1", "CustomField2" },
+			{ { dimension = "CustomEventName", values = { "DungeonResult" }, operation = "In" } }
+		),
 		q("journeyNodes", "JourneyNodeUserCount", "None", { "JourneyName", "ToNode" }),
 		q("economy", "EconomyTransactionAmount", "None", { "FlowType", "TransactionType" }),
 		q("wallet", "EconomyAverageWalletBalance", "OneDay"),
