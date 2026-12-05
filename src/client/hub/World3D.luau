@@ -1196,6 +1196,57 @@ local function touchesAny(pos: Vector3, list: { Blocker }): boolean
 	return false
 end
 
+-- 道 a → b が、模型の足もと（touchesAny と同じ楕円）の縁を通る割合 t（0〜1）。
+-- 入るとき（enter）は小さい方、出るときは大きい方。縁を通らなければ nil
+local function edgeT(a: Vector3, b: Vector3, foot: Blocker, enter: boolean): number?
+	local reach = cartRadius * CART_HIDE_REACH
+	local ax, az = foot.half.X + reach, foot.half.Y + reach
+	if ax <= 0 or az <= 0 then
+		return nil
+	end
+	local la, lb = foot.cf:PointToObjectSpace(a), foot.cf:PointToObjectSpace(b)
+	local x0, z0 = la.X / ax, la.Z / az
+	local dx, dz = (lb.X - la.X) / ax, (lb.Z - la.Z) / az
+	local qa = dx * dx + dz * dz
+	if qa < 1e-9 then
+		return nil
+	end
+	local qb = 2 * (x0 * dx + z0 * dz)
+	local qc = x0 * x0 + z0 * z0 - 1
+	local disc = qb * qb - 4 * qa * qc
+	if disc < 0 then
+		return nil
+	end
+	local r = math.sqrt(disc)
+	local t = if enter then (-qb - r) / (2 * qa) else (-qb + r) / (2 * qa)
+	return if t >= 0 and t <= 1 then t else nil
+end
+
+-- 馬車が見えて走る道：ギルドの足もとから出た所 → 行き先の足もとに入る所。
+-- 中心どうしを結ぶと、模型に入って馬車が消えてから中心に着くまで「消えたのに何も起きない」時間ができた。
+-- 縁から縁を走らせ、馬車が消える＝到着（帰りは消える＝ギルドに帰った）にする
+local function visibleRoad(g: Vector3, p: Vector3, list: { Blocker }): (Vector3, Vector3)
+	local t0, t1 = 0, 1
+	for _, b in list do
+		if touchesAny(g, { b }) then
+			local t = edgeT(g, p, b, false)
+			if t and t > t0 then
+				t0 = t
+			end
+		end
+		if touchesAny(p, { b }) then
+			local t = edgeT(g, p, b, true)
+			if t and t < t1 then
+				t1 = t
+			end
+		end
+	end
+	if t1 - t0 < 0.05 then -- 模型どうしがほとんど重なっているときは今までどおり中心から中心
+		return g, p
+	end
+	return g:Lerp(p, t0), g:Lerp(p, t1)
+end
+
 -- 探索中のダンジョンの模型を、ボードゲームの駒のように小さく跳ねさせる（中で暴れている様子）。
 -- 1回トンと跳ね（少し傾く）、小さくもう1回跳ね、着地で少し揺り戻して、しばらく止まる。
 -- 動かすのは物の子の模型だけ（外側の箱・板・点線の行き先は動かさない）
@@ -1398,8 +1449,11 @@ function World3D.step()
 					elseif pr.phase == "returned" then 0
 					else 1
 				local returning = pr.phase == "inbound" or pr.phase == "returned"
-				local g = groundOf(guildObj :: BasePart)
-				local p = groundOf(d)
+				if blockers == nil then
+					blockers = blockerShapes()
+				end
+				-- 縁から縁を走る（消える＝到着）
+				local g, p = visibleRoad(groundOf(guildObj :: BasePart), groundOf(d), blockers :: { Blocker })
 				local lift = if cartTemplate then 0 else CART_LIFT -- 見本は地面が基準点
 				local pos = g:Lerp(p, math.clamp(along, 0, 1)) + Vector3.new(0, lift, 0)
 				local toward = if returning then g else p
@@ -1411,9 +1465,6 @@ function World3D.step()
 					camping[i] = true
 					local ce, cs = CampTimeline.elapsed(e.log, now)
 					placeCamp(i, pos, Vector3.new(p.X - g.X, 0, p.Z - g.Z), ce, cs, clock)
-				end
-				if blockers == nil then
-					blockers = blockerShapes()
 				end
 				local hide = touchesAny(pos, blockers :: { Blocker })
 				local parent: Instance? = if hide then nil else cartFolder
