@@ -30,7 +30,7 @@ local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
 
 local C = Tokens.color
--- 数量限定の品のアイコン（D-325）
+-- 数量限定の品の絵が読めないときのアイコン（D-325）
 local SUPPLY_ICON = {
 	itm_slot_ticket = Components.icon.ticket,
 	itm_potion_appearance_change = "@look_change",
@@ -220,7 +220,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				-- 数量限定の品（D-325）：帯は Limited、アイテムのアイコンと名前×数
 				local def = master.items[it.itemId]
 				txt(1, Words.limited, 21, C.bronze)
-				pic = txt(2, SUPPLY_ICON[it.itemId] or Components.icon.ticket, 44, C.inkDark)
+				-- 道具の絵（倉庫・宝箱と同じ画像）。絵がなければアイコン
+				local art = Art.icon(Art.item(it.itemId), 88, 2)
+				if art then
+					art.ImageTransparency = if it.bought then 0.55 else 0
+					art.Parent = card
+					pic = art
+				else
+					pic = txt(2, SUPPLY_ICON[it.itemId] or Components.icon.ticket, 44, C.inkDark)
+				end
 				txt(3, (if def then def.nameEn or def.name else it.itemId) .. " ×" .. it.count, 21, C.inkDark, true)
 			else
 				txt(1, ChestCommon.rarityLabel(it.rarity), 21, ChestCommon.rarityColor(it.rarity)) -- 形＋名前（D-288）
