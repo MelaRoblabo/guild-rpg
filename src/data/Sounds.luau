@@ -125,6 +125,81 @@ return {
 		-- 戦っている所（ふつうのダンジョン・レアダンジョンを探索している間、レイドボスと戦っている間）の物から鳴らすループ。
 		-- 3D の音：カメラが minDistance より近いと全部の大きさ、maxDistance で聞こえなくなる（物へ寄ったときの距離は 26）。
 		-- パーティの面を開いている間は鳴らさない（hub/BattleSounds）
+		-- 探索の面（バトル中：screens/party/ExploreView）。1ターンに何人も攻撃するので、攻撃の音は間引いて音程をばらす
+		explore_appear = {
+			asset = "rbxassetid://95954720808513",
+			by = "group 377268203",
+			file = "assets/se/explore_appear.ogg",
+			volume = 1,
+			gap = 0.2,
+			jitter = 0.03,
+		}, -- 敵が左から出てくる
+		explore_slash = {
+			asset = "rbxassetid://120302052575302",
+			by = "group 377268203",
+			file = "assets/se/explore_slash.mp3",
+			volume = 1,
+			gap = 0.06,
+			jitter = 0.08,
+		}, -- 物理の攻撃が当たる
+		explore_magic = {
+			asset = "rbxassetid://130441948756401",
+			by = "group 377268203",
+			file = "assets/se/explore_magic.mp3",
+			volume = 1,
+			gap = 0.06,
+			jitter = 0.08,
+		}, -- 魔法の弾が敵に当たる
+		explore_magic_enemy = { same = "explore_magic", speed = 0.8, volume = 1, gap = 0.06, jitter = 0.05 }, -- 敵の魔法がメンバーに当たる（低く）
+		explore_crit = {
+			asset = "rbxassetid://138840290542925",
+			by = "group 377268203",
+			file = "assets/se/explore_crit.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0.03,
+		}, -- 会心の一撃
+		explore_hurt = {
+			asset = "rbxassetid://97895590537143",
+			by = "group 377268203",
+			file = "assets/se/explore_hurt.ogg",
+			volume = 1,
+			gap = 0.08,
+			jitter = 0.08,
+		}, -- メンバーが敵の攻撃を受ける
+		explore_heal = {
+			asset = "rbxassetid://90020818699131",
+			by = "group 377268203",
+			file = "assets/se/explore_heal.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0.05,
+		}, -- 回復（回復役・吸収）
+		explore_fountain = { same = "explore_heal", volume = 1, gap = 0.1, jitter = 0 }, -- 回復の泉
+		explore_defeat = {
+			asset = "rbxassetid://124206936606100",
+			by = "group 377268203",
+			file = "assets/se/explore_defeat.ogg",
+			volume = 1,
+			gap = 0.2,
+			jitter = 0.03,
+		}, -- 敵を倒す（光ってはじけて消える）
+		explore_trap = {
+			asset = "rbxassetid://101232359716871",
+			by = "group 377268203",
+			file = "assets/se/explore_trap.ogg",
+			volume = 1,
+			gap = 0.2,
+			jitter = 0.03,
+		}, -- 罠が働く
+		explore_chest_land = {
+			asset = "rbxassetid://119013753122557",
+			by = "group 377268203",
+			file = "assets/se/explore_chest_land.ogg",
+			volume = 1,
+			gap = 0.08,
+			jitter = 0.06,
+		}, -- 宝箱が上から落ちて床に当たる
 		map_battle = {
 			asset = "rbxassetid://135328294455255",
 			by = "group 377268203",

@@ -22,6 +22,7 @@ local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
 local Portrait = require("../../ui/Portrait")
 local Replay = require("../../party/Replay")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
@@ -826,6 +827,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				if g.Parent == nil then
 					return
 				end
+				Sfx.play("explore_chest_land")
 				for k = -1, 1, 2 do
 					local d = fxImage(stage, "smoke", C.inkLight, Vector2.new(40, 30), 23)
 					if d then
@@ -1022,6 +1024,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 	-- 敵に当たった：揺れ・赤・衝撃・数字（会心はさらに大きく）
 	local function hitMonster(a: any, magic: boolean)
 		local crit = a.crit == true
+		Sfx.play(if crit then "explore_crit" elseif magic then "explore_magic" else "explore_slash")
 		shake(monImg, if crit then 16 else 7, FX.shake)
 		redFlash(monImg)
 		if crit then
@@ -1064,6 +1067,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 	-- 吸収：敵から赤い光が戻り、緑の数字
 	local function playLeech(c: any, amount: number)
 		projectile(monImg, c.face, FXC.leech, 26, function()
+			Sfx.play("explore_heal")
 			burst(c.face, "sparkle", FXC.heal, 30, 120, 0.4)
 			pop(c.root, "+" .. amount, FXC.heal, 24)
 		end)
@@ -1072,6 +1076,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 	-- 回復：回復する人に輪、相手に光の柱と浮かぶ羽
 	local function playHeal(healer: any?, target: any, amount: number)
 		local function land()
+			Sfx.play("explore_heal")
 			local col = fxImage(target.root, "beam", FXC.heal, Vector2.new(40, 180), 37)
 			if col then
 				col.AnchorPoint = Vector2.new(0.5, 1)
@@ -1102,6 +1107,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 			if c == nil then
 				return
 			end
+			Sfx.play(if monMagic then "explore_magic_enemy" else "explore_hurt")
 			shake(c.body, 9, FX.shake)
 			c.red.BackgroundTransparency = 0.35
 			tween(c.red, 0.35, { BackgroundTransparency = 1 })
@@ -1205,6 +1211,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		end
 		defeated = true
 		task.delay(FX.monsterAt, function()
+			Sfx.play("explore_defeat")
 			burst(monHolder, "flare", C.inkWhite, 80, 360, 0.5)
 			ring(monHolder, C.inkWhite, 60, 340, 0.5)
 			flash(C.inkWhite, 0.6)
@@ -1275,6 +1282,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				monImg:SetAttribute("BasePos", nil)
 				monImg.Position = UDim2.fromOffset(if animate then -120 else 0, 0) -- 左から出てくる
 				if animate then
+					Sfx.play("explore_appear")
 					monImg.ImageTransparency = 1
 					tween(
 						monImg,
@@ -1335,9 +1343,11 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 						end
 						writeLog()
 						if event == "trap" then
+							Sfx.play("explore_trap")
 							shake(prop, 6, 0.3)
 							burst(prop, "impact", C.warn, 60, 220, 0.3)
 						elseif event == "fountain" then
+							Sfx.play("explore_fountain")
 							burst(prop, "sparkle", C.okGreen, 80, 260, 0.6)
 							ring(prop, FXC.heal, 60, 240, 0.5)
 						end
