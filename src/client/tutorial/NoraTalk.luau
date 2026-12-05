@@ -7,7 +7,7 @@
 --   - Skip は着任の章（0章）の行の間だけ、吹き出しの右上に出す（D-382）。押すと確認を1回（Back 茶／Skip 金）。
 --   - 文はタイプライター風に1文字ずつ出し、新しい行では縁を一度金に光らせる（D-382：枠がほかの UI に埋もれないように）。
 --     出している途中に押すと全部出す。自動で進む棒は出し終えてから伸ばす。小さい枠は顔だけで名前の札は出さない。
---   - 表情（normal / smile / surprise）は、絵ができるまで笑顔の絵1枚で出す（D-380。絵は MT-3）。
+--   - 表情（normal / smile / surprise / worried）で絵を替える（D-380・D-385。顔の位置は4枚とも同じ）。
 --   画面の部品は Root.canvas の上の層（ZIndex 900）に置き、開いている画面（宝箱の開封など）の上にも出す。
 
 local TweenService = game:GetService("TweenService")
@@ -68,6 +68,8 @@ local VOICE_TAIL = 0.8 -- 自動で進む行：声を言い終えてから次へ
 local layer: Frame? = nil
 local area: Frame
 local artFrame: Frame
+local artImg: ImageLabel? = nil -- 大きな絵（行の表情で替える：D-380）
+local faceImg: ImageLabel? = nil -- 小さい枠の顔（同じ絵の上の方）
 local boxButton: TextButton
 local paperFrame: Frame
 local textLabel: TextLabel
@@ -207,7 +209,7 @@ local function build()
 		ZIndex = 2,
 		Parent = area,
 	})
-	Art.put(artFrame, Art.npc("npc_receptionist"))
+	artImg = Art.put(artFrame, Lines.faceImage("normal"))
 	-- 吹き出し：濃い木の縁（10px）の中に羊皮紙
 	local box: TextButton
 	box = new("TextButton", {
@@ -312,7 +314,7 @@ local function build()
 		ZIndex = 5,
 		Parent = faceFrame,
 	})
-	local faceImg = Art.put(faceArt, Art.npc("npc_receptionist"))
+	faceImg = Art.put(faceArt, Lines.faceImage("normal"))
 	if faceImg then
 		faceImg.ZIndex = 5
 	end
@@ -405,6 +407,16 @@ function NoraTalk.show(line: Line, key: string)
 	place(dock)
 	local compact = dock == "compact"
 	artFrame.Visible = line.art ~= false and not compact
+	-- 行の表情（D-380）。顔の位置は4枚とも同じなので、絵を替えるだけでよい
+	local faceArt = Lines.faceImage(line.face)
+	if faceArt then
+		if artImg then
+			artImg.Image = faceArt
+		end
+		if faceImg then
+			faceImg.Image = faceArt
+		end
+	end
 	faceFrame.Visible = compact
 	nameChip.Visible = not compact -- 小さい枠は顔で話し手が分かる（札は顔に重なる）
 	compactNow = compact

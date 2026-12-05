@@ -291,6 +291,11 @@ return {
 	-- NPC（受付嬢・旅の商人。680×800 透過）
 	npcs = {
 		npc_receptionist = "rbxassetid://95271683081881",
+		-- 受付嬢 Nora の表情（D-380・D-385）。顔の位置は4枚とも同じで、手や体の動きも表情ごとに変える
+		npc_receptionist_normal = "rbxassetid://96821255277174",
+		npc_receptionist_smile = "rbxassetid://107768488811115",
+		npc_receptionist_surprise = "rbxassetid://116736389495128",
+		npc_receptionist_worried = "rbxassetid://128587358433212",
 		npc_merchant = "rbxassetid://102909439254093",
 	},
 	-- ワールドマップ（1024×720 を左から順につなぐ：15章 §9）とマップのギルド

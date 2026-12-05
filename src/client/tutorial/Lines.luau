@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
+local Art = require("../ui/Art")
 local Session = require("../Session")
 local master = require("../Master")
 
@@ -32,6 +33,11 @@ function Lines.text(id: string): string
 		return id
 	end
 	return row[Lines.lang()] or row.en or id
+end
+
+-- 受付嬢の表情の絵（normal / smile / surprise / worried：D-380・D-385）。絵がなければいつもの絵
+function Lines.faceImage(face: string?): string?
+	return (if face then Art.npc("npc_receptionist_" .. face) else nil) or Art.npc("npc_receptionist")
 end
 
 -- 設定の声の音量（0〜1）。声を切っているときは 0（D-377）
@@ -101,11 +107,18 @@ function Lines.preload()
 		return
 	end
 	preloaded = true
-	local list = {}
+	local list: { any } = {}
 	for id in T.voice or {} do
 		local asset = assetFor(id) -- あとで声をオンにしても遅れないよう、切っていても読み込む
 		if asset then
 			table.insert(list, Lines.sound(asset))
+		end
+	end
+	-- 表情の絵も（行ごとに替えたときにちらつかないように）
+	for _, face in { "normal", "smile", "surprise", "worried" } do
+		local img = Lines.faceImage(face)
+		if img then
+			table.insert(list, img)
 		end
 	end
 	if #list > 0 then

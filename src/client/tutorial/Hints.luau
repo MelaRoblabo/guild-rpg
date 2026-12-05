@@ -44,6 +44,7 @@ local queue: { any } = {}
 local running = false
 local frame: Frame? = nil
 local textLabel: TextLabel
+local faceImg: ImageLabel? = nil -- 案内の顔（案内の表情で替える：D-380）
 local speaker: TextLabel
 
 local function build(): Frame
@@ -76,7 +77,8 @@ local function build(): Frame
 		ZIndex = Z + 1,
 		Parent = face,
 	})
-	local img = Art.put(art, Art.npc("npc_receptionist"))
+	local img = Art.put(art, Lines.faceImage("normal"))
+	faceImg = img
 	if img then
 		img.ZIndex = Z + 1
 	end
@@ -121,6 +123,10 @@ end
 local function showOne(h: any)
 	local f = frame or build()
 	local text = Lines.text(h.id)
+	local faceArt = Lines.faceImage(h.face) -- 案内の表情（D-380）
+	if faceImg and faceArt then
+		faceImg.Image = faceArt
+	end
 	textLabel.Text = text
 	local size = 24
 	textLabel.TextSize = size
