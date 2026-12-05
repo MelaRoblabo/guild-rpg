@@ -76,7 +76,14 @@ return {
 
 		-- 2. メイン画面（3D マップ）（まだ選んでいない音は asset なし）
 		map_tap_object = { same = "ui_select", volume = 1, gap = 0.1, jitter = 0 }, -- ダンジョン・ギルド・馬車を押した
-		map_cart_depart = { volume = 1, gap = 0.1, jitter = 0 }, -- 馬車が出発（ダンジョンへ。ユーザーが作る音）
+		map_cart_depart = {
+			asset = "rbxassetid://139146625743817",
+			by = "group 377268203",
+			file = "assets/se/The_sound_of_a_woode_#3-1796455022983.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 馬車が出発（ダンジョンへ。ユーザーが作る音）
 		map_cart_return = {
 			asset = "rbxassetid://78566812571277",
 			by = "group 377268203",
