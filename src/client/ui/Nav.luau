@@ -58,8 +58,9 @@ local function isFull(g: GuiObject): boolean
 	return g.Size == UDim2.fromScale(1, 1) and g.Position == UDim2.new() and g.AnchorPoint == Vector2.zero
 end
 
-local function fullChain(g: GuiObject, holder: GuiObject): boolean
-	local x: Instance? = g
+-- 親から層（holder）までが、すべて画面いっぱいの枠か（自分は含めない）
+local function parentFull(g: GuiObject, holder: GuiObject): boolean
+	local x: Instance? = g.Parent
 	while x and x ~= holder do
 		if not x:IsA("GuiObject") or not isFull(x) or x:IsA("CanvasGroup") or (x :: GuiObject).ClipsDescendants then
 			return false
@@ -69,11 +70,35 @@ local function fullChain(g: GuiObject, holder: GuiObject): boolean
 	return x == holder
 end
 
-local function bleed(g: GuiObject)
+-- 画面の端に接している辺（左・右・上・下）。上の帯の下から始まる机の面なども、接している辺だけ伸ばす
+type Sides = { l: boolean, r: boolean, t: boolean, b: boolean }
+local function sidesOf(g: GuiObject): Sides?
+	local p, s, a = g.Position, g.Size, g.AnchorPoint
+	-- 基準点（AnchorPoint）を引いた左上の位置と、右下の位置（親に対する割合と基準の単位）
+	local function near(x: number, y: number): boolean
+		return math.abs(x - y) < 0.001
+	end
+	local lS, lO = p.X.Scale - a.X * s.X.Scale, p.X.Offset - a.X * s.X.Offset
+	local tS, tO = p.Y.Scale - a.Y * s.Y.Scale, p.Y.Offset - a.Y * s.Y.Offset
+	local sides = {
+		l = near(lS, 0) and near(lO, 0),
+		r = near(lS + s.X.Scale, 1) and near(lO + s.X.Offset, 0),
+		t = near(tS, 0) and near(tO, 0),
+		b = near(tS + s.Y.Scale, 1) and near(tO + s.Y.Offset, 0),
+	}
+	-- 横いっぱい、または縦いっぱいの枠だけ（角の小さな札などは伸ばさない）
+	if not ((sides.l and sides.r) or (sides.t and sides.b)) then
+		return nil
+	end
+	return sides
+end
+
+local function bleed(g: GuiObject, sides: Sides)
 	if g:GetAttribute("Bled") or g:IsA("ScrollingFrame") or g:IsA("CanvasGroup") or g.ClipsDescendants then
 		return
 	end
-	if g:IsA("ImageLabel") and g.ScaleType == Enum.ScaleType.Crop then
+	local all = sides.l and sides.r and sides.t and sides.b
+	if g:IsA("ImageLabel") and g.ScaleType == Enum.ScaleType.Crop and all then
 		-- 背景の絵：絵ごと外へ伸ばす（中は暗い膜だけ）
 		g:SetAttribute("Bled", true)
 		g.Position = UDim2.fromOffset(-BLEED, -BLEED)
@@ -83,20 +108,28 @@ local function bleed(g: GuiObject)
 	if g:IsA("ImageLabel") or g:IsA("ImageButton") then
 		return
 	end
-	-- 枠の地は触らず、枠の外の上下左右に同じ色の帯を足す（地の透明度を動かす演出もそのまま効く）
+	-- 枠の地は触らず、枠の外の接している辺に同じ色の帯を足す（地の透明度を動かす演出もそのまま効く）
 	g:SetAttribute("Bled", true)
 	local grad = g:FindFirstChildOfClass("UIGradient")
 	local strips: { Frame } = {}
 	-- 左右の帯は枠と同じ高さ（上下の帯のぶんは含めない）にして、縦のグラデーションの位置を枠とそろえる。
-	-- 上下の帯（と四隅）はグラデーションの端の色の一色で塗る
-	for i, r in
-		{
-			{ UDim2.fromOffset(-BLEED, 0), UDim2.new(0, BLEED, 1, 0) }, -- 左
-			{ UDim2.fromScale(1, 0), UDim2.new(0, BLEED, 1, 0) }, -- 右
-			{ UDim2.fromOffset(-BLEED, -BLEED), UDim2.new(1, BLEED * 2, 0, BLEED) }, -- 上
-			{ UDim2.new(0, -BLEED, 1, 0), UDim2.new(1, BLEED * 2, 0, BLEED) }, -- 下
-		}
-	do
+	-- 上下の帯（と四隅）はグラデーションの端の色の一色で塗る。上下の帯は、接している横の辺のぶんだけ外へ伸ばす
+	local padL = if sides.l then BLEED else 0
+	local padR = if sides.r then BLEED else 0
+	local rects: { { any } } = {}
+	if sides.l then
+		table.insert(rects, { UDim2.fromOffset(-BLEED, 0), UDim2.new(0, BLEED, 1, 0), 0 })
+	end
+	if sides.r then
+		table.insert(rects, { UDim2.fromScale(1, 0), UDim2.new(0, BLEED, 1, 0), 0 })
+	end
+	if sides.t then
+		table.insert(rects, { UDim2.fromOffset(-padL, -BLEED), UDim2.new(1, padL + padR, 0, BLEED), 1 })
+	end
+	if sides.b then
+		table.insert(rects, { UDim2.new(0, -padL, 1, 0), UDim2.new(1, padL + padR, 0, BLEED), -1 })
+	end
+	for _, r in rects do
 		local f: Frame = Create.new("Frame", {
 			Name = "Bleed",
 			BorderSizePixel = 0,
@@ -106,9 +139,21 @@ local function bleed(g: GuiObject)
 		})
 		if grad then
 			local gc = grad:Clone()
-			if i >= 3 and grad.Rotation == 90 then
-				local ks = grad.Color.Keypoints
-				gc.Color = ColorSequence.new(if i == 3 then ks[1].Value else ks[#ks].Value)
+			-- 帯がグラデーションの向きの先にあるときは、その端の色・透明度の一色で塗る
+			local rot = grad.Rotation % 360
+			local vertical = rot == 90 or rot == 270
+			local horizontal = rot == 0 or rot == 180
+			local edge: number? = nil -- 1＝始まりの端、-1＝終わりの端
+			if vertical and r[3] ~= 0 then
+				edge = if rot == 90 then r[3] else -r[3]
+			elseif horizontal and r[3] == 0 then
+				local isLeft = r[1].X.Scale == 0
+				edge = if (rot == 0) == isLeft then 1 else -1
+			end
+			if edge then
+				local ks, ts = grad.Color.Keypoints, grad.Transparency.Keypoints
+				gc.Color = ColorSequence.new(if edge == 1 then ks[1].Value else ks[#ks].Value)
+				gc.Transparency = NumberSequence.new(if edge == 1 then ts[1].Value else ts[#ts].Value)
 			end
 			gc.Parent = f
 		end
@@ -128,11 +173,16 @@ local function bleed(g: GuiObject)
 	sync()
 end
 
+local ALL: Sides = { l = true, r = true, t = true, b = true }
+
 local function bleedAll(holder: Frame)
-	bleed(holder)
+	bleed(holder, ALL)
 	local function check(d: Instance)
-		if d:IsA("GuiObject") and d.Name ~= "Bleed" and fullChain(d, holder) then
-			bleed(d)
+		if d:IsA("GuiObject") and d.Name ~= "Bleed" and parentFull(d, holder) then
+			local sides = sidesOf(d)
+			if sides then
+				bleed(d, sides)
+			end
 		end
 	end
 	for _, d in holder:GetDescendants() do

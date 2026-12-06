@@ -22,6 +22,8 @@ local gui: ScreenGui = Create.new("ScreenGui", {
 	ResetOnSpawn = false,
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
+	-- 部品の置き場は欠けを避けるが、描くのは欠けの外まで許す（暗幕・背景を外へ伸ばす帯：ui/Nav の bleed）
+	ClipToDeviceSafeArea = false,
 	DisplayOrder = 10,
 })
 
