@@ -232,6 +232,9 @@ export type CountOpts = {
 	duration: number?,
 	float: boolean?,
 	format: ((number) -> string)?,
+	-- 音を差し替える（出現率「1/N」）：上がっている間はループの音、止まったら決まりの音。刻みの音は鳴らさない
+	loopSound: string?,
+	endSound: string?,
 }
 
 -- 数字のカウントアップ。from と to が違えば「+N」を浮かべる
@@ -252,6 +255,11 @@ function Motion.countUp(label: TextLabel, from: number, to: number, o: CountOpts
 	local elapsed = 0
 	local shown = from
 	local conn: RBXScriptConnection
+	local stopLoop: (() -> ())? = nil
+	if opts.loopSound then
+		local Sfx = require("../audio/Sfx") :: any
+		stopLoop = Sfx.loop(opts.loopSound)
+	end
 	local function finish()
 		if running[key] == nil then
 			return
@@ -260,7 +268,10 @@ function Motion.countUp(label: TextLabel, from: number, to: number, o: CountOpts
 		conn:Disconnect()
 		show(to)
 		Motion.bump(label, 0.1)
-		sfx("fx_count_end")
+		if stopLoop then
+			stopLoop()
+		end
+		sfx(opts.endSound or "fx_count_end")
 	end
 	conn = RunService.RenderStepped:Connect(function(dt)
 		elapsed += dt
@@ -268,7 +279,9 @@ function Motion.countUp(label: TextLabel, from: number, to: number, o: CountOpts
 		local n = math.floor(from + (to - from) * t + 0.5)
 		if n ~= shown then
 			shown = n
-			sfx("fx_count_tick")
+			if stopLoop == nil then
+				sfx("fx_count_tick")
+			end
 		end
 		show(n)
 		if t >= 1 then

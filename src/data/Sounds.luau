@@ -57,6 +57,22 @@ return {
 			gap = 0.1,
 			jitter = 0,
 		}, -- カウントアップの止まり
+		odds_count_loop = {
+			asset = "rbxassetid://130479753741888",
+			by = "group 377268203",
+			file = "assets/se/Number_up2.mp3",
+			volume = 2,
+			gap = 0,
+			jitter = 0,
+		}, -- 凄さの数字「1/N」が数え上がっている間（ループ。ユーザーが作った音。D-400）
+		odds_count_fix = {
+			asset = "rbxassetid://116841983382932",
+			by = "group 377268203",
+			file = "assets/se/Number_fix3.mp3",
+			volume = 1.5,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 凄さの数字「1/N」が決まった（ユーザーが作った音。D-400）
 		fx_stamp = {
 			asset = "rbxassetid://130312067692211",
 			by = "group 377268203",

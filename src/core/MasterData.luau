@@ -193,6 +193,14 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:weights(p .. ".eventWeights", k.eventWeights, "weight", true)
 	c:probability(p .. ".fountainHealRate", k.fountainHealRate)
 	c:integer(p .. ".chestBatchOpen", k.chestBatchOpen, 1) -- D-089
+	-- 凄さの数字「1/N」（D-400）。どれも0以上の数
+	if type(k.chestOdds) ~= "table" then
+		c:error(p .. ".chestOdds", "表が必要（D-400）")
+	else
+		for _, f in { "baseDigits", "perItemLevel", "perRarity", "perGrade", "perEnchantPoint" } do
+			c:number(`{p}.chestOdds.{f}`, k.chestOdds[f], 0)
+		end
+	end
 	-- 開封演出（D-317・D-318）。エンチャントの点は validateContent で Modifiers と突き合わせる
 	c:number(p .. ".chestFxScorePerTier", k.chestFxScorePerTier, 0)
 	if k.chestFxScorePerTier ~= nil and k.chestFxScorePerTier <= 0 then

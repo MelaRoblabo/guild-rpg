@@ -44,7 +44,7 @@
 
 - `id` の重複がない。参照先の `id` が存在する。
 - 確率の表は合計が 1（許容誤差 1e-9）。重み表は全部 0 以上で合計 > 0。
-- 開封演出（D-317・D-318）：エンチャントの行ごとに、行の `fxScore` か `Constants.chestFxEnchantScore[効果の種類][ランク]` の点があること（効果の種類を足したら点も決める）。`chestFxLevelMargins` は 0 より大きく、上の段ほど大きいこと（4本：小・中・大・最大の線。どれにも届かない品は一覧の段：D-363・D-364）。珍しさで段を決めていたころの `chestFxLevelRates`・`chestFxBigMinMargin` が残っていたらエラー（D-364）。廃止した演出ラインの項目（Dungeons の `chestEffectMinRarity`・`rareChestEffectMinRarity`、SpecialChests の `effectMinRarity`・`effectRateMin`・`effectRateMax`、Constants の `chestEffectRate`・`rareDungeonEffectRate`）が残っていたらエラー。
+- 開封演出（D-317・D-318）：エンチャントの行ごとに、行の `fxScore` か `Constants.chestFxEnchantScore[効果の種類][ランク]` の点があること（効果の種類を足したら点も決める）。`chestFxLevelMargins` は 0 より大きく、上の段ほど大きいこと（4本：小・中・大・最大の線。どれにも届かない品は一覧の段：D-363・D-364）。珍しさで段を決めていたころの `chestFxLevelRates`・`chestFxBigMinMargin` が残っていたらエラー（D-364）。凄さの数字の `chestOdds`（baseDigits・perItemLevel・perRarity・perGrade・perEnchantPoint）はどれも 0 以上の数（D-400）。廃止した演出ラインの項目（Dungeons の `chestEffectMinRarity`・`rareChestEffectMinRarity`、SpecialChests の `effectMinRarity`・`effectRateMin`・`effectRateMax`、Constants の `chestEffectRate`・`rareDungeonEffectRate`）が残っていたらエラー。
 - 専用ギフト（`exclusive = true`）は、持ち主のユニークが1人だけ参照している（D-165）。ログインボーナス用のユニーク（`acquire = "login"`）は今週の訪問者の候補に入らない（D-155, D-158）。
 - 必須項目が揃っている。数値の範囲（確率は 0〜1、レアリティは 1〜5 など）。
 - 英語名（D-231 ⑥）：上の表の行に `nameEn` があり、冒険者の名前とあわせて ASCII の空でない文字列である。
@@ -107,6 +107,7 @@
 | `chestFxScorePerTier` | 10（価値点の強さの点で、アイテムレベル1つ分＝×equipTierMult を何点にするか。仮） | D-317 |
 | `chestFxEnchantScore` | エンチャントの点（効果の種類×ランク）。能力・防御・特効・回復 3/10/20、吸収・連撃・会心・挑発と影・反撃 5/15/30、不死 40（仮） | D-317, D-318 |
 | `chestFxLevelMargins` | `{ 19, 29, 38, 53 }`（段の線：基準点を上回った点。小・中・大・最大。届かない品は一覧の段。自動プレイで なし＞一覧＞小＞中＞大＞最大 になる値。仮） | D-364 |
+| `chestOdds` | `{ baseDigits = 1, perItemLevel = 0.3, perRarity = 0.4, perGrade = 0.3, perEnchantPoint = 0.02 }`（凄さの数字 1/N の桁の点。仮） | D-400 |
 | `chestFxMaxReveal` | 5（1回の開封でレア演出を見せる最大の数。一番派手な5つを低い順に。山をまたいだ All でも全体で5つ。残りは演出なしの一覧へ） | D-340 |
 | `offlineTimeMult` | 10.5（留守番の探索1回の時間の倍率。D-348 で 10 から：レイド・商人などオンラインだけの行動の分、オンラインの効率が10倍を少し割っていた） | D-161, D-348 |
 | `offlineMaxSeconds` | 21600（1回の留守で6時間まで。拡張しない） | D-161 |

@@ -197,6 +197,16 @@ return {
 	chestFxScorePerTier = 10, -- 強さの点：アイテムレベル1つ分（×equipTierMult）を何点にするか
 	-- エンチャントの点：効果の種類（Modifiers の effect.kind）× ランク（1〜3）。種類を足したら必ずここにも足す（無いと検査エラー：D-318）
 	-- Modifiers の行に fxScore を書けば、その行だけ上書きできる
+	-- 凄さの数字「1/N」（D-400・06章 §25c）。本当の確率ではなく、品の中身から N = round(10 ^ 桁の点) を出す。値はすべて仮
+	--   桁の点 = baseDigits + perItemLevel×(アイテムレベル−1) + perRarity×(レアリティ−1) + perGrade×グレード
+	--            + perEnchantPoint×エンチャントの点（下の chestFxEnchantScore）。装備の種類は効かせない
+	chestOdds = {
+		baseDigits = 1,
+		perItemLevel = 0.3, -- 隣のダンジョンで ×2
+		perRarity = 0.4, -- 1つ上で ×2.5
+		perGrade = 0.3, -- +1 ごとに ×2
+		perEnchantPoint = 0.02, -- 30 点で ×4
+	},
 	chestFxEnchantScore = {
 		statPct = { 3, 10, 20 }, -- 能力
 		defPct = { 3, 10, 20 }, -- 防御

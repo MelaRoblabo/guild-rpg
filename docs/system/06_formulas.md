@@ -460,6 +460,25 @@ effect      = 段 ≥ 2（3D の舞台で明かす）。1（一覧）と 0 は�
 - 再生は client の `FxDirector`（3D の舞台・カメラ `FxCamera`・光 `FxLighting`）。語彙の部品は `FxDirector.elements` で1つずつ差し替える。
 
 
+## 25c. 凄さの数字「1/N」（D-400・仮採用）
+
+開封で出た装備に、どれだけ凄い品かを `1/N` の形で見せる。**本当の確率ではない。** 品の中身だけで決めるので、同じ品ならどの宝箱から出ても同じ数字になる。
+
+```
+桁の点 = baseDigits
+       + perItemLevel   × (アイテムレベル − 1)
+       + perRarity      × (レアリティ − 1)
+       + perGrade       × グレード
+       + perEnchantPoint × エンチャントの点（§25 の chestFxEnchantScore：効果の種類 × ランク。行の fxScore があればそれ）
+N = round(10 ^ 桁の点)
+```
+
+- 値は `Constants.chestOdds`（すべて仮）：baseDigits 1・perItemLevel 0.3（隣のダンジョンで ×2）・perRarity 0.4（×2.5）・perGrade 0.3（×2）・perEnchantPoint 0.02（最大 30 点で ×4）。
+- 装備の種類は効かせない。効く順は ダンジョン ＞ レアリティ ＞ グレード ＞ エンチャント ＞ 種類（ユーザーの指定）。
+- 見せ方：明かす画面のカード（濃いインク・大）では 1 から数え上げ、上がる間は `odds_count_loop`（Number_up）、決まったら `odds_count_fix`（Number_fix）。開封の画面の詳細では動きも音もなしで数字だけ（品を押すたびに鳴ると煩わしい）。
+- 宝箱を Robux で売るときは、本当の確率と誤解されない見せ方にする。
+- 実装は `ChestFx.odds`、テストは `tests/ChestOdds.spec.luau`。
+
 ## 26. 送り出しの目安（D-352）
 
 出発前に、このパーティをそのダンジョンへ送ったときの見込みを4段階で見せる。式ではなく、本番と同じ探索の計算（07章）をまわして数える。

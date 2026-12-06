@@ -68,6 +68,17 @@ function ChestFx.value(item: any, master: any): number
 		+ ChestFx.enchantScore(item.modifierId, master)
 end
 
+-- 凄さの数字「1/N」の N（D-400・06章 §25c）。本当の確率ではなく、品の中身だけで決める（どの宝箱から出ても同じ）
+function ChestFx.odds(item: any, master: any): number
+	local O = master.K.chestOdds
+	local digits = O.baseDigits
+		+ O.perItemLevel * ((item.itemLevel or 1) - 1)
+		+ O.perRarity * (item.rarity - 1)
+		+ O.perGrade * (item.grade or 0)
+		+ O.perEnchantPoint * ChestFx.enchantScore(item.modifierId, master)
+	return math.max(1, math.floor(10 ^ digits + 0.5))
+end
+
 local function slotOf(item: any, master: any): string?
 	local base = master.equipmentBases[item.baseId]
 	return if base then base.slot else nil

@@ -51,6 +51,7 @@ local CELL = 76
 local DETAIL_W = 400
 local CARD_PIC = 120 -- 右の詳細の装備の絵（面の低い端末でも、下の比べる棒と Equip まで収まる大きさ）
 local CARD_H = CARD_PIC + 10
+local ODDS_H = 48 -- 札の下の凄さの数字「1/N」の行（D-400）
 local FEED_LINES = 8
 local GOLD_FLY_COINS = 5 -- Done で Gold のマスから所持金へ飛ばす金貨の数
 local SLOT_WORD = { weapon = "Weapon", armor = "Armor", sub = "Accessory" }
@@ -334,14 +335,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		feedCard = new("Frame", {
 			Name = "Card",
 			Position = UDim2.fromOffset(0, 40),
-			Size = UDim2.new(1, 0, 0, CARD_H),
+			Size = UDim2.new(1, 0, 0, CARD_H + ODDS_H),
 			BackgroundTransparency = 1,
 			Parent = detail,
 		})
 		feedList = new("Frame", {
 			Name = "Lines",
-			Position = UDim2.fromOffset(0, 40 + CARD_H + 10),
-			Size = UDim2.new(1, 0, 1, -(40 + CARD_H + 10)),
+			Position = UDim2.fromOffset(0, 40 + CARD_H + ODDS_H + 10),
+			Size = UDim2.new(1, 0, 1, -(40 + CARD_H + ODDS_H + 10)),
 			BackgroundTransparency = 1,
 			ClipsDescendants = true,
 			[CHILDREN] = {
@@ -366,6 +367,22 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				old:Destroy()
 			end
 		end
+	end
+	-- 凄さの数字「1/N」（D-400）：品の中身だけで決まる。開封の画面では動きも音もなしで出す
+	local function oddsLine(parent: Instance, y: number, item: any): boolean
+		local n = ChestFx.odds(item, master)
+		local label = Components.text({
+			text = "",
+			size = 38,
+			color = C.rewardGlow,
+			font = Tokens.font.number,
+			xAlign = Enum.TextXAlignment.Left,
+		})
+		label.Name = "Odds"
+		label.Position = UDim2.fromOffset(4, y)
+		label.Parent = parent
+		label.Text = "1/" .. HubState.formatNumber(n) -- この画面では数え上げず音も鳴らさない（品を押すたびに鳴ると煩わしい。2026-12-06）
+		return true
 	end
 	-- 装備の大きな札（開いている間の倉庫行きの品・押したときの詳細）
 	local function bigCard(parent: Instance, item: any, y: number): Frame
@@ -503,6 +520,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			if item and feedCard and not skip then
 				(feedCard :: Frame):ClearAllChildren()
 				bigCard(feedCard :: Frame, item, 0)
+				oddsLine(feedCard :: Frame, CARD_H + 4, item)
 			end
 		end
 		for _, e in r.autoSold or {} do
@@ -671,6 +689,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			bigCard(detail, item, 0)
 			local y = CARD_H + 10
+			if oddsLine(detail, y - 6, item) then
+				y += ODDS_H - 6
+			end
 			local enchant = ChestCommon.enchantLabel(item, 19)
 			if enchant then
 				enchant.Position = UDim2.fromOffset(4, y)
@@ -724,6 +745,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			bigCard(detail, e.item, 0)
 			local enchant = ChestCommon.enchantLabel(e.item, 19)
 			local y = CARD_H + 10
+			if oddsLine(detail, y - 6, e.item) then
+				y += ODDS_H - 6
+			end
 			if enchant then
 				enchant.Position = UDim2.fromOffset(4, y)
 				enchant.Parent = detail
