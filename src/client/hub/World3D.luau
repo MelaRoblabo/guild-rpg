@@ -1182,6 +1182,44 @@ local function footOf(obj: BasePart): Blocker
 	return foot
 end
 
+-- 地図の上の出来事の物の足もと。水晶の祠のまわりを回る宝石（Orbit）は入れない：
+-- 入れると宝石が回るたびに足もとが伸び縮みし、道の終わり（visibleRoad）が毎フレーム前後して、
+-- 馬車が進む・止まるを繰り返し、脚も早送り・停止を繰り返した（道が短い＝ギルドに近い祠ほど目立つ）
+local function eventFoot(m: Model): Blocker
+	local pivot = m:GetPivot()
+	local rot = pivot.Rotation
+	local orbit = m:FindFirstChild("Orbit")
+	local minV, maxV = nil :: Vector3?, nil :: Vector3?
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 and not (orbit and d:IsDescendantOf(orbit)) then
+			local h = d.Size / 2
+			for _, s in
+				{
+					Vector3.new(1, 1, 1),
+					Vector3.new(1, 1, -1),
+					Vector3.new(1, -1, 1),
+					Vector3.new(-1, 1, 1),
+					Vector3.new(-1, -1, 1),
+					Vector3.new(-1, 1, -1),
+					Vector3.new(1, -1, -1),
+					Vector3.new(-1, -1, -1),
+				}
+			do
+				local lp = pivot:PointToObjectSpace(d.CFrame:PointToWorldSpace(h * s))
+				minV = if minV then minV:Min(lp) else lp
+				maxV = if maxV then maxV:Max(lp) else lp
+			end
+		end
+	end
+	if minV == nil or maxV == nil then
+		local cf, size = m:GetBoundingBox()
+		return { cf = cf, half = Vector2.new(size.X / 2, size.Z / 2) }
+	end
+	local c = (minV + maxV) / 2
+	local size = maxV - minV
+	return { cf = CFrame.new(pivot:PointToWorldSpace(c)) * rot, half = Vector2.new(size.X / 2, size.Z / 2) }
+end
+
 local function blockerShapes(): { Blocker }
 	local list: { Blocker } = {}
 	local function addBounds(obj: BasePart)
@@ -1195,13 +1233,12 @@ local function blockerShapes(): { Blocker }
 			addBounds(obj)
 		end
 	end
-	-- 旅の商人・レイドボス（出ている間だけ。大きさが変わる動きの途中もあるので毎回測る）
+	-- 旅の商人・レイドボス・水晶の祠（出ている間だけ。大きさが変わる動きの途中もあるので毎回測る）
 	local mf = EventWorld.folder()
 	if mf then
 		for _, m in mf:GetChildren() do
 			if m:IsA("Model") then
-				local cf, size = m:GetBoundingBox()
-				table.insert(list, { cf = cf, half = Vector2.new(size.X / 2, size.Z / 2) })
+				table.insert(list, eventFoot(m))
 			end
 		end
 	end
