@@ -318,6 +318,7 @@ local function boardOn(obj: BasePart): BillboardGui
 		Adornee = topOf(obj), -- 物の真上（模型の真ん中の上）
 		AlwaysOnTop = true,
 		Active = true,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling, -- 子を親の上に描く（既定の Global では札の下地が文字を隠す）
 		Size = UDim2.fromOffset(ICON_SIZE * 4 + 30, ICON_SIZE + 16),
 		SizeOffset = Vector2.new(0, 0.5), -- 板の下の辺を物の真上に合わせる
 		ResetOnSpawn = false,
@@ -665,6 +666,7 @@ local function showResult(place: BasePart, clear: boolean)
 		Name = "ResultStamp",
 		Adornee = anchor,
 		AlwaysOnTop = true,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling, -- 子を親の上に描く（既定の Global では札の下地が文字を隠す）
 		Size = UDim2.fromOffset(240, 240),
 		Parent = parent,
 	})

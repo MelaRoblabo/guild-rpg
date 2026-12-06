@@ -339,6 +339,7 @@ local function makeBoard(anchor: Part, kind: string, eventSlot: number): Billboa
 		Adornee = anchor,
 		AlwaysOnTop = true,
 		Active = true,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling, -- 子を親の上に描く（既定の Global では札の下地が文字を隠す）
 		Size = UDim2.fromOffset(280, 64),
 		SizeOffset = Vector2.new(0, 0.5),
 		Parent = boardParent,

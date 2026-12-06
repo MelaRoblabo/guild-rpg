@@ -247,6 +247,7 @@ local function mount3D()
 			Adornee = guild,
 			AlwaysOnTop = true,
 			Enabled = false,
+			ZIndexBehavior = Enum.ZIndexBehavior.Sibling, -- 子を親の上に描く（既定の Global では札の下地が文字を隠す）
 			Size = UDim2.fromOffset(80, 92),
 			StudsOffsetWorldSpace = Vector3.new(0, guild.Size.Y / 2 + 12, 0),
 			Parent = boards,
