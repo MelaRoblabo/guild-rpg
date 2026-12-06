@@ -40,7 +40,7 @@ local HOLD_SKIP = 0.6
 local function itemCard(parent: Frame, item: any, x: number, band: number, onPin: () -> ()): Frame
 	local color = ChestCommon.rarityColor(item.rarity)
 	local card, content = Components.panel({
-		size = UDim2.fromOffset(460, 486),
+		size = UDim2.fromOffset(460, Screen.fitAboveActions(band + 16, 486)),
 		position = UDim2.fromOffset(x, band + 16),
 	})
 	card.Name = "ItemCard"
@@ -317,7 +317,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local adv = view.adventurers[best.advUid]
 		local job = master.jobs[adv.jobId]
 		local panel, content = Components.panel({
-			size = UDim2.fromOffset(700, 448),
+			size = UDim2.fromOffset(700, Screen.fitAboveActions(band + 44, 448)),
 			position = UDim2.new(1, -40, 0, band + 44),
 			anchor = Vector2.new(1, 0),
 			title = adv.name,

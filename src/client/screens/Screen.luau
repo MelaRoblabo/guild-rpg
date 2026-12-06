@@ -210,13 +210,22 @@ function Screen.backButton(row: Frame, onClick: () -> ()): Frame
 	return b
 end
 
+-- 右下の並びの寸法（下から 24 の位置に高さ 85）と、その上に残す隙間
+local ACTION_BOTTOM, ACTION_H, ACTION_GAP = 24, 85, 16
+
+-- 上の端が top の面の高さ。右下の並びの上に隙間を残すまで縮める（画面の低い端末：iPhone など）。h はふだんの高さ
+function Screen.fitAboveActions(top: number, h: number): number
+	local H = math.max(Root.frame.height, Tokens.base.height)
+	return math.min(h, H - ACTION_BOTTOM - ACTION_H - ACTION_GAP - top)
+end
+
 -- 右下の並び（右から順に置く。LayoutOrder の大きいものほど右）
 function Screen.actionRow(parent: Frame): Frame
 	return new("Frame", {
 		Name = "Actions",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -40, 1, -24),
-		Size = UDim2.fromOffset(0, 85),
+		Position = UDim2.new(1, -40, 1, -ACTION_BOTTOM),
+		Size = UDim2.fromOffset(0, ACTION_H),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundTransparency = 1,
 		ZIndex = 20,

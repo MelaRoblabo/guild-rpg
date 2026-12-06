@@ -173,7 +173,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		-- 肖像の絵にかからないよう、肖像の枠の下に1列で並べる（D-269 ②）
 		local tools: Frame = new("Frame", {
 			Name = "Tools",
-			Position = UDim2.fromOffset(40, Root.bandBottom() + 16 + 486 + 8),
+			Position = UDim2.fromOffset(
+				40,
+				Root.bandBottom() + 16 + Screen.fitAboveActions(Root.bandBottom() + 16, 486) + 8
+			), -- 肖像の枠の高さ（HireCommon.portrait）の下
 			Size = UDim2.fromOffset(460, 70),
 			BackgroundTransparency = 1,
 			ZIndex = 9,
@@ -243,7 +246,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 		-- 右：能力の面（題の札＝名前、右に職業・転生・Lv の札）
 		local panel, content = Components.panel({
-			size = UDim2.fromOffset(700, 448),
+			size = UDim2.fromOffset(700, Screen.fitAboveActions(band + 44, 448)),
 			position = UDim2.new(1, -40, 0, band + 44),
 			anchor = Vector2.new(1, 0),
 			title = adv.name,

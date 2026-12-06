@@ -67,7 +67,7 @@ end
 function HireCommon.portrait(parent: Frame, candidate: any)
 	local band = Root.bandBottom()
 	local frame, content = Components.panel({
-		size = UDim2.fromOffset(460, 486),
+		size = UDim2.fromOffset(460, Screen.fitAboveActions(band + 16, 486)),
 		position = UDim2.fromOffset(40, band + 16),
 		dark = true,
 	})
@@ -261,7 +261,7 @@ function HireCommon.statPanel(parent: Frame, candidate: any, roll: any, prev: an
 	local band = Root.bandBottom()
 	local job = master.jobs[candidate.jobId]
 	local frame, content = Components.panel({
-		size = UDim2.fromOffset(700, 448),
+		size = UDim2.fromOffset(700, Screen.fitAboveActions(band + 44, 448)),
 		position = UDim2.new(1, -40, 0, band + 44),
 		anchor = Vector2.new(1, 0),
 		title = candidate.name,

@@ -107,9 +107,17 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	close.ZIndex = 20
 	close.Parent = panel
 
+	-- 行を並べる台はくぼんだ溝の部品（D-395。商人の品の台と同じ）。行が面の枠に付かないよう内側に余白を取る
+	local well = Components.skin("well", {
+		name = "RowsWell",
+		size = UDim2.new(1, 0, 1, -(Tokens.size.btnPrimaryH + 28)),
+		material = "well",
+	})
+	well.Parent = content
 	local list: ScrollingFrame = new("ScrollingFrame", {
 		Name = "Rows",
-		Size = UDim2.new(1, 0, 1, -(Tokens.size.btnPrimaryH + 28)),
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 3,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,
@@ -121,8 +129,9 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				"UIListLayout",
 				{ Padding = UDim.new(0, Tokens.spacing.rowGap), SortOrder = Enum.SortOrder.LayoutOrder }
 			),
+			Components.padding(10, 16, 10, 16), -- 右は帯（スクロールバー）の分も含む
 		},
-		Parent = content,
+		Parent = well,
 	})
 
 	local claimable = 0
@@ -136,7 +145,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		-- 行はカードの部品（D-395）。外の枠に下地、中の列（Row）に出どころと中身を並べる
 		local card = Components.skin("card", {
 			name = "Entry_" .. tostring(entry.uid),
-			size = UDim2.new(1, -10, 0, ROW_H),
+			size = UDim2.new(1, 0, 0, ROW_H),
 			material = "card",
 			grain = 0.55,
 		})

@@ -58,6 +58,8 @@ local NPC_W = 300 -- 商人の絵の枠の幅
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local slot = (params :: any).slot :: number
 	local band = Root.bandBottom()
+	-- 面の高さ。画面の低い端末（iPhone など）では、下にも左右と同じ余白（40）を残すまで縮める
+	local panelH = math.min(504, math.max(Root.frame.height, Tokens.base.height) - (band + 90) - 40)
 	local frame: Frame = new("Frame", {
 		Name = "Merchant",
 		Size = UDim2.fromScale(1, 1),
@@ -133,7 +135,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local npc = Art.npc("npc_merchant")
 		if npc then
 			local stall, stallContent = Components.panel({
-				size = UDim2.fromOffset(NPC_W, 504),
+				size = UDim2.fromOffset(NPC_W, panelH),
 				position = UDim2.fromOffset(40, band + 90),
 				dark = true,
 			})
@@ -143,7 +145,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			left = 40 + NPC_W + 16
 		end
 		local panel, content = Components.panel({
-			size = UDim2.new(1, -(left + 40), 0, 504),
+			size = UDim2.new(1, -(left + 40), 0, panelH),
 			position = UDim2.fromOffset(left, band + 90),
 			title = { "@merchant", Words.merchant }, -- 画面の題はアイコン＋語（D-264）
 		})

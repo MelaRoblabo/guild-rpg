@@ -90,7 +90,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	-- 1つの枠：転生前の顔 → 新しい顔
 	local job = master.jobs[adv.jobId]
 	local panel, content = Components.panel({
-		size = UDim2.fromOffset(1000, 486),
+		size = UDim2.fromOffset(1000, Screen.fitAboveActions(band + 16, 486)),
 		position = UDim2.new(0.5, 0, 0, band + 16),
 		anchor = Vector2.new(0.5, 0),
 		title = adv.name,

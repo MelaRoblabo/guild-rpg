@@ -12,6 +12,7 @@ local HireCommon = require("../hire/HireCommon")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Rebirth = require("@game/ReplicatedStorage/Core/Rebirth")
 local Root = require("../../ui/Root")
+local Screen = require("../Screen")
 local Tokens = require("../../ui/Tokens")
 local master = require("../../Master")
 
@@ -270,7 +271,7 @@ function RebirthCommon.statPanel(
 	local band = Root.bandBottom()
 	local job = master.jobs[adv.jobId]
 	local frame, content = Components.panel({
-		size = UDim2.fromOffset(700, 448),
+		size = UDim2.fromOffset(700, Screen.fitAboveActions(band + 44, 448)),
 		position = UDim2.new(1, -40, 0, band + 44),
 		anchor = Vector2.new(1, 0),
 		title = adv.name,
