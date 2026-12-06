@@ -13,6 +13,16 @@ local Rng = require("./Rng")
 
 local MapEvent = {}
 
+-- 場所のギルドの街からの距離（master.mapEventPlaces の distance）。レアダンジョンの片道はこれで出す（D-399）
+function MapEvent.placeDistance(placeId: string, master: any): number
+	for _, p in master.mapEventPlaces do
+		if p.id == placeId then
+			return p.distance
+		end
+	end
+	error("unknown map event place: " .. tostring(placeId))
+end
+
 -- 時間帯の番号（06章 §12）
 function MapEvent.slotOf(now: number, K: any): number
 	return math.floor(now / K.mapEventIntervalSeconds)

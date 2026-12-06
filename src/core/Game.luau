@@ -185,7 +185,7 @@ local function planExpedition(
 ): any
 	local _, seed = takeRng(state)
 	local snaps = Party.snapshots(state, partyIndex, master)
-	-- レアダンジョン（rare = { eventSlot, pileKey }）は日替わりの特性を当てない（D-187）
+	-- レアダンジョン（rare = { eventSlot, pileKey, travelDistance }）は日替わりの特性を当てない（D-187）。片道は祠の場所の距離（D-399）
 	local traitId = if rare then nil else DailyTrait.traitIdFor(dungeonId, departAt, master)
 	-- チュートリアルの洞窟（D-373・D-374）：日替わりは当てず、その回のボスの倍率。宝箱は古い墓地の山へ
 	local tutorialAttempt, attemptRow = nil, nil
@@ -202,6 +202,7 @@ local function planExpedition(
 		timeMult = if offline then master.K.offlineTimeMult else nil,
 		chestMult = if rare then master.K.rareDungeonChestMult else nil, -- D-152
 		bossMult = if attemptRow then attemptRow.bossMult else nil, -- D-374
+		travelDistance = if rare then rare.travelDistance else nil, -- 水晶の祠の場所までの道のり（D-399）
 	}, master)
 	local memberUids = {}
 	for _, s in snaps do
@@ -1842,15 +1843,11 @@ handlers.DispatchEvent = function(state, cmd, ctx)
 		local target = MapEvent.rareDungeonTarget(state, master)
 		local e = commitExpedition(
 			state,
-			planExpedition(
-				state,
-				cmd.partyIndex,
-				target.dungeonId,
-				ctx.now,
-				master,
-				false,
-				{ eventSlot = slot, pileKey = target.pileKey }
-			)
+			planExpedition(state, cmd.partyIndex, target.dungeonId, ctx.now, master, false, {
+				eventSlot = slot,
+				pileKey = target.pileKey,
+				travelDistance = MapEvent.placeDistance(MapEvent.eventAt(slot, master, state).placeId, master),
+			})
 		)
 		markRareJoined(state, slot, cmd.partyIndex)
 		bump(state, "rareDungeonDispatches")
@@ -2525,7 +2522,8 @@ function Game.query.raid(state: any, eventSlot: number, master: any): any
 	}
 end
 
--- レアダンジョンの行き先（D-152, D-171, D-185）：{ dungeonId（強さ）, pileKey（宝箱の山）, joined（出発済みのパーティ番号） }
+-- レアダンジョンの行き先（D-152, D-171, D-185）：{ dungeonId（強さ）, pileKey（宝箱の山）, joined（出発済みのパーティ番号）,
+--   distance（片道の距離＝水晶の祠の場所の距離：D-399） }
 function Game.query.rareDungeon(state: any, eventSlot: number, master: any): any
 	local t = MapEvent.rareDungeonTarget(state, master)
 	local joined = {}
@@ -2535,7 +2533,8 @@ function Game.query.rareDungeon(state: any, eventSlot: number, master: any): any
 		end
 	end
 	table.sort(joined)
-	return { dungeonId = t.dungeonId, pileKey = t.pileKey, joined = joined }
+	local distance = MapEvent.placeDistance(MapEvent.eventAt(eventSlot, master, state).placeId, master)
+	return { dungeonId = t.dungeonId, pileKey = t.pileKey, joined = joined, distance = distance }
 end
 
 -- レイドのパーティのダメージの見込み（出発したときに入るダメージ。D-152）

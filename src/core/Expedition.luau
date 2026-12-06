@@ -25,6 +25,7 @@ export type Input = {
 	timeMult: number?, -- 所要秒の倍率。留守番は offlineTimeMult、それ以外は 1（D-161）
 	chestMult: number?, -- 宝箱の数の倍率。レアダンジョンは rareDungeonChestMult（D-152）。端数は確率で切り上げ（D-173）
 	bossMult: number?, -- ボスの HP・攻撃力の倍率。チュートリアルの洞窟の回ごとの強さだけ（D-374）
+	travelDistance: number?, -- 片道の距離をダンジョンの distance の代わりに使う。レアダンジョンは水晶の祠の場所の距離で、キャンプしない（D-399）
 }
 
 export type FloorLog = {
@@ -96,6 +97,12 @@ function Expedition.simulate(input: Input, master: any): Log
 	local K = master.K
 	local dungeon = master.dungeons[input.dungeonId]
 	assert(dungeon, `未知のダンジョン: {input.dungeonId}`)
+	if input.travelDistance then
+		-- D-399：強さ・宝箱はダンジョンのまま、道のりだけ差し替える（短い道でキャンプしない）
+		dungeon = table.clone(dungeon)
+		dungeon.distance = input.travelDistance
+		dungeon.campSeconds = nil
+	end
 	assert(#input.members > 0, "メンバーがいない")
 
 	local rng = Rng.new(input.seed)

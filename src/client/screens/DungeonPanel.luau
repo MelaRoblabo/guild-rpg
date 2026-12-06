@@ -244,6 +244,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	-- 商人の品もサーバーで作る（seed は要約で隠している）。開いたときに一度だけ聞く
 	local merchantQuery: any = nil
 	local d = master.dungeons[dungeonId]
+	-- レアダンジョンの片道は水晶の祠の場所の距離で出し、キャンプしない（D-399）。見込みの移動時間もそれで出す
+	local roadDungeon = d
+	if rareSlot and d and Session.view then
+		roadDungeon = table.clone(d)
+		roadDungeon.distance = Game.query.rareDungeon(Session.view, rareSlot, master).distance
+		roadDungeon.campSeconds = nil
+	end
 	local band = Root.bandBottom()
 	local frame: Frame = new("Frame", {
 		Name = "DungeonPanel",
@@ -506,7 +513,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if mode == "party" then
 			-- ① パーティから：罠の避けやすさ、移動時間、Go
 			local p = fromParty :: number
-			local evade, travel = Hint.forParty(view, p, d, master, deps)
+			local evade, travel = Hint.forParty(view, p, roadDungeon, master, deps)
 			local est = row(content, 3, 44)
 			est.BackgroundTransparency = 1
 			-- 罠のよけやすさ：語と % と棒（D-269 ①④。記号の ⚠ だけでは分からなかった）

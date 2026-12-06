@@ -7,6 +7,7 @@ local Chest = require("../src/core/Chest")
 local CommandText = require("../src/core/CommandText")
 local DailyTrait = require("../src/core/DailyTrait")
 local Expedition = require("../src/core/Expedition")
+local Formulas = require("../src/core/Formulas")
 local Game = require("../src/core/Game")
 local Hiring = require("../src/core/Hiring")
 local Inventory = require("../src/core/Inventory")
@@ -379,6 +380,48 @@ return function(t)
 			local s = newState(1)
 			Chest.add(s, "special:rare:dng_nowhere", 1, 3)
 			expect(exec(s, { type = "OpenChests", pileKey = "special:rare:dng_nowhere" }).error).toBe("PILE_NOT_FOUND")
+		end)
+	end)
+
+	describe("レアダンジョンの片道（D-399）", function()
+		it(
+			"D-399 片道は水晶の祠の場所の距離で出し、強さのダンジョンの距離・キャンプは使わない",
+			function()
+				-- 強さのダンジョン（古い墓地）に遠い距離とキャンプを持たせても、片道は祠の場所の距離のまま
+				local m = Fixtures.master(function(d)
+					d.Dungeons[1].distance = 20
+					d.Dungeons[1].campSeconds = 30
+				end)
+				local slot = findSlot("rareDungeon", m)
+				local s = newState(nil, m)
+				local r = exec(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, startOf(slot) + 5, m)
+				expect(r.ok).toBe(true)
+				local e = expeditionOf(s, 1)
+				expect(e.dungeonId).toBe("dng_graveyard")
+				local place = MapEvent.eventAt(slot, m).placeId
+				local road = table.clone(m.dungeons.dng_graveyard)
+				road.distance = MapEvent.placeDistance(place, m)
+				road.campSeconds = nil
+				local snaps = Party.snapshots(s, 1, m)
+				expect(e.log.travelSeconds).toBe((Formulas.travelSeconds(snaps, road, m.K)))
+				expect(e.log.campSeconds).toBe(nil)
+				expect(e.log.totalSeconds).toBe(e.log.travelSeconds * 2 + e.log.replaySeconds)
+				expect(Game.query.rareDungeon(s, slot, m).distance).toBe(road.distance)
+			end
+		)
+		it("D-399 道のりを差し替えても戦闘・宝箱は同じ（時間だけずれる）", function()
+			local s = newState()
+			local snaps = Party.snapshots(s, 1, master)
+			local input = { seed = 3, departAt = T0, dungeonId = "dng_graveyard", members = snaps }
+			local plain = Expedition.simulate(input, master)
+			local near = table.clone(input)
+			near.travelDistance = 0.5
+			local a = Expedition.simulate(near, master)
+			expect(a.result).toBe(plain.result)
+			expect(#a.floors).toBe(#plain.floors)
+			expect(#a.rewards.chests).toBe(#plain.rewards.chests)
+			expect(a.travelSeconds < plain.travelSeconds).toBe(true)
+			expect(a.floors[1].startOffset).toBe(plain.floors[1].startOffset - (plain.travelSeconds - a.travelSeconds))
 		end)
 	end)
 
