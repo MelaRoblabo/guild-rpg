@@ -49,6 +49,8 @@ local SLOW = 0.5 -- 倉庫へ行く品が出た宝箱1つ
 local HOLD_SKIP = 0.6 -- 長押しで飛ばすまで
 local CELL = 76
 local DETAIL_W = 400
+local CARD_PIC = 120 -- 右の詳細の装備の絵（面の低い端末でも、下の比べる棒と Equip まで収まる大きさ）
+local CARD_H = CARD_PIC + 10
 local FEED_LINES = 8
 local GOLD_FLY_COINS = 5 -- Done で Gold のマスから所持金へ飛ばす金貨の数
 local SLOT_WORD = { weapon = "Weapon", armor = "Armor", sub = "Accessory" }
@@ -70,7 +72,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local finished = false
 	local closing = false
 	local top = band + 76 -- 右上の × の下から（× が右の詳細の題に重ならない）
-	local height = 720 - top - 112
+	local height = Screen.fitAboveActions(top, 720 - top - 112) -- 右下の Done の上に隙間を残す（iPhone などの低い画面）
 
 	-- 左：獲得物の一覧 -------------------------------------------------------
 	local gridPanel, gridContent = Components.panel({
@@ -116,7 +118,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local goldBefore = batch.goldBefore or (if view0 then view0.gold else 0)
 	local tray: Frame = new("Frame", {
 		Name = "Tray",
-		Position = UDim2.fromOffset(40, 720 - 96),
+		Position = UDim2.fromOffset(40, top + height + 16), -- 一覧の面のすぐ下（右の Done と同じ段）
 		Size = UDim2.fromOffset(560, 72),
 		BackgroundTransparency = 1,
 		[CHILDREN] = {
@@ -312,8 +314,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	end
 
 	-- 右の詳細：開いている間は名前を流す -----------------------------------------
+	-- 中身だけを消す（面の余白 UIPadding は残す。消すと名前・文字が面の縁にくっついてはみ出す）
 	local function clearDetail()
-		detail:ClearAllChildren()
+		for _, c in detail:GetChildren() do
+			if not c:IsA("UIPadding") then
+				c:Destroy()
+			end
+		end
 	end
 	local feedLines: { TextLabel } = {}
 	local feedHead: TextLabel? = nil
@@ -327,14 +334,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		feedCard = new("Frame", {
 			Name = "Card",
 			Position = UDim2.fromOffset(0, 40),
-			Size = UDim2.new(1, 0, 0, 170),
+			Size = UDim2.new(1, 0, 0, CARD_H),
 			BackgroundTransparency = 1,
 			Parent = detail,
 		})
 		feedList = new("Frame", {
 			Name = "Lines",
-			Position = UDim2.fromOffset(0, 220),
-			Size = UDim2.new(1, 0, 1, -220),
+			Position = UDim2.fromOffset(0, 40 + CARD_H + 10),
+			Size = UDim2.new(1, 0, 1, -(40 + CARD_H + 10)),
 			BackgroundTransparency = 1,
 			ClipsDescendants = true,
 			[CHILDREN] = {
@@ -365,14 +372,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local card: Frame = new("Frame", {
 			Name = "ItemCard",
 			Position = UDim2.fromOffset(0, y),
-			Size = UDim2.new(1, 0, 0, 160),
+			Size = UDim2.new(1, 0, 0, CARD_H),
 			BackgroundTransparency = 1,
 			Parent = parent,
 		})
 		-- 絵の下地はくぼみの部品（D-395）。エンチャントのランクは面の色（D-316）、レアリティは縁の輪で残す
 		local pic, picFill = ChestCommon.equipWell(item, {
 			name = "Picture",
-			size = UDim2.fromOffset(150, 150),
+			size = UDim2.fromOffset(CARD_PIC, CARD_PIC),
 			ring = 4,
 		})
 		pic.Parent = card
@@ -385,8 +392,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			xAlign = Enum.TextXAlignment.Left,
 		})
 		nm.AutomaticSize = Enum.AutomaticSize.Y
-		nm.Position = UDim2.fromOffset(162, 0)
-		nm.Size = UDim2.new(1, -162, 0, 0)
+		nm.Position = UDim2.fromOffset(CARD_PIC + 12, 0)
+		nm.Size = UDim2.new(1, -(CARD_PIC + 12), 0, 0)
 		nm.TextWrapped = true
 		nm.Parent = card
 		local base = master.equipmentBases[item.baseId]
@@ -402,12 +409,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			font = Tokens.font.bodyStrong,
 			xAlign = Enum.TextXAlignment.Left,
 		})
-		tag.Position = UDim2.fromOffset(162, 64)
+		tag.Position = UDim2.fromOffset(CARD_PIC + 12, 56)
 		tag.Parent = card
 		local vals = WarehouseCommon.values(item)
 		local row: Frame = new("Frame", {
-			Position = UDim2.fromOffset(162, 94),
-			Size = UDim2.new(1, -162, 0, 40),
+			Position = UDim2.fromOffset(CARD_PIC + 12, 84),
+			Size = UDim2.new(1, -(CARD_PIC + 12), 0, 40),
 			BackgroundTransparency = 1,
 			[CHILDREN] = {
 				new("UIListLayout", {
@@ -663,7 +670,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				return
 			end
 			bigCard(detail, item, 0)
-			local y = 170
+			local y = CARD_H + 10
 			local enchant = ChestCommon.enchantLabel(item, 19)
 			if enchant then
 				enchant.Position = UDim2.fromOffset(4, y)
@@ -716,7 +723,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			bigCard(detail, e.item, 0)
 			local enchant = ChestCommon.enchantLabel(e.item, 19)
-			local y = 170
+			local y = CARD_H + 10
 			if enchant then
 				enchant.Position = UDim2.fromOffset(4, y)
 				enchant.Parent = detail
@@ -791,20 +798,21 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		elseif cell.kind == "item" and cell.itemId then
 			local def = master.items[cell.itemId]
 			-- 絵の下地はくぼみの部品（D-395）
-			local pic, picFill = Components.skin("well", { size = UDim2.fromOffset(150, 150), material = "well" })
+			local pic, picFill =
+				Components.skin("well", { size = UDim2.fromOffset(CARD_PIC, CARD_PIC), material = "well" })
 			pic.Parent = detail
 			Art.put(picFill, Art.item(cell.itemId), { inset = 10 })
 			local nm = lineText(detail, 0, (if def then def.nameEn or def.name else cell.itemId), C.inkLight, T.label)
-			nm.Position = UDim2.fromOffset(162, 0)
-			nm.Size = UDim2.new(1, -166, 0, 0)
+			nm.Position = UDim2.fromOffset(CARD_PIC + 12, 0)
+			nm.Size = UDim2.new(1, -(CARD_PIC + 16), 0, 0)
 			local cnt = lineText(detail, 0, "×" .. (itemCounts[cell.itemId] or 0), C.inkMid, T.label)
-			cnt.Position = UDim2.fromOffset(162, 70)
-			cnt.Size = UDim2.new(1, -166, 0, 0)
+			cnt.Position = UDim2.fromOffset(CARD_PIC + 12, 70)
+			cnt.Size = UDim2.new(1, -(CARD_PIC + 16), 0, 0)
 			if def and def.descEn then
-				lineText(detail, 164, def.descEn, C.inkLight)
+				lineText(detail, CARD_H + 4, def.descEn, C.inkLight)
 			end
 			if def and def.useEn then
-				lineText(detail, 250, Words.itemInfo.useAt .. ": " .. def.useEn, C.inkMid, 17)
+				lineText(detail, CARD_H + 90, Words.itemInfo.useAt .. ": " .. def.useEn, C.inkMid, 17)
 			end
 		elseif cell.kind == "full" then
 			lineText(detail, 0, W.warehouseFull, C.warn, T.label)
