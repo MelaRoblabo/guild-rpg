@@ -55,8 +55,8 @@ local ROW_H = 84 -- 一覧の行の高さ
 local ROW_PIC = 64 -- 一覧の肖像
 local HERO_PIC_W = 210 -- 選んだ人のバストアップの幅
 local ACTIONS_H = 85 -- 右下のボタンの列（Screen.actionRow）
-local HINT_GAP = 40 -- 選んだ人の面とボタンの間（「Hold to repeat」が入る）
-local STAT_H = 50 -- 能力の札の高さ
+local HINT_GAP = 34 -- 選んだ人の面とボタンの間（「Hold to repeat」が入る。面の中身が縁にかからないよう 40 → 34）
+local STAT_H = 42 -- 能力の札の高さ（窓の縁との間をあけるため 50 → 42）
 
 -- 能力の色（冒険者の詳細の能力の行と同じ：Components.statRow）
 local STAT_COLOR: { [string]: Color3 } = {
@@ -626,12 +626,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local grid: Frame = new("Frame", {
 				Name = "Stats",
 				LayoutOrder = 9,
-				Size = UDim2.new(1, 0, 0, STAT_H * 2 + 6),
+				Size = UDim2.new(1, 0, 0, STAT_H * 2 + 8),
 				BackgroundTransparency = 1,
 				[CHILDREN] = {
 					new("UIGridLayout", {
-						CellSize = UDim2.new(0.5, -3, 0, STAT_H),
-						CellPadding = UDim2.fromOffset(6, 6),
+						CellSize = UDim2.new(0.5, -4, 0, STAT_H),
+						CellPadding = UDim2.fromOffset(8, 8),
 						SortOrder = Enum.SortOrder.LayoutOrder,
 					}),
 				},

@@ -277,10 +277,10 @@ function WarehouseCommon.tray(
 		BackgroundTransparency = 1,
 		ZIndex = 1,
 		[CHILDREN] = {
-			Components.padding(4, 4, 4, 4),
+			Components.padding(4, 6, 4, 6),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
-				Padding = UDim.new(0, 4),
+				Padding = UDim.new(0, 8), -- 丸札どうしがくっつかないよう（スマホで 4px 程度あける）
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
@@ -455,7 +455,7 @@ end
 function WarehouseCommon.raritySteps(maxRarity: number, width: number, onPick: (number) -> ()): Frame
 	local n = master.rarityCount
 	local outer, row = WarehouseCommon.tray("RaritySteps", 0, UDim2.fromOffset(width, 74), false, 12)
-	local w = math.floor((width - 8 - 4 * (n - 1)) / n)
+	local w = math.floor((width - 12 - 8 * (n - 1)) / n)
 	for r = 1, n do
 		local sel = r == maxRarity
 		local b = WarehouseCommon.pillButton({

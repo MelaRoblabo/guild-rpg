@@ -124,10 +124,10 @@ local function tray(
 		BackgroundTransparency = 1,
 		ZIndex = 1,
 		[CHILDREN] = {
-			Components.padding(4, 4, 4, 4),
+			Components.padding(4, 6, 4, 6),
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
-				Padding = UDim.new(0, 4),
+				Padding = UDim.new(0, 8), -- 丸札どうしがくっつかないよう（スマホで 4px 程度あける）
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
@@ -370,6 +370,15 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			},
 			Parent = content,
 		})
+		-- カードの幅は面の幅いっぱいに割る（固定の幅だと右に余りが出て、札どうしが狭くなる）。最小 186
+		local grid = scroll:FindFirstChildOfClass("UIGridLayout") :: UIGridLayout
+		local function fitCells()
+			local w = scroll.AbsoluteSize.X / math.max(0.01, Root.frame.scale) - 16 - scroll.ScrollBarThickness
+			local cols = math.max(1, math.floor((w + 10) / (186 + 10)))
+			grid.CellSize = UDim2.fromOffset(math.max(186, math.floor((w - 10 * (cols - 1)) / cols)), 206)
+		end
+		fitCells()
+		scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCells)
 		local uids = Roster.list(view, line, stateFilter, prefs, master, deps)
 		for i, uid in uids do
 			card(view, view.adventurers[uid], i, function()
@@ -410,7 +419,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 					local b = pillButton({
 						name = "Opt_" .. o.id,
 						order = i,
-						size = UDim2.new(1 / #opts, -4, 0, 66),
+						size = UDim2.new(1 / #opts, -math.ceil(8 * (#opts - 1) / #opts), 0, 66),
 						text = o.text, -- アイコンなら絵に
 						textSize = 25,
 						on = o.on,

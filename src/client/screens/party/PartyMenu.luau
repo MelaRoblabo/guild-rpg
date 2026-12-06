@@ -531,7 +531,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		lw.Parent = legend
 		new("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, 10),
+			Padding = UDim.new(0, 16), -- カードどうしがくっついて見えないよう 10 → 16
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			Parent = content,
 		})
@@ -556,7 +556,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				LayoutOrder = slot,
 				Text = "",
 				AutoButtonColor = false,
-				Size = UDim2.new(0.25, -8, 1, 0),
+				Size = UDim2.new(0.25, -12, 1, 0),
 				BackgroundTransparency = 1,
 				[CHILDREN] = {
 					Components.padding(10, 12, 10, 12),
@@ -700,7 +700,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					[CHILDREN] = {
 						new("UIListLayout", {
 							FillDirection = Enum.FillDirection.Horizontal,
-							Padding = UDim.new(0, 4),
+							Padding = UDim.new(0, 6), -- 札どうしの間（4 ではくっついて見えた）
 							SortOrder = Enum.SortOrder.LayoutOrder,
 						}),
 					},
@@ -713,7 +713,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					local mark = if a > b then "▲" elseif a < b then "▼" else ""
 					local well = Components.skin("well", {
 						name = "Stat_" .. key,
-						size = UDim2.new(1 / 3, -3, 1, 0),
+						size = UDim2.new(1 / 3, -4, 1, 0),
 						material = "well",
 					}) -- 数字の下地は溝（D-395）
 					well.LayoutOrder = order
@@ -848,7 +848,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			Position = UDim2.new(0, 40, 1, -12),
 			Size = UDim2.fromOffset(RESERVE_W, 118),
 			BackgroundColor3 = C.ch10,
-			[CHILDREN] = { Components.corner(12), Components.padding(30, 12, 8, 12) },
+			[CHILDREN] = { Components.corner(12), Components.padding(17, 18, 17, 18) }, -- 窓の縁（14）の内側に上下そろえて収める
 			Parent = body,
 		})
 		Components.backdrop(reserve, "frame", { material = "wood", grain = 0.45 }) -- 暗い木の窓（D-395）
@@ -861,7 +861,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			stroke = true,
 		})
 		ribbon.AnchorPoint = Vector2.new(0, 1)
-		ribbon.Position = UDim2.fromOffset(4, -34)
+		ribbon.Position = UDim2.fromOffset(4, -21) -- 余白の上が 30 → 17 になったぶん下げて、窓の上の外の同じ位置に
 		ribbon.Parent = reserve
 		if newcomer ~= nil then
 			-- 初めての人がいるときだけ1行の案内（D-264 ④）
@@ -873,7 +873,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				stroke = true,
 			})
 			hint.AnchorPoint = Vector2.new(0, 1)
-			hint.Position = UDim2.fromOffset(110, -34)
+			hint.Position = UDim2.fromOffset(110, -21)
 			hint.Parent = reserve
 		end
 		local scroll: ScrollingFrame = new("ScrollingFrame", {

@@ -259,7 +259,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		)
 		tags.Name = "Tags"
 		tags.AnchorPoint = Vector2.new(1, 0.5)
-		tags.Position = UDim2.new(1, -96, 0, 0)
+		tags.Position = UDim2.new(1, -112, 0, 0) -- 閉じる×にくっつかないよう
 		tags.ZIndex = 8
 		tags.Parent = panel
 		local leftCol: Frame = new("Frame", {
@@ -369,7 +369,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			BackgroundTransparency = 1,
 			Parent = content,
 		})
-		vlist(rightCol, 8)
+		vlist(rightCol, 12) -- 装備の行どうしがくっついて見えないよう 8 → 12
 		for i, slot in { "weapon", "armor", "sub" } do
 			local itemUid = adv.equipment and adv.equipment[slot]
 			local item = if itemUid then view.equipment[itemUid] else nil
@@ -467,7 +467,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		-- 台はくぼみの部品（D-395）。並べる枠には下地を敷けないので、外の枠（下地）と中の格子（Grid）に分ける
 		local giftsBox = Components.skin("well", {
 			name = "Gifts",
-			size = UDim2.new(1, 0, 0, 108),
+			size = UDim2.new(1, 0, 0, 96), -- 装備の行の間を広げたぶん 108 → 96
 			material = "well",
 		})
 		giftsBox.LayoutOrder = 4
@@ -478,9 +478,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			BackgroundTransparency = 1,
 			ZIndex = 3,
 			[CHILDREN] = {
-				Components.padding(8, 8, 8, 8),
+				Components.padding(6, 8, 6, 8),
 				new("UIGridLayout", {
-					CellSize = UDim2.new(0.5, -3, 0, 44),
+					CellSize = UDim2.new(0.5, -3, 0, 39),
 					CellPadding = UDim2.fromOffset(6, 6),
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),

@@ -42,8 +42,8 @@ local HERO_W = 420 -- T4 の主役の列（Guild UI layout）
 local SIDE_W = 320 -- 右の列（明日のカード・メインのボタン）
 local GAP = 24
 local FALLBACK_RANK = 3 -- fallback の宝箱の絵（レア：D-155。データの rank と同じ）
-local TRACK_H = 126 -- 7日の道の枠の高さ（大きいマス84の上下に余白を取る）
-local NODE_Y = 54 -- マスの中心の高さ（枠の上から。大きいマスの上に12の余白）
+local TRACK_H = 138 -- 7日の道の枠の高さ（大きいマス84と下の語が、窓の縁（14）にかからないよう 126 → 138）
+local NODE_Y = 60 -- マスの中心の高さ（枠の上から。大きいマスの上に18の余白＝縁14＋4）
 local TMR_PIC_Y = 88 -- 明日のカードの絵の中心（札の下 50 と数の帯の上 126 の真ん中）
 
 -- 画面の動きの秒（ゲームの数値ではない）
@@ -100,8 +100,8 @@ local function card(name: string, material: string): (CanvasGroup, CanvasGroup)
 	})
 	local inner: CanvasGroup = new("CanvasGroup", {
 		Name = "Inner",
-		Position = UDim2.fromOffset(10, 10),
-		Size = UDim2.new(1, -20, 1, -20),
+		Position = UDim2.fromOffset(16, 16), -- 窓の縁（14）と角の鋲にかからないよう 10 → 16
+		Size = UDim2.new(1, -32, 1, -32),
 		BackgroundTransparency = 1,
 		[CHILDREN] = { Components.corner(6) },
 		Parent = outer,

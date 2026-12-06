@@ -144,7 +144,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			ScrollingDirection = Enum.ScrollingDirection.Y,
 			[CHILDREN] = {
-				new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+				new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 				Components.padding(4, 10, 4, 4),
 			},
 			Parent = leftContent,
@@ -154,7 +154,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local r = Components.skin("card", {
 				name = "Row_" .. (if id == "" then "Unequip" else id),
 				button = true,
-				size = UDim2.new(1, 0, 0, 80),
+				size = UDim2.new(1, 0, 0, 86), -- 品の絵（66）が行の縁にくっつかないよう 80 → 86
 				material = "card",
 				grain = 0.55,
 			}) :: TextButton
@@ -181,7 +181,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			-- 品の絵はくぼみの部品（D-395）。エンチャントのランクは面の色（D-316）、レアリティは細い輪。外す（空き）は半透明のくぼみ
 			local w, wFill = ChestCommon.equipWell(item, {
 				name = "Icon",
-				position = UDim2.fromOffset(8, 7),
+				position = UDim2.fromOffset(10, 10),
 				size = UDim2.fromOffset(66, 66),
 				ring = 0,
 				fillTransparency = if dashed then 0.45 else 0,

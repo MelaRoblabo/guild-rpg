@@ -879,7 +879,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					local b = WarehouseCommon.pillButton({
 						name = "Opt_" .. o.id,
 						order = i,
-						size = UDim2.new(1 / #opts, -4, 0, 66),
+						size = UDim2.new(1 / #opts, -math.ceil(8 * (#opts - 1) / #opts), 0, 66),
 						text = o.text, -- アイコンなら絵に
 						textSize = 28,
 						on = o.on,

@@ -63,7 +63,7 @@ local function pileRow(
 	-- 行はカードの部品（D-395）。中身は ZIndex 3 以上
 	local row = Components.skin("card", {
 		name = "Pile_" .. info.pileKey,
-		size = UDim2.new(1, 0, 0, 76),
+		size = UDim2.new(1, 0, 0, 86), -- 押せる大きさ 66 のボタンの上下に 10 ずつ（行の縁にくっつかないよう）
 		material = "card",
 		grain = 0.55,
 	}) :: Frame
@@ -111,7 +111,7 @@ local function pileRow(
 		onClick = onOpen,
 	})
 	open.AnchorPoint = Vector2.new(1, 0.5)
-	open.Position = UDim2.new(1, -6, 0.5, 0)
+	open.Position = UDim2.new(1, -10, 0.5, 0)
 	open.ZIndex = 3
 	open.Parent = row
 	-- 特別な宝箱はアイコン＋語（「@login」の記号を文字のまま出していたのを直す）
@@ -130,7 +130,7 @@ local function pileRow(
 	name.AutomaticSize = Enum.AutomaticSize.None
 	name.AnchorPoint = Vector2.new(0, 0.5)
 	name.Position = UDim2.new(0, NAME_X, 0.5, 0)
-	name.Size = UDim2.new(1, -(NAME_X + 6 + OPEN_W + 12), 0, 40)
+	name.Size = UDim2.new(1, -(NAME_X + 10 + OPEN_W + 12), 0, 40)
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	name.ZIndex = 3
 	if info.special then

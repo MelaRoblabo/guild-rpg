@@ -107,8 +107,8 @@ local function card(name: string, material: string): (CanvasGroup, CanvasGroup)
 	})
 	local inner: CanvasGroup = new("CanvasGroup", {
 		Name = "Inner",
-		Position = UDim2.fromOffset(10, 10),
-		Size = UDim2.new(1, -20, 1, -20),
+		Position = UDim2.fromOffset(16, 16), -- 窓の縁（14）と角の鋲にかからないよう 10 → 16
+		Size = UDim2.new(1, -32, 1, -32),
 		BackgroundTransparency = 1,
 		[CHILDREN] = { Components.corner(6) },
 		Parent = outer,

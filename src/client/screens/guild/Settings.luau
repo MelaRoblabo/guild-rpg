@@ -67,13 +67,15 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		end
 		local p = Game.query.preferences(view, master)
 		local steps = master.K.volumeSteps
+		local ROW_H = 76 -- 行の高さ（押せる大きさ 66 のボタン・切り替えが縁にかからない高さ）
+		local ROW_GAP = 14 -- 行どうしの間（スマホの縮小でくっついて見えないよう）
 		local cols: { Frame } = {}
 		for i = 1, 2 do
 			-- 列の台：くぼんだ溝の部品（D-395）。並べる列（Row）は部品の中に分ける（並べる枠には下地を敷けない）
 			local colOuter = Components.skin("well", {
 				name = "Col" .. i,
 				position = UDim2.new((i - 1) * 0.5, if i == 2 then 12 else 0, 0, 0),
-				size = UDim2.new(0.5, -12, 0, 4 * 72 + 3 * 10 + 16),
+				size = UDim2.new(0.5, -12, 0, 4 * ROW_H + 3 * ROW_GAP + 16),
 				material = "well",
 				fillTransparency = 0.45,
 			})
@@ -85,7 +87,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				ZIndex = 3,
 				[CHILDREN] = {
 					Components.padding(8, 8, 8, 8),
-					new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+					new("UIListLayout", { Padding = UDim.new(0, ROW_GAP), SortOrder = Enum.SortOrder.LayoutOrder }),
 				},
 				Parent = colOuter,
 			})
@@ -95,7 +97,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			local r: Frame = new("Frame", {
 				Name = "Row_" .. word,
 				LayoutOrder = order,
-				Size = UDim2.new(1, 0, 0, 72),
+				Size = UDim2.new(1, 0, 0, ROW_H),
 				BackgroundColor3 = C.ch75,
 				[CHILDREN] = { Components.corner(6), Components.padding(0, 6, 0, 14) },
 				Parent = cols[col],
@@ -172,7 +174,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			local off = onKey ~= nil and p[onKey] == false
 			if onKey then
 				local sw = switchIn(r, onKey)
-				sw.Position = UDim2.new(1, -SLIDER_W - 10, 0.5, 0)
+				sw.Position = UDim2.new(1, -SLIDER_W - 18, 0.5, 0)
 			end
 			local bar: TextButton = new("TextButton", {
 				Name = "Slider_" .. key,
@@ -206,7 +208,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			new("Frame", {
 				Name = "Knob",
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(ratio, 0.5),
+				Position = UDim2.new(ratio, 24 - 48 * ratio, 0.5, 0), -- つまみは棒の両端からはみ出さない
 				Size = UDim2.fromOffset(48, 48),
 				BackgroundColor3 = C.ch75,
 				BackgroundTransparency = if off then 0.5 else 0,
@@ -263,7 +265,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			end,
 		})
 		nb.AnchorPoint = Vector2.new(1, 0.5)
-		nb.Position = UDim2.fromScale(1, 0.5) --行（72）の中に収める（ボタンは縁を含めて 70）
+		nb.Position = UDim2.fromScale(1, 0.5) -- 行（ROW_H）の中に収める
 		nb.Parent = nr
 	end
 

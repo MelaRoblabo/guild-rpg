@@ -49,7 +49,7 @@ local CHILDREN = Create.Children
 local PANEL_X = Tokens.spacing.sidePanelX -- 一覧の右（D-354）
 local PANEL_W = 460 -- パーティの面と同じ幅（D-354 の後、Auto Repeat が入るよう 460 にそろえた）
 local ART_H = 190 -- 中の背景の絵の高さ（D-282）
-local HINT_H = 2 * 46 + 6 + 12
+local HINT_H = 2 * 46 + 8 + 16 -- 行の間 8・上下の余白 8（スマホでくっついて見えないよう）
 local ACTIONS_H = 82
 local ROMAN = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII" }
 
@@ -396,8 +396,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			BackgroundColor3 = C.ch50,
 			[CHILDREN] = {
 				Components.corner(8),
-				Components.padding(6, 6, 6, 6),
-				new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+				Components.padding(8, 8, 8, 8),
+				new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 			},
 			Parent = content,
 		})

@@ -32,7 +32,7 @@ local C = Tokens.color
 local new = Create.new
 local CHILDREN = Create.Children
 
-local STRIP_H = 124 -- 画面下の共通の帯の高さ
+local STRIP_H = 140 -- 画面下の共通の帯の高さ（右下のボタンの列 85 が縁にかからない高さ）
 
 local function count(t: any): number
 	local n = 0
@@ -284,8 +284,8 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		local stripBg = Components.skin("frame", {
 			name = "Strip",
 			anchor = Vector2.new(0, 1),
-			position = UDim2.fromScale(0, 1),
-			size = UDim2.new(1, 0, 0, STRIP_H),
+			position = UDim2.new(0, -16, 1, 16), -- 左右と下の縁は画面の外へ出す（画面の端で縁が切れて見えないよう）
+			size = UDim2.new(1, 32, 0, STRIP_H + 16),
 			material = "wood",
 			grain = 0.45,
 		})
@@ -297,7 +297,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		local strip: Frame = new("Frame", {
 			Name = "StripInfo",
 			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 40, 1, -32),
+			Position = UDim2.new(0, 40, 1, -(24 + (85 - 60) / 2)), -- 右下のボタンの列と上下の真ん中をそろえる
 			Size = UDim2.fromOffset(0, 60),
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundTransparency = 1,

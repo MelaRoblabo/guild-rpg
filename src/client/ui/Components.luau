@@ -824,7 +824,8 @@ local function skinnedPanel(p: PanelProps): (Frame, Frame)
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 3,
-		[CHILDREN] = { Components.padding(inset + padTop - 10, inset + 4, inset + 4, inset + 4) },
+		-- 縁と中身の間は 10 あける（スマホの縮小で縁に中身がくっついて見えないよう）
+		[CHILDREN] = { Components.padding(inset + padTop - 10, inset + 10, inset + 10, inset + 10) },
 		Parent = frame,
 	})
 	if p.title then
