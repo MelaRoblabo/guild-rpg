@@ -75,7 +75,6 @@ local ALWAYS_LOCKED: { [string]: boolean } = {
 	Expand = true,
 	GuildTraining = true,
 	Merchant = true,
-	EventDepart = true,
 }
 
 -- この端末だけの進み

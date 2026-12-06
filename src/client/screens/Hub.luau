@@ -205,7 +205,8 @@ local function mount3D()
 				end
 			end
 		end,
-		-- 旅の商人（D-274）：向かうパーティを待っているなら出発の面、向かっている・着いているなら商人の面
+		-- 旅の商人（D-274）：向かうパーティを待っているなら通常のダンジョンと同じ面（Go → パーティ：D-398）、
+		-- 向かっている・着いているなら商人の面
 		onMerchant = function(slot: number)
 			local view = Session.view
 			if view == nil then
@@ -216,7 +217,7 @@ local function mount3D()
 					PickMode.stop()
 					World3D.focusEvent("merchant", slot) -- ほかの物と同じく、触った商人へ寄る
 					if p.phase == "open" then
-						Nav.open("EventDepart", { slot = slot })
+						Nav.open("DungeonPanel", { merchantSlot = slot })
 					else
 						Nav.open("Merchant", { slot = slot })
 					end
@@ -246,8 +247,8 @@ local function mount3D()
 			Name = "NewcomerBoard",
 			Adornee = guild,
 			AlwaysOnTop = true,
-			Enabled = false,
 			ZIndexBehavior = Enum.ZIndexBehavior.Sibling, -- 子を親の上に描く（既定の Global では札の下地が文字を隠す）
+			Enabled = false,
 			Size = UDim2.fromOffset(80, 92),
 			StudsOffsetWorldSpace = Vector3.new(0, guild.Size.Y / 2 + 12, 0),
 			Parent = boards,
@@ -1275,7 +1276,6 @@ require("./guild/GuildTraining")
 require("./guild/Settings")
 require("./guild/Shop")
 require("./event/Quests")
-require("./event/EventDepart")
 require("./event/Merchant")
 require("./login/CutIn")
 require("./login/LoginCalendar")

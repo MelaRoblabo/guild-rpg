@@ -10,12 +10,15 @@
 --      前のダンジョンが解放済みで、ゴールドが足りるときだけ押せる。押せないときも押せて、理由の吹き出し2秒（D-264）。
 --      解放できたらハンコ（D-269）を押して、同じ面を ② の形で作り直す（そのまま Go できる）。
 --   攻略ヒント（D-250 ③）：Foes＝多い種族（英語の短い語を多い順、一番多いものは濃い縁）、Traps＝罠Lv の2行だけ。
---   派遣費は出さない（D-163）。レイドの面は ④ の画面（EventDepart）で作る。
+--   派遣費は出さない（D-163）。
 --   レアダンジョン（D-307）：地図の水晶の祠を触ると、② と同じ形で開く（params.rareSlot）。題は Rare Dungeon、絵は専用の背景、
 --     攻略ヒントは強さの基準のダンジョン（D-187）。絵の左上に締め切りまでの時計。Go → 待機中のパーティ（出発済みは除く）→ DispatchEvent。
 --     締め切ったら閉じる。
 --   レイドボス（D-309）：地図のレイドボスを触ると、同じ形で開く（params.raidSlot）。題は Raid Boss、絵はレイドの絵。
 --     攻略ヒントの代わりに、Boss＝ボスの HP の残りの棒、Joined＝出発したパーティのリーダーの顔。Go → 待機中のパーティ → DispatchEvent。
+--   旅の商人（D-398）：地図の商人を触ると、同じ形で開く（params.merchantSlot）。題は Merchant、絵は商人の絵。
+--     攻略ヒントの代わりに、片道の時間（One way）と品のレアリティの形。Go → 待機中のパーティ → DispatchEvent。
+--     送れるのは1パーティだけ（D-274）。送ったら（向かっている・着いている）閉じ、地図の商人を触ると商人の面（Merchant）。
 --   日替わり（D-307）：今日の特性が付いているダンジョンは、絵の右下に太陽と効果（Chests ×1.5 など）を出す。レアダンジョンには出さない（D-187）。
 
 local AutoEquip = require("@game/ReplicatedStorage/Core/AutoEquip")
@@ -24,6 +27,7 @@ local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Art = require("../ui/Art")
+local ChestCommon = require("./chest/ChestCommon")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
 local ForecastTag = require("../party/ForecastTag")
@@ -222,8 +226,13 @@ end
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local rareSlot = (params :: any).rareSlot :: number?
 	local raidSlot = (params :: any).raidSlot :: number?
-	local eventSlot = rareSlot or raidSlot -- マップイベントの面（D-307・D-309）
-	local eventKind: string? = if rareSlot then "rareDungeon" elseif raidSlot then "raid" else nil
+	local merchantSlot = (params :: any).merchantSlot :: number?
+	local eventSlot = rareSlot or raidSlot or merchantSlot -- マップイベントの面（D-307・D-309・D-398）
+	local eventKind: string? = if rareSlot
+		then "rareDungeon"
+		elseif raidSlot then "raid"
+		elseif merchantSlot then "merchant"
+		else nil
 	local dungeonId = ((params :: any).dungeonId or "") :: string
 	if eventSlot then
 		-- レアダンジョン（D-307）：攻略ヒントは強さの基準のダンジョン（D-187）。レイドも同じダンジョンを表示用に持つ
@@ -232,6 +241,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	end
 	-- レイドのボスの HP は seed から作るのでサーバーに聞く（D-152）。出発したパーティのダメージは要約の raid にある
 	local raidQuery: any = nil
+	-- 商人の品もサーバーで作る（seed は要約で隠している）。開いたときに一度だけ聞く
+	local merchantQuery: any = nil
 	local d = master.dungeons[dungeonId]
 	local band = Root.bandBottom()
 	local frame: Frame = new("Frame", {
@@ -315,6 +326,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			title = if rareSlot
 				then Words.rareDungeon
 				elseif raidSlot then Words.raidBoss
+				elseif merchantSlot then Words.merchant
 				elseif mode == "locked" then { roman(d), d.nameEn, "@locked" }
 				else roman(d) .. "  " .. d.nameEn,
 		})
@@ -435,8 +447,23 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label(rj, 1, "—", 23, C.ch45)
 			end
 		end
+		if merchantSlot then
+			-- 旅の商人（D-398）：片道の時間と品のレアリティの形（差を見せる：D-218）
+			local cur = Game.query.mapEvent(Session.now(), master, view).current
+			local rt = row(hint, 1, 46)
+			label(rt, 1, "@time", 25)
+			local secs = if cur and cur.placeId
+				then math.floor(Game.query.merchantTravelSeconds(cur.placeId, master) + 0.5)
+				else 0
+			label(rt, 2, string.format("%s %d:%02d", Words.oneWay, secs // 60, secs % 60), 23)
+			local rg = row(hint, 2, 46)
+			label(rg, 1, "@merchant", 25)
+			for i, it in (merchantQuery and merchantQuery.items) or {} do
+				label(rg, 1 + i, ChestCommon.rarityShape(it.rarity), 25, ChestCommon.rarityColor(it.rarity))
+			end
+		end
 		local r2 = row(hint, 1, 46)
-		r2.Visible = raidSlot == nil
+		r2.Visible = raidSlot == nil and merchantSlot == nil
 		heading(r2, Words.foes)
 		for i, rc in Hint.races(d, master) do
 			local t = WarehouseCommon.pill("", rc.word, 21)
@@ -452,7 +479,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			t.Parent = r2
 		end
 		local r3 = row(hint, 2, 46)
-		r3.Visible = raidSlot == nil
+		r3.Visible = raidSlot == nil and merchantSlot == nil
 		heading(r3, Words.traps)
 		label(r3, 1, "⚠", 25)
 		local trap = WarehouseCommon.pill("", tostring(d.trapLevel), 23)
@@ -610,7 +637,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					})
 					nm.ZIndex = 3
 					-- 送り出しの目安（D-352）：右端の一番目立つ所。レイドは踏破の形がないので出さない
-					local tag = if raidSlot
+					local tag = if raidSlot or merchantSlot
 						then nil
 						else ForecastTag.make(ForecastTag.grade(view, w.index, dungeonId, rareSlot ~= nil), 21)
 					if tag then
@@ -766,6 +793,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					and view.raid.eventSlot == raidSlot
 				then table.concat(view.raid.parties or {}, ",") .. ":" .. tostring(view.raid.damage)
 				else tostring(raidQuery ~= nil),
+			tostring(merchantQuery ~= nil),
 			tostring(view.unlockedDungeons and d and d.unlockAfterClear and view.unlockedDungeons[d.unlockAfterClear]),
 			tostring(view.gold),
 			tostring(PickMode.partyIndex),
@@ -803,12 +831,38 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		end)
 	end
+	if merchantSlot then
+		task.spawn(function()
+			merchantQuery = Session.query({ kind = "merchant", eventSlot = merchantSlot }) or {}
+			if alive and not busy then
+				render()
+				if Session.view then
+					lastKey = keyOf(Session.view)
+				end
+			end
+		end)
+	end
+	-- 商人がまだパーティを待っているか（送ったら向かっている・着いているに変わる：D-274）
+	local function merchantWaiting(view: any): boolean
+		for _, p in Game.query.merchantPresence(view, Session.now(), master) do
+			if p.eventSlot == merchantSlot and p.phase == "open" then
+				return true
+			end
+		end
+		return false
+	end
 	if eventSlot then
 		task.spawn(function()
 			while alive do
 				local view = Session.view
 				local cur = if view then Game.query.mapEvent(Session.now(), master, view).current else nil
-				if cur == nil or not cur.open or cur.kind ~= eventKind or cur.eventSlot ~= eventSlot then
+				if
+					cur == nil
+					or not cur.open
+					or cur.kind ~= eventKind
+					or cur.eventSlot ~= eventSlot
+					or (merchantSlot and not merchantWaiting(view))
+				then
 					api.close()
 					return
 				end
