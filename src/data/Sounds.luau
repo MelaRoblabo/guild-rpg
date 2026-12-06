@@ -292,13 +292,13 @@ return {
 			jitter = 0,
 		}, -- 予告の地鳴り（ループ）
 		fx_seal_break_1 = {
-			asset = "rbxassetid://88164887219984",
+			asset = "rbxassetid://110825243075867",
 			by = "group 377268203",
-			file = "assets/se/fx_seal_break_1.ogg",
+			file = "assets/se/Number_fix2.mp3",
 			volume = 1,
 			gap = 0.1,
 			jitter = 0,
-		}, -- 封印の石が割れる 1つ目
+		}, -- 封印の石が割れる 1つ目（2026-12-06 ユーザーが作った Number_fix2 に替えた。前は 88164887219984）
 		fx_seal_break_2 = { same = "fx_seal_break_1", speed = 1.08, volume = 1, gap = 0.1, jitter = 0 }, -- 封印の石が割れる 2つ目
 		fx_seal_break_3 = { same = "fx_seal_break_1", speed = 1.17, volume = 1, gap = 0.1, jitter = 0 }, -- 封印の石が割れる 3つ目
 		fx_seal_break_4 = { same = "fx_seal_break_1", speed = 1.26, volume = 1, gap = 0.1, jitter = 0 }, -- 封印の石が割れる 4つ目（強く）
