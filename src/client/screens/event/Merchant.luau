@@ -59,7 +59,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local slot = (params :: any).slot :: number
 	local band = Root.bandBottom()
 	-- 面の高さ。画面の低い端末（iPhone など）では、下にも左右と同じ余白（40）を残すまで縮める
-	local panelH = math.min(504, math.max(Root.frame.height, Tokens.base.height) - (band + 90) - 40)
+	local panelH = math.min(504, Root.frame.height - (band + 90) - 40)
 	local frame: Frame = new("Frame", {
 		Name = "Merchant",
 		Size = UDim2.fromScale(1, 1),

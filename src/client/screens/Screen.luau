@@ -213,9 +213,10 @@ end
 -- 右下の並びの寸法（下から 24 の位置に高さ 85）と、その上に残す隙間
 local ACTION_BOTTOM, ACTION_H, ACTION_GAP = 24, 85, 16
 
--- 上の端が top の面の高さ。右下の並びの上に隙間を残すまで縮める（画面の低い端末：iPhone など）。h はふだんの高さ
+-- 上の端が top の面の高さ。右下の並びの上に隙間を残すまで縮める（画面の低い端末：iPhone など）。h はふだんの高さ。
+-- 高さは実際の Canvas の高さ（小さい窓では縮めすぎないよう倍率に下限があり、基準の 720 より低くなる）
 function Screen.fitAboveActions(top: number, h: number): number
-	local H = math.max(Root.frame.height, Tokens.base.height)
+	local H = Root.frame.height
 	return math.min(h, H - ACTION_BOTTOM - ACTION_H - ACTION_GAP - top)
 end
 
