@@ -49,6 +49,100 @@ local function destroyLayer(layer: { holder: Frame, built: Built })
 	layer.holder:Destroy()
 end
 
+-- 画面いっぱいの暗幕・背景を、端末の欠け（切り欠き・角）の外まで広げる。
+-- GUI は欠けを避けた範囲（Root の ScreenInsets）に置くので、暗幕も背景もその範囲で切れて見えた（iPhone 11 の左右）。
+-- 押せる物と中身の位置は変えず、背景の色だけを外へ伸ばした下地（Bleed）に移す。背景の絵は絵ごと伸ばす
+local BLEED = 240 -- 外へ伸ばす量（基準の単位。欠けの幅より十分大きい見た目の値）
+
+local function isFull(g: GuiObject): boolean
+	return g.Size == UDim2.fromScale(1, 1) and g.Position == UDim2.new() and g.AnchorPoint == Vector2.zero
+end
+
+local function fullChain(g: GuiObject, holder: GuiObject): boolean
+	local x: Instance? = g
+	while x and x ~= holder do
+		if not x:IsA("GuiObject") or not isFull(x) or x:IsA("CanvasGroup") or (x :: GuiObject).ClipsDescendants then
+			return false
+		end
+		x = x.Parent
+	end
+	return x == holder
+end
+
+local function bleed(g: GuiObject)
+	if g:GetAttribute("Bled") or g:IsA("ScrollingFrame") or g:IsA("CanvasGroup") or g.ClipsDescendants then
+		return
+	end
+	if g:IsA("ImageLabel") and g.ScaleType == Enum.ScaleType.Crop then
+		-- 背景の絵：絵ごと外へ伸ばす（中は暗い膜だけ）
+		g:SetAttribute("Bled", true)
+		g.Position = UDim2.fromOffset(-BLEED, -BLEED)
+		g.Size = UDim2.new(1, BLEED * 2, 1, BLEED * 2)
+		return
+	end
+	if g:IsA("ImageLabel") or g:IsA("ImageButton") then
+		return
+	end
+	-- 枠の地は触らず、枠の外の上下左右に同じ色の帯を足す（地の透明度を動かす演出もそのまま効く）
+	g:SetAttribute("Bled", true)
+	local grad = g:FindFirstChildOfClass("UIGradient")
+	local strips: { Frame } = {}
+	-- 左右の帯は枠と同じ高さ（上下の帯のぶんは含めない）にして、縦のグラデーションの位置を枠とそろえる。
+	-- 上下の帯（と四隅）はグラデーションの端の色の一色で塗る
+	for i, r in
+		{
+			{ UDim2.fromOffset(-BLEED, 0), UDim2.new(0, BLEED, 1, 0) }, -- 左
+			{ UDim2.fromScale(1, 0), UDim2.new(0, BLEED, 1, 0) }, -- 右
+			{ UDim2.fromOffset(-BLEED, -BLEED), UDim2.new(1, BLEED * 2, 0, BLEED) }, -- 上
+			{ UDim2.new(0, -BLEED, 1, 0), UDim2.new(1, BLEED * 2, 0, BLEED) }, -- 下
+		}
+	do
+		local f: Frame = Create.new("Frame", {
+			Name = "Bleed",
+			BorderSizePixel = 0,
+			Position = r[1],
+			Size = r[2],
+			ZIndex = -100,
+		})
+		if grad then
+			local gc = grad:Clone()
+			if i >= 3 and grad.Rotation == 90 then
+				local ks = grad.Color.Keypoints
+				gc.Color = ColorSequence.new(if i == 3 then ks[1].Value else ks[#ks].Value)
+			end
+			gc.Parent = f
+		end
+		f.Parent = g
+		table.insert(strips, f)
+	end
+	local function sync()
+		for _, f in strips do
+			f.BackgroundColor3 = g.BackgroundColor3
+			f.BackgroundTransparency = g.BackgroundTransparency
+			f.Visible = g.Visible
+		end
+	end
+	g:GetPropertyChangedSignal("BackgroundTransparency"):Connect(sync)
+	g:GetPropertyChangedSignal("BackgroundColor3"):Connect(sync)
+	g:GetPropertyChangedSignal("Visible"):Connect(sync)
+	sync()
+end
+
+local function bleedAll(holder: Frame)
+	bleed(holder)
+	local function check(d: Instance)
+		if d:IsA("GuiObject") and d.Name ~= "Bleed" and fullChain(d, holder) then
+			bleed(d)
+		end
+	end
+	for _, d in holder:GetDescendants() do
+		check(d)
+	end
+	holder.DescendantAdded:Connect(function(d)
+		task.defer(check, d) -- 大きさ・位置は親に入れたあとに決まることがある
+	end)
+end
+
 local function makeLayer(id: string, params: any?): { holder: Frame, built: Built }
 	local build = builders[id]
 	assert(build, "画面が登録されていない: " .. id)
@@ -77,6 +171,7 @@ local function makeLayer(id: string, params: any?): { holder: Frame, built: Buil
 		})
 	end
 	built.frame.Parent = holder
+	bleedAll(holder)
 	return { holder = holder, built = built }
 end
 

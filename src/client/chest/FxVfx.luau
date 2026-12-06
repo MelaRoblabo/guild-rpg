@@ -700,6 +700,7 @@ function FxVfx.powerOff(): () -> ()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "FxPowerOff"
 	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.None -- 黒は端末の欠けの所まで覆う
 	gui.DisplayOrder = 1000
 	gui.ResetOnSpawn = false
 	local black = new("Frame", {

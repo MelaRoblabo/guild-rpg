@@ -426,6 +426,7 @@ function World3D.mount(h: Handlers)
 	cartIconLayer = new("ScreenGui", {
 		Name = "CartIcons",
 		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.None, -- 3D の位置（画面の左上が原点）にそのまま置くので、端末の欠けを避けない
 		ResetOnSpawn = false,
 		DisplayOrder = 5, -- メイン画面の部品（DisplayOrder 10）より下。面を開けば面が上になる
 		Parent = boardFolder,
@@ -851,6 +852,7 @@ function makeReticle(parent: Instance)
 	local gui = new("ScreenGui", {
 		Name = "MapReticle",
 		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.None, -- 3D の位置（画面の左上が原点）にそのまま置くので、端末の欠けを避けない
 		ResetOnSpawn = false,
 		Enabled = false,
 		Parent = parent,

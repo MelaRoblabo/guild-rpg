@@ -109,6 +109,8 @@ local function makeVignette()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "MapVignette"
 	gui.IgnoreGuiInset = true
+	-- 端末の欠け（切り欠き・角）の外まで描く。欠けを避けた範囲に描くと、欠けの所だけ暗くならず端が明るく見えた（iPhone 11）
+	gui.ScreenInsets = Enum.ScreenInsets.None
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = -10
 	local edges = {
