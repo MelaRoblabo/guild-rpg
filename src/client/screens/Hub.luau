@@ -26,7 +26,8 @@ local Hints = require("../tutorial/Hints")
 local TutorialFlow = require("../tutorial/TutorialFlow")
 local Dim = require("../ui/Dim")
 local Login = require("@game/ReplicatedStorage/Core/Login")
-local LevelUpMarks = require("../hub/LevelUpMarks")
+local AdvCommon = require("./adventurers/AdvCommon")
+local Roster = require("../adventurers/Roster")
 local LevelUpCelebration = require("../hub/LevelUpCelebration")
 local PickMode = require("../hub/PickMode")
 local LoginSequence = require("../hub/LoginSequence")
@@ -72,6 +73,7 @@ local guildBadge: Frame? = nil -- Guild のボタンの赤い丸（買える Upg
 local lastChestTotal: number? = nil -- 前に見た宝箱の数（増えたら馬車から宝箱が飛ぶ：D-268 ①）
 local claimingHaul = false -- 帰還の宝箱を受け取ってすぐ開けている間（宝箱ボタンへは飛ばさない：D-351）
 local chestButton: Frame
+local chestBadge: Frame? = nil -- 宝箱ボタンの赤い丸
 local questButton: TextButton -- 誘導の最後の段で光らせる（D-246 ②）
 local questBadge: TextLabel -- 受け取れるクエストの数（D-286）
 local questBadgeShown = false -- 一度は印を出し直した（ログインの最初の表示では達成の音を鳴らさない）
@@ -346,7 +348,8 @@ local function rowFor(partyIndex: number)
 		grain = 0.55,
 	}) :: TextButton
 	button.LayoutOrder = partyIndex
-	button.ZIndex = 21
+	-- 下の行ほど上に重ねる（左上の状態の吹き出しが上の行にはみ出しても、上の行の下に隠れないよう）
+	button.ZIndex = 21 + partyIndex
 	Components.corner(8).Parent = button
 	ring.Parent = button
 	button.Parent = listFrame
@@ -355,6 +358,18 @@ local function rowFor(partyIndex: number)
 	icon.Position = UDim2.fromOffset(8, 8)
 	icon.ZIndex = 22
 	Components.zAll(icon, 23) -- 下地の部品は一段下（D-395）
+	-- 状態の吹き出しは、この一覧だけ左上に置いて名前にかからないようにし、いちばん上に重ねる
+	local stateBadge = icon:FindFirstChild("State") :: TextLabel?
+	if stateBadge then
+		local bh = stateBadge.Size.Y.Offset
+		stateBadge.Position = UDim2.fromOffset(bh * 0.15, bh * 0.15)
+		stateBadge.ZIndex = 40
+		for _, d in stateBadge:GetDescendants() do
+			if d:IsA("GuiObject") then
+				d.ZIndex = 41
+			end
+		end
+	end
 	icon.Parent = button
 	local name = Components.text({
 		text = "",
@@ -511,9 +526,16 @@ local function topButton(icon: string, word: string, uiKey: string?): (Frame, Te
 end
 
 -- 縁のボタン：アイコン＋語（D-245。アイコンだけでは分からないので、大きさを変えて語を入れる）
--- 左下のボタンの右上の角に重ねる印の位置。ボタンの中は横並びなので、並びの外の語の札に付けて、
--- 語の右端＋右の余白（16）・ボタンの高さの半分（33）から角へ戻す（ボタンに直接付けると並びに入って左に出る）
-local CORNER_ON_WORD = UDim2.new(1, 16 - 6, 0.5, -33 + 6)
+-- 左下のボタンの右上の角に重ねる印の位置。印はボタンの中の Folder（Marks）に入れる。
+-- 語の札に付けると語の札の自動の幅が印まで広がり、語が右へ寄って見えた。Folder の中ならボタンの幅の測り方（fitWidth）にも入らない
+local CORNER_ON_BUTTON = UDim2.new(1, -6, 0, 6)
+local function marksOf(b: GuiObject): Instance
+	local f = b:FindFirstChild("Marks")
+	if f == nil then
+		f = new("Folder", { Name = "Marks", Parent = b })
+	end
+	return f :: Instance
+end
 
 local function edgeButton(icon: string, word: string, uiKey: string?): TextButton
 	-- UIアイコンの絵があれば記号の代わりに使う（白1色を文字の色で塗る：D-149）
@@ -758,6 +780,18 @@ local function buildEdges(parent: Frame)
 	chestCount.LayoutOrder = 5
 	chestCount.ZIndex = 3
 	chestCount.Parent = face
+	-- 開けられる宝箱があれば右上の角に赤い丸（ほかの入口と同じ知らせの印。数字は入れない：D-357）
+	chestBadge = new("Frame", {
+		Name = "Notice",
+		BackgroundColor3 = C.notice,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -6, 0, 6),
+		Size = UDim2.fromOffset(28, 28),
+		Visible = false,
+		ZIndex = 30,
+		[CHILDREN] = { Components.corner(14), Components.stroke(C.ch75, 2) },
+		Parent = chest,
+	})
 
 	-- 左下：下メニュー（ギルド・冒険者・倉庫。アイコン＋語：D-245。D-213 ⑩の「アイコンだけ」を置き換え）
 	local menu: Frame = new("Frame", {
@@ -795,12 +829,12 @@ local function buildEdges(parent: Frame)
 				Name = "Notice",
 				BackgroundColor3 = C.notice,
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = CORNER_ON_WORD,
+				Position = CORNER_ON_BUTTON,
 				Size = UDim2.fromOffset(28, 28),
 				Visible = false,
 				ZIndex = 22,
 				[CHILDREN] = { Components.corner(14), Components.stroke(C.ch75, 2) },
-				Parent = b:FindFirstChild("Word", true), -- 語は中の列の中（D-395）
+				Parent = marksOf(b),
 			})
 		end
 		if i == 3 then
@@ -823,12 +857,12 @@ local function buildEdges(parent: Frame)
 				TextColor3 = C.inkDark,
 				BackgroundColor3 = C.okGreen,
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = CORNER_ON_WORD,
+				Position = CORNER_ON_BUTTON,
 				Size = UDim2.fromOffset(32, 32),
 				Visible = false,
 				ZIndex = 22,
 				[CHILDREN] = { Components.corner(16), Components.stroke(C.ch13, 2) },
-				Parent = b:FindFirstChild("Word", true), -- 語は中の列の中（D-395）
+				Parent = marksOf(b),
 			})
 			Components.setText(up, "@up")
 			levelUpBadge = up
@@ -845,6 +879,18 @@ local function refreshStatic(view: any)
 		return
 	end
 	GoldBand.refresh() -- 所持金（数え方は ui/GoldBand にまとめた）
+	-- Adventurers の ▲：一覧のカードに印（もっと良い装備の ▲・転生できる !）が付く人がいるときだけ。
+	-- Lv が上がっただけで出すと、開いても誰にも印がなく、押し間違えのもとになった
+	if levelUpBadge then
+		local any = false
+		for _, adv in view.adventurers or {} do
+			if adv.level >= adv.levelCap or Roster.anyBetterGear(view, adv, master, AdvCommon.deps) then
+				any = true
+				break
+			end
+		end
+		levelUpBadge.Visible = any
+	end
 	-- Guild の赤い丸：買える Upgrades があるとき（D-366）。出た瞬間だけ弾む
 	if guildBadge then
 		local gb = guildBadge :: Frame
@@ -916,6 +962,13 @@ local function refreshStatic(view: any)
 		chestCount.Text = tostring(total)
 	end
 	lastChestTotal = total
+	if chestBadge then
+		local cb = chestBadge :: Frame
+		if total > 0 and not cb.Visible then
+			Motion.bump(cb)
+		end
+		cb.Visible = total > 0
+	end
 	-- 宝箱が0個のときは茶、あるときだけ金（D-250 ②。押せるのは同じ）
 	local kind = if total > 0 then "gold" else "brown"
 	if chestButton:GetAttribute("Kind") ~= kind then
@@ -1004,7 +1057,6 @@ local function refreshGuide(view: any)
 end
 
 -- 次の報酬の絵（D-331 ①）：アイテム（手鏡 → ロケット → チケット）→ 宝箱 → ゴールド
-local playPulseStop: (() -> ())? = nil
 local function refreshPlaytime(view: any)
 	local chip = playChip
 	if chip == nil then
@@ -1046,19 +1098,31 @@ local function refreshPlaytime(view: any)
 		end
 		chip.BackgroundColor3 = if claimable then C.ctaGoldLow else C.ch10
 		Components.setMaterial(chip, if claimable then "on" else "tag") -- 札の下地の部品（D-395）
-		local st = chip:FindFirstChildOfClass("UIStroke")
-		if claimable and playPulseStop == nil then
-			if st then
-				st.Color = C.ctaGoldRim
-			end
-			playPulseStop = Motion.pulse(chip)
-		elseif not claimable and playPulseStop then
-			playPulseStop()
-			playPulseStop = nil
-			if st then
-				st.Color = C.ch16
-			end
+		-- 受け取れるときは右上の角に赤い丸（ほかの入口の知らせと同じ。前は札を大きく小さく脈打たせていた）。
+		-- 丸は札の中の Folder に入れる（札の幅の測り方 fitWidth に入らないよう）
+		local marks = chip:FindFirstChild("Marks")
+		if marks == nil then
+			marks = new("Folder", { Name = "Marks", Parent = chip })
 		end
+		local dot = (marks :: Instance):FindFirstChild("Notice") :: Frame?
+		if dot == nil then
+			dot = new("Frame", {
+				Name = "Notice",
+				BackgroundColor3 = C.notice,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(1, -4, 0, 4),
+				Size = UDim2.fromOffset(24, 24),
+				Visible = false,
+				ZIndex = 30,
+				[CHILDREN] = { Components.corner(12), Components.stroke(C.ch75, 2) },
+				Parent = marks,
+			})
+		end
+		local d = dot :: Frame
+		if claimable and not d.Visible then
+			Motion.bump(d)
+		end
+		d.Visible = claimable
 	end
 	chip.Visible = true
 end
@@ -1070,9 +1134,6 @@ local function refreshMoving(view: any)
 	refreshPlaytime(view)
 	World3D.refresh(view)
 	refreshGuide(view)
-	if levelUpBadge then
-		levelUpBadge.Visible = LevelUpMarks.anyUnseen()
-	end
 	-- ギルドの上の NEW の顔（全員が冒険中に雇った人：D-265 ②。雇った直後にも出すので 0.1 秒ごとに見る）
 	local b = newFaceBoard
 	if b then

@@ -8,7 +8,7 @@
 --     罠・回復の泉は床に馴染む絵（Images.events）、道具はその絵。
 --   - 背景の下にテキストのログ（新しい行が下、古い行は薄く）。
 --   - 下の右に小さな Auto Repeat のスイッチだけ（使えない Edit Party は出さない）。
---   - 演出（D-336 ⑦）：攻撃した人の顔が踏み込む／敵は揺れて赤く光り衝撃の絵と「−数字」（D-249 ③）／会心は大きな黄色と画面の揺れ／
+--   - 演出（D-336 ⑦）：攻撃した人の顔が踏み込む／敵は揺れて赤く光り衝撃の絵とダメージの数字（D-249 ③。マイナスは付けない）／会心は大きな黄色と画面の揺れ／
 --     敵の攻撃は敵が踏み込み、狙われた人の顔が揺れて赤く光る／回復は緑の数字と光／敵を倒したら光って消える。
 
 local RunService = game:GetService("RunService")
@@ -204,7 +204,7 @@ local function lunge(g: GuiObject, dx: number, dy: number)
 	end)
 end
 
--- 数字（「−12」など）が上へ浮かんで消える
+-- 数字（ダメージは「12」のようにマイナスを付けない。回復は「+12」）が上へ浮かんで消える
 local function pop(parent: GuiObject, text: string, color: Color3, size: number, yScale: number?)
 	local t = label(text, size, color, Tokens.font.display, true)
 	t.AnchorPoint = Vector2.new(0.5, 1)
@@ -1071,7 +1071,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 			if crit then 300 else 200,
 			0.35
 		)
-		pop(monHolder, "−" .. a.amount, if crit then C.numHi else C.inkWhite, if crit then 44 else 32, 0.45)
+		pop(monHolder, tostring(a.amount), if crit then C.numHi else C.inkWhite, if crit then 44 else 32, 0.45)
 		if crit then
 			pop(monHolder, W.critical, C.numHi, T.title, 0.3)
 		end
@@ -1135,7 +1135,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				end
 				burst(c.face, "impact", C.dangerRed, 30, 130, 0.3)
 			end
-			pop(c.root, "−" .. hit.amount, C.warn, 30)
+			pop(c.root, tostring(hit.amount), C.warn, 30)
 			-- 不屈（D-313）：倒れる攻撃を HP 1 で耐えた
 			if hit.undying then
 				task.delay(0.25, function()
@@ -1148,7 +1148,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				task.delay(0.2, function()
 					shake(monImg, 6, FX.shake)
 					burst(monHolder, "impact", C.bronzeHi, 40, 160, 0.3)
-					pop(monHolder, "−" .. hit.thorns, C.bronzeHi, 26, 0.55)
+					pop(monHolder, tostring(hit.thorns), C.bronzeHi, 26, 0.55)
 				end)
 			end
 		end
@@ -1376,7 +1376,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 									c.red.BackgroundTransparency = 0.35
 									tween(c.red, 0.35, { BackgroundTransparency = 1 })
 									burst(c.face, "impact", C.dangerRed, 30, 130, 0.3)
-									pop(c.root, "−" .. -dl.amount, C.warn, 30)
+									pop(c.root, tostring(-dl.amount), C.warn, 30)
 								else
 									playHeal(nil, c, dl.amount)
 								end
