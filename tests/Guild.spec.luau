@@ -225,34 +225,48 @@ return function(t)
 	end)
 
 	describe("ユニークの初回踏破報酬（02章 §2）", function()
-		it("騎士の古城の初回踏破で白銀のブランが加入する（1回だけ）", function()
-			local s = Game.newState(master, 1, T0)
-			local events = {}
-			-- 踏破した探索を直接作る
-			s.expeditions.ex_test = {
-				uid = "ex_test",
-				partyIndex = 1,
-				dungeonId = "dng_castle",
-				seed = 1,
-				departAt = T0,
-				returnAt = T0 + 10,
-				memberUids = {},
-				log = {
-					result = "clear",
-					rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 13 },
-				},
-			}
-			for _, e in Game.advance(s, ctx(T0 + 10)) do
-				table.insert(events, e)
-			end
-			local joined = 0
-			for _, e in events do
-				if e.type == "UniqueJoined" then
-					joined += 1
-					expect(e.uniqueId).toBe("uni_bran")
+		it(
+			"D-169 初回踏破のユニーク（acquire = firstClear:<ダンジョン>）は、そのダンジョンの初回踏破で1回だけ加入する",
+			function()
+				-- 本番のデータには今は初回踏破のユニークがいない（Silver Bran は 2026-12-06 に外した）ので、テストだけで付ける
+				local fcMaster = Fixtures.master(function(d)
+					for _, u in d.Uniques do
+						if u.id == "uni_bran" then
+							u.acquire = "firstClear:dng_castle"
+						end
+					end
+				end)
+				local function fcCtx(now: number)
+					return { now = now, master = fcMaster, online = true }
 				end
+				local s = Game.newState(fcMaster, 1, T0)
+				local events = {}
+				-- 踏破した探索を直接作る
+				s.expeditions.ex_test = {
+					uid = "ex_test",
+					partyIndex = 1,
+					dungeonId = "dng_castle",
+					seed = 1,
+					departAt = T0,
+					returnAt = T0 + 10,
+					memberUids = {},
+					log = {
+						result = "clear",
+						rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 13 },
+					},
+				}
+				for _, e in Game.advance(s, fcCtx(T0 + 10)) do
+					table.insert(events, e)
+				end
+				local joined = 0
+				for _, e in events do
+					if e.type == "UniqueJoined" then
+						joined += 1
+						expect(e.uniqueId).toBe("uni_bran")
+					end
+				end
+				expect(joined).toBe(1)
 			end
-			expect(joined).toBe(1)
-		end)
+		)
 	end)
 end

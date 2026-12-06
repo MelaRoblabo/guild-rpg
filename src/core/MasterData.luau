@@ -1494,7 +1494,8 @@ local function validateHiringData(c: Checker, d: any)
 				end
 			end
 			oneOf(c, p .. ".jobChange", u.jobChange, { line = true, none = true })
-			-- 入手経路は visitor・firstClear:<dungeonId>・login の3つだけ（D-155, D-169）
+			-- 入手経路は visitor・firstClear:<dungeonId>・login の3つだけ（D-155, D-169）。
+			-- none は使い道を決めるまでどこからも入手しないユニーク（雇用・初回踏破・ログインのどれにも出ない）
 			if type(u.acquire) ~= "string" then
 				c:error(p .. ".acquire", "文字列が必要")
 			elseif string.sub(u.acquire, 1, 11) == "firstClear:" then
@@ -1514,7 +1515,7 @@ local function validateHiringData(c: Checker, d: any)
 					end
 					loginOrders[u.loginOrder] = true
 				end
-			elseif u.acquire ~= "visitor" then
+			elseif u.acquire ~= "visitor" and u.acquire ~= "none" then
 				c:error(p .. ".acquire", `許可されていない値: {u.acquire}`)
 			end
 		end

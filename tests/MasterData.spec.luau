@@ -185,6 +185,13 @@ return function(t)
 				expect(string.find(all, "dng_none", 1, true) ~= nil).toBe(true)
 			end
 		)
+		it("D-169 ユニークの入手経路は visitor・firstClear・login・none（未使用）だけ", function()
+			local d = clone(Data)
+			d.Uniques[1].acquire = "none"
+			expect(#errorsOf(d)).toBe(0)
+			d.Uniques[1].acquire = "shop"
+			expect(#errorsOf(d) > 0).toBe(true)
+		end)
 		it("必須の定数が欠けると失敗", function()
 			local d = clone(Data)
 			d.Constants.maxTurns = nil

@@ -38,7 +38,8 @@ return {
 		jobId = "job_knight",
 		baseStats = { str = 24, mag = 6, agi = 12, dex = 12, hp = 74 },
 		giftIds = { "gift_sturdy" }, -- D-314：退魔の才は廃止して頑健へ
-		acquire = "firstClear:dng_castle",
+		-- 騎士の古城の初回踏破の報酬から外した（2026-12-06 ユーザー指示：別の使い方をする）。決まるまでどこからも入手しない
+		acquire = "none",
 		jobChange = "none",
 	},
 	-- ログインボーナス7日目のユニーク（D-332・D-334）。毎回カレンダーで見せて目標にさせる。
