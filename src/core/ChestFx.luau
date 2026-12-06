@@ -1,13 +1,14 @@
 --!strict
--- 開封演出の出し分け（D-317・D-364、docs/system/06_formulas.md §25）。状態を持たない（関数の集合）。
---   前提（D-364）：人は珍しいからでなく、有益だから喜ぶ。演出の派手さは「どれだけ強くなるか」だけで決める。
+-- 開封演出の出し分け（D-317・D-364・D-402、docs/system/06_formulas.md §25）。状態を持たない（関数の集合）。
+--   演出を出すか（門）は「誰かが強くなるか」（D-364）、どれだけ派手か（段）は凄さの数字（D-400）の比（D-402）で決める。
 --   基準点（枠ごと）：全パーティの人がその枠に今付けている品の価値点の中央値。空いた枠と、その山の最低装備
 --                    （コモン+0、山のアイテムレベル）より弱い装備は、最低装備の点として数える（序盤だけ効く下駄）
 --   門（演出を出すか）：① 価値点が基準点を上回る
 --                      ② その品で装備が良くなる人がいる（付けられて、今の装備より価値点が低い）。
 --                         1回の開封の中では、同じ枠の品を価値点の高い順に、良くなる人へ1人ずつ割り当てる。
 --                         割り当てる人が残っていない品は門を通らない（同じ束の重複を除く）
---   段（どれだけ派手か）：基準点を上回った点（chestFxLevelMargins の線）。どの線にも届かなければ一覧（D-363）。
+--   段（どれだけ派手か）：凄さの数字からダンジョンを除いた桁（ChestFx.oddsDigits。chestFxLevelDigits の線）。
+--                      どの線にも届かなければ一覧（D-363）。D-364 の「基準点を上回った点」で決めるのはやめた（D-402）
 --                      一覧は宝箱一覧の GUI だけで見せ、3D の舞台（明かす画面）へは行かない
 --   価値点 = chestFxScorePerTier × log(性能の倍率) / log(equipTierMult) + エンチャントの点（chestFxEnchantScore）
 
@@ -30,9 +31,9 @@ local EPS = 1e-9
 
 export type Context = { baselines: { [string]: number }, floor: number }
 
--- 段の数（最上位の段）。chestFxLevelMargins の線の数 + 1
+-- 段の数（最上位の段）。chestFxLevelDigits の線の数 + 1
 function ChestFx.maxLevel(K: any): number
-	return #K.chestFxLevelMargins + 1
+	return #K.chestFxLevelDigits + 1
 end
 
 -- 3D の舞台で見せる段か（D-363：一覧の段は宝箱一覧の GUI だけ）
@@ -77,6 +78,15 @@ function ChestFx.odds(item: any, master: any): number
 		+ O.perGrade * (item.grade or 0)
 		+ O.perEnchantPoint * ChestFx.enchantScore(item.modifierId, master)
 	return math.max(1, math.floor(10 ^ digits + 0.5))
+end
+
+-- 段を決める桁（D-402）：凄さの数字の桁からダンジョン（アイテムレベル）と土台を除いたもの。
+-- ＝ log10（その品の 1/N ÷ 同じ山の一番下の品 コモン+0・なし の 1/N）
+function ChestFx.oddsDigits(item: any, master: any): number
+	local O = master.K.chestOdds
+	return O.perRarity * (item.rarity - 1)
+		+ O.perGrade * (item.grade or 0)
+		+ O.perEnchantPoint * ChestFx.enchantScore(item.modifierId, master)
 end
 
 local function slotOf(item: any, master: any): string?
@@ -163,11 +173,11 @@ function ChestFx.passes(state: any, item: any, baselines: { [string]: number }, 
 	return false, margin
 end
 
--- 段：基準点を上回った点で決める（D-364）。どの線にも届かなければ一覧（D-363）
-function ChestFx.level(margin: number, K: any): number
+-- 段：凄さの数字の比の桁（ChestFx.oddsDigits）で決める（D-402）。どの線にも届かなければ一覧（D-363）
+function ChestFx.level(digits: number, K: any): number
 	local level = ChestFx.LIST
-	for i, m in K.chestFxLevelMargins do
-		if margin + EPS >= m then
+	for i, m in K.chestFxLevelDigits do
+		if digits + EPS >= m then
 			level = i + 1
 		end
 	end
@@ -181,12 +191,12 @@ function ChestFx.context(state: any, source: any, master: any): Context
 	return { baselines = ChestFx.baselines(state, master, floor), floor = floor }
 end
 
--- 1回の開封の箱すべての段を決める（D-364）。results は開けた順の箱（equipmentUids を持つ）。
--- 箱ごとに fxLevel・fxUid・fxMargin（演出なしなら 0・nil・nil）を書き込む。
+-- 1回の開封の箱すべての段を決める（D-364・D-402）。results は開けた順の箱（equipmentUids を持つ）。
+-- 箱ごとに fxLevel・fxUid・fxMargin（演出なしなら 0・nil・nil）を書き込む。fxMargin は段を決めた桁（D-402）。
 --   ① 基準点を上回る品を集め、価値点の高い順（同じなら開けた順）に並べる
 --   ② 品ごとに、付けられて今の装備より価値点が低く、まだ割り当てていない人のうち、今の装備が一番弱い人に割り当てる。
 --      割り当てられた品だけが門を通る（同じ束で同じ人を何度も強くする品は数えない）
---   ③ 箱の段は、門を通った品のうち上回った点が一番大きい品で決める
+--   ③ 箱の段は、門を通った品のうち凄さの数字の比の桁（ChestFx.oddsDigits）が一番大きい品で決める（D-402）
 function ChestFx.assign(state: any, results: { any }, ctx: Context, master: any)
 	local cands = {}
 	for i, res in results do
@@ -227,14 +237,15 @@ function ChestFx.assign(state: any, results: { any }, ctx: Context, master: any)
 		if pick then
 			used[c.slot][pick] = true
 			local res = c.res
-			if res.fxMargin == nil or c.margin > res.fxMargin then
-				res.fxLevel, res.fxUid, res.fxMargin = ChestFx.level(c.margin, master.K), c.item.uid, c.margin
+			local digits = ChestFx.oddsDigits(c.item, master)
+			if res.fxMargin == nil or digits > res.fxMargin + EPS then
+				res.fxLevel, res.fxUid, res.fxMargin = ChestFx.level(digits, master.K), c.item.uid, digits
 			end
 		end
 	end
 end
 
--- 明かす順（D-143・D-317・D-364）：段の低い順、同じ段は上回った点の小さい順、同じなら開けた順。最後が一番派手
+-- 明かす順（D-143・D-317・D-364）：段の低い順、同じ段は段を決めた桁（fxMargin：D-402）の小さい順、同じなら開けた順。最後が一番派手
 --   開封の結果（fxLevel・fxMargin・order を持つもの）どうしを比べる。画面でも山をまたいで並べるのに使う
 function ChestFx.revealOrder(x: any, y: any): boolean
 	local lx, ly = x.fxLevel or 0, y.fxLevel or 0
