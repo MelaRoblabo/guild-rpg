@@ -26,6 +26,7 @@ local Tokens = require("../../ui/Tokens")
 local Guide = require("../../hub/Guide")
 local Words = require("../../ui/Words")
 local Upgrades = require("../../chest/Upgrades")
+local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
 
 local C = Tokens.color
@@ -145,6 +146,15 @@ local function itemCard(parent: Frame, item: any, x: number, band: number, onPin
 		)
 		c.LayoutOrder = 1
 		c.Parent = stats
+	else
+		-- 武器・防具でない品（盾などの副装備・指輪）は、倉庫と同じ値の札を並べる（前は何も出ず、カードの下が空いていた）
+		for k, v in WarehouseCommon.values(item) do
+			if v.icon ~= WarehouseCommon.icon.modifier then
+				local c = Components.chip(v.icon, v.text, C.bronzeHi)
+				c.LayoutOrder = k
+				c.Parent = stats
+			end
+		end
 	end
 	return card
 end
