@@ -1,7 +1,7 @@
 --!strict
 -- S-30 宝箱（D-084・D-087・D-089・D-164・D-166・D-223 ②）。
 --   - 受け取り箱は Post の画面へ移した（D-356：ホームの右上の Post から開く）。
---   - 宝箱：左に普通の山（ダンジョン）、右に特別な宝箱の山。行ごとに ×N（最大 chestBatchOpen 個）。
+--   - 宝箱：全幅の面1つに、普通の山（ダンジョン）を先、特別な宝箱の山を後に並べる（D-401。左右に分けない）。行ごとに ×N（最大 chestBatchOpen 個）。
 --     持っている数が chestBatchOpen を超える山だけ、宝箱のアイコンの下に持っている数の札を重ねる。
 --     レアリティは開けるまで見せない（D-087）。右下の金が All（山ごとに最大 chestBatchOpen 個：D-129）。
 --   - 倉庫がいっぱいで開けられないときだけ、警告の札と Sell（今の装備より弱いものを売る：D-167・D-207）。
@@ -277,48 +277,28 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 
 		if tab == "chests" then
 			local blocked = ChestCommon.warehouseBlocked(view)
-			-- 特別な宝箱の山が1つもなければ右の枠を出さず、左を全幅にする（D-251 ②）
-			local hasSpecial = false
-			for _, c in view.chests or {} do
-				if c.count > 0 and ChestCommon.pileInfo(c.pileKey).special then
-					hasSpecial = true
-					break
-				end
-			end
-			-- 左：普通の山（ダンジョン）
-			local left, leftContent = Components.panel({
-				size = if hasSpecial then UDim2.new(1, -(40 + 24 + 456 + 40), 0, 392) else UDim2.new(1, -80, 0, 392), -- 横に広い端末では左の面が伸びる
+			-- 宝箱の山：全幅の面1つ（D-401）。普通の山（ダンジョン）が先、特別な宝箱の山が後
+			local panel, panelContent = Components.panel({
+				size = UDim2.new(1, -80, 0, 392), -- 横に広い端末では面が伸びる
 				position = UDim2.fromOffset(40, band + 98),
 				dark = true,
 			})
-			left.Name = "DungeonPiles"
-			left.Parent = body
-			local right, rightContent = Components.panel({
-				size = UDim2.fromOffset(456, 392),
-				position = UDim2.new(1, -40, 0, band + 98),
-				anchor = Vector2.new(1, 0),
-				dark = true,
-			})
-			right.Name = "SpecialPiles"
-			right.Visible = hasSpecial
-			right.Parent = body
-			local leftList = list(leftContent)
-			local rightList = list(rightContent)
-			local anyDungeon = false
+			panel.Name = "Piles"
+			panel.Parent = body
+			local pileList = list(panelContent)
+			local any = false
 			for i, c in view.chests or {} do
 				if c.count > 0 then
 					local info = ChestCommon.pileInfo(c.pileKey)
-					local row = pileRow(info, c.count, i, not blocked, function()
+					local row = pileRow(info, c.count, if info.special then 1000 + i else i, not blocked, function()
 						openPiles({ c.pileKey }, false)
 					end)
-					row.Parent = if info.special then rightList else leftList
-					if not info.special then
-						anyDungeon = true
-					end
+					row.Parent = pileList
+					any = true
 				end
 			end
-			-- ダンジョンの宝箱がないとき：空の面のままにせず、どうすれば増えるかを1行（D-264）
-			if not anyDungeon then
+			-- 宝箱が1つもないとき：空の面のままにせず、どうすれば増えるかを1行（D-264）
+			if not any then
 				local hint = Components.text({
 					text = Words.chestEmpty,
 					size = 23,
@@ -328,7 +308,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				hint.Name = "Empty"
 				hint.AnchorPoint = Vector2.new(0.5, 0.5)
 				hint.Position = UDim2.fromScale(0.5, 0.5)
-				hint.Parent = leftContent
+				hint.Parent = panelContent
 			end
 
 			-- 倉庫がいっぱい：右上の警告の札と Sell（D-130・D-223 ②）
