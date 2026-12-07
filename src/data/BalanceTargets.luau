@@ -188,13 +188,23 @@ return {
 		-- 探索（シミュレーター。段階のパーティは tools/sim/Stages.luau）
 		{
 			id = "bal_stage_clear",
-			decision = "D-069",
-			name = "想定段階のパーティでの踏破率（約60%。古い墓地は確実に宝箱を持ち帰る）",
+			decision = "D-069・D-403",
+			name = "想定段階のパーティでの踏破率（約60%。古い墓地は確実に宝箱を持ち帰る。5〜11つ目は D-403 の実測）",
 			source = "sim",
 			metric = "stageClearRate",
 			judge = "near",
 			value = 0.60,
-			byDungeon = { dng_graveyard = 0.97 }, -- 01章：最初のダンジョンは確実に宝箱を持ち帰れること
+			byDungeon = {
+				dng_graveyard = 0.97, -- 01章：最初のダンジョンは確実に宝箱を持ち帰れること
+				-- D-403：5〜11つ目は強さの倍率（strengthMult）を掛けた後の実測を目標にする（想定段階の強さの伸びが5つ目で跳ねるため）
+				dng_sunken_temple = 0.97,
+				dng_mist_forest = 0.95,
+				dng_labyrinth = 0.90,
+				dng_abbey = 0.94,
+				dng_iron_fortress = 0.90,
+				dng_dragon_nest = 0.85,
+				dng_demon_gate = 0.69,
+			},
 			tolAbs = 0.10, -- 仮（D-069 は「約60%」）
 		},
 		{

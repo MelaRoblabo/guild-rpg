@@ -114,7 +114,7 @@ return {
 		distance = 3.18,
 		refAgi = 70,
 		terrainTags = { "indoor" },
-		base = { hp = 2247, atk = 39.9, pdef = 33, mdef = 33 },
+		base = { hp = 2030, atk = 36, pdef = 30, mdef = 30 },
 		monsters = {
 			{ id = "mon_merfolk_raider", weight = 3 },
 			{ id = "mon_drowned_sailor", weight = 2 },
@@ -139,7 +139,7 @@ return {
 		distance = 4.48,
 		refAgi = 102,
 		terrainTags = { "outdoor" },
-		base = { hp = 2443, atk = 59.1, pdef = 31, mdef = 31 },
+		base = { hp = 2239, atk = 54.2, pdef = 28, mdef = 28 },
 		monsters = {
 			{ id = "mon_dire_wolf", weight = 5 },
 			{ id = "mon_treant", weight = 3 },
@@ -164,7 +164,7 @@ return {
 		distance = 4.51,
 		refAgi = 147,
 		terrainTags = { "indoor" },
-		base = { hp = 4357, atk = 77.4, pdef = 65, mdef = 65 },
+		base = { hp = 4051, atk = 72, pdef = 60, mdef = 60 },
 		monsters = {
 			{ id = "mon_labyrinth_bull", weight = 4 },
 			{ id = "mon_mimic", weight = 3 },
@@ -190,7 +190,7 @@ return {
 		distance = 4.19,
 		refAgi = 195,
 		terrainTags = { "indoor" },
-		base = { hp = 5485, atk = 97.5, pdef = 61, mdef = 203 },
+		base = { hp = 5175, atk = 92, pdef = 58, mdef = 192 },
 		monsters = {
 			{ id = "mon_fallen_monk", weight = 4 },
 			{ id = "mon_wraith", weight = 4 },
@@ -215,7 +215,7 @@ return {
 		distance = 3.46,
 		refAgi = 245,
 		terrainTags = { "indoor" },
-		base = { hp = 7045, atk = 125.2, pdef = 417, mdef = 52 },
+		base = { hp = 6744, atk = 119.9, pdef = 399, mdef = 50 },
 		monsters = {
 			{ id = "mon_iron_golem", weight = 4 },
 			{ id = "mon_clockwork_soldier", weight = 4 },
@@ -240,7 +240,7 @@ return {
 		distance = 5.78,
 		refAgi = 296,
 		terrainTags = { "outdoor" },
-		base = { hp = 9339, atk = 133.8, pdef = 151, mdef = 151 },
+		base = { hp = 9071, atk = 130, pdef = 147, mdef = 147 },
 		monsters = {
 			{ id = "mon_drake", weight = 4 },
 			{ id = "mon_wyvern", weight = 3 },
@@ -265,7 +265,7 @@ return {
 		distance = 6.21,
 		refAgi = 347,
 		terrainTags = { "indoor" },
-		base = { hp = 9560, atk = 170, pdef = 106, mdef = 354 },
+		base = { hp = 9422, atk = 167.5, pdef = 104, mdef = 349 },
 		monsters = {
 			{ id = "mon_demon_knight", weight = 3 },
 			{ id = "mon_hellhound", weight = 2 },

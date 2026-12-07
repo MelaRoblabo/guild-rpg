@@ -12,6 +12,9 @@
 -- campSeconds  : 片道ごとに道の途中で馬車が止まってキャンプする秒（D-344。省略時 0）。馬車の速さを変えずに時間を足す
 -- ratios       : モンスター基準値の比率（hp・atk・pdef・mdef）。全体の大きさは calibrate が決める
 -- trapEvade    : 想定パーティの罠回避率の目標
+-- strengthMult : 強さを決めたあとに base（hp・atk・pdef・mdef）へ掛ける倍率（D-403。省略時 1）。経験値は掛ける前の強さで決める。
+--                5つ目（水没神殿）の強さの伸び（HP×攻撃 ×2.4）が飛び出していたので、5つ目を ×1.4 相当（1.4÷1.55）にし、
+--                不足分を6〜11つ目に等比で配った（s_i = (1.4/1.55)^((12−i)/7)。12個目は1）。この分、想定パーティの踏破率は60%より高い
 -- chestRarityWeights : 宝箱のレアリティの出現率（%）。[1]=コモン …（D-085）。深いほど少しずつ上位が増える。
 --                     書いていない上位のレアリティは0。レアリティを増やしたら必要なダンジョンに足す
 --                     開封演出は表で決めない（D-317：今の装備との比べ方と、この表の中での上位割合で決まる）。
@@ -125,6 +128,7 @@ return {
 		name = "水没神殿",
 		nameEn = "Sunken Temple",
 		stage = 5,
+		strengthMult = 0.90323, -- D-403
 		mapStuds = 50.9, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 13,
 		terrainTags = { "indoor" },
@@ -146,6 +150,7 @@ return {
 		name = "霧の大森林",
 		nameEn = "Misty Forest",
 		stage = 6,
+		strengthMult = 0.91646, -- D-403
 		mapStuds = 71.7, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 15,
 		terrainTags = { "outdoor" },
@@ -167,6 +172,7 @@ return {
 		name = "地下大迷宮",
 		nameEn = "Underground Labyrinth",
 		stage = 7,
+		strengthMult = 0.92987, -- D-403
 		mapStuds = 72.1, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 15,
 		terrainTags = { "indoor" },
@@ -190,6 +196,7 @@ return {
 		name = "呪われた修道院",
 		nameEn = "Cursed Abbey",
 		stage = 8,
+		strengthMult = 0.94350, -- D-403
 		mapStuds = 67.1, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 17,
 		terrainTags = { "indoor" },
@@ -211,6 +218,7 @@ return {
 		name = "鋼鉄の要塞",
 		nameEn = "Iron Fortress",
 		stage = 9,
+		strengthMult = 0.95732, -- D-403
 		mapStuds = 55.4, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 17,
 		terrainTags = { "indoor" },
@@ -232,6 +240,7 @@ return {
 		name = "竜の巣",
 		nameEn = "Dragon's Nest",
 		stage = 10,
+		strengthMult = 0.97134, -- D-403
 		mapStuds = 92.4, -- 3D の地図でギルドの街からの直線距離（D-343）
 		floors = 19,
 		terrainTags = { "outdoor" },
@@ -253,6 +262,7 @@ return {
 		name = "魔界の門",
 		nameEn = "Demon Gate",
 		stage = 11,
+		strengthMult = 0.98557, -- D-403
 		mapStuds = 99.3, -- 3D の地図でギルドの街からの直線距離（D-343）
 		campSeconds = 30, -- 片道ごとに道の途中でキャンプ（D-344。終盤は所要 約245秒を保つ：D-098）
 		floors = 19,

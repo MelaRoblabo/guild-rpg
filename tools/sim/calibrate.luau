@@ -8,6 +8,7 @@
 --   3. 距離      ：地図の上の距離から決める（mapStuds ÷ STUDS_PER_DISTANCE。馬車はどこへも同じ速さ：D-343）
 --   4. 経験値    ：次の段階に進む手前のレベルで、5回の探索で1レベル上がる値（転生の経験値ボーナス込み）
 --   5. ゴールド  ：tier に応じた等比（経済は M5 で調整）
+--   6. 強さの倍率：テンプレートの strengthMult を base に掛ける（D-403。経験値を決めた後）
 -- 宝箱の表（chestRarityWeights）と報酬のゴールドの基準額（rewardGoldBase、D-198）は
 -- テンプレートの値をそのまま写す。
 -- を決める。
@@ -191,6 +192,16 @@ for i, t in Templates do
 		perSec = expPer * row.battleReward.exp / 100 / math.max(median2, 1)
 	end
 	prevExpPerSec = perSec
+	-- 6. 強さの倍率（D-403）：経験値を決めたあとに base へ掛ける（経験値は想定パーティの強さのまま）
+	local sm = t.strengthMult
+	if sm and sm ~= 1 then
+		row.base = {
+			hp = math.max(1, math.floor(row.base.hp * sm + 0.5)),
+			atk = math.max(1, math.floor(row.base.atk * sm * 10 + 0.5) / 10),
+			pdef = math.floor(row.base.pdef * sm + 0.5),
+			mdef = math.floor(row.base.mdef * sm + 0.5),
+		}
+	end
 	print(
 		string.format(
 			"%-6s %-12s 段階%2d 踏破%5.1f%% 所要%4d秒 HP%7d 攻%6d 物防%6d 魔防%6d 罠Lv%4d 距離%5.1f 経験値%7d",
