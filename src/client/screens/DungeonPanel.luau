@@ -55,7 +55,7 @@ local PANEL_W = 460 -- パーティの面と同じ幅（D-354 の後、Auto Repe
 local ART_H = 190 -- 中の背景の絵の高さ（D-282）
 local HINT_H = 2 * 46 + 8 + 16 -- 行の間 8・上下の余白 8（スマホでくっついて見えないよう）
 local ACTIONS_H = 82
-local ROMAN = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII" }
+local ROMAN = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI" } -- 13〜16は深層（D-407）
 
 local deps = {
 	weights = AutoEquip.weights,
@@ -394,7 +394,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if view0 and rareSlot then
 			local rd = Game.query.rareDrop(view0, Session.now(), master)
 			if rd.left > 0 then
-				local tag = rewardTag(Words.rareMirror, { [rd.itemId] = 1 })
+				local tag = rewardTag(Words.rareMirror, rd.items) -- 今日まだ出うる手鏡・ロケット（D-413）
 				tag.Position = UDim2.fromOffset(8, 8 + Tokens.size.chipH + 6)
 				onArt(art, tag)
 			end
@@ -440,6 +440,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			if fill then
 				fill.BackgroundColor3 = C.dangerRed
 			end
+			-- 段位（D-412）：このボスの段位
+			local rank = (raidInfo and raidInfo.rank) or view.raidRank or 1
+			label(rb, 3, string.format(Words.raidRank, rank), 23)
 			local rj = row(hint, 2, 46)
 			heading(rj, Words.joined)
 			local n = 0

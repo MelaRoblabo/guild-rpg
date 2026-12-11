@@ -60,7 +60,7 @@ function Training.quote(state: any, adv: any, targetLevel: number, master: any):
 	local gain = Training.gain(adv, state, master)
 	local level, exp, sessions, gold = adv.level, adv.exp, 0, 0
 	while level < cap do
-		local need = Formulas.expToNext(level, K, adv.rebirthCount)
+		local need = Formulas.expToNext(level, K, adv.rebirthCount, Formulas.jobExpMult(adv.jobId, master))
 		local n = math.max(0, math.ceil((need - exp) / gain))
 		sessions += n
 		gold += n * Training.sessionCost(level, K)

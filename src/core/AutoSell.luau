@@ -21,8 +21,12 @@ function AutoSell.wants(state: any, item: any, auto: Settings, master: any): boo
 	if item.locked or item.equippedBy ~= nil or item.fromMerchant then
 		return false
 	end
-	local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
-	if auto.keepModified and mod ~= nil and mod.tier >= master.K.autoSellKeepEnchantMinTier then
+	-- 特産品（D-411）は自動では売らない（珍しく、レアリティが低くても固有の効果がある）
+	if item.signatureId then
+		return false
+	end
+	-- エンチャントが複数あれば一番上のランクで見る（D-410）
+	if auto.keepModified and Inventory.enchantTier(item, master) >= master.K.autoSellKeepEnchantMinTier then
 		return false
 	end
 	if auto.enabled and item.rarity <= auto.maxRarity then

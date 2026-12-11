@@ -39,7 +39,7 @@ result  = { ok = false, error = "PARTY_BUSY" }      -- 失敗（state は不変�
 | M4 | `RebirthReroll` | — | 加算分の引き直し（HireReroll と同じく直前の結果だけ残す）。能力の段だけ | NO_TICKET, APPEARANCE_NOT_CHOSEN | 07章, D-086, D-322 |
 | M4 | `RebirthChoose` | "previous" / "current" | 結果を確定し、顔の段で決めた顔とギフトも一緒に入れる。能力の段だけ | APPEARANCE_NOT_CHOSEN | 07章, D-322 |
 | M4 | `ChangeJob` | adventurerUid, jobId | 転職ポーションを使う | NO_POTION, UNIQUE_JOB_RESTRICTED | 03章 |
-| M5 | `BuyExpansion` | expansionId | 拡張を購入（パーティ枠・雇用候補枠・所属枠・倉庫・トレーニング場） | NOT_ENOUGH_GOLD, GUILD_LEVEL_TOO_LOW, DUNGEON_NOT_CLEARED | 08章, D-075, D-077 |
+| M5 | `BuyExpansion` | expansionId | 拡張を購入（パーティ枠・雇用候補枠・所属枠・倉庫・トレーニング場） | NOT_ENOUGH_GOLD, GUILD_LEVEL_TOO_LOW, DUNGEON_NOT_CLEARED, REQUIREMENT_NOT_MET（累計の条件：D-414） | 08章, D-075, D-077 |
 | M8 | `UnlockDungeon` | dungeonId | ゴールドでダンジョンを先に解放する（前のダンジョンが解放済みのとき。金額は unlockGold）。踏破での無料解放はそのまま | DUNGEON_NOT_FOUND, DUNGEON_ALREADY_UNLOCKED, DUNGEON_PREV_LOCKED, NOT_ENOUGH_GOLD | D-279 |
 | M5 | `SetAutoSell` | enabled, maxRarity, keepModified?, sellWeaker? | 自動売却の設定（初期値はオン：D-167。sellWeaker は D-350） | — | 06章, D-167, D-350 |
 | M8 | `KeepAutoSold` | equipmentUid | 開封の画面で自動売却した品を1つ倉庫へ戻す：開封の束（`state.chestBatch`）の同じ uid で戻し、売値ぶんのゴールドを引く | NO_BATCH, NOT_IN_BATCH, NOT_SOLD, WAREHOUSE_FULL, NOT_ENOUGH_GOLD | D-351 |

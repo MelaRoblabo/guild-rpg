@@ -31,7 +31,7 @@ return function(t)
 		it("条件とお金が足りれば買える。買える行があれば NEW", function()
 			local s = Game.newState(master, 1, T0)
 			local roster = rowOf(ExpandInfo.rows(s, master), "rosterSize")
-			s.clearedDungeons[roster.step.requiresClear] = true -- D-325：条件は初回踏破だけ
+			s.clearedDungeons[roster.step.requires.dungeonId] = true -- D-325：条件は初回踏破だけ
 			s.gold = roster.step.gold
 			roster = rowOf(ExpandInfo.rows(s, master), "rosterSize")
 			expect(roster.canBuy).toBe(true)

@@ -236,14 +236,14 @@ function Ledger.expSnapshot(state: any): any
 	return snap
 end
 
-function Ledger.expGained(state: any, snap: any, expToNext: (number, number) -> number): number
+function Ledger.expGained(state: any, snap: any, expToNext: (number, number, string?) -> number): number
 	local sum = 0
 	for uid, a in state.adventurers do
 		local s = snap[uid]
 		if s and s.rb == a.rebirthCount then
 			local g = a.exp - s.exp
 			for lv = s.lv, a.level - 1 do
-				g += expToNext(lv, a.rebirthCount)
+				g += expToNext(lv, a.rebirthCount, a.jobId) -- 職業の倍率（D-406）
 			end
 			sum += math.max(0, g)
 		end

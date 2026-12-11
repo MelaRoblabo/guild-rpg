@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ChestFx = require("@game/ReplicatedStorage/Core/ChestFx")
+local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
 local Rng = require("@game/ReplicatedStorage/Core/Rng")
 local Create = require("../ui/Create")
 local Nav = require("../ui/Nav")
@@ -285,7 +286,7 @@ function AdminTool.mount()
 				say("No equipment to show", false)
 				return
 			end
-			local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
+			local mod = Inventory.topModifier(item, master)
 			local res = {
 				rank = item.rarity,
 				equipmentUids = { item.uid },

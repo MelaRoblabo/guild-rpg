@@ -31,6 +31,7 @@ local Party = require("./Party")
 local Playtime = require("./Playtime")
 local Quest = require("./Quest")
 local Raid = require("./Raid")
+local Requirement = require("./Requirement")
 local Rebirth = require("./Rebirth")
 local Rng = require("./Rng")
 local AutoEquip = require("./AutoEquip")
@@ -128,6 +129,9 @@ function Game.newState(master: any, seed: number, now: number, opts: { tutorial:
 		referral = Friend.newReferralState(), -- 紹介（D-157, D-180）。version 9
 		loginTimes = {}, -- 直近のログイン時刻（1日の中の位置・秒。D-196）。サーバーがログインのたびに Notify.recordLogin で足す。version 11
 		tutorial = if withTutorial then Tutorial.newState() else Tutorial.doneState(), -- D-372〜D-376。version 23
+		loot = { dry = 0 }, -- 宝箱の天井（D-409 ②）：今より強くなる品が出なかった箱の数。version 24
+		raidRank = 1, -- レイドの段位（D-412）：次に出るボスの段位。倒したら +1。version 24
+		totals = { clears = 0, rebirths = 0 }, -- 踏破・転生の回数の累計（D-414：拡張の条件）。version 24
 	}
 	for i = 1, state.expansions.partySlots do
 		state.parties[i] = { index = i, slots = Party.newSlots(), autoRepeat = nil }
@@ -150,11 +154,11 @@ function Game.newState(master: any, seed: number, now: number, opts: { tutorial:
 			appearanceId = a.appearanceId,
 			gender = a.gender,
 			jobId = a.jobId,
-			level = 1,
+			level = a.level or 1, -- 最初のレベルに差をつける（D-406）
 			levelCap = master.K.levelCapInitial,
 			exp = 0,
 			rebirthCount = 0,
-			baseStats = table.clone(a.baseStats),
+			baseStats = Growth.starterStats(a, master),
 			giftIds = table.clone(a.giftIds),
 			equipment = {},
 			locked = false,
@@ -398,6 +402,9 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		firstClear = true
 		state.clearedDungeons[e.dungeonId] = true
 	end
+	if not tutorialRun and log.result == "clear" then
+		Requirement.bump(state, "clears") -- 踏破の回数の累計（D-414。拡張の条件）
+	end
 
 	if online then
 		addHaul(state, e, r.gold + itemsSoldGold, r.chests, pileKey)
@@ -432,26 +439,29 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		-- from は上がる前のレベル（帰還のレベルアップの演出で数え上げる：D-337）
 		table.insert(events, { type = "LevelUp", at = e.returnAt, uid = lu.uid, level = lu.level, from = lu.from })
 	end
-	-- レアダンジョンのレアドロップ（D-329）：帰還でまれに手鏡。1日（Calendar の日）に dailyCap 個まで。
-	--   探索の seed から別の乱数を作る（帰還の乱数の並びを変えない）
+	-- レアダンジョンのレアドロップ（D-329 → D-413）：帰還で行ごとに chance で1個（手鏡・ロケット）。
+	--   1日（Calendar の日）に行ごとに dailyCap 個まで。探索の seed から別の乱数を作る（帰還の乱数の並びを変えない）
 	if e.eventSlot then
-		local rm = master.K.rareDungeonMirror
 		local day = Calendar.dayIndex(e.returnAt)
 		local rec = state.rareDrop
 		if rec == nil or rec.day ~= day then
-			rec = { day = day, count = 0 }
+			rec = { day = day, counts = {} }
 			state.rareDrop = rec
 		end
-		if rec.count < rm.dailyCap and Rng.new(Rng.derive(e.seed, RARE_DROP_STREAM)):chance(rm.chance) then
-			rec.count += 1
-			Inventory.gainItem(state, rm.itemId, 1, master)
-			if online then
-				addHaulItems(state, e, { [rm.itemId] = 1 }) -- 帰還の獲得の画面に出す
+		local dropRng = Rng.new(Rng.derive(e.seed, RARE_DROP_STREAM))
+		for _, rm in master.K.rareDungeonDrops do
+			local got = rec.counts[rm.itemId] or 0
+			if dropRng:chance(rm.chance) and got < rm.dailyCap then
+				rec.counts[rm.itemId] = got + 1
+				Inventory.gainItem(state, rm.itemId, 1, master)
+				if online then
+					addHaulItems(state, e, { [rm.itemId] = 1 }) -- 帰還の獲得の画面に出す
+				end
+				table.insert(
+					events,
+					{ type = "RareDrop", at = e.returnAt, itemId = rm.itemId, count = 1, eventSlot = e.eventSlot }
+				)
 			end
-			table.insert(
-				events,
-				{ type = "RareDrop", at = e.returnAt, itemId = rm.itemId, count = 1, eventSlot = e.eventSlot }
-			)
 		end
 	end
 	if firstClear then
@@ -529,8 +539,7 @@ local function raidPendingToInbox(state: any, now: number, master: any): { strin
 	state.raidPending = nil
 	local take = rngTaker(state)
 	for _ = 1, p.count do
-		local entry =
-			Inbox.push(state, "raid", now, { chests = { { pileKey = "special:raid", count = 1 } } }, take, master)
+		local entry = Inbox.push(state, "raid", now, Raid.chestSpec(p.rank or 1, 1, master), take, master)
 		table.insert(uids, entry.uid)
 	end
 	return uids
@@ -894,7 +903,7 @@ handlers.OpenChests = function(state, cmd, ctx)
 		end
 		local rank = Chest.draw(state, pileKey, pickRng)
 		Chest.add(state, pileKey, rank, -1)
-		local res = Chest.open(state, { pileKey = pileKey, rank = rank }, takeRng(state), master)
+		local res = Chest.open(state, { pileKey = pileKey, rank = rank }, takeRng(state), master, fx.baselines)
 		-- 自動売却（06章 §6、D-167・D-350）：レアリティの線・弱い品・エンチャントを残す。品は開封の束に記録する
 		local kept, sold, soldGold = AutoSell.apply(state, res.equipmentUids, master)
 		res.equipmentUids = kept
@@ -928,11 +937,10 @@ handlers.OpenChests = function(state, cmd, ctx)
 		-- 演出の台本（D-321）。専用の乱数で選ぶので、中身の抽選の並びは変わらない
 		local fxItem = if res.fxUid then state.equipment[res.fxUid] else nil
 		if fxItem then
-			local mod = if fxItem.modifierId then master.modifiers[fxItem.modifierId] else nil
 			res.fxScript = ChestFx.script(
 				level,
 				fxItem.rarity,
-				if mod then mod.tier else 0,
+				Inventory.enchantTier(fxItem, master), -- 複数あれば一番上のランク（D-410）
 				ChestFx.scriptRng(state.seed, res.fxCounter),
 				master
 			)
@@ -1412,6 +1420,7 @@ handlers.RebirthChoose = function(state, cmd, ctx)
 			Appearance.roll(adv.gender, outfit, takeRng(state), ctx.master, previousAppearanceId).appearanceId
 	end
 	bump(state, "rebirths") -- 転生回数の累計（解雇で戻らない）。紹介の進み具合もこれで数える（D-195）
+	Requirement.bump(state, "rebirths") -- 拡張の条件（D-414）。stats はクライアントに送らないので別に持つ
 	local events: { any } = {
 		{
 			type = "Reborn",
@@ -1538,8 +1547,9 @@ handlers.BuyExpansion = function(state, cmd, ctx)
 	if not step then
 		return fail("EXPANSION_MAXED")
 	end
-	if step.requiresClear and not state.clearedDungeons[step.requiresClear] then
-		return fail("DUNGEON_NOT_CLEARED")
+	if not Requirement.met(state, step.requires) then
+		-- D-414：初回踏破はこれまでどおり DUNGEON_NOT_CLEARED、累計の条件は REQUIREMENT_NOT_MET
+		return fail(if step.requires.kind == "cleared" then "DUNGEON_NOT_CLEARED" else "REQUIREMENT_NOT_MET")
 	end
 	if state.gold < step.gold then
 		return fail("NOT_ENOUGH_GOLD")
@@ -1718,11 +1728,11 @@ handlers.TutorialSkip = function(state, _cmd, ctx)
 			appearanceId = a.appearanceId,
 			gender = a.gender,
 			jobId = a.jobId,
-			level = 1,
+			level = a.level or 1, -- 最初のレベルに差をつける（D-406）
 			levelCap = master.K.levelCapInitial,
 			exp = 0,
 			rebirthCount = 0,
-			baseStats = table.clone(a.baseStats),
+			baseStats = Growth.starterStats(a, master),
 			giftIds = table.clone(a.giftIds),
 			equipment = {},
 			locked = false,
@@ -2080,8 +2090,7 @@ handlers.ClaimRaidReward = function(state, _cmd, ctx)
 		return fail("NOTHING_TO_CLAIM")
 	end
 	state.raidPending = nil
-	local got =
-		Inbox.grant(state, { chests = { { pileKey = "special:raid", count = p.count } } }, rngTaker(state), ctx.master)
+	local got = Inbox.grant(state, Raid.chestSpec(p.rank or 1, p.count, ctx.master), rngTaker(state), ctx.master)
 	return {
 		ok = true,
 		events = { { type = "RaidRewardClaimed", at = ctx.now, eventSlot = p.eventSlot, rewards = got } },
@@ -2395,12 +2404,22 @@ function Game.query.firstClearReward(state: any, dungeonId: string, master: any)
 	return master.K.firstClearRewards
 end
 
--- レアダンジョンのレアドロップ（D-329・D-331 ④）：{ itemId, left（今日あと何個出うるか）, dailyCap }
+-- レアダンジョンのレアドロップ（D-329・D-331 ④・D-413）：
+--   { drops = { { itemId, left（今日あと何個出うるか）, dailyCap } }, items = { [itemId] = 1（今日まだ出うるもの） }, left（合計） }
 function Game.query.rareDrop(state: any, now: number, master: any): any
-	local rm = master.K.rareDungeonMirror
 	local rec = state.rareDrop
-	local used = if rec and rec.day == Calendar.dayIndex(now) then rec.count else 0
-	return { itemId = rm.itemId, left = math.max(0, rm.dailyCap - used), dailyCap = rm.dailyCap }
+	local today = rec and rec.day == Calendar.dayIndex(now)
+	local drops, items, left = {}, {}, 0
+	for _, rm in master.K.rareDungeonDrops do
+		local used = if today then (rec.counts or {})[rm.itemId] or 0 else 0
+		local n = math.max(0, rm.dailyCap - used)
+		table.insert(drops, { itemId = rm.itemId, left = n, dailyCap = rm.dailyCap })
+		if n > 0 then
+			items[rm.itemId] = 1
+		end
+		left += n
+	end
+	return { drops = drops, items = items, left = left }
 end
 
 -- 休息ボーナスの残り秒（D-161）
@@ -2441,7 +2460,7 @@ end
 
 -- 旅の商人の品（D-152）。その時間帯のプレイヤーごとの品ぞろえと価格・買ったか
 --   supplies の行（D-325・D-328）：{ itemIndex, itemId, count, price, stock（残りの在庫）, stockMax, bought（売り切れ） }
---   { eventSlot, open, items = { { baseId, rarity, grade, itemLevel, modifierId, modifierValue, price, bought } } }
+--   { eventSlot, open, items = { { baseId, rarity, grade, itemLevel, modifierIds, modifierValue, price, bought } } }
 --   その時間帯が商人でなければ nil
 function Game.query.merchant(state: any, eventSlot: number, now: number, master: any): any
 	local ev = MapEvent.eventAt(eventSlot, master, state)
@@ -2514,6 +2533,7 @@ function Game.query.raid(state: any, eventSlot: number, master: any): any
 	end
 	return {
 		eventSlot = eventSlot,
+		rank = Raid.rank(state), -- 段位（D-412）
 		hp = Raid.hp(state, eventSlot, master),
 		damage = 0,
 		defeated = false,
@@ -2554,8 +2574,8 @@ function Game.query.rebirthCost(state: any, uid: string, master: any): number
 	return Rebirth.cost(state.adventurers[uid], master)
 end
 
-function Game.query.expToNext(level: number, master: any, rebirthCount: number?): number
-	return Formulas.expToNext(level, master.K, rebirthCount)
+function Game.query.expToNext(level: number, master: any, rebirthCount: number?, jobId: string?): number
+	return Formulas.expToNext(level, master.K, rebirthCount, Formulas.jobExpMult(jobId, master))
 end
 
 -- 通知の許可の画面を今出すか（D-196 ③）："firstReturn" / "loginDay2" / nil

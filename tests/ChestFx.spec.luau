@@ -30,10 +30,13 @@ return function(t)
 		assert(err == nil, tostring(err))
 	end
 	local function newItem(s: any, baseId: string, rarity: number, grade: number, level: number, mod: string?): any
-		return Inventory.newEquipment(
-			s,
-			{ baseId = baseId, rarity = rarity, grade = grade, itemLevel = level, modifierId = mod }
-		)
+		return Inventory.newEquipment(s, {
+			baseId = baseId,
+			rarity = rarity,
+			grade = grade,
+			itemLevel = level,
+			modifierIds = if mod then { mod } else nil,
+		})
 	end
 	-- パーティの全員の武器を、同じ基本・同じ強さの品に付け替える
 	local function equipAll(s: any, rarity: number, level: number)
@@ -94,7 +97,7 @@ return function(t)
 		it(
 			"D-317 高ランクの吸収のエピックは、エンチャントなしのミシックより価値点が高い（Lv12）",
 			function()
-				local leech = { rarity = 4, grade = 0, itemLevel = 12, modifierId = modOf("lifesteal", 3) }
+				local leech = { rarity = 4, grade = 0, itemLevel = 12, modifierIds = { modOf("lifesteal", 3) } }
 				local plain = { rarity = 6, grade = 0, itemLevel = 12 }
 				expect(ChestFx.value(leech, master) > ChestFx.value(plain, master)).toBe(true)
 			end
@@ -477,7 +480,12 @@ return function(t)
 						for _, x in list do
 							for _, uid in x.equipmentUids do
 								local e = s.equipment[uid]
-								table.insert(out, `{uid}:{e.baseId}:{e.rarity}:{e.grade}:{e.modifierId or "-"}`)
+								table.insert(
+									out,
+									`{uid}:{e.baseId}:{e.rarity}:{e.grade}:{if e.modifierIds
+										then table.concat(e.modifierIds, ",")
+										else "-"}`
+								)
 							end
 						end
 					end

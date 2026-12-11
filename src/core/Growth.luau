@@ -44,12 +44,25 @@ function Growth.rollGrowth(jobId: string, rng: Rng.Rng, master: any): Types.Stat
 	return out
 end
 
+-- 最初の冒険者の能力（D-406）：最初のレベルが2以上なら、上がった分だけ職業の平均の伸び（growth）を足す（乱数は使わない）
+function Growth.starterStats(def: any, master: any): any
+	local out = table.clone(def.baseStats)
+	local up = (def.level or 1) - 1
+	if up > 0 then
+		local job = master.jobs[def.jobId]
+		for _, s in Types.STAT_KEYS do
+			out[s] += job.growth[s] * up
+		end
+	end
+	return out
+end
+
 -- 貯まった経験値で capLevel までレベルを上げる。capLevel に達したら経験値は捨てる
 function Growth.levelUpTo(adv: any, capLevel: number, rng: Rng.Rng, master: any): { number }
 	local K = master.K
 	local levels = {}
 	while adv.level < capLevel do
-		local need = Formulas.expToNext(adv.level, K, adv.rebirthCount)
+		local need = Formulas.expToNext(adv.level, K, adv.rebirthCount, Formulas.jobExpMult(adv.jobId, master))
 		if adv.exp < need then
 			break
 		end

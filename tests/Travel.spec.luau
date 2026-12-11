@@ -143,12 +143,16 @@ return function(t)
 			expect(s.camping).toBe(true)
 			expect(PartyStatus.compute(e, 1010, Expedition.progressAt, max, 0.3).camping).toBe(false)
 		end)
-		it("D-344 キャンプは魔界の門 30秒・天空の玉座 45秒（ほかはなし）", function()
-			for _, d in Data.Dungeons do
-				local want = if d.id == "dng_demon_gate" then 30 elseif d.id == "dng_sky_throne" then 45 else nil
-				expect(d.campSeconds).toBe(want)
+		it(
+			"D-344 D-407 キャンプは魔界の門 30秒・天空の玉座 45秒（深層も元と同じ。ほかはなし）",
+			function()
+				for _, d in Data.Dungeons do
+					local from = (d :: any).deepOf or d.id
+					local want = if from == "dng_demon_gate" then 30 elseif from == "dng_sky_throne" then 45 else nil
+					expect(d.campSeconds).toBe(want)
+				end
 			end
-		end)
+		)
 		it("D-344 キャンプの秒が負なら検証で止める", function()
 			local d = Fixtures.clone(Data)
 			d.Dungeons[1].campSeconds = -1

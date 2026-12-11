@@ -214,7 +214,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if adv.level >= cap then
 			return 1
 		end
-		return adv.exp / math.max(1, Formulas.expToNext(adv.level, master.K, adv.rebirthCount))
+		return adv.exp
+			/ math.max(
+				1,
+				Formulas.expToNext(adv.level, master.K, adv.rebirthCount, Formulas.jobExpMult(adv.jobId, master))
+			)
 	end
 	-- 押す前の様子（押したあとの動きの始まり）
 	local function snapshot(adv: any): Anim
@@ -543,7 +547,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				nextLv.Parent = lvLine
 			end
 			-- 次の Lv までの XP の棒と、その下に今の XP／必要な XP・1回の XP
-			local need = Formulas.expToNext(adv.level, master.K, adv.rebirthCount)
+			local need =
+				Formulas.expToNext(adv.level, master.K, adv.rebirthCount, Formulas.jobExpMult(adv.jobId, master))
 			local ratio = xpRatio(adv, cap)
 			local fill = bar(info, 5, if anim then anim.ratio else ratio, 20)
 			local xpRow, xpRight = splitRow(info, 6, 28)

@@ -23,6 +23,7 @@ export type MonsterState = {
 	atk: number,
 	pdef: number,
 	mdef: number,
+	boss: boolean?, -- ボス（最下層の戦闘）。特産品のボスの攻撃を防ぐ効果に使う（D-411）
 }
 
 export type Action = {
@@ -162,6 +163,10 @@ function Combat.run(members: { MemberState }, monster: MonsterState, rng: Rng.Rn
 		local target = Combat.pickTarget(members, rng, K)
 		local def = if monster.attackType == "physical" then target.snap.pdef else target.snap.mdef
 		local dmg = Formulas.damage(monster.atk, def, K)
+		local cut = target.snap.bossDamageCut or 0
+		if monster.boss and cut > 0 then
+			dmg = math.max(1, math.floor(dmg * (1 - cut))) -- 特産品（D-411）：ボスから受けるダメージを減らす
+		end
 		local hit: { target: number, amount: number, thorns: number?, undying: boolean? } =
 			{ target = target.slot, amount = dmg }
 		if dmg >= target.hp and target.snap.undying and not target.undyingUsed then

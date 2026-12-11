@@ -40,6 +40,11 @@ export type MemberSnapshot = {
 	lucky: boolean,
 	trapDexMult: number, -- 罠師の勘
 	travel: { { terrainTag: string, value: number, giftId: string } }, -- 道案内
+	-- 特産品の固有の効果（D-411）
+	chestRankUp: number, -- 宝箱の格を1段上げる確率（持ち主の分の合計）
+	travelCut: number, -- 片道の移動の時間を減らす割合（その人の一番大きい1つ）
+	raidDamageRate: number, -- レイドへのダメージの上昇率
+	bossDamageCut: number, -- ボスから受けるダメージを減らす割合（その人の一番大きい1つ）
 	expRate: number, -- 大食らい＋装備の経験値補正（D-082。上限 expBonusCap）
 	giftIds: { string },
 }
@@ -50,8 +55,9 @@ export type EquipmentInstance = {
 	itemLevel: number, -- アイテムレベル＝入手したダンジョンの tier（D-069）
 	rarity: number,
 	grade: number,
-	modifierId: string?,
+	modifierIds: { string }?, -- エンチャント（D-410：レアリティで数が変わる）
 	modifierValue: number?,
+	signatureId: string?, -- 特産品（D-411）
 }
 
 -- メンバーの定義（M2 では Adventurer から作る）
@@ -140,6 +146,7 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 	local weaponAtk, pdef, mdef = 0, 0, 0
 	local equipExp = 0
 	local equipRates = { str = 0, mag = 0, agi = 0, dex = 0, hp = 0 } -- 指輪の割合（D-345。個体補正の上限とは別）
+	local chestRankUp, travelCut, raidDamageRate, bossDamageCut = 0, 0, 0, 0 -- 特産品（D-411）
 
 	for _, slot in { "weapon", "armor", "sub" } do
 		local inst = (def.equipment :: any)[slot]
@@ -161,10 +168,10 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 					flat[k] += math.floor(v * mult)
 				end
 			end
-			if inst.modifierId then
-				-- エンチャント（D-313）：値は段ごとに1つ（マスターデータの effect.value）
-				local mod = master.modifiers[inst.modifierId]
-				assert(mod, `未知のエンチャント: {inst.modifierId}`)
+			for _, modifierId in inst.modifierIds or {} do
+				-- エンチャント（D-313・D-410）：値は段ごとに1つ（マスターデータの effect.value）。複数つけば全部足す
+				local mod = master.modifiers[modifierId]
+				assert(mod, `未知のエンチャント: {modifierId}`)
 				local e = mod.effect
 				local value = e.value or 0
 				if e.kind == "statPct" then
@@ -187,6 +194,22 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 					thorns += value
 				elseif e.kind == "undying" then
 					undying = true
+				end
+			end
+			-- 特産品の固有の効果（D-411）。種族への特効はエンチャントと同じ枠（個体補正の上限まで）
+			local sig = if inst.signatureId then master.signatures[inst.signatureId] else nil
+			if sig then
+				local e = sig.effect
+				if e.kind == "atkVsTagPct" then
+					tagRates[e.tag] = (tagRates[e.tag] or 0) + e.value
+				elseif e.kind == "chestRankUp" then
+					chestRankUp += e.value
+				elseif e.kind == "travelCut" then
+					travelCut = math.max(travelCut, e.value)
+				elseif e.kind == "raidDamagePct" then
+					raidDamageRate += e.value
+				elseif e.kind == "bossDamageCut" then
+					bossDamageCut = math.max(bossDamageCut, e.value)
 				end
 			end
 		end
@@ -284,6 +307,10 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 		lucky = lucky,
 		trapDexMult = trapDexMult,
 		travel = travel,
+		chestRankUp = chestRankUp,
+		travelCut = travelCut,
+		raidDamageRate = raidDamageRate,
+		bossDamageCut = bossDamageCut,
 		expRate = expRate,
 		giftIds = table.clone(def.giftIds),
 	}
@@ -394,6 +421,7 @@ function Formulas.travelSeconds(snaps: { MemberSnapshot }, dungeon: any, K: any,
 	end
 	local avgAgi = if n > 0 then sumAgi / n else 0
 	local mult, giftId = 1, nil
+	local sigCut = 0 -- 特産品（D-411）：パーティの一番大きい1つ。道案内とは別に掛かる
 	local terrain = {}
 	for _, t in dungeon.terrainTags do
 		terrain[t] = true
@@ -404,21 +432,28 @@ function Formulas.travelSeconds(snaps: { MemberSnapshot }, dungeon: any, K: any,
 				mult, giftId = tr.value, tr.giftId
 			end
 		end
+		sigCut = math.max(sigCut, s.travelCut or 0)
 	end
 	-- D-069：基準俊敏より速ければ短く、遅ければ長く（上下限あり）
 	local speed = if avgAgi > 0
 		then math.clamp(dungeon.refAgi / avgAgi, K.travelSpeedMin, K.travelSpeedMax)
 		else K.travelSpeedMax
-	local seconds = dungeon.distance * K.travelSecondsPerDistance * speed * mult * (traitMult or 1)
+	local seconds = dungeon.distance * K.travelSecondsPerDistance * speed * mult * (1 - sigCut) * (traitMult or 1)
 	-- D-344：道の途中のキャンプ（片道ごとに campSeconds 止まる）。俊敏・ギフト・日替わりは移動の分だけに掛ける
 	return math.ceil(seconds) + (dungeon.campSeconds or 0), giftId
 end
 
 -- 06章 §8：必要経験値（Lv → Lv+1）
--- D-071：転生回数ごとの倍率を掛ける
-function Formulas.expToNext(level: number, K: any, rebirthCount: number?): number
+-- D-071：転生回数ごとの倍率を掛ける。D-406：職業ごとの倍率 jobMult（Jobs の expMult。省くと 1）も掛ける
+function Formulas.expToNext(level: number, K: any, rebirthCount: number?, jobMult: number?): number
 	local mult = K.expCycleMult[math.min((rebirthCount or 0) + 1, #K.expCycleMult)]
-	return math.floor(K.expBase * level ^ K.expExponent * mult)
+	return math.floor(K.expBase * level ^ K.expExponent * mult * (jobMult or 1))
+end
+
+-- 職業の必要経験値の倍率（D-406。職業が分からなければ 1）
+function Formulas.jobExpMult(jobId: string?, master: any): number
+	local job = if jobId then master.jobs[jobId] else nil
+	return if job and job.expMult then job.expMult else 1
 end
 
 -- D-072：転生スロットの加算分の上限と抽選（newRebirthCount は転生後の回数 1〜）

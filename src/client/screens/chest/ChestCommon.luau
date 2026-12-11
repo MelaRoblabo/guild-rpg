@@ -98,9 +98,10 @@ function ChestCommon.pileInfo(pileKey: string): PileInfo
 	return { pileKey = pileKey, special = true, icon = SPECIAL_ICON[pileKey] or ChestCommon.icon.chest, name = "" }
 end
 
--- レアリティの色と形（形は Guild UI の6つ。仮の記号）
-local RARITY_COLOR = { C.rarCommon, C.rarUncommon, C.rarRare, C.rarEpic, C.rarLegend, C.rarMythic }
-local RARITY_SHAPE = { "◎", "●", "◆", "▲", "★", "✚" } -- コモンは封をした箱（▣）と分ける
+-- レアリティの色と形（形は Guild UI の6つ。仮の記号）。7・8段目（D-407）は仮の色と、Roblox で出る記号（◈・❖）
+local RARITY_COLOR =
+	{ C.rarCommon, C.rarUncommon, C.rarRare, C.rarEpic, C.rarLegend, C.rarMythic, C.rarAncient, C.rarDivine }
+local RARITY_SHAPE = { "◎", "●", "◆", "▲", "★", "✚", "◈", "❖" } -- コモンは封をした箱（▣）と分ける
 
 function ChestCommon.rarityColor(rank: number): Color3
 	return RARITY_COLOR[rank] or C.rarCommon
@@ -116,16 +117,20 @@ function ChestCommon.rarityLabel(rank: number): string
 	return ChestCommon.rarityShape(rank) .. (if rr then " " .. rr.nameEn else "")
 end
 
--- 品の名前（修飾語＋装備名。グレードは別に出す）
+-- 品の名前（修飾語＋装備名。グレードは別に出す）。修飾語は一番ランクの高いエンチャント（D-410）
 function ChestCommon.itemName(item: any): string
-	local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
+	local mod = Inventory.topModifier(item, master)
 	return (if mod then mod.nameEn .. " " else "") .. EquipmentLook.nameEn(item, master) -- 段とレアリティの名前（D-254）
 end
 
--- エンチャントのランク（1〜3：D-313）。エンチャントがなければ 0
+-- 一番ランクの高いエンチャントの行（D-410）。なければ nil
+function ChestCommon.topModifier(item: any): any?
+	return if item then Inventory.topModifier(item, master) else nil
+end
+
+-- エンチャントのランク（1〜3：D-313）。複数あれば一番上（D-410）。エンチャントがなければ 0
 function ChestCommon.enchantTier(item: any): number
-	local mod = if item and item.modifierId then master.modifiers[item.modifierId] else nil
-	return if mod then mod.tier else 0
+	return if item then Inventory.enchantTier(item, master) else 0
 end
 
 local ENCHANT_BG = { "enchantLow", "enchantMid", "enchantHigh" }
@@ -188,13 +193,23 @@ function ChestCommon.equipWell(item: any?, p: EquipWellProps): (GuiObject, Frame
 	return holder, fill
 end
 
--- エンチャントの効果の1行（「Enchant: STR +2%」：D-315）。エンチャントがなければ nil
+-- エンチャントの効果の1行（「Enchant: STR +2%」：D-315）。複数あれば「, 」でつなぐ（D-410）。エンチャントがなければ nil
 function ChestCommon.enchantText(item: any): string?
-	local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
-	if mod == nil then
-		return nil
+	local parts = {}
+	for _, id in Inventory.modifierIds(item) do
+		local mod = master.modifiers[id]
+		if mod then
+			table.insert(parts, mod.descEn)
+		end
 	end
-	return Words.enchant .. ": " .. mod.descEn
+	-- 特産品の固有の効果（D-411）は前に置く（エンチャントの外）
+	local sig = if item and item.signatureId then master.signatures[item.signatureId] else nil
+	local head = if sig then sig.descEn else nil
+	if #parts == 0 then
+		return head
+	end
+	local text = Words.enchant .. ": " .. table.concat(parts, ", ")
+	return if head then head .. " · " .. text else text
 end
 
 -- 品名の下に置くエンチャントの効果の行（D-315）。エンチャントがなければ nil

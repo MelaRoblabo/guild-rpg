@@ -1,7 +1,8 @@
 --!strict
 -- 装備のエンチャント（修飾語）（ゲーム仕様書04章 §5、D-313）
 -- 系統（family）ごとに段（tier 1〜3＝低・中・高ランク）の行を持つ。値は段ごとに1つ（抽選しない）で、アイテムレベルで伸ばさない。
--- ランクの出方は Constants.enchantRankWeights。どのダンジョンでも同じ表から出る（D-313 ①）。値はすべて仮。
+-- 数はレアリティで決まり（Constants.enchantCountWeights：D-410）、1つごとのランクは Constants.enchantTierWeights。
+-- 同じ系統は1つの装備に重ねない。どのダンジョンでも同じ表から出る（D-313 ①）。値はすべて仮。
 -- effect.kind:
 --   statPct      stat を割合で上げる（個体補正。ギフトと合わせて personalBonusCap まで）
 --   defPct       def（pdef / mdef）を、本人の装備の防御の合計に対する割合で上げる（個体補正の上限とは別）

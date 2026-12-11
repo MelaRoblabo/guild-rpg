@@ -10,7 +10,7 @@
 --   段（どれだけ派手か）：凄さの数字からダンジョンを除いた桁（ChestFx.oddsDigits。chestFxLevelDigits の線）。
 --                      どの線にも届かなければ一覧（D-363）。D-364 の「基準点を上回った点」で決めるのはやめた（D-402）
 --                      一覧は宝箱一覧の GUI だけで見せ、3D の舞台（明かす画面）へは行かない
---   価値点 = chestFxScorePerTier × log(性能の倍率) / log(equipTierMult) + エンチャントの点（chestFxEnchantScore）
+--   価値点 = chestFxScorePerTier × log(性能の倍率) / log(equipTierMult) + エンチャントの点の合計（chestFxEnchantScore。D-410）
 
 local Formulas = require("./Formulas")
 local Inventory = require("./Inventory")
@@ -63,10 +63,22 @@ function ChestFx.enchantScore(modifierId: string?, master: any): number
 	return if row then row[m.tier] or 0 else 0
 end
 
+-- 品のエンチャントの点の合計（D-410：エンチャントは複数つく）
+function ChestFx.enchantTotal(item: any, master: any): number
+	local sum = 0
+	for _, id in Inventory.modifierIds(item) do
+		sum += ChestFx.enchantScore(id, master)
+	end
+	if item.signatureId then
+		sum += master.K.chestFxSignatureScore or 0 -- 特産品の固有の効果（D-411）
+	end
+	return sum
+end
+
 -- 品の価値点
 function ChestFx.value(item: any, master: any): number
 	return ChestFx.strength(item.rarity, item.grade or 0, item.itemLevel or 1, master.K)
-		+ ChestFx.enchantScore(item.modifierId, master)
+		+ ChestFx.enchantTotal(item, master)
 end
 
 -- 凄さの数字「1/N」の N（D-400・06章 §25c）。本当の確率ではなく、品の中身だけで決める（どの宝箱から出ても同じ）
@@ -76,7 +88,7 @@ function ChestFx.odds(item: any, master: any): number
 		+ O.perItemLevel * ((item.itemLevel or 1) - 1)
 		+ O.perRarity * (item.rarity - 1)
 		+ O.perGrade * (item.grade or 0)
-		+ O.perEnchantPoint * ChestFx.enchantScore(item.modifierId, master)
+		+ O.perEnchantPoint * ChestFx.enchantTotal(item, master)
 	return math.max(1, math.floor(10 ^ digits + 0.5))
 end
 
@@ -86,7 +98,7 @@ function ChestFx.oddsDigits(item: any, master: any): number
 	local O = master.K.chestOdds
 	return O.perRarity * (item.rarity - 1)
 		+ O.perGrade * (item.grade or 0)
-		+ O.perEnchantPoint * ChestFx.enchantScore(item.modifierId, master)
+		+ O.perEnchantPoint * ChestFx.enchantTotal(item, master)
 end
 
 local function slotOf(item: any, master: any): string?

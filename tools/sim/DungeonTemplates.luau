@@ -19,6 +19,12 @@
 --                     書いていない上位のレアリティは0。レアリティを増やしたら必要なダンジョンに足す
 --                     開封演出は表で決めない（D-317：今の装備との比べ方と、この表の中での上位割合で決まる）。
 --                     表は以前の演出率の基準に合わせて作り直したもの（D-188）：各レアリティ以上が出る割合は深いほど増える（または同じ）
+-- deepOf      : 深層（13〜16番目：D-407）。元のダンジョンの ID。深層はシミュレーションで決めず、成長の最後のダンジョン
+--               （深層でない一番後ろ。天空の玉座）の値から作る：
+--                 base ＝ ratios × 最後のダンジョンの大きさ × deepMult、経験値・罠レベル・基準俊敏は最後のダンジョンと同じ
+--                 （成長はここで伸ばさない：レベル上限・転生回数は今のまま）。距離・キャンプは元のダンジョンの地図の場所
+--               ゴールドの先取り解放（unlockGold）はない。値は仮（MR-3 で自動プレイの装備から合わせる）
+-- deepMult    : 深層の強さの倍率（最後のダンジョンに対して）
 -- rewardGoldBase : 報酬のゴールドの基準額（D-190, D-198）。報酬のゴールド = floor(基準のダンジョンの rewardGoldBase × 係数)
 --                     （06章 §22）。仮の値は各ダンジョンの battleReward.gold に比例させ、古い墓地を 100 にした（M7b-6 で合わせ込む）
 
@@ -298,6 +304,93 @@ return {
 		bosses = { { id = "mon_sky_tyrant", weight = 1 } },
 		chestRarityWeights = { 1, 12, 30, 32, 15, 10 },
 		rewardGoldBase = 5960, -- 仮（M7b-6）
+		sellableItems = { { id = "itm_sky_feather", weight = 1 } },
+		jobPotionTargets = { "job_priest", "job_bishop" },
+	},
+	-- 深層（13〜16番目：D-407）。装備で進む。宝箱の表・rewardGoldBase は MX-4 B案の第2版の値（仮）
+	{
+		id = "dng_deep_iron_fortress",
+		name = "鋼鉄の要塞・深層",
+		nameEn = "Deep Iron Fortress",
+		deepOf = "dng_iron_fortress",
+		deepMult = 1.3,
+		mapStuds = 55.4,
+		floors = 21,
+		terrainTags = { "indoor" },
+		ratios = ARMORED_STRONG,
+		monsters = {
+			{ id = "mon_iron_golem", weight = 4 },
+			{ id = "mon_clockwork_soldier", weight = 4 },
+			{ id = "mon_arcane_turret", weight = 2 },
+		},
+		bosses = { { id = "mon_fortress_colossus", weight = 1 } },
+		chestRarityWeights = { 0, 8, 28, 36, 14, 13, 1 },
+		rewardGoldBase = 8640,
+		sellableItems = { { id = "itm_steel_cog", weight = 1 } },
+		jobPotionTargets = { "job_warrior", "job_knight" },
+	},
+	{
+		id = "dng_deep_dragon_nest",
+		name = "竜の巣・深層",
+		nameEn = "Deep Dragon's Nest",
+		deepOf = "dng_dragon_nest",
+		deepMult = 1.69,
+		mapStuds = 92.4,
+		floors = 23,
+		terrainTags = { "outdoor" },
+		ratios = DRAGON,
+		monsters = {
+			{ id = "mon_drake", weight = 4 },
+			{ id = "mon_wyvern", weight = 3 },
+			{ id = "mon_dragon_cultist", weight = 3 },
+		},
+		bosses = { { id = "mon_elder_dragon", weight = 1 } },
+		chestRarityWeights = { 0, 7, 27, 37, 14.3, 13.17, 1.5, 0.03 },
+		rewardGoldBase = 12530,
+		sellableItems = { { id = "itm_dragon_scale", weight = 1 } },
+		jobPotionTargets = { "job_mage", "job_sage" },
+	},
+	{
+		id = "dng_deep_demon_gate",
+		name = "魔界の門・深層",
+		nameEn = "Deep Demon Gate",
+		deepOf = "dng_demon_gate",
+		deepMult = 2.2,
+		mapStuds = 99.3,
+		campSeconds = 30,
+		floors = 23,
+		terrainTags = { "indoor" },
+		ratios = ARCANE,
+		monsters = {
+			{ id = "mon_demon_knight", weight = 3 },
+			{ id = "mon_hellhound", weight = 2 },
+			{ id = "mon_abyss_caster", weight = 5 },
+		},
+		bosses = { { id = "mon_gate_keeper", weight = 1 } },
+		chestRarityWeights = { 0, 6.5, 26, 38, 14.8, 12.64, 2, 0.06 }, -- 各レアリティ以上の割合が深いほど増えるように少し直した
+		rewardGoldBase = 18170,
+		sellableItems = { { id = "itm_demon_horn", weight = 1 } },
+		jobPotionTargets = { "job_thief", "job_ninja" },
+	},
+	{
+		id = "dng_deep_sky_throne",
+		name = "天空の玉座・深層",
+		nameEn = "Deep Sky Throne",
+		deepOf = "dng_sky_throne",
+		deepMult = 3.0,
+		mapStuds = 86.7,
+		campSeconds = 45,
+		floors = 25,
+		terrainTags = { "outdoor" },
+		ratios = DRAGON,
+		monsters = {
+			{ id = "mon_sky_sentinel", weight = 4 },
+			{ id = "mon_storm_spirit", weight = 3 },
+			{ id = "mon_fallen_seraph", weight = 3 },
+		},
+		bosses = { { id = "mon_sky_tyrant", weight = 1 } },
+		chestRarityWeights = { 0, 6.5, 25.9, 37.9, 14.9, 12.7, 2, 0.1 }, -- 同上
+		rewardGoldBase = 26350,
 		sellableItems = { { id = "itm_sky_feather", weight = 1 } },
 		jobPotionTargets = { "job_priest", "job_bishop" },
 	},

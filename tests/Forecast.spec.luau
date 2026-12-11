@@ -21,6 +21,7 @@ return function(t)
 			c.maxHp = s.maxHp * mult
 			c.pdef = s.pdef * mult
 			c.mdef = s.mdef * mult
+			c.dex = s.dex * mult -- 罠も避ける（深層は長く、罠が重なると全滅しうる：D-407）
 			table.insert(out, c)
 		end
 		return out

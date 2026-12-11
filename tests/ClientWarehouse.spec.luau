@@ -23,7 +23,7 @@ return function(t)
 			rarity = fields.rarity or 1,
 			grade = fields.grade or 0,
 			itemLevel = fields.itemLevel or 1,
-			modifierId = fields.modifierId,
+			modifierIds = fields.modifierIds,
 			modifierValue = fields.modifierValue,
 		}).uid
 	end
@@ -85,7 +85,7 @@ return function(t)
 				local a = add(s, { rarity = 2 })
 				local b = add(s, { rarity = 3 })
 				local over = add(s, { rarity = 4 })
-				local modded = add(s, { rarity = 1, modifierId = "mod_agi_1" })
+				local modded = add(s, { rarity = 1, modifierIds = { "mod_agi_1" } })
 				local locked = add(s, { rarity = 1 })
 				s.equipment[locked].locked = true
 				local uids, total =
@@ -130,13 +130,13 @@ return function(t)
 			function()
 				local s = state()
 				local plain = add(s, { rarity = 1 })
-				local modded = add(s, { rarity = 1, modifierId = "mod_agi_1" })
+				local modded = add(s, { rarity = 1, modifierIds = { "mod_agi_1" } })
 				local plus = add(s, { rarity = 1, grade = 2 })
 				local function has(f: any, uid: string): boolean
 					return table.find((Stock.bulkPlan(s, "weapon", f, master, deps)), uid) ~= nil
 				end
 				local on = upTo(6)
-				local high = add(s, { rarity = 1, modifierId = "mod_agi_3" })
+				local high = add(s, { rarity = 1, modifierIds = { "mod_agi_3" } })
 				local lowOnly = function(tier: number): boolean
 					return tier == 1
 				end

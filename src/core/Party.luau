@@ -96,8 +96,9 @@ function Party.memberDef(state: any, adv: any, slot: number): Formulas.MemberDef
 				rarity = e.rarity,
 				grade = e.grade,
 				itemLevel = e.itemLevel,
-				modifierId = e.modifierId,
+				modifierIds = e.modifierIds,
 				modifierValue = e.modifierValue,
+				signatureId = e.signatureId,
 			}
 		end
 	end

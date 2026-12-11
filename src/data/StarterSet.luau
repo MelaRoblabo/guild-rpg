@@ -44,6 +44,7 @@ return {
 	adventurers = {
 		{
 			name = "Lin",
+			level = 5, -- 最初のレベル（D-406：転生をばらけさせる。仮）
 			gender = "f",
 			appearanceId = "chr_f_nor_phy_01",
 			jobId = "job_thief",
@@ -53,6 +54,7 @@ return {
 		},
 		{
 			name = "Theo",
+			level = 3, -- 最初のレベル（D-406：転生をばらけさせる。仮）
 			gender = "m",
 			appearanceId = "chr_m_nor_mag_01",
 			jobId = "job_mage",
@@ -62,6 +64,7 @@ return {
 		},
 		{
 			name = "Mira",
+			level = 1, -- 最初のレベル（D-406：転生をばらけさせる。仮）
 			gender = "f",
 			appearanceId = "chr_f_nor_mag_01",
 			jobId = "job_priest",

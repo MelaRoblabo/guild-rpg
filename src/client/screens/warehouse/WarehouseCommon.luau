@@ -71,10 +71,15 @@ function WarehouseCommon.values(item: any): { { icon: string, text: string } }
 		local x = 1 + Formulas.equipExpPct(item, master)
 		table.insert(out, { icon = "", text = string.format("XP ×%.2f", x) })
 	end
-	if item.modifierId then
-		local mod = master.modifiers[item.modifierId]
+	local sig = if item.signatureId then master.signatures[item.signatureId] else nil
+	if sig then
+		-- 特産品の固有の効果（D-411）。エンチャントの前に1行
+		table.insert(out, { icon = WarehouseCommon.icon.modifier, text = sig.descEn })
+	end
+	for _, id in Inventory.modifierIds(item) do
+		local mod = master.modifiers[id]
 		if mod then
-			-- エンチャント（D-303）。効果の1行（D-315）。倉庫の詳細では品名の下に別に出すので、この札は使わない
+			-- エンチャント（D-303）。効果の1行（D-315）。複数あれば1つずつ（D-410）。倉庫の詳細では品名の下に別に出すので、この札は使わない
 			table.insert(out, { icon = WarehouseCommon.icon.modifier, text = mod.descEn })
 		end
 	end

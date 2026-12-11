@@ -4,6 +4,8 @@
 --   合計が HP を超えたら討伐。参加したパーティごとにレアな宝箱（special:raid）を1つ受け取り箱へ入れる
 --   （討伐の時点で到着しているパーティの分はそのとき、後から到着したパーティの分は到着のとき）。報酬の段階・弱点はない。
 --   HP とダメージの式は仮（M7b-6）：Constants の raidHpMult・raidHpSpread・raidDamagePerAtk
+--   段位（D-412）：state.raidRank（1から）。倒したら +1、倒せなければ据え置き。HP は × raidRankHpMult^(段位−1)、
+--   宝箱の表は段位で上がる（Chest.raidWeights）
 -- 状態を持たない（関数の集合）。
 
 local Chest = require("./Chest")
@@ -13,6 +15,16 @@ local Rng = require("./Rng")
 
 local Raid = {}
 
+-- 今の段位（D-412。次に出るボスの段位）
+function Raid.rank(state: any): number
+	return state.raidRank or 1
+end
+
+-- レイドの宝箱の受け取りの形（D-412：倒した段位の表で格を引く）
+function Raid.chestSpec(rank: number, count: number, master: any): any
+	return { chests = { { pileKey = "special:raid", count = count, rarityWeights = Chest.raidWeights(rank, master) } } }
+end
+
 -- その時間帯のボスの HP（プレイヤーごと。Rng.derive(state.seed, eventSlot)。rngCounter は進めない）
 --   floor(基準のダンジョンの base.hp × raidHpMult × 一様乱数[min, max))。
 --   基準のダンジョンは踏破済みの一番深いダンジョン（まだどこも踏破していなければ古い墓地：D-187）
@@ -21,14 +33,15 @@ function Raid.hp(state: any, slot: number, master: any): number
 	local d = Chest.baseDungeon(state, master)
 	local rng = Rng.new(Rng.derive(state.seed, slot))
 	local spread = K.raidHpSpread.min + rng:float() * (K.raidHpSpread.max - K.raidHpSpread.min)
-	return math.max(1, math.floor(d.base.hp * K.raidHpMult * spread))
+	local rankMult = K.raidRankHpMult ^ (Raid.rank(state) - 1) -- 段位（D-412）
+	return math.max(1, math.floor(d.base.hp * K.raidHpMult * rankMult * spread))
 end
 
 -- パーティのダメージ（出発時に計算する）：floor(全員の攻撃力の合計 × raidDamagePerAtk)
 function Raid.damage(snaps: { any }, K: any): number
 	local total = 0
 	for _, s in snaps do
-		total += s.atk
+		total += s.atk * (1 + (s.raidDamageRate or 0)) -- 特産品（D-411）
 	end
 	return math.floor(total * K.raidDamagePerAtk)
 end
@@ -53,6 +66,7 @@ function Raid.join(state: any, slot: number, partyIndex: number, master: any)
 	if Raid.stateFor(state, slot) == nil then
 		state.raid = {
 			eventSlot = slot,
+			rank = Raid.rank(state), -- 段位（D-412）。出発したときの段位で戦う
 			hp = Raid.hp(state, slot, master),
 			damage = 0,
 			defeated = false,
@@ -81,7 +95,9 @@ function Raid.arrive(state: any, e: any, takeRng: () -> Rng.Rng, master: any, ev
 		r.defeated = true
 		justDefeated = true
 		chests = r.arrived -- 討伐の時点で到着しているパーティの分
+		state.raidRank = math.max(Raid.rank(state), (r.rank or 1) + 1) -- 段位が上がる（D-412）
 	end
+	local rank = r.rank or 1
 	table.insert(events, {
 		type = "RaidHit",
 		at = at,
@@ -91,9 +107,13 @@ function Raid.arrive(state: any, e: any, takeRng: () -> Rng.Rng, master: any, ev
 		total = r.damage,
 		hp = r.hp,
 		defeated = r.defeated,
+		rank = rank,
 	})
 	if justDefeated then
-		table.insert(events, { type = "RaidDefeated", at = at, eventSlot = e.eventSlot })
+		table.insert(
+			events,
+			{ type = "RaidDefeated", at = at, eventSlot = e.eventSlot, rank = rank, nextRank = Raid.rank(state) }
+		)
 	end
 	if chests <= 0 then
 		return
@@ -105,6 +125,7 @@ function Raid.arrive(state: any, e: any, takeRng: () -> Rng.Rng, master: any, ev
 			state.raidPending = p
 		end
 		p.eventSlot = e.eventSlot
+		p.rank = rank -- 倒した段位（D-412：宝箱の表）
 		p.count += chests
 		table.insert(
 			events,
@@ -112,8 +133,7 @@ function Raid.arrive(state: any, e: any, takeRng: () -> Rng.Rng, master: any, ev
 		)
 	else
 		for _ = 1, chests do
-			local entry =
-				Inbox.push(state, "raid", at, { chests = { { pileKey = "special:raid", count = 1 } } }, takeRng, master)
+			local entry = Inbox.push(state, "raid", at, Raid.chestSpec(rank, 1, master), takeRng, master)
 			table.insert(events, { type = "RaidReward", at = at, eventSlot = e.eventSlot, inboxUid = entry.uid })
 		end
 	end

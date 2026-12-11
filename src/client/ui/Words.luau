@@ -70,6 +70,7 @@ local Words = {
 	-- 旅の商人（D-274）
 	merchant = "Merchant",
 	raidBoss = "Raid Boss", -- レイドボス（D-275。照準の札）
+	raidRank = "Rank %d", -- レイドの段位（D-412。面とウィンドウの札）
 	rareDungeon = "Rare Dungeon", -- レアダンジョンの水晶の祠（D-304。照準の札）
 	leave = "Leave", -- 商人のところから帰る
 	leavesIn = "Leaves in", -- 商人が去るまで（頭上の時計）
@@ -132,6 +133,8 @@ Words.gold = "Gold"
 
 -- 拡張（S-22 Upgrades）の押せない理由（D-264 ②。%s＝ダンジョン名。ギルドLvは D-325 で廃止）
 Words.reason.expandNeedClear = "Clear %s first"
+Words.reason.expandNeedClears = "Clear dungeons %d more times" -- 踏破の回数の累計（D-414）
+Words.reason.expandNeedRebirths = "Rebirth %d more times" -- 転生の回数の累計（D-414）
 Words.reason.fullyExpanded = "Fully upgraded"
 
 -- ギルド（D-326）：分かれ道（S-20）と Hire・Training・Upgrades のページ

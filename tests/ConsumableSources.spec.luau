@@ -196,48 +196,60 @@ return function(t)
 			end
 			expect(manuals > 0).toBe(true)
 		end)
-		it("D-329 レアダンジョンからの帰還でまれに手鏡。1日 dailyCap 個まで", function()
-			-- 確率を1にして、上限だけを確かめる
-			local m = Fixtures.master(function(dd)
-				dd.Constants.rareDungeonMirror.chance = 1
-			end)
-			local cap = m.K.rareDungeonMirror.dailyCap
-			expect(cap >= 1).toBe(true)
-			local s = Game.newState(m, 1, T0)
-			local slot = MapEvent.slotOf(T0, m.K)
-			local drops = 0
-			local day = nil
-			local function countDrops(evs: { any })
-				for _, ev in eventsOf(evs, "RareDrop") do
-					if Calendar.dayIndex(ev.at) == day then
-						drops += 1
+		it(
+			"D-329 D-413 レアダンジョンからの帰還で手鏡・ロケット。1日それぞれ dailyCap 個まで",
+			function()
+				-- 確率を1にして、上限だけを確かめる
+				local m = Fixtures.master(function(dd)
+					for _, row in dd.Constants.rareDungeonDrops do
+						row.chance = 1
 					end
+				end)
+				local caps = {}
+				for _, row in m.K.rareDungeonDrops do
+					expect(row.dailyCap >= 1).toBe(true)
+					caps[row.itemId] = row.dailyCap
 				end
-			end
-			for _ = 1, 400 do
-				slot += 1
-				if MapEvent.eventAt(slot, m).kind == "rareDungeon" then
-					local at = MapEvent.startOf(slot, m.K)
-					day = day or Calendar.dayIndex(at)
-					if Calendar.dayIndex(at) ~= day then
-						break
-					end
-					local q = Game.query.expeditionOf(s, 1)
-					if q then
-						if q.returnAt > at then
-							continue
+				expect(caps[MIRROR] ~= nil and caps[LOCKET] ~= nil).toBe(true) -- 手鏡とロケット（D-413）
+				local s = Game.newState(m, 1, T0)
+				local slot = MapEvent.slotOf(T0, m.K)
+				local drops = {}
+				local day = nil
+				local function countDrops(evs: { any })
+					for _, ev in eventsOf(evs, "RareDrop") do
+						if Calendar.dayIndex(ev.at) == day then
+							drops[ev.itemId] = (drops[ev.itemId] or 0) + 1
 						end
-						countDrops(Game.advance(s, ctx(q.returnAt, m)))
-					end
-					local r = Game.execute(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, ctx(at, m))
-					if r.ok then
-						local e = Game.query.expeditionOf(s, 1)
-						countDrops(Game.advance(s, ctx(e.returnAt, m)))
 					end
 				end
+				for _ = 1, 400 do
+					slot += 1
+					if MapEvent.eventAt(slot, m).kind == "rareDungeon" then
+						local at = MapEvent.startOf(slot, m.K)
+						day = day or Calendar.dayIndex(at)
+						if Calendar.dayIndex(at) ~= day then
+							break
+						end
+						local q = Game.query.expeditionOf(s, 1)
+						if q then
+							if q.returnAt > at then
+								continue
+							end
+							countDrops(Game.advance(s, ctx(q.returnAt, m)))
+						end
+						local r =
+							Game.execute(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, ctx(at, m))
+						if r.ok then
+							local e = Game.query.expeditionOf(s, 1)
+							countDrops(Game.advance(s, ctx(e.returnAt, m)))
+						end
+					end
+				end
+				for itemId, cap in caps do
+					expect(drops[itemId]).toBe(cap) -- その日の分は上限まで（何回帰っても増えない）
+				end
 			end
-			expect(drops).toBe(cap) -- その日の分は上限まで（2回以上帰っても増えない）
-		end)
+		)
 	end)
 
 	describe("D-329 帰還の獲得の記録（手鏡・ロケット）", function()
@@ -277,11 +289,19 @@ return function(t)
 			"D-331 ④ レアドロップのクエリは今日あと何個出うるかを返す（日が変われば戻る）",
 			function()
 				local s = Game.newState(master, 1, T0)
-				local cap = K.rareDungeonMirror.dailyCap
-				expect(Game.query.rareDrop(s, T0, master).left).toBe(cap)
-				s.rareDrop = { day = Calendar.dayIndex(T0), count = cap }
-				expect(Game.query.rareDrop(s, T0, master).left).toBe(0)
-				expect(Game.query.rareDrop(s, Calendar.nextDayStart(T0), master).left).toBe(cap)
+				local total, counts = 0, {}
+				for _, row in K.rareDungeonDrops do
+					total += row.dailyCap
+					counts[row.itemId] = row.dailyCap
+				end
+				local q = Game.query.rareDrop(s, T0, master)
+				expect(q.left).toBe(total)
+				expect(q.items[MIRROR]).toBe(1)
+				s.rareDrop = { day = Calendar.dayIndex(T0), counts = counts }
+				q = Game.query.rareDrop(s, T0, master)
+				expect(q.left).toBe(0)
+				expect(next(q.items)).toBe(nil)
+				expect(Game.query.rareDrop(s, Calendar.nextDayStart(T0), master).left).toBe(total)
 			end
 		)
 	end)

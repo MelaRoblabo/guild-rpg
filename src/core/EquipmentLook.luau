@@ -34,6 +34,11 @@ end
 
 -- 品の英語名（見た目がなければ基本アイテムの名前）
 function EquipmentLook.nameEn(item: any, master: any): string
+	-- 特産品（D-411）は特産品の名前
+	local sig = if item.signatureId and master.signatures then master.signatures[item.signatureId] else nil
+	if sig then
+		return sig.nameEn
+	end
 	local look = EquipmentLook.of(item, master)
 	if look then
 		return look.nameEn

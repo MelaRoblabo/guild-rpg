@@ -227,17 +227,20 @@ return function(t)
 			return s
 		end
 		it(
-			"D-015 開封で中身を抽選。装備のレアリティ＝ランク、アイテムレベル＝ダンジョンの tier",
+			"D-015・D-409 開封で中身を抽選。装備のレアリティ＝ランクか1段上（表の一番上まで）、アイテムレベル＝ダンジョンの tier",
 			function()
 				local s = withChests(3, 5)
 				local r = Game.execute(s, { type = "OpenChests", pileKey = "dng_castle", count = 100000 }, ctx(T0))
 				expect(r.ok).toBeTruthy()
 				expect(Chest.total(s)).toBe(0)
+				local top = Chest.topRank(master.dungeons.dng_castle.chestRarityWeights)
 				local ev = (r.events :: any)[1]
 				for _, list in { ev.normal, ev.special } do
 					for _, res in list do
 						for _, uid in res.equipmentUids do
-							expect(s.equipment[uid].rarity).toBe(3)
+							local rarity = s.equipment[uid].rarity
+							expect(rarity == 3 or rarity == 4).toBeTruthy()
+							expect(rarity <= math.max(3, top)).toBeTruthy()
 							expect(s.equipment[uid].itemLevel).toBe(master.dungeons.dng_castle.tier)
 						end
 					end

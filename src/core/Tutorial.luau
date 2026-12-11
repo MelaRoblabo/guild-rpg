@@ -9,6 +9,7 @@
 --   hintsSeen：出し終えたあとの案内（D-379）。[案内の行ID] = true。ないときは1つも出していない
 
 local Inventory = require("./Inventory")
+local Requirement = require("./Requirement")
 local Rebirth = require("./Rebirth")
 
 local Tutorial = {}
@@ -171,7 +172,7 @@ function Tutorial.stateTriggers(state: any, master: any): { [string]: boolean }
 		for _, e in master.expansions do
 			if e.kind == "partySlots" then
 				local step = e.steps[1]
-				local cleared = step.requiresClear == nil or state.clearedDungeons[step.requiresClear] == true
+				local cleared = Requirement.met(state, step.requires) -- D-414
 				if cleared and state.gold >= step.gold then
 					out.partySlotAvailable = true
 				end

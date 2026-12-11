@@ -47,8 +47,9 @@ return function(t)
 			adv = s.adventurers[uid]
 			-- 倍率を掛けない経験値（1回分そのまま）で上がった結果と一致する
 			local level, exp = 1, K.trainingFacility[1].expPerSession
-			while exp >= Formulas.expToNext(level, K, 3) do
-				exp -= Formulas.expToNext(level, K, 3)
+			local jobMult = Formulas.jobExpMult(adv.jobId, master) -- 職業の倍率（D-406）は必要経験値の側に掛かる
+			while exp >= Formulas.expToNext(level, K, 3, jobMult) do
+				exp -= Formulas.expToNext(level, K, 3, jobMult)
 				level += 1
 			end
 			expect(adv.level).toBe(level)
@@ -72,7 +73,7 @@ return function(t)
 			expect(K.trainingFacility[2].expPerSession > K.trainingFacility[1].expPerSession).toBeTruthy()
 			local s = newState()
 			s.gold = 10 ^ 9
-			s.clearedDungeons[master.expansions.exp_training.steps[1].requiresClear] = true -- D-325
+			s.clearedDungeons[master.expansions.exp_training.steps[1].requires.dungeonId] = true -- D-325
 			expect(exec(s, { type = "BuyExpansion", expansionId = "exp_training" }).ok).toBeTruthy()
 			expect(Training.facility(s, master).expPerSession).toBe(K.trainingFacility[2].expPerSession)
 		end)
@@ -123,7 +124,7 @@ return function(t)
 				Chest.add(s, "dng_ruins", 2, 3000)
 				Chest.add(s, "dng_castle", 2, 5)
 				expect(s.chests.dng_ruins).toEqual({ 0, 3000 })
-				expect(Chest.countByRank(s, master)).toEqual({ 0, 3005, 0, 0, 0, 0 })
+				expect(Chest.countByRank(s, master)).toEqual({ 0, 3005, 0, 0, 0, 0, 0, 0 })
 				expect(Game.query.warehouse(s).used).toBe(Game.query.warehouse(newState()).used)
 				expect(exec(s, { type = "Dispatch", partyIndex = 1, dungeonId = "dng_graveyard" }).ok).toBeTruthy()
 				local e = Game.query.expeditionOf(s, 1)
@@ -219,8 +220,12 @@ return function(t)
 						end
 					end
 					if prev then
-						-- コモンの割合 = 1 − アンコモン以上の割合
-						expect(atLeast[2] > prev[2]).toBeTruthy()
+						-- コモンの割合 = 1 − アンコモン以上の割合。コモンが出なくなった後（深層：D-407）は 0 のまま
+						if prev[2] < 1 - 1e-9 then
+							expect(atLeast[2] > prev[2]).toBeTruthy()
+						else
+							expect(atLeast[2] >= prev[2] - 1e-9).toBeTruthy()
+						end
 						for k = 2, master.rarityCount do
 							expect(atLeast[k] >= prev[k] - 1e-9).toBeTruthy()
 						end
@@ -283,7 +288,7 @@ return function(t)
 				expect(s.chests.dng_ruins).toEqual({ 0, 3 })
 				expect(s.chests["special:raid"]).toEqual({ 0, 0, 2 })
 				expect(Chest.total(s)).toBe(6)
-				expect(Chest.countByRank(s, master)).toEqual({ 1, 3, 2, 0, 0, 0 })
+				expect(Chest.countByRank(s, master)).toEqual({ 1, 3, 2, 0, 0, 0, 0, 0 })
 				expect(Chest.isSpecialPile("special:raid")).toBe(true)
 				expect(Chest.isSpecialPile("dng_ruins")).toBe(false)
 			end

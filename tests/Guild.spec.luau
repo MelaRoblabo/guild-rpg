@@ -41,22 +41,27 @@ return function(t)
 				expect(exec(s, { type = "BuyExpansion", expansionId = "exp_candidate" }).error).toBe(
 					"DUNGEON_NOT_CLEARED"
 				)
-				s.clearedDungeons[step.requiresClear] = true
+				s.clearedDungeons[step.requires.dungeonId] = true
 				expect(exec(s, { type = "BuyExpansion", expansionId = "exp_candidate" }).ok).toBeTruthy()
 				expect(s.expansions.candidateSlots).toBe(step.value)
 			end
 		)
-		it("D-325 拡張の全段に初回踏破の条件があり、ギルドLvの条件はない", function()
-			for _, e in master.raw.Expansions do
-				for _, st in e.steps do
-					expect(master.dungeons[st.requiresClear] ~= nil).toBeTruthy()
-					expect((st :: any).guildLevel).toBe(nil)
+		it(
+			"D-325 D-414 拡張の全段に解放の条件（今はすべて初回踏破）があり、ギルドLvの条件はない",
+			function()
+				for _, e in master.raw.Expansions do
+					for _, st in e.steps do
+						expect(st.requires.kind).toBe("cleared") -- 累計の条件の値は MR-3 で決める
+						expect(master.dungeons[st.requires.dungeonId] ~= nil).toBeTruthy()
+						expect((st :: any).guildLevel).toBe(nil)
+						expect((st :: any).requiresClear).toBe(nil)
+					end
 				end
 			end
-		end)
+		)
 		it("ゴールドが足りなければ買えず、買えば減る", function()
 			local s = Game.newState(master, 1, T0)
-			s.clearedDungeons[master.expansions.exp_warehouse.steps[1].requiresClear] = true
+			s.clearedDungeons[master.expansions.exp_warehouse.steps[1].requires.dungeonId] = true
 			s.gold = 0
 			expect(exec(s, { type = "BuyExpansion", expansionId = "exp_warehouse" }).error).toBe("NOT_ENOUGH_GOLD")
 			local step = master.expansions.exp_warehouse.steps[1]
@@ -94,8 +99,9 @@ return function(t)
 			local gold0 = s.gold
 			exec(s, { type = "OpenChests", pileKey = "dng_ruins" })
 			for _, e in s.equipment do
-				if e.equippedBy == nil then
-					expect(e.modifierId ~= nil).toBeTruthy()
+				-- 線より上（箱の格の1段上：D-409 ①）は残る
+				if e.equippedBy == nil and e.rarity <= 1 then
+					expect(e.modifierIds ~= nil or e.signatureId ~= nil).toBeTruthy() -- 特産品も残す（D-411）
 				end
 			end
 			expect(s.gold > gold0).toBeTruthy()

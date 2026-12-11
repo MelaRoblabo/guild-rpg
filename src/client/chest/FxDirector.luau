@@ -1207,7 +1207,7 @@ E.enchant = function(p)
 		FxVfx.screenFlash(p.ctx.holder, bright, 0.5)
 		local label = card:FindFirstChild("Label") :: BillboardGui?
 		local t = if label then label:FindFirstChildOfClass("TextLabel") else nil
-		local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
+		local mod = ChestCommon.topModifier(item) -- 複数あれば一番ランクの高いもの（D-410）
 		if t and mod then
 			t.Text = mod.descEn
 			t.TextColor3 = bright

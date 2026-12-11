@@ -273,7 +273,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		vlist(leftCol, 6)
 		-- XP の細い棒
-		local need = Game.query.expToNext(adv.level, master, adv.rebirthCount)
+		local need = Game.query.expToNext(adv.level, master, adv.rebirthCount, adv.jobId)
 		local xpRow: Frame = new("Frame", {
 			Name = "XP",
 			LayoutOrder = 1,

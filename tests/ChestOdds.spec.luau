@@ -35,7 +35,7 @@ return function(t)
 
 		it("D-400 式どおりに桁の点を足す", function()
 			local mod = modByScore(true)
-			local e = item({ itemLevel = 6, rarity = 4, grade = 2, modifierId = mod })
+			local e = item({ itemLevel = 6, rarity = 4, grade = 2, modifierIds = { mod } })
 			local digits = O.baseDigits
 				+ O.perItemLevel * 5
 				+ O.perRarity * 3
@@ -62,7 +62,7 @@ return function(t)
 				local dungeon = span({ itemLevel = 1 }, { itemLevel = #master.dungeonList })
 				local rarity = span({ rarity = 1 }, { rarity = master.rarityCount })
 				local grade = span({ grade = 0 }, { grade = 3 })
-				local enchant = span({ modifierId = modByScore(false) }, { modifierId = modByScore(true) })
+				local enchant = span({ modifierIds = { modByScore(false) } }, { modifierIds = { modByScore(true) } })
 				expect(dungeon > rarity).toBe(true)
 				expect(rarity > grade).toBe(true)
 				expect(grade > enchant).toBe(true)
@@ -76,8 +76,8 @@ return function(t)
 		end)
 
 		it("D-400 効果の大きいエンチャントほど数字が大きい", function()
-			local low = ChestFx.odds(item({ modifierId = modByScore(false) }), master)
-			local high = ChestFx.odds(item({ modifierId = modByScore(true) }), master)
+			local low = ChestFx.odds(item({ modifierIds = { modByScore(false) } }), master)
+			local high = ChestFx.odds(item({ modifierIds = { modByScore(true) } }), master)
 			local none = ChestFx.odds(item({}), master)
 			expect(high > low).toBe(true)
 			expect(low >= none).toBe(true)

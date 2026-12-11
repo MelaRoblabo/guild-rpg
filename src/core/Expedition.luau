@@ -14,7 +14,8 @@ local Expedition = {}
 -- v3：専用ギフトのパーティ効果 chestMult（D-174）／レアダンジョンの倍率（D-152）を担当A・Bが別々に足した版（どちらも単独では v3）
 -- v4：A・B をまとめ、宝箱を増やす判定を「日替わり → 専用ギフト → レアダンジョン」の順にした（07章 §3 の 4〜6、D-173, D-174, D-152）
 -- v5：2回攻撃の判定（エンチャント：D-313）と宝探しの判定（ギフト：D-314）を足した（持つ者がいるときだけ引く。07章 §3）
-Expedition.ENGINE_VERSION = 5
+-- v6：幸運（D-408）は箱の格を上げるだけになり、当たったときのランクの抽選（追加の箱）を引かなくなった
+Expedition.ENGINE_VERSION = 6
 
 export type Input = {
 	seed: number,
@@ -172,6 +173,7 @@ function Expedition.simulate(input: Input, master: any): Log
 				atk = stats.atk,
 				pdef = stats.pdef,
 				mdef = stats.mdef,
+				boss = floor == dungeon.floors,
 			}
 			local combat = Combat.run(members, monster, rng, K)
 			-- 応急手当（D-314）：勝ったら、生き残った持ち主が最大 HP の割合だけ回復する（乱数は使わない）

@@ -1,6 +1,6 @@
 --!strict
 -- イベントフロア1回分と宝箱の確保（docs/system/07_expedition_engine.md、D-014〜D-019）
--- 乱数の消費順（07章 §3）：イベント種別 → 種別ごとの抽選 → 宝探しの判定（持つ者がいるときだけ。当たればランクをもう1回）→ 幸運判定
+-- 乱数の消費順（07章 §3）：イベント種別 → 種別ごとの抽選 → 宝探しの判定（持つ者がいるときだけ。当たればランクをもう1回）→ 幸運判定（持つ者がいるときだけ）
 
 local Combat = require("./Combat")
 local Formulas = require("./Formulas")
@@ -35,7 +35,7 @@ function Events.rollChestRank(ctx: EventContext): number
 	return ctx.rng:pickWeighted(ctx.dungeon.chestRarityTable, weightOf).rank
 end
 
--- 宝箱を1個確保し、幸運の判定を行う（D-019）。確保したランクの一覧を返す
+-- 宝箱を1個確保し、幸運の判定を行う（D-019）。確保したランクの一覧を返す（1個。D-408 で幸運は追加の箱ではなく格を上げる）
 function Events.secureChest(ctx: EventContext): { number }
 	local first = Events.rollChestRank(ctx)
 	-- 宝探し（D-314）：1人あたりの確率（上限あり）で、ランクをもう一度引いて高い方。表の外のランクは出ない
@@ -54,7 +54,7 @@ function Events.secureChest(ctx: EventContext): { number }
 			table.insert(ctx.giftTriggers, { uid = m.snap.uid, giftId = "gift_treasure" })
 		end
 	end
-	local ranks = { first }
+	-- 幸運（D-408。D-019 の追加発見を置き換え）：箱の格を1段上げる。表にある一番上の格まで（表の外のランクは出ない）
 	local holders = {}
 	for _, m in ctx.members do
 		if m.hp > 0 and m.snap.lucky then
@@ -62,11 +62,38 @@ function Events.secureChest(ctx: EventContext): { number }
 		end
 	end
 	if #holders > 0 and ctx.rng:chance(Formulas.luckyChance(#holders, ctx.K)) then
-		table.insert(ranks, Events.rollChestRank(ctx))
+		local top = 1
+		for _, e in ctx.dungeon.chestRarityTable do
+			if e.weight > 0 and e.rank > top then
+				top = e.rank
+			end
+		end
+		if first < top then
+			first += 1
+		end
 		for _, m in holders do
 			table.insert(ctx.giftTriggers, { uid = m.snap.uid, giftId = "gift_lucky" })
 		end
 	end
+	-- 特産品（D-411）：持ち主（生きている人）の確率の合計で、格を1段上げる。表にある一番上の格まで
+	local rankUp = 0
+	for _, m in ctx.members do
+		if m.hp > 0 then
+			rankUp += m.snap.chestRankUp or 0
+		end
+	end
+	if rankUp > 0 and ctx.rng:chance(math.min(rankUp, 1)) then
+		local top = 1
+		for _, e in ctx.dungeon.chestRarityTable do
+			if e.weight > 0 and e.rank > top then
+				top = e.rank
+			end
+		end
+		if first < top then
+			first += 1
+		end
+	end
+	local ranks = { first }
 	for _, r in ranks do
 		table.insert(ctx.rewards.chests, { rank = r })
 	end

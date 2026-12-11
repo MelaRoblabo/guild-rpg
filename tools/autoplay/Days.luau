@@ -138,8 +138,8 @@ function Days.run(opts: any, master: any): any
 	local function ctx(t: number, online: boolean): any
 		return { now = t, master = master, online = online, friendCount = friends }
 	end
-	local function expToNext(lv: number, rb: number): number
-		return Formulas.expToNext(lv, K, rb)
+	local function expToNext(lv: number, rb: number, jobId: string?): number
+		return Formulas.expToNext(lv, K, rb, Formulas.jobExpMult(jobId, master)) -- D-406
 	end
 	local function note(t: number, what: string)
 		table.insert(stats.timeline, { at = t, what = what })

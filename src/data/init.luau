@@ -19,6 +19,7 @@ return {
 	Appearances = require("@self/Appearances"),
 	Names = require("@self/Names"),
 	Uniques = require("@self/Uniques"),
+	Signatures = require("@self/Signatures"), -- 特産品（D-411）
 	Expansions = require("@self/Expansions"),
 	DailyTraits = require("@self/DailyTraits"),
 	SpecialChests = require("@self/SpecialChests"),

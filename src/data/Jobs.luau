@@ -9,6 +9,7 @@
 return {
 	{
 		id = "job_warrior",
+		expMult = 0.9, -- 必要経験値の倍率（D-406：転生をばらけさせる。仮）
 		name = "戦士",
 		nameEn = "Warrior",
 		line = "warrior",
@@ -23,6 +24,7 @@ return {
 	},
 	{
 		id = "job_thief",
+		expMult = 0.95, -- 必要経験値の倍率（D-406：転生をばらけさせる。仮）
 		name = "盗賊",
 		nameEn = "Thief",
 		line = "scout",
@@ -37,6 +39,7 @@ return {
 	},
 	{
 		id = "job_mage",
+		expMult = 1.1, -- 必要経験値の倍率（D-406：転生をばらけさせる。仮）
 		name = "魔法使い",
 		nameEn = "Mage",
 		line = "mage",
@@ -51,6 +54,7 @@ return {
 	},
 	{
 		id = "job_priest",
+		expMult = 1.0, -- 必要経験値の倍率（D-406：転生をばらけさせる。仮）
 		name = "僧侶",
 		nameEn = "Priest",
 		line = "support",
@@ -65,6 +69,7 @@ return {
 	},
 	{
 		id = "job_knight",
+		expMult = 0.95, -- 必要経験値の倍率（D-406：転生をばらけさせる。仮）
 		name = "ナイト",
 		nameEn = "Knight",
 		line = "warrior",
@@ -79,6 +84,7 @@ return {
 	},
 	{
 		id = "job_ninja",
+		expMult = 1.0, -- 必要経験値の倍率（D-406：転生をばらけさせる。仮）
 		name = "忍者",
 		nameEn = "Ninja",
 		line = "scout",
@@ -93,6 +99,7 @@ return {
 	},
 	{
 		id = "job_sage",
+		expMult = 1.15, -- 必要経験値の倍率（D-406：転生をばらけさせる。仮）
 		name = "賢者",
 		nameEn = "Sage",
 		line = "mage",
@@ -107,6 +114,7 @@ return {
 	},
 	{
 		id = "job_bishop",
+		expMult = 1.05, -- 必要経験値の倍率（D-406：転生をばらけさせる。仮）
 		name = "司祭",
 		nameEn = "Bishop",
 		line = "support",

@@ -119,10 +119,17 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			txt(3, dots, 21, C.bronzeHi)
 			-- 状態の札（条件もお金も足りないときは両方：D-237 ①）
 			if r.step then
-				if r.needClear then
-					-- 条件のダンジョン：鍵＋「Clear」＋ダンジョンの名前（D-325 ⑤：ローマ数字では分からない）
-					local d = master.dungeons[r.needClear]
-					local p = WarehouseCommon.pill("@locked", { "Clear", if d then d.nameEn else r.needClear }, 21)
+				if r.need then
+					-- 解放の条件（D-414）：初回踏破はダンジョンの名前、累計はあと何回
+					local d = if r.needClear then master.dungeons[r.needClear] else nil
+					local words = if r.needClear
+						then { "Clear", if d then d.nameEn else r.needClear }
+						elseif r.need.kind == "rebirths" then {
+							"Rebirth",
+							string.format("%d more", r.needLeft or 0),
+						}
+						else { "Clear", string.format("%d more", r.needLeft or 0) }
+					local p = WarehouseCommon.pill("@locked", words, 21)
 					p.LayoutOrder = 5
 					p.Parent = b
 				end

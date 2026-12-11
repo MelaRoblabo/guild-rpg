@@ -1,6 +1,7 @@
 --!strict
 -- ダンジョンの数値を自動調整して src/data/Dungeons.luau を生成する（D-069）
--- 使い方: lune run tools/sim/calibrate [-- --runs 600]
+-- 使い方: lune run tools/sim/calibrate [-- --runs 600] [--deep-only]
+--   --deep-only：深層（deepOf：D-407）だけを作り直す。ほかの行は今の src/data/Dungeons.luau をそのまま使う
 --
 -- 各ダンジョンについて、テンプレートの想定段階のパーティ（バランス編成）で
 --   1. 罠レベル  ：罠回避率が trapEvade になる値
@@ -9,6 +10,8 @@
 --   4. 経験値    ：次の段階に進む手前のレベルで、5回の探索で1レベル上がる値（転生の経験値ボーナス込み）
 --   5. ゴールド  ：tier に応じた等比（経済は M5 で調整）
 --   6. 強さの倍率：テンプレートの strengthMult を base に掛ける（D-403。経験値を決めた後）
+-- 深層（テンプレートの deepOf：D-407）はシミュレーションしない。深層でない一番後ろの行の大きさ × deepMult で作る
+--   （経験値・罠レベル・基準俊敏は同じ。DungeonTemplates の deepOf の説明）。
 -- 宝箱の表（chestRarityWeights）と報酬のゴールドの基準額（rewardGoldBase、D-198）は
 -- テンプレートの値をそのまま写す。
 -- を決める。
@@ -25,10 +28,17 @@ local Stages = require("./Stages")
 local Templates = require("./DungeonTemplates")
 
 local RUNS = 600
+local DEEP_ONLY = false
 for i, a in process.args do
 	if a == "--runs" then
 		RUNS = tonumber(process.args[i + 1]) or RUNS
+	elseif a == "--deep-only" then
+		DEEP_ONLY = true
 	end
+end
+local current = {} -- 今の Dungeons.luau の行（--deep-only のとき使う）
+for _, d in Data.Dungeons do
+	current[d.id] = d
 end
 
 local DEFAULT_CLEAR = 0.60
@@ -75,6 +85,7 @@ for i, t in Templates do
 		jobPotionTargets = t.jobPotionTargets,
 		unlockAfterClear = if i > 1 then Templates[i - 1].id else nil,
 		unlockGold = t.unlockGold, -- D-279
+		deepOf = t.deepOf, -- D-407
 	}
 end
 
@@ -127,8 +138,54 @@ local EXP_PER_SEC_GROWTH = 1.08 -- D-097
 -- ダンジョンの経験値の基準にする倍率（M6 時点の周回1の倍率で固定）
 local EXP_REF_MULT = 1.31
 local prevExpPerSec: number? = nil
+local lastGrowth: any = nil -- 深層でない一番後ろの行（深層の大きさの元：D-407）
+local lastGrowthTemplate: any = nil
 for i, t in Templates do
 	local row = master.dungeons[t.id]
+	if t.deepOf then
+		-- 深層（D-407）：最後のダンジョンの大きさ × deepMult。経験値・罠レベル・基準俊敏は同じ。距離は元のダンジョンの地図の場所
+		local g = assert(lastGrowth, "深層の前に成長のダンジョンが要る")
+		local scale = g.base.hp / lastGrowthTemplate.ratios.hp
+		row.base = {
+			hp = math.max(1, math.floor(t.ratios.hp * scale * t.deepMult + 0.5)),
+			atk = math.max(1, math.floor(t.ratios.atk * scale * t.deepMult * 10 + 0.5) / 10),
+			pdef = math.floor(t.ratios.pdef * scale * t.deepMult + 0.5),
+			mdef = math.floor(t.ratios.mdef * scale * t.deepMult + 0.5),
+		}
+		row.trapLevel = g.trapLevel
+		row.refAgi = g.refAgi
+		row.battleReward.exp = g.battleReward.exp
+		row.distance = math.floor(t.mapStuds / STUDS_PER_DISTANCE * 100 + 0.5) / 100
+		print(
+			string.format(
+				"%-6s %-12s 深層 ×%.2f HP%7d 攻%6d 物防%6d 魔防%6d 罠Lv%4d 距離%5.1f 経験値%7d",
+				tostring(i),
+				t.name,
+				t.deepMult,
+				row.base.hp,
+				row.base.atk,
+				row.base.pdef,
+				row.base.mdef,
+				row.trapLevel,
+				row.distance,
+				row.battleReward.exp
+			)
+		)
+		table.insert(lines, row)
+		continue
+	end
+	if DEEP_ONLY then
+		-- 今の値をそのまま使う（シミュレーションしない）
+		local cur = assert(current[t.id], `今の Dungeons.luau にない: {t.id}`)
+		row.base = table.clone(cur.base)
+		row.trapLevel = cur.trapLevel
+		row.refAgi = cur.refAgi
+		row.distance = cur.distance
+		row.battleReward = table.clone(cur.battleReward)
+		lastGrowth, lastGrowthTemplate = row, t
+		table.insert(lines, row)
+		continue
+	end
 	local snaps = snapsFor(t.stage)
 	local stage = Stages.list[t.stage]
 
@@ -202,6 +259,7 @@ for i, t in Templates do
 			mdef = math.floor(row.base.mdef * sm + 0.5),
 		}
 	end
+	lastGrowth, lastGrowthTemplate = row, t
 	print(
 		string.format(
 			"%-6s %-12s 段階%2d 踏破%5.1f%% 所要%4d秒 HP%7d 攻%6d 物防%6d 魔防%6d 罠Lv%4d 距離%5.1f 経験値%7d",
@@ -286,9 +344,17 @@ for _, r in lines do
 	table.insert(out, `\t\tjobPotionTargets = {list(r.jobPotionTargets)},`)
 	if r.unlockAfterClear then
 		table.insert(out, `\t\tunlockAfterClear = "{r.unlockAfterClear}",`)
+		if r.unlockGold then
+			table.insert(
+				out,
+				`\t\tunlockGold = {r.unlockGold}, -- 踏破の前にゴールドで解放する金額（仮。D-279）`
+			)
+		end
+	end
+	if r.deepOf then
 		table.insert(
 			out,
-			`\t\tunlockGold = {r.unlockGold}, -- 踏破の前にゴールドで解放する金額（仮。D-279）`
+			`\t\tdeepOf = "{r.deepOf}", -- 深層の元のダンジョン（D-407。背景・地図の場所）`
 		)
 	end
 	table.insert(out, "\t},")

@@ -47,7 +47,12 @@ function Art.monsterFace(img: ImageLabel)
 end
 
 function Art.background(dungeonId: string?): string?
-	return if dungeonId and images.backgrounds then images.backgrounds[dungeonId] else nil
+	if dungeonId == nil or images.backgrounds == nil then
+		return nil
+	end
+	-- 深層（D-407）は元のダンジョンの背景（色替えの絵ができるまで）
+	local d = master.dungeons[dungeonId]
+	return images.backgrounds[dungeonId] or (if d and d.deepOf then images.backgrounds[d.deepOf] else nil)
 end
 
 -- レアダンジョンの中の背景（D-304）
@@ -139,7 +144,8 @@ end
 
 -- 宝箱（レアリティの rank。open＝開いた箱）
 function Art.chest(rank: number?, open: boolean?): string?
-	local c = if rank and images.chests then images.chests[rank] else nil
+	-- 絵のないレアリティ（7・8段目：D-407。絵ができるまで）は一番上の絵を使う
+	local c = if rank and images.chests then images.chests[math.min(rank, #images.chests)] else nil
 	if c == nil then
 		return nil
 	end

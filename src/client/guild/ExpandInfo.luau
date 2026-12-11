@@ -14,12 +14,30 @@ export type Row = {
 	total: number, -- 全段の数
 	current: number, -- 今の値
 	step: any?, -- 次の段（nil＝全部買った）
-	needClear: string?, -- 踏破が要るダンジョン
+	needClear: string?, -- 踏破が要るダンジョン（条件が初回踏破のとき）
+	need: any?, -- 満たしていない解放の条件（D-414：Expansions の requires）。満たしていれば nil
+	needLeft: number?, -- 累計の条件のあと何回（clears・rebirths）
 	shortGold: boolean, -- お金が足りない
 	canBuy: boolean,
 }
 
 local ExpandInfo = {}
+
+-- 解放の条件（D-414。src/core/Requirement と同じ判定。この部品は core を読めないので写す）：今の値と要る値
+local function progress(state: any, req: any): (number, number)
+	if req == nil then
+		return 0, 0
+	elseif req.kind == "cleared" then
+		return if state.clearedDungeons[req.dungeonId] then 1 else 0, 1
+	end
+	local totals = state.totals or {}
+	if req.kind == "clears" then
+		return totals.clears or 0, req.count
+	elseif req.kind == "rebirths" then
+		return totals.rebirths or 0, req.count
+	end
+	return 0, 1
+end
 
 -- 行の短い語（D-231 ⑤：アイコンだけでは見分けにくいので語を添える）
 ExpandInfo.WORD = {
@@ -56,11 +74,9 @@ function ExpandInfo.rows(state: any, master: any, kinds: { string }?): { Row }
 			end
 		end
 		local step = e.steps[bought + 1]
-		local needClear = if step
-				and step.requiresClear
-				and not state.clearedDungeons[step.requiresClear]
-			then step.requiresClear
-			else nil
+		local have, required = progress(state, step and step.requires)
+		local need = if step and have < required then step.requires else nil
+		local needClear = if need and need.kind == "cleared" then need.dungeonId else nil
 		local shortGold = step ~= nil and state.gold < step.gold
 		table.insert(out, {
 			id = e.id,
@@ -70,8 +86,10 @@ function ExpandInfo.rows(state: any, master: any, kinds: { string }?): { Row }
 			current = current,
 			step = step,
 			needClear = needClear,
+			need = need,
+			needLeft = if need and need.kind ~= "cleared" then required - have else nil,
 			shortGold = shortGold,
-			canBuy = step ~= nil and needClear == nil and not shortGold,
+			canBuy = step ~= nil and need == nil and not shortGold,
 		})
 	end
 	return out
@@ -87,6 +105,10 @@ function ExpandInfo.blockReason(row: Row, master: any): string?
 	local dungeonName = if d then d.nameEn else row.needClear
 	if dungeonName then
 		return string.format(Words.reason.expandNeedClear, dungeonName)
+	elseif row.need and row.need.kind == "clears" then
+		return string.format(Words.reason.expandNeedClears, row.needLeft or 0) -- D-414
+	elseif row.need and row.need.kind == "rebirths" then
+		return string.format(Words.reason.expandNeedRebirths, row.needLeft or 0) -- D-414
 	elseif row.shortGold then
 		return Words.reason.notEnoughGold
 	end

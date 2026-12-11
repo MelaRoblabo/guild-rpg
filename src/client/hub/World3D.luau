@@ -83,6 +83,12 @@ local mapPart: BasePart? = nil
 local folder: Instance? = nil
 local guildObj: BasePart? = nil
 local dungeonObjs: { [string]: BasePart } = {} -- dungeonId → 物（Dungeon01〜）
+
+-- 深層（D-407）は地図に物を置かず、元のダンジョンの物を使う（馬車の行き先・カメラ）。触って開くのは元のダンジョン
+local function deepObject(id: string?): BasePart?
+	local d = if id then master.dungeons[id] else nil
+	return if d and d.deepOf then dungeonObjs[d.deepOf] else nil
+end
 local eventPlaces: { BasePart } = {}
 local hidden: { [BasePart]: boolean } = {}
 local highlights: { [BasePart]: { Highlight } } = {}
@@ -487,11 +493,11 @@ local function destOf(e: any): BasePart?
 	if e.raidDamage and e.eventSlot then
 		return World3D.placeOf(Game.query.mapEventAt(e.eventSlot, master, Session.view).placeId) -- レイドボスの場所（D-275）
 	end
-	return dungeonObjs[e.dungeonId]
+	return dungeonObjs[e.dungeonId] or deepObject(e.dungeonId)
 end
 
 function World3D.dungeonObject(id: string): BasePart?
-	return dungeonObjs[id]
+	return dungeonObjs[id] or deepObject(id)
 end
 
 function World3D.guild(): BasePart?
@@ -521,7 +527,7 @@ function World3D.focusGuild()
 end
 
 function World3D.focusDungeon(id: string)
-	local obj = dungeonObjs[id]
+	local obj = dungeonObjs[id] or deepObject(id)
 	if obj then
 		MapCamera.focus(groundOf(obj))
 	end
@@ -1050,7 +1056,7 @@ function World3D.refresh(view: any)
 			Sfx.play("map_cart_return")
 		end
 		if s.state == "exploring" and s.dungeonId and not s.merchant and not s.rareSlot then
-			local d = dungeonObjs[s.dungeonId]
+			local d = dungeonObjs[s.dungeonId] or deepObject(s.dungeonId) -- 深層は元のダンジョンの物（D-407）
 			if d and not hidden[d] then
 				exploringIn[d] = true -- 中で探索している（模型が跳ねる）
 			end
@@ -1060,7 +1066,7 @@ function World3D.refresh(view: any)
 			place = guildObj
 		elseif s.state == "exploring" and s.dungeonId and not s.merchant and not s.rareSlot then
 			-- 商人のところ・レアダンジョンの中にいるときは、商人・水晶の祠の頭上の札に顔を出す（D-274・D-304）
-			place = dungeonObjs[s.dungeonId]
+			place = dungeonObjs[s.dungeonId] or deepObject(s.dungeonId)
 		end
 		if place then
 			inPlace[place] = inPlace[place] or {}

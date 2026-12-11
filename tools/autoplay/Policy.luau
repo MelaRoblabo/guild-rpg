@@ -10,6 +10,7 @@
 local Expedition = require("../../src/core/Expedition")
 local Formulas = require("../../src/core/Formulas")
 local Game = require("../../src/core/Game")
+local Requirement = require("../../src/core/Requirement")
 local Inventory = require("../../src/core/Inventory")
 local Party = require("../../src/core/Party")
 local Rebirth = require("../../src/core/Rebirth")
@@ -148,8 +149,8 @@ function itemScore(item: any, master: any): number
 		raw += v
 	end
 	local s = raw * Formulas.equipMult(item.rarity, item.grade, item.itemLevel or 1, master.K)
-	if item.modifierId then
-		s *= 1.05
+	if item.modifierIds then
+		s *= 1.05 ^ #item.modifierIds -- エンチャントは複数つく（D-410）
 	end
 	return s
 end
@@ -430,7 +431,7 @@ local function rebirthReserve(state: any, master: any): number
 	local sum = 0
 	for _, id in { "exp_party" } do
 		local step = Game.nextExpansionStep(state, id, master)
-		if step and (step.requiresClear == nil or state.clearedDungeons[step.requiresClear]) then
+		if step and Requirement.met(state, step.requires) then -- D-414
 			sum += step.gold
 		end
 	end

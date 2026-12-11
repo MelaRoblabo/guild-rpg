@@ -18,7 +18,7 @@ local new = Create.new
 local CHILDREN = Create.Children
 
 local SHOW_SECONDS = master.K.cutInSeconds -- 自動で次へ進むまで（D-238 ③）
-local ROMAN = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII" }
+local ROMAN = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI" } -- 13〜16は深層（D-407）
 
 local function build(params: any?, _api: Nav.Api): Nav.Built
 	local cut = (params :: any).cutIn :: any

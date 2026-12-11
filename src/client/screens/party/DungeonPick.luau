@@ -45,7 +45,7 @@ local ROW_GAP = 10
 local ART_W = 140 -- 行の左の絵の幅
 local TEXT_X = ART_W + 16 -- 名前と時間の左端
 local MAX_ROWS = 4 -- これより多いときは一覧を縦に送る
-local ROMAN = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII" }
+local ROMAN = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI" } -- 13〜16は深層（D-407）
 
 local deps = {
 	weights = AutoEquip.weights,

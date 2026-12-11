@@ -66,6 +66,7 @@ local ERRORS = {
 	EXPANSION_NOT_FOUND = "その拡張はありません",
 	EXPANSION_MAXED = "これ以上拡張できません",
 	DUNGEON_NOT_CLEARED = "必要なダンジョンをまだ踏破していません",
+	REQUIREMENT_NOT_MET = "拡張の条件（踏破・転生の累計）をまだ満たしていません", -- D-414
 	INVALID_RARITY = "レアリティは1〜5です",
 	TRAINING_CAP = "トレーニングで上げられる上限です（トレーニング場の改修か、ダンジョンで育ててください）",
 	INVALID_COUNT = "回数は1以上の整数です",
@@ -286,7 +287,10 @@ end
 
 local function equipName(e: any, master: any): string
 	local base = master.equipmentBases[e.baseId]
-	local mod = if e.modifierId then master.modifiers[e.modifierId].name else ""
+	local mod = ""
+	for _, id in e.modifierIds or {} do
+		mod ..= master.modifiers[id].name
+	end
 	local grade = if e.grade > 0 then `+{e.grade}` else ""
 	return `{mod}{base.name}{grade}［{RANK_NAME[e.rarity]}・IL{e.itemLevel or 1}］`
 end
@@ -514,9 +518,9 @@ function Text.warehouse(save: any, master: any): string
 	for _, e in list do
 		local base = master.equipmentBases[e.baseId]
 		local mod = ""
-		if e.modifierId then
-			local m = master.modifiers[e.modifierId]
-			mod = ` {m.name}：{m.descEn}` -- 値は段ごとに1つ（D-313）
+		for _, id in e.modifierIds or {} do
+			local m = master.modifiers[id]
+			mod ..= ` {m.name}：{m.descEn}` -- 値は段ごとに1つ（D-313）。複数つく（D-410）
 		end
 		table.insert(
 			lines,
@@ -1034,10 +1038,11 @@ function Text.expansions(save: any, master: any): string
 		local cur = save.state.expansions[e.kind]
 		local nextStep = Game.nextExpansionStep(save.state, e.id, master)
 		if nextStep then
-			local cond = `ギルドLv{nextStep.guildLevel}`
-			if nextStep.requiresClear then
-				cond ..= `・{master.dungeons[nextStep.requiresClear].name}を踏破`
-			end
+			local r = nextStep.requires -- D-414
+			local cond = if r.kind == "cleared"
+				then `{master.dungeons[r.dungeonId].name}を踏破`
+				elseif r.kind == "clears" then `踏破の累計 {r.count} 回`
+				else `転生の累計 {r.count} 回`
 			table.insert(lines, `{e.id} {e.name}：{cur} → {nextStep.value}（{cond}、{nextStep.gold}G）`)
 		else
 			table.insert(lines, `{e.id} {e.name}：{cur}（最大）`)

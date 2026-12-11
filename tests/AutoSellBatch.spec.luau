@@ -31,10 +31,13 @@ return function(t)
 		error("いない: " .. jobId)
 	end
 	local function item(s: any, baseId: string, rarity: number, modifierId: string?): any
-		return Inventory.newEquipment(
-			s,
-			{ baseId = baseId, rarity = rarity, grade = 0, itemLevel = 1, modifierId = modifierId }
-		)
+		return Inventory.newEquipment(s, {
+			baseId = baseId,
+			rarity = rarity,
+			grade = 0,
+			itemLevel = 1,
+			modifierIds = if modifierId then { modifierId } else nil,
+		})
 	end
 	local function settings(o: any): any
 		return {

@@ -28,7 +28,8 @@ export type EquipmentItem = {
 	baseId: string,           -- 基本アイテムID
 	rarity: number,           -- 1=コモン … 6=ミシック（増やせる：D-085）
 	grade: number,            -- 0〜3
-	modifierId: string?,      -- エンチャント（D-313）。値は Modifiers の段ごとの値（品には持たない。v16 で modifierValue をなくした）
+	signatureId: string?, -- 特産品（D-411）。Signatures の ID。名前は特産品の名前、固有の効果を1つ持つ。省略可（版は上げない）
+	modifierIds: { string }?, -- エンチャント（D-313）。数はレアリティで決まる（D-410。同じ系統は重ねない。v24 で modifierId から並びに）。値は Modifiers の段ごとの値（品には持たない。v16 で modifierValue をなくした）
 	equippedBy: string?,      -- 冒険者 uid
 	locked: boolean,
 	fromMerchant: boolean?,   -- 旅の商人で買った装備。一括売却・自動売却で売らない（D-152, D-175）。M7b-4 の段階で追加（version はその段階で上げる）
@@ -211,11 +212,14 @@ export type PlayerState = {
 	},
 	analytics: { once: { [string]: boolean } }?,  -- 計測の1人1回の印（D-387。Analytics.collect が書く）。FirstDay の分かれ道・初めて自分で送り出した、など。
 	                                  -- ないときは何も送っていない（版は上げない）。FirstDay は "FirstDay:start" の印のあるセーブだけ（古いセーブは途中から数えない）
+	loot: { dry: number },            -- 宝箱の天井（D-409 ②）：今より強くなる品（開封の演出の門）が出なかった箱の数。version 24
 	merchant: { eventSlot: number }?,  -- 最後にパーティを送った旅の商人の時間帯（D-274：同じ商人へ2組目を送らない）。買ったもの・候補のダンジョンは派遣の記録（expeditions[*].bought・dungeonIds）に持つ。旧版の bought・dungeonIds は読まない
 	                                  -- bought は品の数だけの配列（穴なし）。dungeonIds は最初に買ったときの候補のダンジョン（3分間のうちに踏破が進んでも品ぞろえを変えない：06章 §12）
-	rareDrop: { day: number, count: number }?,  -- レアダンジョンのレアドロップ（D-329）：その日（Calendar.dayIndex）に出た数。1日 rareDungeonMirror.dailyCap まで。version 20
-	raid: { eventSlot: number, hp: number, damage: number, defeated: boolean, parties: { number }, arrived: number }?,  -- 今のレイドボスの進み具合（D-152。自分専用）。version 10
-	raidPending: { eventSlot: number, count: number }?,  -- オンライン中に届いたレイドの宝箱の受け取り待ち（討伐のウィンドウの Claim で受け取る。閉じた・ログアウトで受け取り箱へ：D-356）
+	rareDrop: { day: number, counts: { [string]: number } }?,  -- レアダンジョンのレアドロップ（D-329・D-413）：その日（Calendar.dayIndex）に出た品ごとの数。1日 rareDungeonDrops の行ごとに dailyCap まで。version 20（v24 で count から counts に）
+	raidRank: number,                 -- レイドの段位（D-412）：次に出るボスの段位（1から）。倒したら +1。version 24
+	totals: { clears: number, rebirths: number },  -- 踏破・転生の回数の累計（D-414：拡張の条件。クライアントにも送る）。チュートリアルの冒険は数えない。version 24
+	raid: { eventSlot: number, rank: number?, hp: number, damage: number, defeated: boolean, parties: { number }, arrived: number }?,  -- 今のレイドボスの進み具合（D-152。自分専用）。version 10。rank は出発したときの段位（D-412）
+	raidPending: { eventSlot: number, count: number, rank: number? }?,  -- rank は倒した段位（D-412：宝箱の表）。オンライン中に届いたレイドの宝箱の受け取り待ち（討伐のウィンドウの Claim で受け取る。閉じた・ログアウトで受け取り箱へ：D-356）
 	                                  -- hp は最初に出発したときに決める。parties は出発したパーティ（1パーティ1回まで）、arrived は到着した数（宝箱の数に使う：D-179）
 	rareDungeonSlots: { [string]: number }?,  -- レアダンジョンに出発したパーティ（partyIndex → eventSlot。1パーティ1回まで：D-152）。version 10
 	inbox: { InboxEntry },            -- 受け取り箱（D-164）。version 8
@@ -337,6 +341,16 @@ D-152〜D-168 で足す状態は、まとめて1つの版にせず、**M7b の�
 | 項目 | 旧版からの変換 | 根拠 |
 | --- | --- | --- |
 | `tutorial` | `done = true`（済んだ扱い）。ほかは 0・false。冒険者の数は変えない | D-376 ④ |
+
+### version 23 → 24（D-409）　`Migration.CURRENT = 24`
+
+| 項目 | 旧版からの変換 | 根拠 |
+| --- | --- | --- |
+| `loot` | `{ dry = 0 }`（天井の数は 0 から） | D-409 ② |
+| 装備の `modifierId` | `modifierIds = { modifierId }` に替えて `modifierId` を消す | D-410 |
+| `raidRank` | 1 | D-412 |
+| `totals` | `clears` ＝ 初回踏破したダンジョンの数（踏破の回数の記録がないため）、`rebirths` ＝ `stats.rebirths` | D-414 |
+| `rareDrop.count` | `counts = { 手鏡 = count }` に替える | D-413 |
 
 ### version 13 → 14 以降
 

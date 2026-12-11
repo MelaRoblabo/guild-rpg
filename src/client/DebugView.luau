@@ -103,8 +103,8 @@ function DebugView.render(view: any, master: any, now: number): string
 			if shown <= 20 then
 				local base = master.equipmentBases[e.baseId]
 				add(
-					`{uid} {if base then base.name else e.baseId} R{e.rarity} +{e.grade}{if e.modifierId
-						then " " .. e.modifierId
+					`{uid} {if base then base.name else e.baseId} R{e.rarity} +{e.grade}{if e.modifierIds
+						then " " .. table.concat(e.modifierIds, ",")
 						else ""}{if e.locked then " 保護" else ""}`
 				)
 			end

@@ -8,7 +8,7 @@ local ExclusiveGift = require("./ExclusiveGift")
 
 local Migration = {}
 
-Migration.CURRENT = 23
+Migration.CURRENT = 24
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -329,6 +329,40 @@ local STEPS: { [number]: (any, any) -> () } = {
 			}
 		end
 		state.version = 23
+	end,
+	-- v23 → v24：全体バランスの再設計（MR-2）
+	--   宝箱の天井（D-409 ②）：今より強くなる品が出なかった箱の数
+	--   エンチャントの数（D-410）：装備の modifierId（1つ）を modifierIds（並び）に替える
+	[23] = function(state)
+		if state.loot == nil then
+			state.loot = { dry = 0 }
+		end
+		-- レイドの段位（D-412）
+		if state.raidRank == nil then
+			state.raidRank = 1
+		end
+		-- 踏破・転生の回数の累計（D-414）。踏破の回数は記録がないので、初回踏破したダンジョンの数から始める
+		if state.totals == nil then
+			local cleared = 0
+			for _, v in state.clearedDungeons or {} do
+				if v then
+					cleared += 1
+				end
+			end
+			state.totals = { clears = cleared, rebirths = (state.stats and state.stats.rebirths) or 0 }
+		end
+		-- レアドロップを品ごとの数に（D-413。今までは手鏡だけ）
+		local rd = state.rareDrop
+		if rd ~= nil and rd.counts == nil then
+			state.rareDrop = { day = rd.day, counts = { itm_potion_appearance_change = rd.count or 0 } }
+		end
+		for _, item in state.equipment or {} do
+			if item.modifierId ~= nil then
+				item.modifierIds = { item.modifierId }
+				item.modifierId = nil
+			end
+		end
+		state.version = 24
 	end,
 }
 

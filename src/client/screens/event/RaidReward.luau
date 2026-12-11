@@ -69,6 +69,20 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		[CHILDREN] = { Components.corner(8) },
 		Parent = content,
 	})
+	-- 倒した段位（D-412）
+	local pending = Session.view and Session.view.raidPending
+	if pending and pending.rank then
+		local tag = Components.text({
+			text = string.format(Words.raidRank, pending.rank),
+			size = Tokens.text.body,
+			color = C.inkLight,
+			font = Tokens.font.number,
+		})
+		tag.Name = "Rank"
+		tag.Position = UDim2.fromOffset(12, 8)
+		tag.ZIndex = 3
+		tag.Parent = art
+	end
 	task.delay(0.15, function()
 		if art.Parent then
 			local s = Motion.stamp(art, W.defeated, C.notice, 150)

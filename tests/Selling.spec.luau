@@ -67,8 +67,9 @@ return function(t)
 			local r = exec(s, { type = "OpenChests", pileKey = "dng_ruins", count = 120 })
 			expect(r.ok).toBeTruthy()
 			for _, e in s.equipment do
-				if e.equippedBy == nil then
-					expect(e.modifierId ~= nil).toBeTruthy()
+				-- 線（アンコモン）より上は残る（箱の格の1段上でレアになる品：D-409 ①）
+				if e.equippedBy == nil and e.rarity <= 2 then
+					expect(e.modifierIds ~= nil or e.signatureId ~= nil).toBeTruthy() -- 特産品も残す（D-411）
 				end
 			end
 			local soldCount = 0
@@ -254,11 +255,11 @@ return function(t)
 			local equipped = s.equipment[warrior.equipment.weapon]
 			-- 修飾語つきでも、保護中・商人で買ったものは売らない
 			local lockedModified = newItem(s, "eq_wpn_sword", 1)
-			lockedModified.modifierId = master.raw.Modifiers[1].id
+			lockedModified.modifierIds = { master.raw.Modifiers[1].id }
 			lockedModified.modifierValue = 1
 			lockedModified.locked = true
 			local merchantModified = newItem(s, "eq_wpn_sword", 1)
-			merchantModified.modifierId = master.raw.Modifiers[1].id
+			merchantModified.modifierIds = { master.raw.Modifiers[1].id }
 			merchantModified.modifierValue = 1
 			merchantModified.fromMerchant = true
 			local before = Game._deepClone(s)
@@ -272,7 +273,7 @@ return function(t)
 		it("D-207 修飾語つきも「弱い」なら売る", function()
 			local s = withStrongSword()
 			local modified = newItem(s, "eq_wpn_sword", 1)
-			modified.modifierId = master.raw.Modifiers[1].id
+			modified.modifierIds = { master.raw.Modifiers[1].id }
 			modified.modifierValue = 1
 			local price = Inventory.equipmentSellPrice(modified, master)
 			local gold0 = s.gold
@@ -287,10 +288,10 @@ return function(t)
 			function()
 				local s = newState() -- 戦士の剣はコモン+0
 				local same = newItem(s, "eq_wpn_sword", 1)
-				same.modifierId = master.raw.Modifiers[1].id
+				same.modifierIds = { master.raw.Modifiers[1].id }
 				same.modifierValue = 1
 				local better = newItem(s, "eq_wpn_sword", 2)
-				better.modifierId = master.raw.Modifiers[1].id
+				better.modifierIds = { master.raw.Modifiers[1].id }
 				better.modifierValue = 1
 				local r = exec(s, { type = "BulkSell", equipmentUids = { same.uid, better.uid } })
 				expect(r.error).toBe("NOTHING_TO_SELL")
@@ -312,7 +313,8 @@ return function(t)
 						for _, uid in res.equipmentUids do
 							local e = s.equipment[uid]
 							if e.rarity <= s.settings.autoSell.maxRarity then
-								expect(e.modifierId ~= nil).toBeTruthy() -- 自動売却が残すのは修飾語つきだけ
+								-- 自動売却が残すのは修飾語つきと特産品（D-411）だけ
+								expect(e.modifierIds ~= nil or e.signatureId ~= nil).toBeTruthy()
 							end
 							table.insert(uids, uid)
 						end
@@ -321,7 +323,7 @@ return function(t)
 				local preview = Game.query.bulkSellPreview(s, uids, master)
 				local modifiedCount = 0
 				for _, uid in preview.equipmentUids do
-					if s.equipment[uid].modifierId ~= nil then
+					if s.equipment[uid].modifierIds ~= nil then
 						modifiedCount += 1
 					end
 				end
@@ -335,7 +337,7 @@ return function(t)
 			local s = withStrongSword()
 			local weak = newItem(s, "eq_wpn_sword", 1)
 			local weakModified = newItem(s, "eq_wpn_sword", 1, 1)
-			weakModified.modifierId = master.raw.Modifiers[1].id
+			weakModified.modifierIds = { master.raw.Modifiers[1].id }
 			weakModified.modifierValue = 1
 			local keep = newItem(s, "eq_wpn_sword", 4)
 			local locked = newItem(s, "eq_wpn_sword", 1)
@@ -386,8 +388,8 @@ return function(t)
 			local s = withStrongSword()
 			s.expansions.warehouseSize = 100000
 			exec(s, { type = "SetAutoSell", enabled = false })
-			Chest.add(s, "dng_graveyard", 1, 30)
-			local r = exec(s, { type = "OpenChests", pileKey = "dng_graveyard", count = 30 })
+			Chest.add(s, "dng_graveyard", 1, 100)
+			local r = exec(s, { type = "OpenChests", pileKey = "dng_graveyard", count = 100 })
 			local uids = {}
 			for _, list in { r.events[1].normal, r.events[1].special } do
 				for _, res in list do

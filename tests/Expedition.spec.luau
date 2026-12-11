@@ -140,20 +140,26 @@ return function(t)
 			}
 		end
 
-		it("D-014 統計: イベント確率 40/15/20/10/15%（5万回、誤差±1%）", function()
-			local counts = {}
-			local n = 50000
-			local ctx = ctxWith({ Fixtures.memberState({ maxHp = 1000000, dex = 1000000 }) })
-			for _ = 1, n do
-				local kind = Events.run(ctx)
-				counts[kind] = (counts[kind] or 0) + 1
+		it(
+			"D-014・D-408 統計: イベント確率は eventWeights どおり（宝箱 10%。5万回、誤差±1%）",
+			function()
+				local counts = {}
+				local n = 50000
+				local ctx = ctxWith({ Fixtures.memberState({ maxHp = 1000000, dex = 1000000 }) })
+				for _ = 1, n do
+					local kind = Events.run(ctx)
+					counts[kind] = (counts[kind] or 0) + 1
+				end
+				local want = {}
+				for _, e in K.eventWeights do
+					want[e.id] = e.weight
+				end
+				expect(want.chest).toBeCloseTo(0.10) -- D-408：宝箱を少なく（40% → 10%）
+				for id, w in want do
+					expect((counts[id] or 0) / n).toBeCloseTo(w, 0.01)
+				end
 			end
-			expect(counts.chest / n).toBeCloseTo(0.40, 0.01)
-			expect(counts.item / n).toBeCloseTo(0.15, 0.01)
-			expect(counts.trap / n).toBeCloseTo(0.20, 0.01)
-			expect(counts.fountain / n).toBeCloseTo(0.10, 0.01)
-			expect(counts.none / n).toBeCloseTo(0.15, 0.01)
-		end)
+		)
 		it(
 			"D-085 統計: 宝箱のレアリティはダンジョンの出現率の表どおり（罠の遺跡）",
 			function()
@@ -236,16 +242,37 @@ return function(t)
 			end
 			error("泉が出なかった")
 		end)
-		it("D-019 幸運所持者がいれば追加の宝箱が出ることがある", function()
-			local extra = 0
-			local ctx = ctxWith({ Fixtures.memberState({ lucky = true }) }, "dng_graveyard")
-			for _ = 1, 10000 do
-				local ranks = Events.secureChest(ctx)
-				if #ranks == 2 then
-					extra += 1
+		it(
+			"D-408 幸運所持者がいれば箱の格が1段上がることがある（追加の箱は出ない）",
+			function()
+				-- コモン 99.9%・アンコモン 0.1% の表：幸運が出た分だけアンコモンになる
+				local n, up = 10000, 0
+				local ctx = ctxWith({ Fixtures.memberState({ lucky = true }) }, "dng_graveyard")
+				ctx.dungeon = table.clone(ctx.dungeon)
+				ctx.dungeon.chestRarityTable = { { rank = 1, weight = 0.999 }, { rank = 2, weight = 0.001 } }
+				for _ = 1, n do
+					local ranks = Events.secureChest(ctx)
+					expect(#ranks).toBe(1)
+					if ranks[1] == 2 then
+						up += 1
+					end
 				end
+				expect(up / n).toBeCloseTo(K.luckyChancePerHolder, 0.015)
+				expect(#ctx.rewards.chests).toBe(n)
 			end
-			expect(extra / 10000).toBeCloseTo(K.luckyChancePerHolder, 0.015)
+		)
+		it("D-408 幸運で上げる格は表の一番上まで", function()
+			local ctx = ctxWith({ Fixtures.memberState({ lucky = true }) }, "dng_graveyard")
+			ctx.dungeon = table.clone(ctx.dungeon)
+			ctx.dungeon.chestRarityTable = { { rank = 1, weight = 0.5 }, { rank = 3, weight = 0.5 } }
+			local seen = {}
+			for _ = 1, 4000 do
+				local r = Events.secureChest(ctx)[1]
+				seen[r] = true
+				expect(r <= 3).toBeTruthy()
+			end
+			expect(seen[2]).toBe(true) -- コモンが1段上がってアンコモンになる
+			expect(seen[4]).toBe(nil)
 		end)
 	end)
 end

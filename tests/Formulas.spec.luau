@@ -144,7 +144,7 @@ return function(t)
 			function()
 				local s = Formulas.memberSnapshot(
 					def("job_warrior", nil, {
-						armor = { baseId = "eq_arm_leather", rarity = 1, grade = 0, modifierId = "mod_undead_3" },
+						armor = { baseId = "eq_arm_leather", rarity = 1, grade = 0, modifierIds = { "mod_undead_3" } },
 					}),
 					master
 				)
@@ -159,7 +159,7 @@ return function(t)
 						baseId = "eq_wpn_mace",
 						rarity = 1,
 						grade = 0,
-						modifierId = "mod_heal_1",
+						modifierIds = { "mod_heal_1" },
 					},
 				}),
 				master

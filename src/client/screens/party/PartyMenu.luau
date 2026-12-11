@@ -68,7 +68,8 @@ local function snapAfter(view: any, adv: any, slot: number, plan: { any }): any
 				rarity = e.rarity,
 				grade = e.grade,
 				itemLevel = e.itemLevel,
-				modifierId = e.modifierId,
+				modifierIds = e.modifierIds,
+				signatureId = e.signatureId,
 			}
 		end
 	end

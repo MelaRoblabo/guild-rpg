@@ -42,6 +42,31 @@ function Inventory.gainItem(state: any, itemId: string, count: number, master: a
 	return 0
 end
 
+local NO_MODIFIERS: { string } = table.freeze({})
+
+-- 装備のエンチャントの ID の並び（D-410：レアリティで数が変わる。同じ系統は重ねない）。なければ空
+function Inventory.modifierIds(item: any): { string }
+	return if item and item.modifierIds then item.modifierIds else NO_MODIFIERS
+end
+
+-- 一番ランクの高いエンチャント（同じなら先のもの）の行。名前の前に付ける語・演出に使う。なければ nil
+function Inventory.topModifier(item: any, master: any): any?
+	local top = nil
+	for _, id in Inventory.modifierIds(item) do
+		local m = master.modifiers[id]
+		if m and (top == nil or m.tier > top.tier) then
+			top = m
+		end
+	end
+	return top
+end
+
+-- エンチャントのランクの一番上（1〜3：D-313）。なければ 0
+function Inventory.enchantTier(item: any, master: any): number
+	local m = Inventory.topModifier(item, master)
+	return if m then m.tier else 0
+end
+
 -- 装備を新しく作って倉庫に入れる
 function Inventory.newEquipment(state: any, fields: any): any
 	local uid = `eq_{state.nextUid}`
@@ -52,8 +77,9 @@ function Inventory.newEquipment(state: any, fields: any): any
 		rarity = fields.rarity,
 		grade = fields.grade,
 		itemLevel = fields.itemLevel,
-		modifierId = fields.modifierId,
+		modifierIds = if fields.modifierIds and #fields.modifierIds > 0 then table.clone(fields.modifierIds) else nil, -- D-410
 		modifierValue = fields.modifierValue,
+		signatureId = fields.signatureId, -- 特産品（D-411）
 		equippedBy = nil,
 		locked = false,
 	}

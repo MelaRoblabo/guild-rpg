@@ -27,7 +27,8 @@
 
 ```
 攻撃力 = (攻撃区分が physical なら 実効str、magic なら 実効mag) + 武器の攻撃力補正     -- D-037, D-047
-         ※ 種族に強いエンチャント（atkVsTagPct：D-313）は、相手の種族が合うとき攻撃力に +率 を乗算（個体補正の上限内）
+         ※ 種族に強いエンチャント（atkVsTagPct：D-313）は、相手の種族が合うとき攻撃力に +率 を乗算（個体補正の上限内）。特産品の特効（D-411）も同じ率に足す
+         ※ 特産品 bossDamageCut（D-411）：ボス（最下層の戦闘）から受けるダメージ = max(1, floor(ダメージ × (1 − bossDamageCut)))
          ※ 火事場（ギフト：D-314）は、今の HP ÷ 最大 HP が threshold 未満のとき +value を同じ率に足す（個体補正の上限内）
          ※ 日替わりの特性 atkPctPhysical / atkPctMagic は、攻撃区分が合う者の攻撃力に × (1 + value)。
            個体補正の上限（personalBonusCap）の外で掛ける（§16、D-156, D-173）
@@ -67,18 +68,47 @@
 泉の回復(各生存者) = floor( 最大HP × fountainHealRate × 泉の加護 )                               -- D-018, D-314
   見切り・泉の加護は生存者のうち一番効く1つ（パーティで重ならない）。なければ 1
 宝探し       ：宝箱を確保するたびに min(持つ生存者の chancePerHolder の和, cap) の確率で、ランクをもう1回引いて高い方   -- D-314
-宝箱ランク（＝中の装備のレアリティ）= ダンジョンの chestRarityWeights から重み付き抽選   -- D-015, D-085
+宝箱ランク（＝箱の格）= ダンジョンの chestRarityWeights から重み付き抽選   -- D-015, D-085, D-409
 日替わりの特性 chestMult：探索で得た宝箱の数に × value（§16、D-156）
   端数は確率で切り上げる：宝箱1個あたり (value − 1) の確率で +1（例 1.5倍なら1個あたり50%で+1）   -- D-173
   専用ギフトのパーティ効果で宝箱が増えるときも同じ（§21、D-174）
   （表の長さがレアリティの数より短ければ、上位は出ない。最上位はリリース時ミシック＝6）
 ```
 
-## 6. 幸運（D-019, Q-004 仮）
+## 6. 幸運（D-019, Q-004 仮、D-408）
 
 ```
 発動率 = min( 生存している幸運所持者の数 × luckyChancePerHolder, luckyChanceCap )
-宝箱を1個確保するたびに1回判定。成功で同じ抽選の宝箱をもう1個（追加分では再判定しない）
+宝箱を1個確保するたびに1回判定（宝探しの後）。成功で箱の格を1段上げる。表（chestRarityWeights）にある一番上の格まで   -- D-408
+（D-019 の「同じ抽選の宝箱をもう1個」は D-408 でやめた。箱を少なく・重くするため）
+```
+
+## 6b. 宝箱の中身（D-015, D-408, D-409）
+
+```
+装備の数       = LootTables.chest.equipmentCountByRank[箱の格]                                 -- D-409 ①
+各装備のレアリティ = 箱の格。ただし rarityUpChanceByRank[箱の格] の確率で 箱の格 + 1                -- D-409 ①
+               （その山のレアリティの表にある一番上の格まで。表の外のレアリティは出ない：D-407）
+各装備の基本     = 箱の格で出る基本（minRarity ≤ レアリティ）から重み付き抽選                          -- D-409 ③
+  重み = chestBaseWeightFloor + chestBaseWeightPerAdventurer × その基本を付けられる所属の冒険者の人数
+  （旅の商人の品は等確率のまま）
+グレード       = gradeWeights（今のまま）
+エンチャント     = 数を enchantCountWeights[レアリティ] から引き、1つごとにランクを enchantTierWeights から引いて、    -- D-410
+               そのランクの系統のうち、まだ付いていない系統から等確率で1つ（同じ系統は重ねない）
+               効果は全部足す。価値点・凄さの数字はエンチャントの点の合計。名前の前の語・演出は一番ランクの高いもの
+               自動売却の「中ランク以上を残す」は一番上のランクで見る
+天井（D-409 ②）：
+  開けるたびに、その箱に「今より強くなる品」（開封の演出の門：§25 の ChestFx.passes）があれば state.loot.dry = 0、なければ +1
+  開ける前に dry ≥ lootPityChests なら、装備の1つ目を寄せた品に替える：
+    全パーティの人 × 付けられる基本（そのレアリティで出るもの）の組から等確率で1つ選び、
+    門を通るまでグレード・エンチャントを引き直す（最大 lootPityRerolls 回。通らなければ価値点が一番高いもの）
+  寄せたことは画面で見せない（同じ演出で出す）
+
+特産品（D-411。04章 §7b）：
+  普通の山の箱の装備1個ごとに、レアリティ・基本・グレード・エンチャントを決めた後で rng:chance(signatureChance)。
+  当たればそのダンジョンの特産品から等確率で1つ選び、基本を特産品の基本に替えて signatureId を付ける（ほかはそのまま）
+  特別な山（レイド・レアダンジョン）・天井で寄せた品には付かない
+  幸運の後に、生きている持ち主の chestRankUp の合計（1まで）の確率で、確保した宝箱の格を1段上げる（表の一番上まで）
 ```
 
 ## 7. 移動と所要時間（D-021, D-026, D-069, D-343, D-344）
@@ -88,6 +118,7 @@
   距離：地図でギルドの街からの直線距離（スタッド）÷ 16。馬車はどこへも同じ速さ（1.6 スタッド／秒。D-343）
   campSeconds：片道ごとに道の真ん中で止まってキャンプする秒（ダンジョンごと。省略時 0。D-344）。下の倍率はキャンプに掛けない
   道案内：対象地形なら × 0.7（パーティ内で重複しない。D-070）
+  特産品 travelCut：移動の分に × (1 − パーティの一番大きい travelCut)（道案内とは別に掛かる。重ねない。D-411）
   日替わりの特性 travelMult：片道秒に × value（§16、D-156）
   専用ギフトのパーティ効果（移動）：パーティ内で重ねない（道案内と同じ。§21、D-174）
 再生秒 = 戦闘ターン数合計 × replaySecondsPerTurn + イベント数 × replaySecondsPerEvent
@@ -105,7 +136,7 @@
   個人倍率（全体）= (1 + rebirthExpBonusPerCount × 転生回数) × (1 + min(経験値補正, expBonusCap)) × 日替わり
   留守番の探索（offline）は冒険者の経験値を得ない（ゴールド・宝箱は入る）                         -- §13、D-280
   装備の経験値補正 = expPct × equipRarityMult[rarity] × (1 + equipGradeCoef × grade)       -- アイテムレベルでは伸びない
-必要経験値(Lv→Lv+1) = floor(100 × Lv^1.5 × expCycleMult[転生回数+1])   -- D-071
+必要経験値(Lv→Lv+1) = floor(100 × Lv^1.5 × expCycleMult[転生回数+1] × 職業の expMult)   -- D-071, D-406（職業の倍率。Jobs）
 レベルアップ時の成長(各項目) = max(0, 職業の基準値 + rng:int(−growthVariance, +growthVariance))   -- D-043
   成長は baseStats に加算。転職後は新しい職業の基準値を使う                            -- D-045
 レベル上限に達したら経験値は貯めない
@@ -177,7 +208,7 @@ eventSlot(now) = floor(now / mapEventIntervalSeconds)              -- 5分ごと
 商人への片道 ：ceil( 場所の distance（MapEvents.places） × travelSecondsPerDistance )   -- D-274：俊敏・地形のギフトは効かない
 商人の滞在   ：着いた時刻 ≤ 今 < 帰り始める時刻（Leave・ログアウトの時刻。なければ 着いた時刻 + merchantStayMaxSeconds） の間だけ買える   -- D-274
               帰る時刻 = 帰り始める時刻 + 片道。商人は送られていなければ出てから3分間、送られたら帰り始めるまで地図に出る
-商人の価格   ：floor( 売却価格（§10） × merchantPriceMult × (1 + merchantGradeCoef × grade) × (エンチャントつきなら 1 + merchantModifierCoef[ランク]) × (1 − 値切り上手) )   -- 係数は未決（M7b-6）。D-313, D-314
+商人の価格   ：floor( 売却価格（§10） × merchantPriceMult × (1 + merchantGradeCoef × grade) × (1 + エンチャントごとの merchantModifierCoef[ランク] の和) × (1 − 値切り上手) )   -- 係数は未決（M7b-6）。D-313, D-314, D-410
   値切り上手：その時間帯の商人へ行ったパーティのメンバーの merchantDiscount の一番大きい値
 買える間     ：イベントの出発と同じ3分間（mapEventWindowSeconds）                                 -- D-179
 レアダンジョン：強さは踏破済みの一番深いダンジョンと同じ（まだどこも踏破していなければ古い墓地：D-187）。宝箱の数 × rareDungeonChestMult（端数は確率で切り上げ：D-173）
@@ -195,7 +226,9 @@ eventSlot(now) = floor(now / mapEventIntervalSeconds)              -- 5分ごと
                 HP     = floor(基準のダンジョン（踏破済みの一番深いダンジョン。未踏破なら古い墓地：D-187）の base.hp × raidHpMult × (raidHpSpread.min + u × (max − min)))
                          u は Rng.derive(state.seed, eventSlot) の一様乱数
                          最初に出発したときに決めて state.raid.hp に保存する
-                ダメージ = floor(パーティ全員の攻撃力（出発時の実効値。§3）の合計 × raidDamagePerAtk)
+                ダメージ = floor(パーティ全員の攻撃力（出発時の実効値。§3）× (1 + その人の特産品の raidDamagePct) の合計 × raidDamagePerAtk)（D-411）
+              段位（D-412）：state.raidRank（1から）。最初に出発したときの段位で戦い（state.raid.rank）、HP に × raidRankHpMult^(段位−1)。
+                倒したら raidRank = max(raidRank, 段位 + 1)、倒せなければ据え置き。宝箱の格は倒した段位の表（SpecialChests の rankTables）
 ```
 
 サーバー全体で状態を持たない：時刻と固定の種だけから決まるので、どのサーバーでも同じ結果になる。

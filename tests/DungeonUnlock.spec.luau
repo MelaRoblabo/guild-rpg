@@ -24,12 +24,16 @@ return function(t)
 
 	describe("D-279 ゴールドで先に解放する", function()
 		it(
-			"D-279 2番目以降のダンジョンには解放の金額がある（1番目は最初から解放）",
+			"D-279 D-407 2番目以降のダンジョンには解放の金額がある（1番目は最初から解放。深層はゴールドで解放できない）",
 			function()
 				expect(first.unlockGold).toBe(nil)
 				for i = 2, #list do
 					expect(list[i].unlockAfterClear).toBe(list[i - 1].id)
-					expect((list[i].unlockGold or 0) > 0).toBe(true)
+					if (list[i] :: any).deepOf then
+						expect(list[i].unlockGold).toBe(nil)
+					else
+						expect((list[i].unlockGold or 0) > 0).toBe(true)
+					end
 				end
 			end
 		)

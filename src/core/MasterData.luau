@@ -248,6 +248,21 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:number(p .. ".healCoef", k.healCoef, 0)
 	c:probability(p .. ".luckyChancePerHolder", k.luckyChancePerHolder)
 	c:probability(p .. ".luckyChanceCap", k.luckyChanceCap)
+	-- 種類の寄せと天井（D-409）
+	c:number(p .. ".chestBaseWeightFloor", k.chestBaseWeightFloor, 0)
+	c:number(p .. ".chestBaseWeightPerAdventurer", k.chestBaseWeightPerAdventurer, 0)
+	if (k.chestBaseWeightFloor or 0) <= 0 then
+		c:error(
+			p .. ".chestBaseWeightFloor",
+			"0 より大きくする（付けられる人がいない種類も出るように）"
+		)
+	end
+	c:integer(p .. ".lootPityChests", k.lootPityChests, 1)
+	c:integer(p .. ".lootPityRerolls", k.lootPityRerolls, 1)
+	c:number(p .. ".raidRankHpMult", k.raidRankHpMult, 1) -- D-412
+	c:integer(p .. ".raidRankItemLevelEvery", k.raidRankItemLevelEvery, 1) -- D-412
+	c:probability(p .. ".signatureChance", k.signatureChance) -- D-411
+	c:number(p .. ".chestFxSignatureScore", k.chestFxSignatureScore, 0) -- D-411
 
 	-- 移動・再生
 	c:number(p .. ".travelSecondsPerDistance", k.travelSecondsPerDistance, 0)
@@ -380,10 +395,21 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 			c:integer(`{p}.gradeWeights[{i}].grade`, e.grade, 0, 3)
 		end
 	end
-	-- エンチャントのランク（D-313）
-	if c:weights(p .. ".enchantRankWeights", k.enchantRankWeights, "weight", true) then
-		for i, e in k.enchantRankWeights do
-			c:integer(`{p}.enchantRankWeights[{i}].tier`, e.tier, 0, 3)
+	-- エンチャントの数（D-410：レアリティの数だけ）とランク（D-313）
+	if type(k.enchantCountWeights) ~= "table" or #k.enchantCountWeights ~= nRarity then
+		c:error(p .. ".enchantCountWeights", `レアリティの数（{nRarity}）だけ並べる`)
+	else
+		for r, list in k.enchantCountWeights do
+			if c:weights(`{p}.enchantCountWeights[{r}]`, list, "weight", true) then
+				for i, e in list do
+					c:integer(`{p}.enchantCountWeights[{r}][{i}].count`, e.count, 0, 3)
+				end
+			end
+		end
+	end
+	if c:weights(p .. ".enchantTierWeights", k.enchantTierWeights, "weight", true) then
+		for i, e in k.enchantTierWeights do
+			c:integer(`{p}.enchantTierWeights[{i}].tier`, e.tier, 1, 3)
 		end
 	end
 	c:integer(p .. ".autoSellKeepEnchantMinTier", k.autoSellKeepEnchantMinTier, 1, 4)
@@ -564,6 +590,7 @@ local function validateContent(c: Checker, d: any)
 			for _, s in Types.STAT_KEYS do
 				c:integer(`{p}.growth.{s}`, if type(j.growth) == "table" then j.growth[s] else nil, 0)
 			end
+			c:number(p .. ".expMult", j.expMult, 0.1, 10) -- 必要経験値の職業の倍率（D-406）
 			c:array(p .. ".equipKinds", j.equipKinds)
 			-- 雇ったときの装備（D-266）：武器・防具・補助の3つ。その枠の品で、この職業が付けられるもの
 			if type(j.hireEquipment) ~= "table" then
@@ -887,7 +914,31 @@ local function validateContent(c: Checker, d: any)
 			end
 			if g.unlockAfterClear ~= nil then
 				c:ref(p .. ".unlockAfterClear", g.unlockAfterClear, dungeonIds)
-				c:integer(p .. ".unlockGold", g.unlockGold, 1) -- D-279：ゴールドで先に解放する金額
+				if g.deepOf == nil then
+					c:integer(p .. ".unlockGold", g.unlockGold, 1) -- D-279：ゴールドで先に解放する金額
+				elseif g.unlockGold ~= nil then
+					c:error(p .. ".unlockGold", "深層はゴールドで先に解放できない（D-407）")
+				end
+			end
+			-- 7・8段目（エンシェント・ディバイン）は深層の表だけ（D-407）
+			if g.deepOf == nil and type(g.chestRarityWeights) == "table" then
+				for r = 7, #g.chestRarityWeights do
+					if (g.chestRarityWeights[r] or 0) > 0 then
+						c:error(
+							`{p}.chestRarityWeights[{r}]`,
+							"7・8段目は深層（13番目以降）だけ（D-407）"
+						)
+					end
+				end
+			end
+			-- 深層（D-407）：元のダンジョンは深層でないダンジョン
+			if g.deepOf ~= nil then
+				c:ref(p .. ".deepOf", g.deepOf, dungeonIds)
+				for _, other in d.Dungeons do
+					if other.id == g.deepOf and other.deepOf ~= nil then
+						c:error(p .. ".deepOf", "深層の元は深層でないダンジョン")
+					end
+				end
 			end
 		end
 	end
@@ -898,9 +949,20 @@ local function validateLootAndStarter(c: Checker, d: any)
 	if type(L) ~= "table" then
 		c:error("LootTables.chest", "テーブルが必要")
 	else
-		if c:weights("LootTables.chest.equipmentCountWeights", L.equipmentCountWeights, "weight", true) then
-			for i, e in L.equipmentCountWeights do
-				c:integer(`LootTables.chest.equipmentCountWeights[{i}].count`, e.count, 0)
+		-- 箱の格（D-409 ①）：レアリティの数だけ並べる
+		local n = rarityCount(d)
+		if type(L.equipmentCountByRank) ~= "table" or #L.equipmentCountByRank ~= n then
+			c:error("LootTables.chest.equipmentCountByRank", `レアリティの数（{n}）だけ並べる`)
+		else
+			for r, v in L.equipmentCountByRank do
+				c:integer(`LootTables.chest.equipmentCountByRank[{r}]`, v, 1)
+			end
+		end
+		if type(L.rarityUpChanceByRank) ~= "table" or #L.rarityUpChanceByRank ~= n then
+			c:error("LootTables.chest.rarityUpChanceByRank", `レアリティの数（{n}）だけ並べる`)
+		else
+			for r, v in L.rarityUpChanceByRank do
+				c:probability(`LootTables.chest.rarityUpChanceByRank[{r}]`, v)
 			end
 		end
 		c:weights("LootTables.chest.extraWeights", L.extraWeights, "weight", true)
@@ -987,6 +1049,11 @@ local function validateLootAndStarter(c: Checker, d: any)
 		for i, a in S.adventurers do
 			local p = `StarterSet.adventurers[{i}]`
 			c:ref(p .. ".jobId", a.jobId, jobIds)
+			if a.level ~= nil then
+				-- 最初のレベル（D-406）。レベル上限の初期値まで
+				local cap = if type(d.Constants) == "table" then d.Constants.levelCapInitial else nil
+				c:integer(p .. ".level", a.level, 1, cap)
+			end
 			for _, s in Types.STAT_KEYS do
 				c:integer(`{p}.baseStats.{s}`, if type(a.baseStats) == "table" then a.baseStats[s] else nil, 0)
 			end
@@ -1294,7 +1361,10 @@ local function validateHiringData(c: Checker, d: any)
 		end
 		local maxTier = 1
 		for _, dg in d.Dungeons do
-			maxTier = math.max(maxTier, dg.tier or 1)
+			-- 深層（D-407）の品は見た目の表の一番上の段を使う（元のダンジョンの見た目。EquipmentLook.of は下の段に戻る）ので数えない
+			if dg.deepOf == nil then
+				maxTier = math.max(maxTier, dg.tier or 1)
+			end
 		end
 		local have: { [string]: boolean } = {}
 		for i, l in d.EquipmentLooks do
@@ -1599,11 +1669,23 @@ local function validateExpansions(c: Checker, d: any)
 					c:error(q .. ".value", `{maxValue} 以下が必要`)
 				end
 				c:integer(q .. ".gold", s.gold, 0)
-				-- 解放の条件はダンジョンの初回踏破（D-325。ギルドLvは廃止）
+				-- 解放の条件（D-414）：初回踏破・踏破の回数の累計・転生の回数の累計（ギルドLvは D-325 で廃止）
 				if s.guildLevel ~= nil then
-					c:error(q .. ".guildLevel", "ギルドLvは廃止（D-325）。requiresClear を使う")
+					c:error(q .. ".guildLevel", "ギルドLvは廃止（D-325）。requires を使う")
 				end
-				c:ref(q .. ".requiresClear", s.requiresClear, idSet(d.Dungeons))
+				if s.requiresClear ~= nil then
+					c:error(q .. ".requiresClear", "requires に替えた（D-414）")
+				end
+				local r = s.requires
+				if type(r) ~= "table" then
+					c:error(q .. ".requires", "解放の条件が必要（D-414）")
+				elseif r.kind == "cleared" then
+					c:ref(q .. ".requires.dungeonId", r.dungeonId, idSet(d.Dungeons))
+				elseif r.kind == "clears" or r.kind == "rebirths" then
+					c:integer(q .. ".requires.count", r.count, 1)
+				else
+					c:error(q .. ".requires.kind", "cleared / clears / rebirths のどれか（D-414）")
+				end
 			end
 		end
 	end
@@ -1659,6 +1741,57 @@ end
 -- 特別な宝箱（D-166, D-171、04章 §11）
 local RARE_PILE = "special:rare"
 
+-- 特産品（D-411）：ダンジョン・基本アイテムを参照し、固有の効果は5種類
+local SIGNATURE_KINDS = {
+	atkVsTagPct = true,
+	chestRankUp = true,
+	travelCut = true,
+	raidDamagePct = true,
+	bossDamageCut = true,
+}
+local function validateSignatures(c: Checker, d: any)
+	local rows = d.Signatures
+	if not c:array("Signatures", rows) then
+		return
+	end
+	c:uniqueIds("Signatures", rows, "sig_")
+	local dungeonIds, baseIds, tags = {}, {}, {}
+	for _, g in (if type(d.Dungeons) == "table" then d.Dungeons else {}) do
+		dungeonIds[g.id] = true
+	end
+	for _, b in (if type(d.EquipmentBases) == "table" then d.EquipmentBases else {}) do
+		baseIds[b.id] = true
+	end
+	for _, m in (if type(d.Monsters) == "table" then d.Monsters else {}) do
+		if type(m.raceTag) == "string" then
+			tags[m.raceTag] = true
+		end
+	end
+	for i, r in rows do
+		local p = `Signatures[{i}]`
+		c:string(p .. ".name", r.name)
+		c:string(p .. ".descEn", r.descEn)
+		c:ref(p .. ".dungeonId", r.dungeonId, dungeonIds)
+		c:ref(p .. ".baseId", r.baseId, baseIds)
+		local e = r.effect
+		if type(e) ~= "table" or not SIGNATURE_KINDS[e.kind] then
+			c:error(
+				p .. ".effect.kind",
+				"atkVsTagPct / chestRankUp / travelCut / raidDamagePct / bossDamageCut のどれか（D-411）"
+			)
+		else
+			if e.kind == "atkVsTagPct" then
+				c:ref(p .. ".effect.tag", e.tag, tags)
+				c:number(p .. ".effect.value", e.value, 0)
+			elseif e.kind == "chestRankUp" or e.kind == "travelCut" or e.kind == "bossDamageCut" then
+				c:number(p .. ".effect.value", e.value, 0, 0.9)
+			else
+				c:number(p .. ".effect.value", e.value, 0)
+			end
+		end
+	end
+end
+
 local function validateSpecialChests(c: Checker, d: any)
 	local rows = d.SpecialChests
 	if not c:array("SpecialChests", rows) then
@@ -1697,6 +1830,33 @@ local function validateSpecialChests(c: Checker, d: any)
 				end
 				if sum <= 0 then
 					c:error(p .. ".rarityWeights", "合計が0より大きいことが必要")
+				end
+			end
+			-- 段位の表（D-412。レイドだけ）：fromRank は2以上で増える順、表はレアリティの数以下
+			if r.rankTables ~= nil and c:array(p .. ".rankTables", r.rankTables) then
+				local prev = 1
+				for j, tbl in r.rankTables do
+					local q = `{p}.rankTables[{j}]`
+					if c:integer(q .. ".fromRank", tbl.fromRank, 2) then
+						if tbl.fromRank <= prev then
+							c:error(q .. ".fromRank", "増える順が必要")
+						end
+						prev = tbl.fromRank
+					end
+					if c:array(q .. ".rarityWeights", tbl.rarityWeights) then
+						if #tbl.rarityWeights > nRarity then
+							c:error(q .. ".rarityWeights", `レアリティの数（{nRarity}）以下が必要`)
+						end
+						local sum = 0
+						for k, w in tbl.rarityWeights do
+							if c:number(`{q}.rarityWeights[{k}]`, w, 0) then
+								sum += w
+							end
+						end
+						if sum <= 0 then
+							c:error(q .. ".rarityWeights", "合計が0より大きいことが必要")
+						end
+					end
 				end
 			end
 		end
@@ -1834,13 +1994,17 @@ local function validateRewardSources(c: Checker, d: any)
 	validateRewards(c, "Constants.questDailyBonus", K.questDailyBonus, d)
 	validateRewards(c, "Constants.questWeeklyBonus", K.questWeeklyBonus, d)
 	validateRewards(c, "Constants.firstClearRewards", K.firstClearRewards, d) -- 初回踏破の報酬（D-329）
-	local rm = K.rareDungeonMirror -- レアダンジョンのレアドロップ（D-329）
-	if type(rm) ~= "table" then
-		c:error("Constants.rareDungeonMirror", "表がない")
-	else
-		c:ref("Constants.rareDungeonMirror.itemId", rm.itemId, idSet(d.Items))
-		c:probability("Constants.rareDungeonMirror.chance", rm.chance)
-		c:integer("Constants.rareDungeonMirror.dailyCap", rm.dailyCap, 0)
+	-- レアダンジョンのレアドロップ（D-329 → D-413）
+	if K.rareDungeonMirror ~= nil then
+		c:error("Constants.rareDungeonMirror", "廃止（D-413：rareDungeonDrops に。手鏡・ロケットの行）")
+	end
+	if c:array("Constants.rareDungeonDrops", K.rareDungeonDrops) then
+		for i, rm in K.rareDungeonDrops do
+			local p = `Constants.rareDungeonDrops[{i}]`
+			c:ref(p .. ".itemId", rm.itemId, idSet(d.Items))
+			c:probability(p .. ".chance", rm.chance)
+			c:integer(p .. ".dailyCap", rm.dailyCap, 0)
+		end
 	end
 
 	-- 紹介の報酬（D-157, D-180）：招待された側・招待した側
@@ -2096,6 +2260,7 @@ local NAME_EN_TABLES = {
 	"Modifiers",
 	"Rarities",
 	"Monsters",
+	"Signatures",
 	"Quests",
 }
 local function validateEnglishNames(c: Checker, d: any)
@@ -2561,6 +2726,7 @@ function MasterData.validate(data: any): { Issue }
 	validateMerchantSupplies(c, data)
 	validateDailyTraits(c, data)
 	validateSpecialChests(c, data)
+	validateSignatures(c, data)
 	validateChestFxScripts(c, data)
 	validateRewardSources(c, data)
 	validateMapEvents(c, data)
@@ -2656,6 +2822,12 @@ function MasterData.load(data: any): any
 			table.insert(visitorUniques, u)
 		end
 	end
+	-- 特産品をダンジョンで引けるようにする（D-411）
+	local signaturesByDungeon: { [string]: { any } } = {}
+	for _, s in data.Signatures do
+		signaturesByDungeon[s.dungeonId] = signaturesByDungeon[s.dungeonId] or {}
+		table.insert(signaturesByDungeon[s.dungeonId], s)
+	end
 	-- 装備の見た目を基本アイテム×段で引けるようにする（D-254）
 	local lookIndex: { [string]: { [number]: { normal: any?, named: any? } } } = {}
 	for _, l in data.EquipmentLooks do
@@ -2689,6 +2861,8 @@ function MasterData.load(data: any): any
 		tutorial = data.Tutorial, -- チュートリアル（D-372〜D-380）
 		appearances = byId(data.Appearances),
 		uniques = byId(data.Uniques),
+		signatures = byId(data.Signatures), -- 特産品（D-411）
+		signaturesByDungeon = signaturesByDungeon, -- [dungeonId] = 特産品の行の一覧（データの順）
 		expansions = byId(data.Expansions),
 		dailyTraits = byId(data.DailyTraits),
 		dailyTraitList = data.DailyTraits,

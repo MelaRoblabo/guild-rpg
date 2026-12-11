@@ -251,14 +251,23 @@ return function(t)
 				})
 			end
 		)
-		it("D-185 天空の玉座を踏破した後は相当ダンジョンも天空の玉座のまま", function()
-			local s = newState()
-			clearUpTo(s, #master.dungeonList)
-			expect(MapEvent.rareDungeonTarget(s, master)).toEqual({
-				dungeonId = "dng_sky_throne",
-				pileKey = "special:rare:dng_sky_throne",
-			})
-		end)
+		it(
+			"D-185 D-407 天空の玉座の後は深層の山。最後のダンジョンを踏破した後は相当ダンジョンも最後のまま",
+			function()
+				local s = newState()
+				clearUpTo(s, 12)
+				expect(MapEvent.rareDungeonTarget(s, master)).toEqual({
+					dungeonId = "dng_sky_throne",
+					pileKey = "special:rare:dng_deep_iron_fortress",
+				})
+				clearUpTo(s, #master.dungeonList)
+				local last = master.dungeonList[#master.dungeonList].id
+				expect(MapEvent.rareDungeonTarget(s, master)).toEqual({
+					dungeonId = last,
+					pileKey = "special:rare:" .. last,
+				})
+			end
+		)
 		it("D-152 出発し、宝箱は special:rare の山に入る。日替わりの特性は当てない", function()
 			local slot = findSlot("rareDungeon")
 			local s = newState()
@@ -545,6 +554,97 @@ return function(t)
 			expect(s.raidPending.count).toBe(2)
 		end)
 		it(
+			"D-412 倒したら段位が1上がり、倒せなければ据え置き。宝箱は倒した段位の表で引く",
+			function()
+				local m = raidMaster(0.01)
+				local slot = findSlot("raid", m)
+				local s = newState(1, m)
+				expect(Raid.rank(s)).toBe(1)
+				s.raidRank = 10
+				local at = startOf(slot)
+				exec(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, at, m)
+				expect(s.raid.rank).toBe(10)
+				local evs = Game.advance(s, ctx(at + m.K.raidTravelSeconds, true, m))
+				local d = eventsOf(evs, "RaidDefeated")[1]
+				expect(d.rank).toBe(10)
+				expect(d.nextRank).toBe(11)
+				expect(s.raidRank).toBe(11)
+				expect(s.raidPending.rank).toBe(10)
+				expect(exec(s, { type = "ClaimRaidReward" }, at + 200, m).ok).toBe(true)
+				expect(Chest.pileTotal(s, "special:raid")).toBe(1)
+				-- 倒せない：据え置き
+				local hard = raidMaster(1000)
+				local slot2 = findSlot("raid", hard)
+				local s2 = newState(1, hard)
+				s2.raidRank = 4
+				local at2 = startOf(slot2)
+				exec(s2, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot2 }, at2, hard)
+				Game.advance(s2, ctx(at2 + hard.K.raidTravelSeconds, true, hard))
+				expect(s2.raid.defeated).toBe(false)
+				expect(s2.raidRank).toBe(4)
+			end
+		)
+		it("D-412 HP は段位ごとに × raidRankHpMult。query は段位を返す", function()
+			local m = raidMaster(2)
+			local slot = findSlot("raid", m)
+			local s = newState(1, m)
+			local base = master.dungeonList[1].base.hp
+			expect(Raid.hp(s, slot, m)).toBe(math.floor(base * 2))
+			s.raidRank = 3
+			expect(Raid.hp(s, slot, m)).toBe(math.floor(base * 2 * m.K.raidRankHpMult ^ 2))
+			expect(Game.query.raid(s, slot, m).rank).toBe(3)
+		end)
+		it("D-412 宝箱の表：段位1は今の表、7段目は段位10から・8段目は段位20から", function()
+			local row = master.specialChests["special:raid"]
+			expect(Chest.raidWeights(1, master)).toBe(row.rarityWeights)
+			expect((Chest.raidWeights(9, master)[7] or 0)).toBe(0)
+			expect(Chest.raidWeights(10, master)[7] > 0).toBe(true)
+			expect((Chest.raidWeights(19, master)[8] or 0)).toBe(0)
+			expect(Chest.raidWeights(20, master)[8] > 0).toBe(true)
+			expect(Raid.chestSpec(20, 2, master).chests[1].rarityWeights).toBe(Chest.raidWeights(20, master))
+		end)
+		it(
+			"D-412 宝箱のアイテムレベル：最後に倒した段位の raidRankItemLevelEvery ごとに1つ深い（最後のダンジョンまで）",
+			function()
+				local s = newState()
+				local list = master.dungeonList
+				local every = K.raidRankItemLevelEvery
+				expect(Chest.raidDungeon(s, master)).toBe(list[1])
+				s.raidRank = every + 1 -- 最後に倒したのは every 段位
+				expect(Chest.raidDungeon(s, master)).toBe(list[1])
+				s.raidRank = every + 2
+				expect(Chest.raidDungeon(s, master)).toBe(list[2])
+				clearUpTo(s, 3)
+				expect(Chest.raidDungeon(s, master)).toBe(list[4])
+				expect((Chest.pileSource("special:raid", s, master) :: any).dungeon).toBe(list[4])
+				s.raidRank = 10000
+				expect(Chest.raidDungeon(s, master)).toBe(list[#list])
+				expect((Chest.pileSource("special:raid", s, master) :: any).rarityWeights).toBe(
+					Chest.raidWeights(9999, master)
+				)
+			end
+		)
+		it(
+			"D-413 統計: レアダンジョンは種類の重み 1（レイド 1・商人 6 の中で約1/8）。宝箱の倍率は3",
+			function()
+				local n, rare = 4000, 0
+				local slot = MapEvent.slotOf(T0, K)
+				for i = 1, n do
+					if MapEvent.eventAt(slot + i, master).kind == "rareDungeon" then
+						rare += 1
+					end
+				end
+				local total = 0
+				for _, w in K.mapEventKindWeights do
+					total += w.weight
+				end
+				expect(K.mapEventKindWeights[1].id).toBe("mev_rare_dungeon")
+				expect(K.mapEventKindWeights[1].weight).toBe(1)
+				expect(rare / n).toBeCloseTo(1 / total, 0.03)
+				expect(K.rareDungeonChestMult).toBe(3)
+			end
+		)
+		it(
 			"D-356 レイドの報酬：受け取らずに閉じたら受け取り箱へ。受け取らずにゲームを離れても受け取り箱へ",
 			function()
 				local m = raidMaster(0.01)
@@ -687,7 +787,7 @@ return function(t)
 					math.floor(sell * K.merchantPriceMult * (1 + K.merchantGradeCoef * 2))
 				)
 				local modded = table.clone(item)
-				modded.modifierId = "mod_undead_2"
+				modded.modifierIds = { "mod_undead_2" }
 				expect(Merchant.price(modded, master)).toBe(
 					math.floor(
 						sell * K.merchantPriceMult * (1 + K.merchantGradeCoef * 2) * (1 + K.merchantModifierCoef[2])
@@ -695,7 +795,7 @@ return function(t)
 				)
 				expect(Merchant.price(modded, master) > Merchant.price(item, master)).toBe(true)
 				local high = table.clone(item)
-				high.modifierId = "mod_undead_3"
+				high.modifierIds = { "mod_undead_3" }
 				expect(Merchant.price(high, master) > Merchant.price(modded, master)).toBe(true)
 			end
 		)

@@ -27,6 +27,7 @@
 | `Appearances.luau` | 見た目（240種） | `chr_` |
 | `Names.luau` | 名前リスト | — |
 | `Uniques.luau` | ユニークキャラ | `uni_` |
+| `Signatures.luau` | 特産品（D-411。ダンジョンごとの名前つきの装備） | `sig_` |
 | （`GuildLevels.luau`） | ギルドレベル（D-325 で廃止） | — |
 | `Expansions.luau` | 拡張 | `exp_` |
 | `StarterSet.luau` | 初期状態（Q-020） | — |
@@ -60,12 +61,12 @@
 | `critCoef` / `critCap` / `critMult` | 200 / 0.30 / 1.5 | D-010 |
 | `maxTurns` | 30 | D-009 |
 | `monsterScalePerBattle` | 0.20 | D-003 |
-| `eventWeights` | 宝箱0.40 / アイテム0.15 / 罠0.20 / 泉0.10 / なし0.15 | D-014 |
+| `eventWeights` | 宝箱0.10 / アイテム0.15 / 罠0.20 / 泉0.10 / なし0.45（D-408 で宝箱 0.40 → 0.10、減らした分は「なし」へ。仮） | D-014, D-408 |
 | （宝箱のレアリティ） | ダンジョンごとの `chestRarityWeights`（§4） | D-085 |
 | `fountainHealRate` | 0.25 | D-018 |
 | `trapK` / `trapDamageRate` | 40 / 0.20（ダンジョンごとに上書き可） | D-017, D-067 |
 | `healThreshold` / `healCoef` | 0.70 / 0.30（仮） | D-034, Q-004 |
-| `luckyChancePerHolder` / `luckyChanceCap` | 0.30 / 0.60 | D-070 |
+| `luckyChancePerHolder` / `luckyChanceCap` | 0.30 / 0.60（効果は箱の格を1段上げる：D-408） | D-070, D-408 |
 | `travelSecondsPerDistance` / `travelSpeedMin` / `travelSpeedMax` | 10 / 0.6 / 1.4 | D-069 |
 | `replaySecondsPerTurn` / `replaySecondsPerEvent` | 1 / 2 | D-026 |
 | `personalBonusCap` | 0.50 | D-070 |
@@ -90,18 +91,23 @@
 | `appearanceLooksWeights` | 美形0.12 / 普通0.53 / ブサイク0.20 / 亜人0.15 | D-050・D-367 |
 | `appearanceReplacements` | 外した見た目 → 同じカテゴリの置き換え先（`chr_m_ugl_phy_18` → `chr_m_ugl_phy_20`）。外した ID は Appearances に残さない。セーブの移行で置き換える | D-369 |
 | `gradeWeights` | +0:0.74 / +1:0.20 / +2:0.05 / +3:0.01（仮） | 06章 |
-| `enchantRankWeights` | エンチャントのランク なし0.65 / 低0.25 / 中0.08 / 高0.02（仮）。どのダンジョンでも同じ | D-313 |
+| `enchantCountWeights` | エンチャントの数（レアリティごと）：コモン・アンコモン 0個0.65 / 1個0.35、レア 1個、エピック 1個0.6 / 2個0.4、レジェンド 2個、ミシック 2個0.7 / 3個0.3（仮。レアリティの数だけ）。どのダンジョンでも同じ | D-410 |
+| `enchantTierWeights` | エンチャント1つごとのランク 低0.60 / 中0.30 / 高0.10（仮。D-313 の enchantRankWeights から「なし」を除いた形） | D-313, D-410 |
+| `chestBaseWeightFloor` / `chestBaseWeightPerAdventurer` | 1 / 1（種類の寄せ：基本ごとの重み ＝ 下駄 ＋ 係数 × その基本を付けられる所属の人数。下駄は 0 より大きい） | D-409 ③ |
+| `signatureChance` | 0.005（特産品：普通の山の箱の装備1個ごとの確率。仮） | D-411 |
+| `chestFxSignatureScore` | 30（特産品の開封演出の点。エンチャントの点に足す。仮） | D-411, D-318 |
+| `lootPityChests` / `lootPityRerolls` | 30 / 20（天井：今より強くなる品が30箱続けて出なければ次の箱で寄せる。引き直しは最大20回。仮） | D-409 ② |
 | `autoSellKeepEnchantMinTier` | 2（自動売却が残すエンチャント装備のランクの下限＝中） | D-313 |
 | `potionChanceRarePlus` / `potionKindWeights` | レア以上の宝箱のおまけの確率と種類。D-330 で指南書（転職）だけ（手鏡・ロケットは宝箱から出さない：D-329）。確率は仮 | Q-011, D-330 |
 | `itemEventWeights` | チケット0.02 / 売却用0.98 | Q-011, D-074, D-097 |
-| `sellRarityMult` | 1 / 1.5 / 2.5 / 4 / 7 / 12（仮。レアリティの数だけ） | 06章, D-085 |
+| `sellRarityMult` | 1 / 1.5 / 2.5 / 4 / 7 / 12 / 20 / 35（仮。レアリティの数だけ。7・8段目は MX-4 B案） | 06章, D-085, D-407 |
 | `sellGradeCoef` | 0.5（仮） | 06章 |
-| `equipRarityMult` | 1.0 / 1.3 / 1.7 / 2.2 / 3.0 / 4.0（仮。レアリティの数だけ） | Q-020, D-085 |
+| `equipRarityMult` | 1.0 / 1.3 / 1.7 / 2.2 / 3.0 / 4.0 / 5.3 / 7.0（仮。レアリティの数だけ。7・8段目は MX-4 B案） | Q-020, D-085, D-407 |
 | `equipGradeCoef` / `equipTierMult` | 0.10 / 1.30（仮） | Q-020, D-069 |
-| （`guildExp*`・`guildLevelMax`） | ギルドLvとともに廃止。拡張の条件は Expansions の `requiresClear`（全段。初回踏破） | D-325 |
+| （`guildExp*`・`guildLevelMax`） | ギルドLvとともに廃止。拡張の条件は Expansions の `requires`（全段。D-414 で `requiresClear` から替えた。種類は初回踏破 `cleared`・踏破の回数の累計 `clears`・転生の回数の累計 `rebirths`。今はすべて `cleared`、累計の値は MR-3 で決める。`requiresClear` が残っていたらエラー） | D-325, D-414 |
 | `merchantSupplies` | 旅の商人の数量限定の品：`{ itemId, count, stock, chance, goldMult }`。在庫（stock）が残っているかぎり1回 count 個ずつ何度でも買える。価格＝基準のダンジョンの rewardGoldBase × goldMult。仮（チケット1枚ずつ・在庫8・必ず・×10）。手鏡・ロケットは売らない | D-325, D-328, D-329 |
 | `firstClearRewards` | ダンジョンの初回踏破の報酬（報酬の形は §9。どのダンジョンも同じ）。手鏡・ロケット各1。帰還のときに直接入る | D-329 |
-| `rareDungeonMirror` | レアダンジョンのレアドロップ：`{ itemId, chance, dailyCap }`。レアダンジョンからの帰還で chance で1個、1日 dailyCap 個まで。仮（手鏡・0.03・1） | D-329 |
+| `rareDungeonDrops` | レアダンジョンのレアドロップ：`{ { itemId, chance, dailyCap }, … }`。レアダンジョンからの帰還で行ごとに chance で1個、1日 行ごとに dailyCap 個まで。仮（手鏡 0.25・2／ロケット 0.15・2。D-413 で手鏡 0.03・1 から。前の `rareDungeonMirror` が残っていたらエラー） | D-329, D-413 |
 | （宝箱の保管上限） | なし（旧 `chestStorageMax` 500 は廃止） | D-084 |
 | `chestBatchOpen` | 100（まとめて開く個数） | D-089 |
 | `chestFxScorePerTier` | 10（価値点の強さの点で、アイテムレベル1つ分＝×equipTierMult を何点にするか。仮） | D-317 |
@@ -131,8 +137,9 @@
 | `notifyLoginHistoryCount` | 「いつも遊ぶ時刻」（ゲーム外の通知を送る時刻）に使う直近のログインの回数。7。中央値をとる（06章 §23）。検証：1以上の整数 | D-196 |
 | `weeklyVisitorChance` | 0.03（今週の訪問者の別枠の確率。候補1人ごと。仮。M7b-6） | D-158, D-170 |
 | `mapEventIntervalSeconds` / `mapEventNoticeSeconds` / `mapEventWindowSeconds` | 300 / 60 / 180 | D-152 |
-| `mapEventKindWeights` | `{ { id = "mev_rare_dungeon", weight }, … }`。レアダンジョン 3・レイド 1・商人 6（M7b-6：配分 D-160 のマップイベントとオンラインの価値 D-161 に合わせた） | D-152 |
-| `rareDungeonChestMult` | 1.5〜2 の範囲で未決（M7b-6）。M7b-4 は 1.5 の仮 | D-152 |
+| `mapEventKindWeights` | `{ { id = "mev_rare_dungeon", weight }, … }`。レアダンジョン 1・レイド 1・商人 6（M7b-6 の 3・1・6 から、D-413 でレアダンジョンだけ 3 → 1。商人はそのまま：R6） | D-152, D-413 |
+| `rareDungeonChestMult` | 3（仮。M7b-6・MB-5 の 1.8 から D-413 で上げた） | D-152, D-413 |
+| `raidRankHpMult` / `raidRankItemLevelEvery` | 1.15 / 5（レイドの段位：HP は段位ごとに ×1.15、宝箱のアイテムレベルは5段位ごとに1つ深いダンジョン。仮） | D-412 |
 | `forecast` | 送り出しの目安（06章 §26）。`{ runs = 20, seedStep = 7919, fairMin = 0.3, firstWinMin = 0.5 }`：探索を runs 回、種 i×seedStep で計算し、全回踏破＝Safe／踏破の割合 fairMin 以上＝Fair／最初の戦闘に勝つ割合 firstWinMin 以上＝Hard／それ未満＝Hopeless。検証：runs・seedStep は1以上の整数、fairMin・firstWinMin は 0〜1 | D-352 |
 | `raidHpMult` / `raidHpSpread` / `raidDamagePerAtk` | 式は 06章 §12 の仮の式のまま。値は M7b-6 で 3 / `{ min = 0.6, max = 1.4 }` / 1（1パーティでときどき・2パーティでたいてい・3パーティでほぼ倒せる。docs/reports/M7b6_balance.md）。D-342 で敵の HP と武器が上がったので `raidHpMult` は 1.2（HP ÷ パーティの攻撃力の合計を保つ）。D-345 の後は 1.6（D-347。core の自動プレイで 1:10%・2:70%・3:20%） | D-152, D-179, D-342, D-347 |
 | `raidTravelSeconds` | レイドへの片道秒（30。M7b-6 で 60 から短くした：オンラインの価値 D-161）。`mapEventWindowSeconds + raidTravelSeconds ≤ mapEventIntervalSeconds` を検証（最後のダメージが次の時間帯より前に入る） | D-152 |
@@ -150,7 +157,7 @@
 
 ## 4. ダンジョン（D-068, D-069）
 
-- 12ダンジョン。`src/data/Dungeons.luau` は **`tools/sim/calibrate.luau` が `tools/sim/DungeonTemplates.luau` から生成する**（手で編集しない）。
+- 16ダンジョン：1〜12番目は成長（レベル・転生）で進み、13〜16番目は装備で進む「深層」（D-407）。`src/data/Dungeons.luau` は **`tools/sim/calibrate.luau` が `tools/sim/DungeonTemplates.luau` から生成する**（手で編集しない）。
 - 調整の考え方：各ダンジョンに「想定段階」（`tools/sim/Stages.luau`。転生回数・レベル・装備）を割り当て、その段階のバランス編成で
   踏破率約60%（古い墓地は約97%）になるよう強さを決め、罠レベル・経験値も自動で決める。距離は地図から決める（D-343）：distance ＝ テンプレートの `mapStuds`（3D の地図でギルドの街からの直線距離）÷ 16 で、馬車はどこへも 1.6 スタッド／秒（商人・マップイベントの場所と同じ）。所要時間の目標（`timeTarget`）は廃止し、所要秒は距離とフロアの結果になる。地図でダンジョンを動かしたら `mapStuds` を測り直す。道の途中のキャンプ `campSeconds`（片道ごとの秒、整数・省略可。D-344：魔界の門 30・天空の玉座 45）もテンプレートに書き、calibrate が写す。
 - 数値を変えたいときは、テンプレートの目標値か段階の想定を変えて `lune run tools/sim/calibrate` を再実行する。
@@ -158,7 +165,10 @@
 - モンスターの比率（`ratios`）は D-342 で hp を以前の3倍・atk を0.6倍にした（普通の戦闘が3〜5ターン。装備の差を手数で見せる）。D-345 で武器と指輪が強くなったので、さらに hp 約1.13倍・atk 約0.885倍（戦闘の長さと所要秒を保つ）。calibrate は敵の攻撃力の基準値を小数1桁で決める（D-345。整数だと1刻みで踏破率が10%以上跳ねる）。英語名 `nameEn`（D-231 ⑥）もテンプレートに書き、calibrate が写す。
 - 宝箱のレアリティの出現率 `chestRarityWeights`（D-085）もテンプレートに書き、calibrate がそのまま写す（%、[1]=コモン…）。開封演出の線はテンプレートに持たない（D-317）。
 - 報酬のゴールドの基準額 `rewardGoldBase`（整数。全ダンジョン必須）もテンプレートに書き、calibrate がそのまま写す（D-198。以前は `Constants.rewardGoldBase` の辞書。Constants に残すと検証で止める）。報酬のゴールド = floor(踏破した一番深いダンジョンの rewardGoldBase × 報酬ごとの係数)（06章 §22、D-190, D-187）。仮（M7b-6）：各ダンジョンの `battleReward.gold` に比例させ古い墓地 100 〜 天空の玉座 5960。
-- ゴールドで先に解放する金額 `unlockGold`（整数。`unlockAfterClear` のあるダンジョン＝2番目以降は必須）もテンプレートに書き、calibrate がそのまま写す（D-279。金額は仮）。
+- ゴールドで先に解放する金額 `unlockGold`（整数。`unlockAfterClear` のあるダンジョン＝2番目以降は必須。深層にはない）もテンプレートに書き、calibrate がそのまま写す（D-279。金額は仮）。
+- 深層（13〜16番目、D-407）：テンプレートの `deepOf`（元のダンジョン：鋼鉄の要塞・竜の巣・魔界の門・天空の玉座）と `deepMult`（仮 1.3・1.69・2.2・3.0）。calibrate はシミュレーションせず、成長の最後のダンジョン（天空の玉座）の大きさ × `deepMult` で base を作り（形は `ratios`）、経験値・罠レベル・基準俊敏は天空の玉座と同じにする（成長はここで伸ばさない）。距離・キャンプは元のダンジョンの地図の場所。`Dungeons.luau` に `deepOf` を写す。`lune run tools/sim/calibrate -- --deep-only` で深層だけを作り直せる（ほかの行は今の値のまま）。宝箱の表と `rewardGoldBase` は MX-4 B案の第2版の値（仮）。値は MR-3 で自動プレイの装備から合わせる。
+- 地図・背景（D-407）：深層は地図に物を置かず、元のダンジョンの物を使う（馬車の行き先・カメラ。触って開くのは元のダンジョン）。背景の絵は元のダンジョンの絵（色替えの絵ができるまで）。行き先の一覧（DungeonPick）には解放した深層が XIII〜XVI で並ぶ。
+- 検証（D-407）：深層の元は深層でないダンジョン、深層に `unlockGold` は置かない、7・8段目（エンシェント・ディバイン）の重みは深層の表だけ。
 
 | ダンジョン | コモン | アンコモン | レア | エピック | レジェンド | ミシック |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -180,7 +190,7 @@
 - 開封演出（D-317）：表では決めない。今の装備との比べ方（門）と、凄さの数字の比の桁（段）で決まる（06章 §25、D-364・D-402）。
 - 上位のレアリティの出やすさ（そのレアリティ以上が出る割合）は、深いダンジョンほど増える（または同じ）。
 
-- **レアリティを増やすとき（D-085）**：`Rarities.luau` の末尾に行を足し、`equipRarityMult`・`sellRarityMult` を同じ長さに伸ばし、出したいダンジョンの `chestRarityWeights` に値を足し。開封演出の判定は `equipRarityMult` から自動で付いてくる（D-318）。検証が長さの食い違いをエラーにする。
+- **レアリティを増やすとき（D-085）**：`Rarities.luau` の末尾に行を足し、`equipRarityMult`・`sellRarityMult`・`enchantCountWeights`（D-410）・`LootTables.chest.equipmentCountByRank`・`rarityUpChanceByRank`（D-409）を同じ長さに伸ばし、出したいダンジョンの `chestRarityWeights` に値を足し、画面の色（Tokens）・形（ChestCommon の RARITY_COLOR・RARITY_SHAPE）を足す（宝箱の絵 `Images.chests` がなければ一番上の絵を使う）。7・8段目（エンシェント・ディバイン：D-407。名前・色は仮）は2026-12-11 に足した。開封演出の判定は `equipRarityMult` から自動で付いてくる（D-318）。検証が長さの食い違いをエラーにする。
 - 派遣費 `dispatchFee` は廃止（D-163。D-079 を廃止）。テンプレート・calibrate・Dungeons から消す。
 - レアダンジョンの山（`special:rare:<dungeonId>`）は、そのダンジョンの `chestRarityWeights` をそのまま使う（D-171, D-185）。
 - 経験値は「深いダンジョンほど1秒あたりの経験値が前の1.08倍以上」になるよう calibrate が引き上げる（D-097）。
@@ -190,14 +200,19 @@
 
 ゲーム仕様書03章の成長表どおり。各行：`id, name, line（warrior/scout/mage/support）, attackType（physical/magic）, isRare, growth{str,mag,agi,dex,hp}, equipKinds{...}, heals（boolean）, outfitClass（phy/mag）, hireEquipment{weapon,armor,sub}`。hireEquipment は雇ったときに付けて来るコモン+0・アイテムレベル1の装備（D-266）。
 
+- 必要経験値の倍率 `expMult`（D-406。必須。仮）：戦士 0.9・盗賊 0.95・僧侶 1.0・魔法使い 1.1、上位職は元の職業 +0.05（騎士 0.95・忍者 1.0・司教 1.05・賢者 1.15）。転生をばらけさせる。
+
 ## 6. 初期状態（StarterSet.luau、Q-020 仮）
 
+- 最初の冒険者の `level`（D-406。省略時 1。レベル上限の初期値まで。仮）：Lin 5・Theo 3・Mira 1（スキップの Aldo は 1）。能力は baseStats に職業の平均の伸び（growth）×（level − 1）を足す（乱数は使わない：Growth.starterStats）。
+
 - 所持金 500G、パーティ枠1、候補枠3、所属枠8、倉庫300（D-071）。
-- 冒険者3人（盗賊・魔法使い・僧侶 各1、Lv1、基礎ステータスは固定値）を初期パーティの隊列1〜3に配置。各自コモンの武器・防具を装備（D-376。D-097 の4人から戦士を `Tutorial.skipReinforcement` へ移した）。
+- 冒険者3人（盗賊・魔法使い・僧侶 各1、Lv は下の `level`（D-406）、基礎ステータスは固定値）を初期パーティの隊列1〜3に配置。各自コモンの武器・防具を装備（D-376。D-097 の4人から戦士を `Tutorial.skipReinforcement` へ移した）。
 - 設定の初期値 `preferences`（D-117・D-237 ③）：音量（0〜`Constants.volumeSteps`。音楽・効果音・受付嬢の声）8、声はオン（D-377）、開封演出・帰還のトースト・カットインはオン、点滅を減らすはオフ（他プレイヤーの馬車は D-371 でなくした）。`SetSettings` で保存する（05章）。
 - 一覧の並べ方と一括売却の上限の初期値 `listPrefs`（D-117・D-119・D-231 ⑮）：冒険者の一覧は Lv の高い順、倉庫はレアリティの高い順、条件の一括売却の上限はレア（3）。前回選んだものは `SetListPrefs` で保存する（05章）。
 - 自動売却は最初からオン（コモン・アンコモン、中ランク以上のエンチャント装備は残す。D-167, D-313）。初期値は `autoSell = { enabled = true, maxRarity = 2, keepModified = true, sellWeaker = true }` として StarterSet に置く（sellWeaker：線より上でも、付けられる冒険者全員の今の装備より弱い品は売る。D-350）（検証あり。セーブの移行 v5→v6 もこの値を使う）。売却用アイテム（素材）は設定にかかわらず常に自動で売る（D-167）。
 - 「最初の宝箱を1分以内」（01章）を満たすよう、古い墓地の初回は確実に宝箱1個以上（踏破確定宝箱）を得られる強さにする。
+- 宝箱の中身（`LootTables.chest`、D-408・D-409 ①）：箱の格（＝ランク）ごとの装備の数 `equipmentCountByRank`（2・2・3・3・4・4）と、装備1個ごとに1段上のレアリティになる確率 `rarityUpChanceByRank`（15・15・12・10・8・5%）。どちらもレアリティの数だけ並べる（検証あり）。仮の値（MR-3・MR-4 で合わせる）。ほかに `extraWeights`（売却用／ゴールド）・`goldMult`・`potionMinRank`。
 - 初めて開ける宝箱には `LootTables.firstChest`（枠＝武器、アンコモン、+1）の装備を1つ足す。基本はパーティ1の誰かが付けられて、今の装備より比べる値が高くなるものから選ぶ（D-246 ①）。
 
 ## 6b. チュートリアル（Tutorial.luau、D-372〜D-380）
@@ -224,6 +239,15 @@
 
 - 候補の行と効果量は未決（M7b-6）。どの日にどのダンジョン・特性が当たるかは 06章 §16。
 - 日ごとの特性なので「ダンジョン補正はない」（D-038・D-047）の例外。効果は個体補正・経験値補正の上限の外で掛ける（D-173）。
+
+## 7b. 特産品（Signatures.luau、D-411）
+
+- 各ダンジョンに1つ（D-411 は1〜2個）。`dungeonId`（出るダンジョン）・`baseId`（元の基本アイテム）・`nameEn`（品の名前の代わりに出す）・`descEn`（効果の1行）・`effect`（固有の効果）。
+- `effect.kind` は5種類（R3）：`atkVsTagPct`（その種族への攻撃力 ＋value。種族に強いエンチャントと同じ枠で個体補正の上限まで）・`chestRankUp`（宝箱を確保したとき value の確率で格を1段上げる。持ち主の合計）・`travelCut`（片道の移動の時間 −value。パーティの一番大きい1つ）・`raidDamagePct`（持ち主のレイドへのダメージ ＋value）・`bossDamageCut`（持ち主がボスから受けるダメージ −value。深層の4つ）。
+- 仮の割り振り：牙（特効 +40%）＝古い墓地・騎士の古城・水没神殿・竜の巣、灯（格 5%）＝罠の遺跡・地下迷宮・魔界の門、鎖（レイド +20%）＝封印の塔・呪われた僧院・鋼鉄の要塞、羽（片道 −15%）＝霧の森・天空の玉座、守り（ボス −25%）＝深層の4つ。名前・値は仮。
+- 出方：普通の山（dungeonId の山）の箱の装備1個ごとに `signatureChance` で、ふつうの品の基本を特産品の基本に替えて `signatureId` を付ける（レアリティ・グレード・エンチャント・アイテムレベルはそのまま）。特別な山（レイド・レアダンジョン）と天井で寄せた品は特産品にならない。
+- 自動売却では売らない。開封演出の点（ChestFx）に `chestFxSignatureScore` を足す。図鑑は作らない（R4）。
+- 検証：ID の頭 `sig_`、ダンジョン・基本・種族タグ（Monsters の raceTag）の参照、効果の種類と値（格・片道・ボスは 0〜0.9）。
 
 ## 8. ユニーク・ギフトの追加項目（Uniques.luau・Gifts.luau）
 
@@ -252,7 +276,7 @@
 | `effect` | `{ kind, value, stat? / def? / tag? }`。kind は statPct・defPct・atkVsTagPct・healPct・lifesteal・doubleHit・critMultAdd・aggroMult・thorns・undying |
 | `fxScore` | 任意。開封演出の点（D-317）をこの行だけ上書きする。なければ `Constants.chestFxEnchantScore[kind][tier]` |
 
-- 値は段ごとに1つで、アイテムレベルでは伸ばさない。品には `modifierId` だけを持たせる（`modifierValue` はない）。
+- 値は段ごとに1つで、アイテムレベルでは伸ばさない。品には `modifierIds`（エンチャントの ID の並び：D-410）だけを持たせる（`modifierValue` はない）。同じ系統は1つの品に重ねない。
 - 検証：各ランクに1つ以上の行があること。開封演出の点（`fxScore` か `chestFxEnchantScore`）があること（D-318）。`Dungeons.modifierPool` は使わない（あればエラー）。
 
 ## 9. クエストのお題（Quests.luau、D-153）
@@ -291,7 +315,7 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 
 ## 11. 特別な宝箱（SpecialChests.luau、D-166）
 
-各行：`id, pileKey, rarityWeights`。
+各行：`id, pileKey, rarityWeights`。レイドの行だけ段位の表 `rankTables`（`{ { fromRank, rarityWeights }, … }`。fromRank は2以上で増える順。D-412）を持てる。
 
 | id | pileKey | 出どころ |
 | --- | --- | --- |
@@ -306,13 +330,14 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 
 | id | rarityWeights（%） |
 | --- | --- |
-| `spc_raid` | 0 / 0 / 70 / 22 / 7 / 1 |
+| `spc_raid` | 0 / 0 / 70 / 22 / 7 / 1（段位1〜9）。段位10〜：0 / 0 / 69 / 22 / 7 / 1 / 1、段位20〜：0 / 0 / 68.5 / 22 / 7 / 1 / 1 / 0.5（D-412。7・8段目の分はレアから回した。仮） |
 | `spc_quest` | 50 / 30 / 15 / 5 |
 | `spc_login` | 50 / 30 / 15 / 5 |
 | `spc_playtime` | 70 / 20 / 8 / 2 |
 
 - `spc_rare` の行は `pileKey = "special:rare"` だけを持ち、表を持たない（相当するダンジョンの `chestRarityWeights` を使う）。ないダンジョンのレアダンジョンの山は開けない（PILE_NOT_FOUND）。
 - クエスト・ログインボーナス・プレイ時間の宝箱は特別な宝箱（D-171）。D-154 の「進み具合に合った」は中身のアイテムレベルのこと。
+- レイドの宝箱（D-412）：格は倒した段位の表で受け取り箱に入れるときに引く（`Raid.chestSpec`）。中身のアイテムレベルは開けたときの基準のダンジョンから、最後に倒した段位（`raidRank − 1`）の floor((段位−1) ÷ raidRankItemLevelEvery) だけ深いダンジョン（最後のダンジョンまで）。7段目以上へ1段上がる上限も最後に倒した段位の表の一番上。
 - 中身のアイテムレベルは「開けたときに踏破している一番深いダンジョン」（06章 §19、D-171）。まだどこも踏破していなければ古い墓地（D-187）。レアダンジョンの山は相当するダンジョンのアイテムレベル（D-187）。
 
 ## 11b. 開封演出の台本（ChestFxScripts.luau、D-321）

@@ -1,6 +1,8 @@
 --!strict
 -- エンチャントの作り直し（D-313）とギフトの追加（D-314）
+local AutoSell = require("../src/core/AutoSell")
 local Chest = require("../src/core/Chest")
+local ChestFx = require("../src/core/ChestFx")
 local Combat = require("../src/core/Combat")
 local Events = require("../src/core/Events")
 local Formulas = require("../src/core/Formulas")
@@ -31,7 +33,13 @@ return function(t)
 		}
 	end
 	local function armor(modifierId: string?)
-		return { baseId = "eq_arm_chainmail", rarity = 1, grade = 0, itemLevel = 1, modifierId = modifierId }
+		return {
+			baseId = "eq_arm_chainmail",
+			rarity = 1,
+			grade = 0,
+			itemLevel = 1,
+			modifierIds = if modifierId then { modifierId } else nil,
+		}
 	end
 
 	describe("D-313 エンチャントの表", function()
@@ -74,22 +82,36 @@ return function(t)
 			expect(master.modifiers.mod_str_1.descEn).toBe("STR +3%")
 		end)
 		it(
-			"D-313 統計: ランクは なし65%・低25%・中8%・高2%。最初のダンジョンからも高ランクが出る（4万個、誤差±1%）",
+			"D-313 D-410 統計: 数はレアリティの表どおり、1つごとのランクは表どおり。最初のダンジョンからも高ランクが出る（4万個、誤差±1%）",
 			function()
 				local d = master.dungeons.dng_graveyard
 				local rng = Rng.new(7)
-				local counts = { 0, 0, 0, 0 } -- [1] ＝ なし、[2]〜[4] ＝ 低・中・高
 				local N = 40000
-				for _ = 1, N do
-					local item = Chest.rollEquipment(1, d, rng, master)
-					local tier = if item.modifierId then master.modifiers[item.modifierId].tier else 0
-					counts[tier + 1] += 1
-					expect(item.modifierValue).toBe(nil) -- 値は段ごとに1つなので品に持たない
+				for _, rarity in { 1, master.rarityCount } do
+					local countSeen = {}
+					local tiers = { 0, 0, 0 }
+					local total = 0
+					for _ = 1, N do
+						local item = Chest.rollEquipment(rarity, d, rng, master)
+						local ids = item.modifierIds or {}
+						countSeen[#ids] = (countSeen[#ids] or 0) + 1
+						local families = {}
+						for _, id in ids do
+							local m = master.modifiers[id]
+							expect(families[m.family]).toBe(nil) -- 同じ系統は重ねない（D-410）
+							families[m.family] = true
+							tiers[m.tier] += 1
+							total += 1
+						end
+						expect(item.modifierValue).toBe(nil) -- 値は段ごとに1つなので品に持たない
+					end
+					for _, e in K.enchantCountWeights[rarity] do
+						expect(math.abs((countSeen[e.count] or 0) / N - e.weight) < 0.01).toBe(true)
+					end
+					for _, e in K.enchantTierWeights do
+						expect(math.abs(tiers[e.tier] / total - e.weight) < 0.01).toBe(true)
+					end
 				end
-				expect(math.abs(counts[1] / N - 0.65) < 0.01).toBe(true)
-				expect(math.abs(counts[2] / N - 0.25) < 0.01).toBe(true)
-				expect(math.abs(counts[3] / N - 0.08) < 0.01).toBe(true)
-				expect(math.abs(counts[4] / N - 0.02) < 0.01).toBe(true)
 			end
 		)
 	end)
@@ -103,6 +125,39 @@ return function(t)
 				expect(s.atk - base.atk).toBe(17)
 			end
 		)
+		it("D-410 エンチャントが複数つけば効果は全部足す", function()
+			local two = armor("mod_str_3")
+			two.modifierIds = { "mod_str_3", "mod_pdef_3" }
+			local s = Formulas.memberSnapshot(def("job_warrior", nil, { armor = two }), master)
+			local base = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor() }), master)
+			expect(s.atk - base.atk).toBe(17)
+			expect(s.pdef).toBe(math.floor(base.pdef * 1.18))
+		end)
+		it(
+			"D-410 価値点・凄さの数字はエンチャントの点の合計。名前と演出は一番ランクの高いもの",
+			function()
+				local one = armor("mod_str_1")
+				local two = armor("mod_str_1")
+				two.modifierIds = { "mod_str_1", "mod_pdef_3" }
+				expect(ChestFx.enchantTotal(two, master)).toBe(
+					ChestFx.enchantScore("mod_str_1", master) + ChestFx.enchantScore("mod_pdef_3", master)
+				)
+				expect(ChestFx.value(two, master) > ChestFx.value(one, master)).toBe(true)
+				expect(ChestFx.odds(two, master) > ChestFx.odds(one, master)).toBe(true)
+				expect(Inventory.topModifier(two, master).id).toBe("mod_pdef_3")
+				expect(Inventory.enchantTier(two, master)).toBe(3)
+				expect(Inventory.enchantTier(armor(), master)).toBe(0)
+			end
+		)
+		it("D-410 自動売却は一番上のランクで残すか決める", function()
+			local s = Game.newState(master, 1, T0)
+			local low = Inventory.newEquipment(s, armor("mod_str_1"))
+			local mixed = Inventory.newEquipment(s, armor("mod_str_1"))
+			mixed.modifierIds = { "mod_str_1", "mod_agi_2" }
+			local auto = { enabled = true, maxRarity = 2, keepModified = true, sellWeaker = false }
+			expect(AutoSell.wants(s, low, auto, master)).toBe(true)
+			expect(AutoSell.wants(s, mixed, auto, master)).toBe(false)
+		end)
 		it("D-313 防御の割合：装備の物理防御の合計に +18%", function()
 			local s = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor("mod_pdef_3") }), master)
 			local base = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor() }), master)
@@ -284,7 +339,8 @@ return function(t)
 				s.settings.listPrefs = { bulkSellEnchanted = true }
 				Migration.migrate(s, master)
 				expect(s.version).toBe(Migration.CURRENT)
-				expect(s.equipment.eq_x.modifierId).toBe("mod_agi_1")
+				expect(s.equipment.eq_x.modifierIds).toEqual({ "mod_agi_1" }) -- v23 → v24 で並びに（D-410）
+				expect(s.equipment.eq_x.modifierId).toBe(nil)
 				expect(s.equipment.eq_x.modifierValue).toBe(nil)
 				expect(s.adventurers.adv_a.giftIds).toEqual({ "gift_sturdy" })
 				expect(s.adventurers.adv_b.giftIds).toEqual({ "gift_sturdy" })

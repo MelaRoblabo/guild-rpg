@@ -3,7 +3,7 @@
 -- ギフトはその人の性質（割合）と探索・成長・お金。エンチャントとは効果を分ける（D-314。退魔の才は廃止しエンチャントへ）
 -- effect.kind:
 --   statPct          stat を value の割合だけ上げる（個体補正。上限 personalBonusCap）
---   lucky            宝箱確保時の追加発見（発動率は Constants.luckyChancePerHolder）
+--   lucky            宝箱確保時に箱の格を1段上げる（D-408。表にある格まで。発動率は Constants.luckyChancePerHolder）
 --   travelMult       terrainTag を持つダンジョンで片道時間に value を掛ける（パーティ内で重複しない）
 --   trapDexMult      罠判定で本人の技巧を value 倍で数える
 --   expPct           本人の獲得経験値を value の割合だけ増やす
@@ -33,7 +33,7 @@ return {
 		name = "幸運",
 		nameEn = "Lucky",
 		weight = 1,
-		descEn = "30% chance of an extra chest",
+		descEn = "30% chance of a chest one rank higher",
 		effect = { kind = "lucky" },
 	},
 	{

@@ -12,13 +12,13 @@ return {
 	maxTurns = 30,
 	monsterScalePerBattle = 0.20,
 
-	-- イベント（D-014, D-015, D-017, D-018）
+	-- イベント（D-014, D-015, D-017, D-018）。D-408：宝箱を少なく・重く（宝箱 0.40 → 0.10、減らした分は「なし」へ。仮）
 	eventWeights = {
-		{ id = "chest", weight = 0.40 },
+		{ id = "chest", weight = 0.10 },
 		{ id = "item", weight = 0.15 },
 		{ id = "trap", weight = 0.20 },
 		{ id = "fountain", weight = 0.10 },
-		{ id = "none", weight = 0.15 },
+		{ id = "none", weight = 0.45 },
 	},
 	-- 宝箱のレアリティはダンジョンごとの出現率の表で決める（Dungeons.chestRarityWeights、D-085）
 	fountainHealRate = 0.25,
@@ -167,13 +167,35 @@ return {
 		{ id = "+2", grade = 2, weight = 0.05 },
 		{ id = "+3", grade = 3, weight = 0.01 },
 	},
-	-- エンチャントのランクの出方（D-313）。装備1個ごとに引く。tier 0 ＝ なし、1〜3 ＝ 低・中・高。どのダンジョンでも同じ。仮
-	enchantRankWeights = {
-		{ id = "none", tier = 0, weight = 0.65 },
-		{ id = "low", tier = 1, weight = 0.25 },
-		{ id = "mid", tier = 2, weight = 0.08 },
-		{ id = "high", tier = 3, weight = 0.02 },
+	-- エンチャントの数（D-410）：レアリティごとの数の重み（[レアリティ] = { { count, weight } }）。装備1個ごとに引く。
+	-- 同じ系統は重ねない。どのダンジョンでも同じ。仮。レアリティを足したら伸ばす（D-085）
+	enchantCountWeights = {
+		{ { count = 0, weight = 0.65 }, { count = 1, weight = 0.35 } }, -- コモン
+		{ { count = 0, weight = 0.65 }, { count = 1, weight = 0.35 } }, -- アンコモン
+		{ { count = 1, weight = 1 } }, -- レア
+		{ { count = 1, weight = 0.60 }, { count = 2, weight = 0.40 } }, -- エピック
+		{ { count = 2, weight = 1 } }, -- レジェンド
+		{ { count = 2, weight = 0.70 }, { count = 3, weight = 0.30 } }, -- ミシック
+		{ { count = 2, weight = 0.30 }, { count = 3, weight = 0.70 } }, -- エンシェント（D-407）
+		{ { count = 3, weight = 1 } }, -- ディバイン（D-407）
 	},
+	-- エンチャント1つごとのランクの出方（D-410。D-313 の enchantRankWeights から「なし」を除いた形）。1〜3 ＝ 低・中・高。仮
+	enchantTierWeights = {
+		{ id = "low", tier = 1, weight = 0.60 },
+		{ id = "mid", tier = 2, weight = 0.30 },
+		{ id = "high", tier = 3, weight = 0.10 },
+	},
+	-- 種類の寄せ（D-409 ③）：基本ごとの重み ＝ chestBaseWeightFloor ＋ chestBaseWeightPerAdventurer × その基本を付けられる所属の冒険者の人数
+	chestBaseWeightFloor = 1,
+	chestBaseWeightPerAdventurer = 1,
+	-- 天井（D-409 ②）：今より強くなる品（開封の演出の門：ChestFx.passes）が lootPityChests 箱続けて出なければ、
+	-- 次の箱の装備を1つ、パーティの誰かが付けられる種類に寄せ、門を通るまでグレード・エンチャントを引き直す（最大 lootPityRerolls 回）。仮
+	lootPityChests = 30,
+	lootPityRerolls = 20,
+	-- 特産品（D-411。src/data/Signatures）：そのダンジョンの普通の山の箱の装備1個ごとに、この確率で特産品になる。仮
+	signatureChance = 0.005,
+	-- 特産品の固有の効果の開封演出の点（エンチャントの点 chestFxEnchantScore に足す：D-318・D-411）。仮（高ランクのエンチャント1つ分）
+	chestFxSignatureScore = 30,
 	-- 自動売却が残すエンチャント装備のランクの下限（D-313 ③：中ランク以上を残す）
 	autoSellKeepEnchantMinTier = 2,
 	potionChanceRarePlus = 0.0056, -- 仮。MB-5：D-298。MB-6：0.014。D-330：宝箱からは指南書だけを出す（手鏡・ロケットの分を除き、指南書の数は保つ：0.014 × 0.4）
@@ -184,9 +206,9 @@ return {
 		{ id = "ticket", weight = 0.02 }, -- D-074 で約1/10、D-097 でさらに1/3（M6 テストプレイで余ったため）、MB-5 で冒険の配分を10%に（D-200）。MB-6：D-319 の型で 0.011 → 0.02
 		{ id = "sellable", weight = 0.98 },
 	},
-	sellRarityMult = { 1, 1.5, 2.5, 4, 7, 12 }, -- 仮。レアリティの数だけ並べる（D-085）
+	sellRarityMult = { 1, 1.5, 2.5, 4, 7, 12, 20, 35 }, -- 仮。レアリティの数だけ並べる（D-085）。7・8段目は MX-4 B案の値（D-407）
 	sellGradeCoef = 0.5, -- 仮
-	equipRarityMult = { 1.0, 1.3, 1.7, 2.2, 3.0, 4.0 }, -- 仮（Q-020）。レアリティの数だけ並べる（D-085）
+	equipRarityMult = { 1.0, 1.3, 1.7, 2.2, 3.0, 4.0, 5.3, 7.0 }, -- 仮（Q-020）。レアリティの数だけ並べる（D-085）。7・8段目は MX-4 B案（D-407）
 	equipGradeCoef = 0.10, -- 仮（Q-020）
 	equipTierMult = 1.30, -- アイテムレベルが1上がるごとの倍率（D-069）
 	-- 装備の見た目（名前と絵：D-254）。強さには使わない
@@ -259,22 +281,30 @@ return {
 	mapEventNoticeSeconds = 60, -- 1分前に予告
 	mapEventWindowSeconds = 180, -- 出発・購入できるのは出てから3分間
 	mapEventKindWeights = { -- 種類の割合（M7b-6：配分 D-160 のマップイベントとオンラインの価値 D-161 に合わせた）
-		{ id = "mev_rare_dungeon", weight = 3 },
+		{ id = "mev_rare_dungeon", weight = 1 }, -- D-413：3 → 1（本当にレアに。約50分に1回）
 		{ id = "mev_raid", weight = 1 },
 		{ id = "mev_merchant", weight = 6 },
 	},
 	-- レアダンジョン（D-152, D-171, D-173）
-	rareDungeonChestMult = 1.8, -- 宝箱の数の倍率。1.5〜2 の範囲で仮（M7b-6）。MB-5 で宝箱の10倍（D-292）に合わせて1.8。端数は確率で切り上げ
+	rareDungeonChestMult = 3, -- 宝箱の数の倍率。端数は確率で切り上げ。M7b-6・MB-5 の 1.8 を D-413 で 3 に（仮）
 	-- 送り出しの目安（D-352。06章 §25）：出発前に同じ探索を runs 回、決まった種で計算して4段階に分ける
 	--   safe＝全回踏破／fair＝踏破の割合が fairMin 以上／hard＝それ未満で最初の戦闘に勝つ割合が firstWinMin 以上／hopeless＝それ未満
 	forecast = { runs = 20, seedStep = 7919, fairMin = 0.3, firstWinMin = 0.5 },
-	-- レアダンジョンのレアドロップ（D-329）：踏破して帰ったとき chance で手鏡を1個。1日（Calendar の日）に dailyCap 個まで。確率は仮
-	rareDungeonMirror = { itemId = "itm_potion_appearance_change", chance = 0.03, dailyCap = 1 },
+	-- レアダンジョンのレアドロップ（D-329 → D-413）：踏破して帰ったとき、行ごとに chance で1個。
+	--   1日（Calendar の日）に行ごとに dailyCap 個まで。手鏡・ロケットの2日目以降の主な入手先（D-413）。確率は仮
+	rareDungeonDrops = {
+		{ itemId = "itm_potion_appearance_change", chance = 0.25, dailyCap = 2 }, -- 手鏡
+		{ itemId = "itm_potion_appearance_keep", chance = 0.15, dailyCap = 2 }, -- ロケット
+	},
 	-- ダンジョンの初回踏破の報酬（D-329）：どのダンジョンでも同じ。受け取り箱を通さず、帰還のときに直接入る
 	firstClearRewards = { items = { itm_potion_appearance_change = 1, itm_potion_appearance_keep = 1 } },
 	-- レイドボス（D-152, D-179。06章 §12）。HP とダメージの式は仮（M7b-6 で決める）
 	--   HP     = floor(踏破済みの一番深いダンジョンの base.hp × raidHpMult × 一様乱数[raidHpSpread.min, max))（プレイヤーごと）
 	--   ダメージ = floor(パーティ全員の攻撃力（出発時の実効値）の合計 × raidDamagePerAtk)
+	-- レイドの段位（D-412）：倒すたびに段位が1上がる（倒せなければ据え置き）。HP は段位ごとに × raidRankHpMult、
+	--   宝箱のアイテムレベルは raidRankItemLevelEvery 段位ごとに1つ深いダンジョン（16番目まで）。宝箱の表は SpecialChests の rankTables。仮
+	raidRankHpMult = 1.15,
+	raidRankItemLevelEvery = 5,
 	raidHpMult = 1.6, -- M7b-6：1パーティでときどき・2パーティでたいてい・3パーティでほぼ倒せる（D-179）。
 	-- D-342 で敵の HP が約3倍・武器が4倍になったので 3 → 1.2（HP ÷ パーティの攻撃力の合計を以前と同じに保つ）
 	-- D-347：D-345（武器・指輪・敵の作り直し）で倒すのに要るパーティ数が 1:36%・2:60%・3:4% に崩れたので 1.6（core の自動プレイで 1:10%・2:70%・3:20%）

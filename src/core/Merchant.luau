@@ -203,12 +203,17 @@ function Merchant.sent(state: any, slot: number): boolean
 end
 
 -- 価格（06章 §12）：floor(売却価格 × merchantPriceMult × (1 + merchantGradeCoef × grade)
---   × (エンチャントつきなら 1 + merchantModifierCoef[ランク]) × (1 − 値切り上手))
+--   × (1 + エンチャントごとの merchantModifierCoef[ランク] の和：D-410) × (1 − 値切り上手))
 -- discount：値切り上手（D-314）の値。省略時 0
 function Merchant.price(item: any, master: any, discount: number?): number
 	local K = master.K
-	local mod = if item.modifierId then master.modifiers[item.modifierId] else nil
-	local enchant = if mod then 1 + (K.merchantModifierCoef[mod.tier] or 0) else 1 -- ランクごと（D-313 ③）
+	local enchant = 1 -- ランクごと（D-313 ③）。複数つけば足す（D-410）
+	for _, id in Inventory.modifierIds(item) do
+		local mod = master.modifiers[id]
+		if mod then
+			enchant += K.merchantModifierCoef[mod.tier] or 0
+		end
+	end
 	return math.floor(
 		Inventory.equipmentSellPrice(item, master)
 			* K.merchantPriceMult
@@ -273,7 +278,7 @@ local function supplies(state: any, slot: number, master: any, discount: number)
 	return out
 end
 
--- 装備の品ぞろえ：{ { item = 装備の中身（baseId・rarity・grade・itemLevel・modifierId）, price, dungeonId } }
+-- 装備の品ぞろえ：{ { item = 装備の中身（baseId・rarity・grade・itemLevel・modifierIds）, price, dungeonId } }
 -- 乱数の消費順：品の数 → 品ごとに（ダンジョン → レアリティ → 装備の抽選）
 function Merchant.goods(state: any, slot: number, master: any): { any }
 	local K = master.K

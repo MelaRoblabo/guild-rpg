@@ -473,7 +473,7 @@ return function(t)
 			local step = master.expansions.exp_party.steps[1]
 			s.gold = step.gold
 			expect(Tutorial.stateTriggers(s, master).partySlotAvailable).toBe(nil)
-			s.clearedDungeons[step.requiresClear] = true
+			s.clearedDungeons[step.requires.dungeonId] = true
 			expect(Tutorial.stateTriggers(s, master).partySlotAvailable).toBe(true)
 			s.gold = step.gold - 1
 			expect(Tutorial.stateTriggers(s, master).partySlotAvailable).toBe(nil)
