@@ -22,6 +22,7 @@
 | MB バランス基盤（D-291〜D-296） | 決定ログ D-160・D-161・D-163・D-199〜D-205・D-279・D-280・D-291〜D-296、`docs/reports/Balance_targets_inventory.md`、04章 §13、09章 | `src/data`（目標の表 `BalanceTargets` を新規。MB-5 だけ数値も）、`src/core/MasterData`（目標の表の検証だけ）、`tools/balance`（新規）、`tools/autoplay`、`tools/sim`、`tools/check`、`docs/system`（04・09・12章）、`tests/`、`out/` | 目標の表が src/data にあり、ツールはそれだけを読む（ツールの中に目標の値を書かない）。`lune run tools/balance` の1回で、型×seed を回して目標ごとの合否と基準との差の成績表が出る。値の上書き（データを書き換えずに試す）ができる。MB-5 で D-291〜D-293 の目標に合わせ、基準を保存する。`lune run tools/check` が通る |
 | MT チュートリアル（2026-12-04〜。D-372〜D-380） | 決定ログ D-372〜D-380、`docs/reports/Tutorial_plot_draft.md`（セリフ表・データ案・試算・テストの一覧）、ゲーム仕様書11章 | `src/data`（`Tutorial` を新規・`StarterSet`）、`src/core`（`Tutorial` を新規・`Game`・`Expedition`・`Events`・`Forecast`・`Party`・`Notify`・`Migration`・`Protocol`・`MasterData`）、`src/client`（受付嬢の会話・誘導・割り込みの窓口・洞窟の模型）、`src/server`（新規プレイヤーをチュートリアルから）、`docs/system`（03〜06・11・12・13章）、`tests/` | 新しいプレイヤーが受付嬢と会話して洞窟を2回まわし、古い墓地が現れて終わる。スキップ・中断からの再開ができる。見張りのテストが通る。6言語の文が出て、声のある言語は読み上げる。`lune run tools/check` が通る |
 | MX 体験の設計とスコア（2026-11-27〜） | `docs/reports/MX_engagement.md`（続けたくなる仕組みと体験の時刻表）、決定ログ、ゲーム仕様書の各章 | `docs/reports`、`tools/autoplay`（出来事の記録を足すだけ。方針の行動は変えない）、`tools/balance`（体験の指標とスコア）、`src/data`（スコアの表を新規）、`src/core/MasterData`（スコアの表の検証だけ）、`tools/check`、`docs/system`（04・09・12章）、`tests/`、`out/` | 続けたくなる仕組みの表と型ごとの体験の時刻表がレポートにある。自動プレイの出来事から複数項目の体験スコアが出て、テストプレイと改善のたびに前と比べられる（履歴が残る）。スコアの項目と線は決定ログにある。`lune run tools/check` が通る |
+| MR 全体バランスの再設計（2026-12-11〜。D-405〜D-414） | `docs/reports/Balance_redesign_plan.md`（期待値・今とのずれ・原因・プラン）、決定ログ D-405〜D-414、`docs/reports/MX4_trialB.md`（B案）、04・06・09章 | `src/data`、`src/core`、`src/client`（宝箱の格・特産品・レイドの段位・レアリティの見せ方など、構造の変更に伴う画面だけ）、`tools/balance`・`tools/autoplay`・`tools/sim`、`tests/`、`docs/system`、`docs/reports` | D-405 の目標（やることがなくなる日：ライト約94・コア約30・ヘビー約10日、序盤の転生の時刻、節目の間隔、装備の更新、手鏡・ロケットの残り）が成績表で合格し、Studio のテストプレイで手応えを確かめる。`lune run tools/check` が通る |
 
 ### M7 の進め方
 
@@ -87,6 +88,19 @@ M8 は 2026-11-25 に完了した。M8 の後へ持ち越すもの（アイコ�
 | MX-2 | スコアの項目と線を決める（決定ログ）。スコアの表を `src/data` に置く | 済（D-301、`src/data/ExperienceScores.luau`） |
 | MX-3 | `tools/balance` に体験の指標とスコアを足し、履歴を残して前と比べる | 済（`--label` で `tools/balance/History.json`、折れ線は `out/balance/history.html`） |
 | MX-4 | 改善のループ：空白を直す案 → スコア → 人のテストプレイ | |
+
+### MR の進め方（全体バランスの再設計。2026-12-11〜）
+
+「成長（レベル・転生）」と「装備集め」を2本の柱に分け、期間の後ろ半分を装備集めが受け持つ形に作り直す。考え方と期待値は `docs/reports/Balance_redesign_plan.md`。段階2と3は行き来する（構造を入れてから全体を一度にならし直す）。
+
+| 段階 | 内容 | 状態 |
+| --- | --- | --- |
+| MR-0 | 決めること Q1〜Q10 の決定（D-405〜D-414 を仮採用で起票）、INDEX・このフェイズの追加 | 済（2026-12-11） |
+| MR-1 | （実施中）計測の常設：転生の時刻の分布、ログインごとの節目、装備の更新の回数と幅、手鏡・ロケットの残り（使う方針を自動プレイに足す）、やることがなくなる日。目標の表（BalanceTargets）と体験スコアに足す | |
+| MR-2 | 構造の変更（数値は仮）：宝箱の数と格・天井・種類の寄せ（D-408・D-409）、レアリティとエンチャントの数（D-410）、特産品（D-411）、13〜16番目とレアリティ7・8段目（D-407）、レイドの段位（D-412）、レアダンジョンの出方と手鏡・ロケット（D-413）、拡張の条件（D-414）、転生のばらけ（D-406）。画面は Guild UI の見本を先に作る | |
+| MR-3 | 合わせ込み：経験値の曲線・職業の倍率・ダンジョンの間隔・拡張の条件を D-405 の時刻に合わせる | |
+| MR-4 | 消耗品・ゴールド・倉庫・自動売却の合わせ直し | |
+| MR-5 | Studio のテストプレイ（最初の2時間・2日目・後半のセーブ） | |
 
 ### MT の進め方（チュートリアル。2026-12-04〜）
 
