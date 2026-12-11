@@ -289,7 +289,18 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 	-- ドラッグ（控えのカードを隊列へ落とす。隊列のカードをほかの隊列へ落とす：D-265 ④・D-284）
 	--   from：隊列から持ち上げたときのその隊列（控えからなら nil）
-	local drag: { uid: string, from: number?, start: Vector2, ghost: GuiObject?, moved: boolean }? = nil
+	--   input：押した入力（指は1本ごとに別の入力。指の終わりは UserInputService.InputEnded に来ないことがあるので、
+	--   入力そのものの状態 UserInputState の変化で終わりを受け取る）
+	type Drag = {
+		uid: string,
+		from: number?,
+		start: Vector2,
+		ghost: GuiObject?,
+		moved: boolean,
+		input: InputObject,
+		conn: RBXScriptConnection?,
+	}
+	local drag: Drag? = nil
 	local justDragged = false
 	-- ドラッグ中か、ドラッグを終えた直後か（指を離した所のボタンの Activated を無視する）
 	local function dragging(): boolean
@@ -323,7 +334,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				return
 			end
 			local t = input.UserInputType
-			if t ~= Enum.UserInputType.MouseMovement and t ~= Enum.UserInputType.Touch then
+			if t == Enum.UserInputType.Touch then
+				if input ~= d.input then
+					return -- ほかの指
+				end
+			elseif t ~= Enum.UserInputType.MouseMovement then
 				return
 			end
 			local pos = Vector2.new(input.Position.X, input.Position.Y)
@@ -369,6 +384,58 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		end)
 	)
+	-- ドラッグを終える。cancelled（指がスクロールなどに取られた）ときは落とさずに元へ戻す
+	local function endDrag(d: Drag?, pos: Vector2?, cancelled: boolean?)
+		if d == nil or drag ~= d then
+			return -- もう終えた
+		end
+		drag = nil
+		if d.conn then
+			d.conn:Disconnect()
+		end
+		if d.ghost then
+			d.ghost:Destroy()
+		end
+		if not d.moved then
+			return
+		end
+		justDragged = true
+		task.defer(function()
+			justDragged = false
+		end)
+		pickAdv, pickSlot = nil, nil
+		local slot = if pos and not cancelled then dropSlotAt(pos) else nil
+		if slot and d.from then
+			moveWithin(d.from, slot, toCanvas(pos :: Vector2)) -- パーティの中の入れ替え（D-284）
+		elseif slot then
+			swapIn(slot, d.uid)
+		else
+			render() -- 落とす所がない：脈打ち・薄くした顔を元に戻す
+		end
+	end
+	-- ドラッグを始める（隊列のカード・控えのカードの InputBegan から）
+	local function beginDrag(input: InputObject, uid: string, from: number?)
+		endDrag(drag, nil, true) -- 前のドラッグが残っていたら片付ける
+		local d: Drag = {
+			uid = uid,
+			from = from,
+			start = Vector2.new(input.Position.X, input.Position.Y),
+			moved = false,
+			input = input,
+			ghost = nil,
+			conn = nil,
+		}
+		drag = d
+		d.conn = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+			local st = input.UserInputState
+			if st == Enum.UserInputState.End then
+				endDrag(d, Vector2.new(input.Position.X, input.Position.Y))
+			elseif st == Enum.UserInputState.Cancel then
+				endDrag(d, nil, true)
+			end
+		end)
+	end
+	-- マウスは UserInputService.InputEnded でも受け取る（入力の状態の変化と同じ終わり。二度目は endDrag が無視する）
 	table.insert(
 		dragConns,
 		UserInputService.InputEnded:Connect(function(input)
@@ -377,29 +444,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				return
 			end
 			local t = input.UserInputType
+			if t == Enum.UserInputType.Touch and input ~= d.input then
+				return -- ほかの指
+			end
 			if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then
 				return
 			end
-			drag = nil
-			if d.ghost then
-				d.ghost:Destroy()
-			end
-			if d.moved then
-				justDragged = true
-				task.defer(function()
-					justDragged = false
-				end)
-				local at = Vector2.new(input.Position.X, input.Position.Y)
-				local slot = dropSlotAt(at)
-				pickAdv, pickSlot = nil, nil
-				if slot and d.from then
-					moveWithin(d.from, slot, toCanvas(at)) -- パーティの中の入れ替え（D-284）
-				elseif slot then
-					swapIn(slot, d.uid)
-				else
-					render()
-				end
-			end
+			endDrag(d, Vector2.new(input.Position.X, input.Position.Y))
 		end)
 	)
 
@@ -610,12 +661,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						and not busy
 						and not equipMode
 					then
-						drag = {
-							uid = adv.uid,
-							from = slot,
-							start = Vector2.new(input.Position.X, input.Position.Y),
-							moved = false,
-						}
+						beginDrag(input, adv.uid, slot)
 					end
 				end)
 			end
@@ -1042,7 +1088,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						and not busy
 						and not equipMode
 					then
-						drag = { uid = o.uid, start = Vector2.new(input.Position.X, input.Position.Y), moved = false }
+						beginDrag(input, o.uid, nil)
 					end
 				end)
 				rc.Activated:Connect(function()
@@ -1182,6 +1228,16 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		scrim = 1,
 		destroy = function()
 			conn.disconnect()
+			local d = drag
+			if d then
+				drag = nil
+				if d.conn then
+					d.conn:Disconnect()
+				end
+				if d.ghost then
+					d.ghost:Destroy()
+				end
+			end
 			for _, c in dragConns do
 				c:Disconnect()
 			end
