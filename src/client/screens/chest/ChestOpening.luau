@@ -54,6 +54,7 @@ local CARD_H = CARD_PIC + 10
 local ODDS_H = 48 -- 札の下の凄さの数字「1/N」の行（D-400）
 local FEED_LINES = 8
 local GOLD_FLY_COINS = 5 -- Done で Gold のマスから所持金へ飛ばす金貨の数
+local SOLD_FLY_MAX = 40 -- Done で見えている売却のマスから飛ばす金貨の上限（それより多いマスは飛ばさずに空にする）
 local SLOT_WORD = { weapon = "Weapon", armor = "Armor", sub = "Accessory" }
 
 type Cell = {
@@ -898,8 +899,20 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local flyTime = 0
 				local shown = 0
 				local lead = 0
+				-- 金貨を飛ばすのは一覧の見えている範囲のマスだけ（スクロールで隠れたマスから飛ばすと、何もない所から出てくる）
+				local viewTop = scroll.AbsolutePosition.Y
+				local viewBottom = viewTop + scroll.AbsoluteSize.Y
+				local function inView(f: GuiObject): boolean
+					local y = f.AbsolutePosition.Y
+					return y + f.AbsoluteSize.Y > viewTop and y < viewBottom
+				end
+				local function emptyCell(c: Cell)
+					c.frame.BackgroundTransparency = 0.6
+					c.top.Text = ""
+					cellImage(c, nil)
+				end
 				-- ダンジョンで得たゴールド（先頭の Gold のマス）も、所持金へ金貨が飛ぶ
-				if goldCash > 0 and goldCell.frame.Parent then
+				if goldCash > 0 and goldCell.frame.Parent and inView(goldCell.frame) then
 					for j = 1, GOLD_FLY_COINS do
 						local vis: ImageLabel = new("ImageLabel", {
 							Image = Art.reward("gold") or "",
@@ -925,17 +938,35 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					end)
 					lead = GOLD_FLY_COINS * 0.06
 					flyTime = lead + 0.4
+				elseif goldCash > 0 and goldCell.frame.Parent then
+					-- 見えていない Gold のマスは飛ばさずに空にする
+					goldCell.frame.BackgroundTransparency = 0.6
+					goldCell.count.Text = ""
+					cellImage(goldCell, nil)
 				end
-				for k, c in soldCells do
-					if shown < 24 and c.frame.Parent then
+				-- 見えているマスは順に金貨を飛ばす（多すぎる分は飛ばさずに同じ間隔で空にする）。
+				-- 見えていないマスは、見えているマスが飛び終わるまでに少しずつ空にする。どのマスも最後は空になる
+				local visible: { Cell } = {}
+				local hidden: { Cell } = {}
+				for _, c in soldCells do
+					if c.frame.Parent then
+						table.insert(if inView(c.frame) then visible else hidden, c)
+					end
+				end
+				for k, c in visible do
+					local at = lead + (k - 1) * 0.03
+					local vis: ImageLabel? = nil
+					if shown < SOLD_FLY_MAX then
 						shown += 1
-						local vis: ImageLabel = new("ImageLabel", {
+						vis = new("ImageLabel", {
 							Image = Art.reward("gold") or "",
 							BackgroundTransparency = 1,
 							ScaleType = Enum.ScaleType.Fit,
 						})
-						task.delay(lead + (k - 1) * 0.03, function()
-							if alive and c.frame.Parent then
+					end
+					task.delay(at, function()
+						if alive and c.frame.Parent then
+							if vis then
 								Motion.fly({
 									from = c.frame,
 									to = goldChip,
@@ -944,13 +975,20 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 									endSize = 28,
 									arc = 60,
 								})
-								c.frame.BackgroundTransparency = 0.6
-								c.top.Text = ""
-								cellImage(c, nil)
 							end
-						end)
-						flyTime = math.max(flyTime, lead + (k - 1) * 0.03 + 0.4)
-					end
+							emptyCell(c)
+						end
+					end)
+					flyTime = math.max(flyTime, at + 0.4)
+				end
+				local span = math.max(#visible - 1, 0) * 0.03
+				for k, c in hidden do
+					local at = lead + (if #hidden > 1 then span * (k - 1) / (#hidden - 1) else 0)
+					task.delay(at, function()
+						if alive and c.frame.Parent then
+							emptyCell(c)
+						end
+					end)
 				end
 				-- 倉庫と所持金の数字を数え上げてから閉じる（D-351）
 				task.delay(flyTime, function()
