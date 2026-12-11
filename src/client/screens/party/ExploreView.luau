@@ -18,7 +18,6 @@ local Chest = require("@game/ReplicatedStorage/Core/Chest")
 local Art = require("../../ui/Art")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
-local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
 local Portrait = require("../../ui/Portrait")
 local Replay = require("../../party/Replay")
@@ -533,17 +532,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		Visible = false,
 		Parent = stage,
 	})
-	-- 左上：帰るまでの残り
-	local clockChip, clockRow = chipFrame("Clock", UDim2.fromOffset(10, 10), Vector2.new(0, 0), 40, 14, 10, 8)
-	clockChip.Parent = scene
-	local ci = label("@time", T.caption, C.inkLight, Tokens.font.number)
-	ci.LayoutOrder = 1
-	ci.ZIndex = 21
-	ci.Parent = clockRow
-	local clockText = label("", T.caption, C.inkLight, Tokens.font.number)
-	clockText.LayoutOrder = 2
-	clockText.ZIndex = 21
-	clockText.Parent = clockRow
+	-- 左上の帰るまでの残り（Back in）は外した：深いダンジョンでフロアの道のりが長くなり重なるため（帰るまでの残りはパーティの一覧で見られる）
 	-- 右上：確保した宝箱
 	local chestChip, chestRow = chipFrame("Chests", UDim2.new(1, -10, 0, 10), Vector2.new(1, 0), 44, 14, 6, 6)
 	chestChip.Parent = scene
@@ -1272,7 +1261,6 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 			lastHp = table.clone(st.hp)
 		end
 		setRepeat(isRepeat)
-		clockText.Text = "Back in " .. HubState.clock(st.remaining)
 		-- フロアが変わった
 		local d = master.dungeons[e.dungeonId]
 		if st.floorIndex ~= lastFloor then
