@@ -8,9 +8,37 @@ local Types = require("./Types")
 
 local Rebirth = {}
 
--- 引き直しの比較：合計値（HP を除く4項目：Q-006）
+-- 引き直しの比較：合計値（HP を含む5項目：D-404）
 function Rebirth.total(stats: Types.StatBlock): number
-	return stats.str + stats.mag + stats.agi + stats.dex
+	local n = 0
+	for _, s in Types.STAT_KEYS do
+		n += stats[s]
+	end
+	return n
+end
+
+-- 加算分の出来（D-404）：5項目それぞれの「加算分÷上限」の平均。上限が0の項目は数えない（項目がなければ 0）
+function Rebirth.bonusRatio(bonus: Types.StatBlock, bonusMax: Types.StatBlock): number
+	local sum, n = 0, 0
+	for _, s in Types.STAT_KEYS do
+		if bonusMax[s] > 0 then
+			sum += bonus[s] / bonusMax[s]
+			n += 1
+		end
+	end
+	return if n > 0 then sum / n else 0
+end
+
+-- Total の光り方の段（D-404）："amazing"・"great"・nil（線は K.rebirthTotalAmazingRatio・K.rebirthTotalGreatRatio）
+function Rebirth.totalTier(bonus: Types.StatBlock, bonusMax: Types.StatBlock, master: any): string?
+	local r = Rebirth.bonusRatio(bonus, bonusMax)
+	if r >= master.K.rebirthTotalAmazingRatio then
+		return "amazing"
+	end
+	if r >= master.K.rebirthTotalGreatRatio then
+		return "great"
+	end
+	return nil
 end
 
 -- 引き継ぎ分：転生前の素の値の1/2（端数切り捨て：Q-009）

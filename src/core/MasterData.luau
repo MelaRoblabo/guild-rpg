@@ -411,6 +411,15 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:probability(p .. ".pinchHpRatio", k.pinchHpRatio) -- D-229（見るための印。結果は変えない）
 	c:probability(p .. ".statGoodRatio", k.statGoodRatio) -- D-220・D-224
 	c:probability(p .. ".rebirthGreatRatio", k.rebirthGreatRatio) -- D-224
+	c:probability(p .. ".rebirthTotalGreatRatio", k.rebirthTotalGreatRatio) -- D-404
+	c:probability(p .. ".rebirthTotalAmazingRatio", k.rebirthTotalAmazingRatio)
+	if
+		type(k.rebirthTotalGreatRatio) == "number"
+		and type(k.rebirthTotalAmazingRatio) == "number"
+		and k.rebirthTotalAmazingRatio < k.rebirthTotalGreatRatio
+	then
+		c:error(p .. ".rebirthTotalAmazingRatio", "rebirthTotalGreatRatio 以上にする")
+	end
 
 	-- 日替わりの特性（D-156）
 	if c:array(p .. ".dailyTraitBands", k.dailyTraitBands) then

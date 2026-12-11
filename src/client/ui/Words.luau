@@ -184,7 +184,7 @@ Words.reason.trainCap = "Max Lv %d. Rebirth to go higher"
 -- 雇用の画面（D-283）
 Words.back = "Back" -- 採用の後にギルド（受付の広間）へ戻る
 Words.growth = "Growth" -- 求人票の職業を押すと出る伸びやすさの見出し（D-046・D-269 ④）
-Words.total = "Total" -- 面接の最後の合計（HP を除く4項目：Q-006）
+Words.total = "Total" -- 面接の最後の合計（HP を含む5項目：D-404）
 Words.great = "Great" -- Total が hireTotalGreat 以上
 Words.amazing = "Amazing" -- Total が hireTotalAmazing 以上
 -- 転生（D-322・D-370）

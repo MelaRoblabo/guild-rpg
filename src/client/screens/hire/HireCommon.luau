@@ -1,7 +1,7 @@
 --!strict
 -- 雇用の画面（S-21a〜e、D-220・D-226・D-283）で共有する部品。
 --   - S-21c・d・e は同じ配置：左に肖像の枠（460×486）、右に能力の面（700×448、題の札＝名前、5行＋Total、下に Cancel の段）。
---   - Total は HP を除く4項目の合計（Q-006）。hireTotalGreat・hireTotalAmazing 以上は金の行と語の札（D-283）。
+--   - Total は HP を含む5項目の合計（D-404）。hireTotalGreat・hireTotalAmazing 以上は金の行と語の札（D-283）。
 --   - 絵は仮（バストアップの代わりの枠。D-227 ②）。
 
 local Hiring = require("@game/ReplicatedStorage/Core/Hiring")
@@ -104,7 +104,7 @@ function HireCommon.totalTier(total: number): string?
 	return nil
 end
 
--- Total の行（HP を除く4項目の合計：Q-006）。左に「Total」、右に段の札・暗い凹みに白い数字・前回との ▲▼
+-- Total の行（HP を含む5項目の合計：D-404）。左に「Total」、右に段の札・暗い凹みに白い数字・前回との ▲▼
 function HireCommon.totalRow(total: number, prevTotal: number?): Frame
 	local row: Frame = new("Frame", {
 		Name = "Total",

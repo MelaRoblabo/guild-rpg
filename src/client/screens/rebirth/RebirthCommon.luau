@@ -47,19 +47,13 @@ function RebirthCommon.chargeOrder(): { string }
 	return out
 end
 
--- Total（HP を除く4項目の合計：Q-006）と、その光り方（D-322 ⑤）。
--- 加算分の合計÷加算分の最大の合計を、行と同じ境目（statGoodRatio・rebirthGreatRatio）で比べる
-local TOTAL_KEYS = { "str", "mag", "agi", "dex" }
+-- Total（HP を含む5項目の合計：D-404）と、その光り方（D-322 ⑤）。
+-- 光り方は5項目それぞれの「加算分÷上限」の平均で決める（core の Rebirth.totalTier：D-404）
 function RebirthCommon.total(stats: any): number
-	local n = 0
-	for _, k in TOTAL_KEYS do
-		n += stats[k]
-	end
-	return n
+	return Rebirth.total(stats)
 end
 function RebirthCommon.totalTier(bonus: any, bonusMax: any): string | false
-	local q = RebirthCommon.quality(RebirthCommon.total(bonus), RebirthCommon.total(bonusMax))
-	return if q == "great" then "amazing" elseif q == "good" then "great" else false
+	return Rebirth.totalTier(bonus, bonusMax, master) or false
 end
 function RebirthCommon.finalStats(inherited: any, bonus: any): any
 	local out = {}

@@ -78,9 +78,13 @@ function Hiring.rollStats(rng: Rng.Rng, master: any): Types.StatBlock
 	return out
 end
 
--- 合計値：HP を除く4項目の合計（Q-006）。HP は別に表示する
+-- 合計値：画面に出る5項目（HP を含む）の合計（D-404。Q-006 の「HP を除く」を置き換え）
 function Hiring.total(stats: Types.StatBlock): number
-	return stats.str + stats.mag + stats.agi + stats.dex
+	local n = 0
+	for _, s in Types.STAT_KEYS do
+		n += stats[s]
+	end
+	return n
 end
 
 -- ユニークの固定ステータス

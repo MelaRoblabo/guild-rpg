@@ -21,11 +21,11 @@ local Policy = {}
 -- 方針ごとの設定（docs/system/09_cli_sim_autoplay.md §3）
 --   greedy    行ける中で1秒あたりの経験値が最も多い所（踏破率50%以上）。雇用は無料の引き直しのみ
 --   cautious  踏破率80%以上の所だけ。未踏破への挑戦も70%以上から
---   collector 雇用でもチケットを使って粘る（合計130以上が出るまで、1人あたり最大30枚）。転生の目標も高め
+--   collector 雇用でもチケットを使って粘る（合計192以上が出るまで。HP 込み：D-404、1人あたり最大30枚）。転生の目標も高め
 local PRESETS = {
-	greedy = { clearMin = 0.5, pushMin = 0.4, hireGood = 110, hireTickets = 0, rebirthGood = 0.7 },
-	cautious = { clearMin = 0.8, pushMin = 0.7, hireGood = 110, hireTickets = 0, rebirthGood = 0.7 },
-	collector = { clearMin = 0.5, pushMin = 0.4, hireGood = 130, hireTickets = 30, rebirthGood = 0.75 },
+	greedy = { clearMin = 0.5, pushMin = 0.4, hireGood = 167, hireTickets = 0, rebirthGood = 0.7 },
+	cautious = { clearMin = 0.8, pushMin = 0.7, hireGood = 167, hireTickets = 0, rebirthGood = 0.7 },
+	collector = { clearMin = 0.5, pushMin = 0.4, hireGood = 192, hireTickets = 30, rebirthGood = 0.75 },
 }
 local params = PRESETS.greedy
 

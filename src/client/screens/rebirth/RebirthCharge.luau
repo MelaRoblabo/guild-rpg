@@ -2,7 +2,7 @@
 -- S-43b 加算分のチャージ（D-224・D-322 ⑤）。雇用の面接 S-21c と同じ形：全自動、ボタンなし（触ると速まる）。
 --   - 始めに「Rebirth Bonus!」の札を弾ませて出し、加算分をここで初めて知らせる（D-370 ⑦。引き直しのあとは出さない）。
 --   - 上から順（STR → MAG → AGI → DEX → HP）に加算分の棒が伸びて止まる（雇用と同じ。最後が HP：D-312）。
---   - Total（HP を除く4項目の合計：Q-006）は引き継ぐ分の合計から始め、STR〜DEX が決まるたびにカウントアップ。
+--   - Total（HP を含む5項目の合計：D-404）は引き継ぐ分の合計から始め、各行が決まるたびにカウントアップ。
 --     最後に段（加算分の合計÷最大の合計：D-322 ⑤）で光る。
 --   - 上限の statGoodRatio 以上は行が光り、rebirthGreatRatio 以上は金の光（仮の短い動き。本番は M8-FX）。
 --   - 終わったら S-43c（比較・引き直し）へ。引き直しのあとも、ここを通って新しい値を見せる。
@@ -155,7 +155,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			if key == "hp" then
 				endRoll() -- 最後の数字が決まったら回る音を止める
 			end
-			if key ~= "hp" and panel.totalValue then
+			if panel.totalValue then -- HP も Total に入る（D-404）
 				local from = totalNow
 				totalNow += r.currentBonus[key]
 				bonusSum += r.currentBonus[key]

@@ -1,7 +1,7 @@
 --!strict
 -- S-21c 面接（D-220）。全自動で、能力の棒が上から順に素早く決まる。プレイヤーは介入しない（Stop なし）。
 -- 良い値はその行が光り、最大値は金の光（仮の短い動き。本番の演出は M8-FX）。触ると速まる。
--- Total（HP を除く4項目の合計：Q-006）は 0 から始め、STR〜DEX が決まるたびにその値だけカウントアップで増やす。
+-- Total（HP を含む5項目の合計：D-404）は 0 から始め、STR〜DEX が決まるたびにその値だけカウントアップで増やす。
 -- 最後の HP が決まると同時に確定し（D-312）、hireTotalGreat・hireTotalAmazing 以上なら
 -- 特別な演出（ハンコ・光の輪・光の筋・金の行が脈打つ。Amazing はさらに画面の閃光と大きなハンコ：D-283）。
 -- 終わったら S-21d（引き直し）へ進む。引き直しのあとも、ここを通って新しい値を見せる。
@@ -169,7 +169,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	end
 	task.spawn(function()
 		task.wait(0.3)
-		local running = 0 -- ここまでに決まった4項目（HP を除く）の合計
+		local running = 0 -- ここまでに決まった項目の合計（最後の HP で Total を確定する）
 		local total = Hiring.total(h.currentRoll)
 		local tier: string? = nil
 		if not alive then
