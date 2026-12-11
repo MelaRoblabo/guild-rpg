@@ -1,5 +1,5 @@
 --!strict
--- バランスの目標の表（MB。docs/system/04_master_data.md §13、決定 D-291〜D-296）
+-- バランスの目標の表（MB。docs/system/04_master_data.md §13、決定 D-291〜D-296・D-405）
 -- ゲームの動きには使わない。成績表のツール（tools/balance）がこの表だけを読んで合否を出す。
 -- 目標を変えるときは、先に決定ログを変え、この表を直す（ツールの中に目標の値を書かない）。
 --
@@ -15,8 +15,10 @@
 --     "atMost"   : 平均（sim は各ダンジョンの値）が value 以下
 --     "share"    : 入手先の配分（%）。columns の各列が ±tolPt（ポイント）に入る。列を書かない入手先は判定しない
 --     "baseline" : 合否の線を置かず、保存した基準の値から大きくずれたら警告する（D-295）
+--     "observe"  : 合否の線を置かず、値を並べるだけ（線が未定のもの。D-405 ⑤）
 --   value    : near・atLeast・atMost の値。型ごとに違うときは byProfile、ダンジョンごとに違うときは byDungeon（value より優先）
---   profiles : 測る型（"light"・"core"・"heavy"）。autoplay だけ
+--   profiles : 測る型（"light"・"core"・"heavy"・"player"）。autoplay だけ。player は人に近い型（1日目に23時間続けて遊ぶ。
+--              行き先は一番新しい未踏破・転生の引き直しなし・トレーニングなし。D-405 ③の序盤の時刻を測る）
 --   friends  : 友達の数（ctx.friendCount）。省略すると 0
 --
 -- 配分の列：adventure（冒険。留守番を含む：D-200）・quest・login・playtime・friend・mapevent（商人の数量限定の品を含む：D-325）
@@ -26,16 +28,211 @@ return {
 	seeds = 5,
 
 	targets = {
-		-- 進行速度
+		-- 進行速度（D-405 ①②：暦日数は「やることがなくなる日」で判定し、最大の育成はその 6〜7割の目安）
 		{
-			id = "bal_days_to_max_growth",
-			decision = "D-161・D-199・D-291・D-299・D-320・D-348",
-			name = "最大の育成までの暦日数",
+			id = "bal_days_to_done",
+			decision = "D-161・D-291・D-299・D-320・D-348・D-405",
+			name = "やることがなくなる日（最後のダンジョンの初回踏破と、装備の更新が1日1回を下回り続ける日の遅い方）",
 			source = "autoplay",
-			metric = "daysToMaxGrowth",
+			metric = "daysToDone",
 			judge = "near",
-			byProfile = { light = 94, core = 30, heavy = 10 }, -- ライトは D-348（D-342〜D-345 の後の実測を受け入れる。D-299 では 110）、ヘビーは D-320（D-319 の型から）
+			-- 日数は D-348（ライト）・D-320（ヘビー）のまま。D-405 で判定する日を最大の育成から変えた。
+			-- 最後の目標は今は「最後のダンジョン（ダンジョンの並びの最後）の初回踏破」で代用（16番目の走破ができたらそれに）
+			byProfile = { light = 94, core = 30, heavy = 10 },
 			tol = 0.10,
+			profiles = { "light", "core", "heavy" },
+		},
+		{
+			id = "bal_max_growth_share",
+			decision = "D-199・D-405",
+			name = "最大の育成の日 ÷ やることがなくなる日（期間の 6〜7割の目安）",
+			source = "autoplay",
+			metric = "maxGrowthShareOfDone",
+			judge = "near",
+			value = 0.65,
+			tolAbs = 0.05,
+			profiles = { "light", "core", "heavy" },
+		},
+		{
+			id = "bal_done_parts",
+			decision = "D-405",
+			name = "やることがなくなる日の内訳（最後のダンジョンの初回踏破・装備の更新が静かになる日・最大の育成。経過日数）",
+			source = "autoplay",
+			metric = "doneParts",
+			judge = "observe",
+			profiles = { "light", "core", "heavy" },
+		},
+
+		-- 序盤の時刻（D-405 ③：人に近い型のオンライン時間）と転生の分布（D-405 ⑦）
+		{
+			id = "bal_rebirth1_online",
+			decision = "D-405",
+			name = "1回目の転生の先頭（人に近い型のオンライン時間 h）",
+			source = "autoplay",
+			metric = "rebirth1LeadOnlineH",
+			judge = "near",
+			value = 0.5,
+			tol = 0.25, -- 仮（D-405 は「約」）
+			profiles = { "player" },
+		},
+		{
+			id = "bal_rebirth2_online",
+			decision = "D-405",
+			name = "2回目の転生の先頭（人に近い型のオンライン時間 h）",
+			source = "autoplay",
+			metric = "rebirth2LeadOnlineH",
+			judge = "near",
+			value = 2,
+			tol = 0.25, -- 仮
+			profiles = { "player" },
+		},
+		{
+			id = "bal_rebirth3_online",
+			decision = "D-405",
+			name = "3回目の転生の先頭（人に近い型のオンライン時間 h）",
+			source = "autoplay",
+			metric = "rebirth3LeadOnlineH",
+			judge = "near",
+			value = 4,
+			tol = 0.25, -- 仮
+			profiles = { "player" },
+		},
+		{
+			id = "bal_heavy_day1_third_rebirth",
+			decision = "D-405",
+			name = "1日目に3回目の転生に届いた人数（ヘビーで1〜2人）",
+			source = "autoplay",
+			metric = "day1ThirdRebirthCount",
+			judge = "near",
+			value = 1.5,
+			tolAbs = 0.5,
+			profiles = { "heavy" },
+		},
+		{
+			id = "bal_rebirth_spread",
+			decision = "D-405・D-406",
+			name = "転生の時刻の分布（k 回目ごとの先頭・中央値・先頭と5人目の差。オンライン時間）",
+			source = "autoplay",
+			metric = "rebirthSpread",
+			judge = "observe",
+			profiles = { "light", "core", "heavy", "player" },
+		},
+
+		-- 節目の間隔（D-405 ④）
+		{
+			id = "bal_milestones_first30m",
+			decision = "D-405",
+			name = "最初の30分（オンライン）の節目の数（5〜10分に1つ＝3〜6）",
+			source = "autoplay",
+			metric = "milestonesFirst30m",
+			judge = "near",
+			value = 4.5,
+			tolAbs = 1.5,
+			profiles = { "player" },
+		},
+		{
+			id = "bal_milestone_gap_first30m",
+			decision = "D-405",
+			name = "最初の30分の節目のない一番長い間（分）",
+			source = "autoplay",
+			metric = "milestoneGapMaxFirst30m",
+			judge = "atMost",
+			value = 10,
+			profiles = { "player" },
+		},
+		{
+			id = "bal_milestones_to2h",
+			decision = "D-405",
+			name = "30分〜2時間（オンライン）の節目の数（20〜30分に1つ＝3〜4.5）",
+			source = "autoplay",
+			metric = "milestones30mTo2h",
+			judge = "near",
+			value = 3.75,
+			tolAbs = 0.75,
+			profiles = { "player" },
+		},
+		{
+			id = "bal_milestone_gap_to2h",
+			decision = "D-405",
+			name = "30分〜2時間の節目のない一番長い間（分）",
+			source = "autoplay",
+			metric = "milestoneGapMax30mTo2h",
+			judge = "atMost",
+			value = 30,
+			profiles = { "player" },
+		},
+		{
+			id = "bal_late_login_milestones",
+			decision = "D-405",
+			name = "オンライン2時間より後の、1回の遊びの節目の数（平均。1〜3）",
+			source = "autoplay",
+			metric = "lateLoginMilestonesMean",
+			judge = "near",
+			value = 2,
+			tolAbs = 1,
+			profiles = { "light", "core", "heavy" },
+		},
+		{
+			id = "bal_milestone_density",
+			decision = "D-405",
+			name = "ログインごとの節目（最多・節目のある遊びの割合など）",
+			source = "autoplay",
+			metric = "milestoneDensity",
+			judge = "observe",
+			profiles = { "light", "core", "heavy", "player" },
+		},
+
+		-- 装備の更新（D-405 ⑤：線は計測の後。今は観察だけ）
+		{
+			id = "bal_upgrades_per_login",
+			decision = "D-405",
+			name = "装備の更新：1回の遊びあたりの回数と幅（×1.1以上・×1.3以上の割合）",
+			source = "autoplay",
+			metric = "upgradesPerLogin",
+			judge = "observe",
+			profiles = { "light", "core", "heavy" },
+		},
+		{
+			id = "bal_upgrades_by_day",
+			decision = "D-405",
+			name = "装備の更新：日ごとの推移（1日あたりの回数・×1.1以上の割合）",
+			source = "autoplay",
+			metric = "upgradesByDay",
+			judge = "observe",
+			profiles = { "light", "core", "heavy" },
+		},
+
+		-- 顔の道具（D-405 ⑥：1日目は足り、2〜3日目から不足。2日目以降の入手は転生の2〜3割）。
+		-- 自動プレイは転生のたびに顔の道具を使いたいと考える（tools/autoplay/Schedule.luau の faceItemShare）
+		{
+			id = "bal_face_first_short",
+			decision = "D-405",
+			name = "手鏡・ロケットが初めて足りなくなる暦日（2〜3日目）",
+			source = "autoplay",
+			metric = "faceItemsFirstShortDay",
+			judge = "near",
+			value = 2.5,
+			tolAbs = 0.5,
+			profiles = { "core", "heavy" },
+		},
+		{
+			id = "bal_face_supply",
+			decision = "D-405",
+			name = "2日目以降の手鏡・ロケットの入手 ÷ 転生の回数（2〜3割）",
+			source = "autoplay",
+			metric = "faceItemsSupplyRatio",
+			judge = "near",
+			value = 0.25,
+			tolAbs = 0.05,
+			profiles = { "light", "core", "heavy" },
+		},
+		{
+			id = "bal_face_by_day",
+			decision = "D-405",
+			name = "手鏡・ロケット：日ごとの入手・使用・不足・残り",
+			source = "autoplay",
+			metric = "faceItemsByDay",
+			judge = "observe",
 			profiles = { "light", "core", "heavy" },
 		},
 		{

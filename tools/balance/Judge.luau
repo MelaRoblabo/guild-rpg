@@ -154,7 +154,7 @@ local function seOf(x: any): number?
 end
 
 local function unitOf(metric: string): string?
-	if metric == "milestoneDays" or metric == "daysToMaxGrowth" then
+	if metric == "milestoneDays" or metric == "daysToMaxGrowth" or metric == "daysToDone" then
 		return "days"
 	end
 	if string.sub(metric, 1, 5) == "share" or metric == "friendGoldShare" then
@@ -208,6 +208,33 @@ function Judge.judge(t: any, profile: string?, agg: any, base: any, cap: number?
 		return res
 	end
 
+	-- 観察だけ（合否なし。D-405 ⑤のように線が未定のもの）
+	if t.judge == "observe" then
+		res.status = "observe"
+		res.goal = "観察（合否なし）"
+		if agg.n ~= nil then
+			local a: Agg = agg
+			res.summary = if a.mean == nil
+				then "測れない"
+				elseif a.n > 1 then `{fmt(a.mean)}（{fmt(a.min)}〜{fmt(a.max)}）`
+				else fmt(a.mean)
+			res.baseDiff = baseDiffText(a.mean, if type(base) == "table" then base.mean else nil, a.se, seOf(base))
+			return res
+		end
+		for key, a in agg do
+			local b = if type(base) == "table" and type(base[key]) == "table" then base[key] else nil
+			table.insert(res.details, {
+				key = key,
+				now = a,
+				goal = "—",
+				status = "observe",
+				baseDiff = baseDiffText(a.mean, b and b.mean, a.se, seOf(b)),
+			})
+		end
+		res.summary = `{#res.details}項目`
+		return res
+	end
+
 	if t.judge == "share" then
 		res.goal = `各列 ± {fmt(t.tolPt, 0)}pt`
 		local fails = 0
@@ -249,7 +276,7 @@ function Judge.judge(t: any, profile: string?, agg: any, base: any, cap: number?
 		if a.missing > 0 or a.mean == nil then
 			status = "fail"
 			_, text = judgeNumber(t, 0, goal)
-			res.summary = if t.metric == "daysToMaxGrowth" and cap
+			res.summary = if (t.metric == "daysToMaxGrowth" or t.metric == "daysToDone") and cap
 				then `未到達 {a.missing}/{a.n + a.missing}（>{cap}日）`
 				else `測れない {a.missing}/{a.n + a.missing}`
 			if a.mean ~= nil then
@@ -296,11 +323,11 @@ function Judge.judge(t: any, profile: string?, agg: any, base: any, cap: number?
 	return res
 end
 
-local MARK = { pass = "✅", fail = "❌", warn = "⚠️", info = "—" }
+local MARK = { pass = "✅", fail = "❌", warn = "⚠️", info = "—", observe = "👀" }
 
 -- 成績表（Markdown）
 function Judge.render(results: { any }, meta: any): string
-	local counts = { pass = 0, fail = 0, warn = 0, info = 0 }
+	local counts = { pass = 0, fail = 0, warn = 0, info = 0, observe = 0 }
 	for _, r in results do
 		counts[r.status] += 1
 	end
@@ -311,16 +338,17 @@ function Judge.render(results: { any }, meta: any): string
 			then "（未コミットの変更あり）"
 			else ""}`,
 		`- 目標：src/data/BalanceTargets.luau ／ 基準：{meta.baselineText}`,
-		`- 自動プレイ：型 {meta.profiles} × seed {meta.seeds}（{meta.runCount}回、方針 greedy）／ 探索シミュレーター：1ダンジョン {meta.simRuns}回`,
+		`- 自動プレイ：型 {meta.profiles} × seed {meta.seeds}（{meta.runCount}回、方針 greedy。player は人に近い型の方針 player）／ 探索シミュレーター：1ダンジョン {meta.simRuns}回`,
 		`- 値の上書き：{if #meta.sets > 0 then table.concat(meta.sets, "、") else "なし"}`,
 		`- 実行時間：{string.format("%.0f", meta.elapsed)}秒`,
 		"",
 		string.format(
-			"**合格 %d ／ 不合格 %d ／ 警告 %d ／ 基準なし %d**",
+			"**合格 %d ／ 不合格 %d ／ 警告 %d ／ 基準なし %d ／ 観察 %d**",
 			counts.pass,
 			counts.fail,
 			counts.warn,
-			counts.info
+			counts.info,
+			counts.observe
 		),
 		"",
 		"| | 目標 | 決定 | 型 | 実測（平均・最小〜最大） | 目標値 | 基準との差 |",

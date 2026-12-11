@@ -3,7 +3,7 @@
 -- ゲームの動きには使わない。成績表のツール（tools/balance）がこの表だけを読んで点数を出す。
 -- 各指標は good（良い線）で100点、bad（悪い線）で0点、その間は直線（good < bad でもよい：小さいほど良い指標）。
 -- 分類の点数は指標の平均、型ごとの総合は分類の平均（weight で重みを付ける。今は全部1）。
--- metric は tools/balance/Experience.luau が出す指標の名前（Metrics.EXPERIENCE）。
+-- metric は tools/balance/Experience.luau（Metrics.EXPERIENCE）か tools/balance/Progress.luau（Progress.METRICS）が出す指標の名前。
 
 return {
 	profiles = { "light", "core", "heavy" },
@@ -98,6 +98,33 @@ return {
 			weight = 1,
 			items = {
 				{ metric = "dailyQuestsPerDay", name = "1日に達成できるデイリーの数", good = 3, bad = 1 },
+			},
+		},
+		{
+			-- MR-1（D-405 ⑦）：進み方の計測から。最大の育成の後も含め、やることがなくなる日まで（届かなければ最後まで）で測る。
+			-- 線は仮（D-405 の目標の言葉から：後半も1回の遊びに節目1〜3・装備の更新が来る、転生がばらける D-406）
+			id = "late",
+			name = "H 期間の最後までの手応え",
+			weight = 1,
+			items = {
+				{
+					metric = "lateLoginMilestonesMean",
+					name = "オンライン2時間より後の1回の遊びの節目（平均）",
+					good = 2,
+					bad = 0.5,
+				},
+				{
+					metric = "upgradesPerPlayLoginLate",
+					name = "後半の1回の遊びの装備の更新（平均）",
+					good = 1,
+					bad = 0.1,
+				},
+				{
+					metric = "rebirth1SpreadMin",
+					name = "1回目の転生の先頭と5人目の差（オンラインの分）",
+					good = 30,
+					bad = 0,
+				},
 			},
 		},
 	},

@@ -1933,10 +1933,12 @@ local function validateMapEvents(c: Checker, d: any)
 	end
 end
 
--- バランスの目標の表（MB。D-291〜D-296、src/data/BalanceTargets.luau）。ゲームの動きには使わない
+-- バランスの目標の表（MB。D-291〜D-296・D-405、src/data/BalanceTargets.luau）。ゲームの動きには使わない
 local BALANCE_SOURCES = { autoplay = true, sim = true }
-local BALANCE_JUDGES = { near = true, atLeast = true, atMost = true, share = true, baseline = true }
-local BALANCE_PROFILES = { light = true, core = true, heavy = true }
+local BALANCE_JUDGES = { near = true, atLeast = true, atMost = true, share = true, baseline = true, observe = true }
+-- player は人に近い型（D-405 ③）。体験スコアの型（light・core・heavy）は別に確かめる
+local BALANCE_PROFILES = { light = true, core = true, heavy = true, player = true }
+local EXPERIENCE_PROFILES = { light = true, core = true, heavy = true }
 local BALANCE_COLUMNS =
 	{ adventure = true, quest = true, login = true, playtime = true, friend = true, mapevent = true }
 
@@ -2036,7 +2038,7 @@ local function validateExperienceScores(c: Checker, d: any)
 	end
 	if c:array("ExperienceScores.profiles", es.profiles) then
 		for i, prof in es.profiles do
-			oneOf(c, `ExperienceScores.profiles[{i}]`, prof, BALANCE_PROFILES)
+			oneOf(c, `ExperienceScores.profiles[{i}]`, prof, EXPERIENCE_PROFILES)
 		end
 	end
 	if not c:array("ExperienceScores.categories", es.categories) then

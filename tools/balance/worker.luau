@@ -12,6 +12,8 @@ local Data = require("../../src/data")
 local MasterData = require("../../src/core/MasterData")
 local Days = require("../autoplay/Days")
 local Experience = require("./Experience")
+local Progress = require("./Progress")
+local Settings = require("./Settings")
 local Policy = require("../autoplay/Policy")
 local Schedule = require("../autoplay/Schedule")
 local Metrics = require("./Metrics")
@@ -52,16 +54,35 @@ assert(opts.out, "--out が必要")
 
 Overrides.apply(Data, opts.sets)
 local master = MasterData.load(Data)
-Policy.use(opts.policy)
+Policy.use(Schedule.profilePolicy[opts.profile] or opts.policy)
 Policy.configure(Schedule.behavior)
 
 local started = os.clock()
--- 体験の指標（MX）：出来事を記録する
+-- 体験の指標（MX）と進み方の指標（MR-1）：出来事を記録する。
+-- 最大の育成の後も止めずに回し（D-405 ②）、体験の指標は今までどおり最大の育成までで測る
+-- （届いた時刻にログアウトしたことにして、その後の出来事は体験の記録に入れない）
 local exp = Experience.new()
-opts.trace = Experience.collector(exp)
+local expTrace = Experience.collector(exp)
+local prog = Progress.new()
+local progTrace = Progress.collector(prog)
+local expDone = false
+opts.trace = function(ev: any, online: boolean)
+	progTrace(ev, online)
+	if expDone then
+		return
+	end
+	if ev.type == "MaxGrowth" then
+		expDone = true
+		expTrace({ type = "Logout", at = ev.at }, true)
+		return
+	end
+	expTrace(ev, online)
+end
+opts.continueAfterMaxGrowth = true
 local r = Days.run(opts, master)
 local endAt = r.reachedAt or (r.firstLogin + r.finishedDays * 86400)
 r.experience = Experience.finish(exp, endAt, r.onlinePerDay)
+r.progress = Progress.finish(prog, r, master, Settings)
 local metrics = Metrics.computeAutoplay(r, opts.metrics)
 if opts.timelineOut then
 	fs.writeFile(opts.timelineOut, serde.encode("json", Experience.timeline(exp), true))

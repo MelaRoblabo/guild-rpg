@@ -28,6 +28,10 @@ local SMALL = {
 	Expanded = true,
 }
 
+-- 節目の分け方は進み方の計測（tools/balance/Progress.luau。D-405 ④）でも使う
+Experience.BIG = BIG
+Experience.BIG_EXPANSION = BIG_EXPANSION
+
 export type Collector = {
 	sessions: { { login: number, logout: number?, moments: { { at: number, kind: string } } } },
 	novelties: { { at: number, key: string } },

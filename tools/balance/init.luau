@@ -163,10 +163,11 @@ if opts.only ~= "sim" and not opts.noExperience then
 		end
 	end
 end
--- 日数：暦日数の目標 × 倍率（届かなければ未到達）
+-- 日数：やることがなくなる日の目標（D-405 ①）× 倍率 ＋ 装備の更新が静かになったと分かるまでの日数
+-- （届かなければ未到達）。目標がない型は Settings.daysByProfile か daysCapDefault
 local daysTarget: { [string]: number } = {}
 for _, t in BT.targets do
-	if t.metric == "daysToMaxGrowth" and t.byProfile then
+	if t.metric == "daysToDone" and t.byProfile then
 		for prof, v in t.byProfile do
 			daysTarget[prof] = v
 		end
@@ -174,9 +175,10 @@ for _, t in BT.targets do
 end
 for _, g in groups do
 	g.days = opts.days
+		or Settings.daysByProfile[g.profile]
 		or (
 			if daysTarget[g.profile]
-				then math.ceil(daysTarget[g.profile] * Settings.daysCapFactor)
+				then math.ceil(daysTarget[g.profile] * Settings.daysCapFactor) + Settings.upgradeQuietWindowDays
 				else Settings.daysCapDefault
 		)
 end

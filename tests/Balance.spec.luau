@@ -7,6 +7,7 @@ local Overrides = require("../tools/balance/Overrides")
 local Experience = require("../tools/balance/Experience")
 local MasterData = require("../src/core/MasterData")
 local Score = require("../tools/balance/Score")
+local Progress = require("../tools/balance/Progress")
 
 local SIM_METRICS = { stageClearRate = true, stageMedianSeconds = true, earlyUnlockClearRate = true }
 
@@ -121,11 +122,15 @@ return function(suite)
 		end)
 	end)
 	describe("体験スコア（D-301）", function()
-		it("D-301 スコアの表の指標はすべて体験の指標として計算できる", function()
-			for _, m in Score.metrics(Data.ExperienceScores) do
-				expect(table.find(Metrics.EXPERIENCE, m) ~= nil).toBe(true)
+		it(
+			"D-301・D-405 スコアの表の指標はすべて体験の指標か進み方の指標（MR-1）として計算できる",
+			function()
+				for _, m in Score.metrics(Data.ExperienceScores) do
+					local known = table.find(Metrics.EXPERIENCE, m) ~= nil or table.find(Progress.METRICS, m) ~= nil
+					expect(known).toBe(true)
+				end
 			end
-		end)
+		)
 		it(
 			"D-301 良い線で100点・悪い線で0点・その間は直線（小さいほど良い指標も）",
 			function()

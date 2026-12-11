@@ -25,6 +25,10 @@ Schedule.profiles = {
 		{ at = 12.5, minutes = RECEIVE },
 		{ at = 19.0, minutes = 240 },
 	},
+	-- 人に近い型（D-405 ③：序盤の転生の時刻・節目の間隔をオンライン時間で測る）。続けて23時間遊ぶ。方針は player
+	player = {
+		{ at = 0.5, minutes = 23 * 60 },
+	},
 }
 
 -- 友達がいる想定（ctx.friendCount。フレンドボタン：D-157）。初期値は「いない」。--friends で変える
@@ -36,6 +40,12 @@ Schedule.behavior = {
 	merchant = true, -- 旅の商人で、誰かの今の装備より良い品を買う
 	merchantBudgetShare = 0.3, -- 商人に使うのは「転生の備え」を除いた所持金のこの割合まで
 	bulkSell = true, -- 開封のあとに一括売却（D-167）
+	-- 顔の道具（手鏡・ロケット）を使いたい転生の割合（D-405 ⑥の計測）。1 = 毎回「顔を残したい（ロケット）か、
+	-- 気に入る顔に引き直したい（手鏡）」と考える。足りなければ不足と数える（Policy の rebirthCapped）
+	faceItemShare = 1,
 }
+
+-- 型ごとの方針（指定がなければ --policy の方針）。player は人に近い型（D-405 ③）
+Schedule.profilePolicy = { player = "player" }
 
 return Schedule

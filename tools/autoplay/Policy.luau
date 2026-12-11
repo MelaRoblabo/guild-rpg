@@ -22,10 +22,49 @@ local Policy = {}
 --   greedy    行ける中で1秒あたりの経験値が最も多い所（踏破率50%以上）。雇用は無料の引き直しのみ
 --   cautious  踏破率80%以上の所だけ。未踏破への挑戦も70%以上から
 --   collector 雇用でもチケットを使って粘る（合計192以上が出るまで。HP 込み：D-404、1人あたり最大30枚）。転生の目標も高め
+--   player    人に近い型（D-405 ③の序盤の時刻を測る）：行き先は一番新しい未踏破（見込みが絶望でなければ）、
+--             転生の引き直しをしない、トレーニングをしない。ほかは greedy と同じ
 local PRESETS = {
-	greedy = { clearMin = 0.5, pushMin = 0.4, hireGood = 167, hireTickets = 0, rebirthGood = 0.7 },
-	cautious = { clearMin = 0.8, pushMin = 0.7, hireGood = 167, hireTickets = 0, rebirthGood = 0.7 },
-	collector = { clearMin = 0.5, pushMin = 0.4, hireGood = 192, hireTickets = 30, rebirthGood = 0.75 },
+	greedy = {
+		clearMin = 0.5,
+		pushMin = 0.4,
+		hireGood = 167,
+		hireTickets = 0,
+		rebirthGood = 0.7,
+		newest = false,
+		noReroll = false,
+		noTrain = false,
+	},
+	cautious = {
+		clearMin = 0.8,
+		pushMin = 0.7,
+		hireGood = 167,
+		hireTickets = 0,
+		rebirthGood = 0.7,
+		newest = false,
+		noReroll = false,
+		noTrain = false,
+	},
+	collector = {
+		clearMin = 0.5,
+		pushMin = 0.4,
+		hireGood = 192,
+		hireTickets = 30,
+		rebirthGood = 0.75,
+		newest = false,
+		noReroll = false,
+		noTrain = false,
+	},
+	player = {
+		clearMin = 0.5,
+		pushMin = 0.4,
+		hireGood = 167,
+		hireTickets = 0,
+		rebirthGood = 0.7,
+		newest = true,
+		noReroll = true,
+		noTrain = true,
+	},
 }
 local params = PRESETS.greedy
 
@@ -48,6 +87,7 @@ local behavior: { [string]: any } = {
 	merchant = true,
 	merchantBudgetShare = 0.3,
 	bulkSell = true,
+	faceItemShare = 0,
 }
 
 function Policy.configure(b: { [string]: any })
@@ -63,10 +103,25 @@ function Policy.setListener(fn: ((any, any, any, any, number?) -> ())?)
 	listener = fn
 end
 
+-- 装備の点（下で定義。exec が装備の更新の幅を記録するのに使う）
+local itemScore: (item: any, master: any) -> number
+
 local function exec(state: any, cmd: any, ctx: Ctx): any
 	local extra = nil
 	if listener then
-		if cmd.type == "ClaimInbox" then
+		if cmd.type == "Equip" then
+			-- 装備の更新の幅（D-405 ⑤の計測）：同じ枠の今の装備と新しい装備の点
+			local adv = state.adventurers[cmd.adventurerUid]
+			local e = state.equipment[cmd.equipmentUid]
+			if adv and e then
+				local cur = adv.equipment[ctx.master.equipmentBases[e.baseId].slot]
+				local old = if cur then state.equipment[cur] else nil
+				extra = {
+					oldScore = if old then itemScore(old, ctx.master) else nil,
+					newScore = itemScore(e, ctx.master),
+				}
+			end
+		elseif cmd.type == "ClaimInbox" then
 			extra = table.clone(state.inbox)
 		elseif cmd.type == "Sell" or cmd.type == "BulkSell" then
 			extra = {}
@@ -86,7 +141,7 @@ local function exec(state: any, cmd: any, ctx: Ctx): any
 end
 
 -- 装備の評価（性能値の合計 × 倍率）
-local function itemScore(item: any, master: any): number
+function itemScore(item: any, master: any): number
 	local base = master.equipmentBases[item.baseId]
 	local raw = (base.atk or 0) + (base.pdef or 0) + (base.mdef or 0)
 	for _, v in base.stats or {} do
@@ -299,13 +354,40 @@ local function rebirthCapped(state: any, ctx: Ctx, stats: any)
 	end
 	table.sort(capped)
 	for i, uid in capped do
-		if not exec(state, { type = "RebirthStart", adventurerUid = uid }, ctx).ok then
+		-- 顔の道具（D-322・D-405 ⑥）：転生のうち faceItemShare の割合で「顔を残したい（ロケット）／気に入る顔を
+		-- 引き直したい（手鏡）」と考える。ロケットがあれば残し、なければ手鏡で1回引き直し、どちらもなければ不足と数える。
+		-- 割合は乱数を使わず、転生のたびに足して1に届いたら使う（ユニークは顔が決まっているので数えない）
+		stats.face = stats.face or { acc = 0, wanted = 0, lockets = 0, mirrors = 0, short = 0 }
+		local face = stats.face
+		local wantFace = false
+		if behavior.faceItemShare > 0 and not state.adventurers[uid].uniqueId then
+			wantFace = face.acc + behavior.faceItemShare >= 1 - 1e-9
+		end
+		local keep = wantFace and (state.items.itm_potion_appearance_keep or 0) > 0
+		if not exec(state, { type = "RebirthStart", adventurerUid = uid, keepAppearance = keep }, ctx).ok then
 			continue -- 転生費用が足りなければ待つ（D-080）
 		end
-		exec(state, { type = "RebirthAppearanceChoose" }, ctx) -- D-322：顔は引き直さない
+		if behavior.faceItemShare > 0 and not state.adventurers[uid].uniqueId then
+			face.acc += behavior.faceItemShare
+			if wantFace then
+				face.acc -= 1
+				face.wanted += 1
+				if keep then
+					face.lockets += 1
+				elseif exec(state, { type = "RebirthAppearanceReroll" }, ctx).ok then
+					face.mirrors += 1
+				else
+					face.short += 1
+				end
+			end
+		end
+		exec(state, { type = "RebirthAppearanceChoose" }, ctx) -- D-322：顔は今のものに決める
 		-- D-086：上限比の平均が rebirthGood 以上の結果が出たらその場で採用。予算を使い切ったら前回・今回の良い方
-		local budget = ctx.master.K.rebirthFreeRerolls
-			+ math.floor((state.items.itm_slot_ticket or 0) / (#capped - i + 1))
+		local budget = if params.noReroll
+			then -1 -- 人に近い型は引き直さない
+			else ctx.master.K.rebirthFreeRerolls + math.floor(
+				(state.items.itm_slot_ticket or 0) / (#capped - i + 1)
+			)
 		local which = nil
 		for _ = 0, budget do
 			local r = state.rebirthSession
@@ -466,6 +548,9 @@ end
 
 -- トレーニング（D-076）：レベルの低い人から、予算内で上げられるところまで
 local function trainBehind(state: any, ctx: Ctx, stats: any)
+	if params.noTrain then
+		return -- 人に近い型はトレーニングをしない
+	end
 	local master = ctx.master
 	local list = {}
 	for uid, a in state.adventurers do
@@ -622,6 +707,25 @@ local function chooseDungeon(state: any, partyIndex: number, ctx: Ctx, rng: Rng.
 	end
 	if #unlocked == 0 then
 		return nil
+	end
+	if params.newest then
+		-- 人に近い型：一番新しい未踏破へ（見込みが絶望でなければ）。なければ踏破した一番深い所
+		local deepestCleared = unlocked[1].id
+		for _, d in unlocked do
+			if state.clearedDungeons[d.id] then
+				deepestCleared = d.id
+			end
+		end
+		for i = #unlocked, 1, -1 do
+			local d = unlocked[i]
+			if not state.clearedDungeons[d.id] then
+				local f = Game.query.forecast(state, partyIndex, d.id, master, ctx.now)
+				if f and f.grade ~= "hopeless" then
+					return d.id
+				end
+			end
+		end
+		return deepestCleared
 	end
 	-- 深い方から試算し、踏破率50%以上のダンジョンが2つ見つかったら打ち切る
 	local best, bestScore, push = unlocked[1].id, -1, nil

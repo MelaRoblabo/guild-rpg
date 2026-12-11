@@ -170,7 +170,7 @@ return function(t)
 			function()
 				local d = clone(Data)
 				for _, r in d.BalanceTargets.targets do
-					if r.id == "bal_days_to_max_growth" then
+					if r.id == "bal_days_to_done" then
 						r.tol = nil
 					elseif r.id == "bal_stage_clear" then
 						r.byDungeon.dng_none = 0.5

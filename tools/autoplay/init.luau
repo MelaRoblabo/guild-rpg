@@ -40,7 +40,8 @@ do
 end
 
 local master = MasterData.load(Data)
-Policy.use(opts.policy)
+-- 人に近い型（--profile player）は方針 player（D-405 ③。Schedule.profilePolicy）
+Policy.use(if opts.days and opts.profile then Schedule.profilePolicy[opts.profile] or opts.policy else opts.policy)
 Policy.configure(Schedule.behavior)
 
 -- 1日の流れ（--days。D-161、M7b-6）：ログイン・ログアウトをくり返して暦日数で測る

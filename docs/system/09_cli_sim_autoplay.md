@@ -77,7 +77,7 @@ lune run tools/autoplay -- --days 15 --profile heavy --seed 1 --friends 1 --quie
 ```
 
 - `--hours N`：ずっとオンラインの想定（帰還したらすぐ操作。自動再派遣は使わない）。1時間ごとの表を出す。
-- `--days N`：1日の流れ（下）。`--profile light|core|heavy`（省略時 core）、`--friends N`（`ctx.friendCount`。省略時は `Schedule.friendCount` ＝ 0：友達はいない想定）、`--quiet`（レポートを画面に出さない）。最大の育成に届いたらそこで止める。
+- `--days N`：1日の流れ（下）。`--profile light|core|heavy|player`（省略時 core。player は人に近い型：§5）、`--friends N`（`ctx.friendCount`。省略時は `Schedule.friendCount` ＝ 0：友達はいない想定）、`--quiet`（レポートを画面に出さない）。最大の育成に届いたらそこで止める。
 
 - **1日の流れ（D-161、D-319）**：ログイン・ログアウトをくり返し、暦日数で進み方を測る。型は次のとおり（`--profile light|core|heavy`。時刻は日本時間）。
   | 型 | ログイン | 1日のオンライン | 1日に数える留守番 | 目標（最大の育成まで） |
@@ -132,19 +132,32 @@ lune run tools/autoplay -- --days 15 --profile heavy --seed 1 --friends 1 --quie
 lune run tools/balance                                  # 全部（約10分。型 × seed は目標の表のとおり）
 lune run tools/balance -- --only sim                    # 探索シミュレーターの目標だけ（数十秒）
 lune run tools/balance -- --only autoplay --profiles core --seeds 2
-lune run tools/balance -- --targets bal_days_to_max_growth,bal_share_tickets
+lune run tools/balance -- --targets bal_days_to_done,bal_share_tickets
 lune run tools/balance -- --set Constants.expCycleMult.5=4.2 --set Dungeons.dng_ruins.unlockGold=500
 lune run tools/balance -- --save-baseline               # この結果を基準として保存（D-295）
 lune run tools/balance -- --quick                       # 動くかだけ（tools/check が使う）
 ```
 
-- しくみ：目標の表から、測る型（ライト・コア・ヘビー）と友達の数の組を集め、自動プレイ（§3 の1日の流れ、方針 greedy）を seed の数だけ別のプロセスで並べて回す（`tools/balance/worker.luau`。並べる数は `Settings.parallel`）。待つ間に探索シミュレーター（段階のパーティ `tools/sim/Stages.luau`）を回す。
-- 日数：暦日数の目標 × `Settings.daysCapFactor`（1.5）まで回し、届かなければ「未到達」で不合格。
-- 判定（04章 §14 の `judge`）：`near`（平均が目標の幅に入る）・`atLeast`・`atMost`・`share`（書いた列ごとに ±ポイント）・`baseline`（合否を置かず、基準から `Settings.baselineWarnRel` 以上ずれたら警告：D-295）。seed の平均で判定し、最小〜最大を並べる（D-291）。
+- しくみ：目標の表から、測る型（ライト・コア・ヘビー・人に近い型 player）と友達の数の組を集め、自動プレイ（§3 の1日の流れ、方針 greedy。player は方針 player）を seed の数だけ別のプロセスで並べて回す（`tools/balance/worker.luau`。並べる数は `Settings.parallel`）。待つ間に探索シミュレーター（段階のパーティ `tools/sim/Stages.luau`）を回す。
+- 日数：やることがなくなる日の目標（D-405 ①）× `Settings.daysCapFactor`（1.5）＋ `Settings.upgradeQuietWindowDays`（7。装備の更新が静かになったと分かるまで）まで回し、届かなければ「未到達」で不合格。人に近い型は `Settings.daysByProfile` の1日（23時間）。
+- 最大の育成に届いても止めずに回す（`Days.run` の `opts.continueAfterMaxGrowth`。D-405 ②）。今までの指標（入手先の配分・1日あたりの数・オンライン÷留守番・ゴールドの積み上がり・体験スコアなど）は、今までどおり最大の育成に届いた時点までで測る（`Days.run` の戻り値の ledger・time・stats・dayRows はその時点のもの。最後まで回した分は `full`）。
+- 判定（04章 §14 の `judge`）：`near`（平均が目標の幅に入る）・`atLeast`・`atMost`・`share`（書いた列ごとに ±ポイント）・`baseline`（合否を置かず、基準から `Settings.baselineWarnRel` 以上ずれたら警告：D-295）・`observe`（合否を置かず、値を並べるだけ。線が未定のもの：D-405 ⑤）。seed の平均で判定し、最小〜最大を並べる（D-291）。
 - 指標の計算：自動プレイは `tools/balance/Metrics.luau`、探索シミュレーターは `tools/balance/SimMetrics.luau`。目標の表に新しい `metric` を足したら、ここに計算を足す（足さないとテストが落ちる：`tests/Balance.spec.luau`）。
 - 値の上書き（`--set パス=値`）：`src/data` を書き換えずに、読み込んだデータの値だけを変えて試す。配列の中は id で探す（`Dungeons.dng_ruins.unlockGold`）、番号でも指せる（`Constants.expCycleMult.5`）。無いパスはエラー。上書きは自動プレイの各プロセスにも渡す。
 - 基準（D-295）：`tools/balance/Baseline.json`。`--save-baseline` で、その回に回した目標の値だけを置き換える（上書き・`--quick` のときは保存しない）。成績表のすべての行に「基準との差」を出す。
 - 出力：`out/balance/<日時>.md`（成績表）と `.json`（平均・最小・最大）、`out/balance/<日時>/`（各回の指標）。
+
+### 進み方の計測（MR-1。D-405）
+
+`tools/balance/Progress.luau` が出来事の記録（`opts.trace`）を最大の育成の後も含めて最後まで集め、次を出す。測り方の設定（窓の日数・区切りの分など）は `tools/balance/Settings.luau`。
+
+- **人に近い型（player）**：1日目に23時間続けて遊ぶ（`Schedule.profiles.player`）。方針 player（`Policy.luau`）は、行き先を一番新しい未踏破（見込みが絶望でなければ。なければ踏破した一番深い所）にし、転生の引き直しとトレーニングをしない。ほかは greedy と同じ。序盤の時刻（D-405 ③）と序盤の節目の間隔（④）はこの型のオンライン時間で測る。
+- **時刻の単位**：オンライン時間（遊んだ時間の累計。留守の間は進まない）、暦日（Schedule の時計の何日目か）、経過日数（最初のログインからの日数。最大の育成までの暦日数と同じ数え方）。
+- **転生の時刻の分布**（③・⑦）：k 回目ごとの先頭・中央値・先頭と5人目の差・届いた人数・先頭の暦日（`rebirthSpread`、観察）。人に近い型の1〜3回目の先頭（`rebirth1〜3LeadOnlineH`）、1日目に3回目に届いた人数（`day1ThirdRebirthCount`）。
+- **節目**（④）：分け方は体験スコアと同じ（ダンジョンの解放・転生（1人ずつ）・ユニークの加入・転職・パーティ枠とトレーニング場の拡張・初めてのレアリティ。留守の間のものは次のログインの時刻）。最初の30分・30分〜2時間（オンライン）の数と、区間の端を含めた節目のない一番長い間。オンライン2時間より後に始まった「遊ぶログイン」（受け取りだけのログインを除く：`Settings.playLoginMinMinutes`）の節目の数の平均・最多・節目のある割合（`milestoneDensity`、観察）。
+- **装備の更新**（⑤）：方針が装備を付け替えたうち、同じ枠の前の装備より点（`Policy.itemScore`）が高いもの。空いた枠に付けたものは数えない（`Policy` の exec が付け替えの前後の点を出来事に付ける）。1回の遊びあたりの回数・更新のある遊びの割合・幅の中央値・×1.1以上と×1.3以上の割合（`upgradesPerLogin`）、日ごとの推移（`upgradesByDay`）。
+- **やることがなくなる日**（①）：最後のダンジョン（マスターデータのダンジョンの並びの最後）の初回踏破と、「装備の更新が1日1回を下回り続ける最初の日」（7日の移動平均が1回未満のまま最後まで続く最初の日）の遅い方（`daysToDone`）。エンドの最後の目標（16番目の走破：D-407）ができたら、並びの最後がそれになるのでそのまま効く。最大の育成の日 ÷ この日（②：6〜7割の目安）。
+- **手鏡・ロケット**（⑥）：自動プレイは転生のうち `Schedule.behavior.faceItemShare`（1 ＝ 毎回）の割合で顔の道具を使いたいと考え、ロケットがあれば顔を残し、なければ手鏡で1回引き直し、どちらもなければ不足と数える（ユニークは数えない）。日ごとの入手・使用・不足・残り（`faceItemsByDay`）、初めて足りなくなる暦日、2日目以降（やることがなくなる日まで）の入手 ÷ 転生の回数。顔の道具を使うと core の乱数の進み方が変わるので、ほかの指標も seed ごとに少し動く。
 
 ### 体験スコアと履歴（MX。D-301）
 

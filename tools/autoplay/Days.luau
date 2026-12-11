@@ -4,6 +4,9 @@
 -- 1日のオンラインの時間（Schedule.profiles）を何回かのログインに分け、ログアウトの間は留守番として時間を進める
 -- （core の Game.advance に ctx.online = false）。ログインしたら自動再派遣を外し、帰還のたびに方針（Policy）で出し直す。
 -- ログアウトのときに各パーティへ自動再派遣を付ける。最大の育成に届いたらそこで止める。
+-- opts.continueAfterMaxGrowth なら止めずに opts.days まで回す（D-405 ②：やることがなくなる日を測る）。そのときも、
+-- 戻り値の ledger・time・stats・dayRows・finishedDays は最大の育成に届いた時点のもの（今までの指標をそのまま測る）で、
+-- 最後まで回した分は戻り値の full に入れる。届いた時刻に trace へ { type = "MaxGrowth" } を流す。
 -- 測るもの：最大の育成までの暦日数、1時間あたりの価値（オンライン／留守番）、報酬の入手先の配分（D-160）、
 --           ゴールドの残高の推移（D-163）、日ごとの要約（CSV）。
 
@@ -73,6 +76,17 @@ local function short(n: number): string
 	return s .. tostring(math.floor(n))
 end
 
+local function deepCopy(v: any): any
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for k, x in v do
+		out[k] = deepCopy(x)
+	end
+	return out
+end
+
 local function count(t: any): number
 	local n = 0
 	for _ in t do
@@ -108,11 +122,19 @@ function Days.run(opts: any, master: any): any
 	Policy.setListener(function(st, cmd, r, extra, now)
 		Ledger.onCommand(ledger, st, cmd, r, extra)
 		if trace and r and r.ok then
-			trace({ type = "Command", command = cmd.type, at = now, cmd = cmd }, true)
+			trace({ type = "Command", command = cmd.type, at = now, cmd = cmd, extra = extra }, true)
 			feed(r.events or {}, true)
 		end
 	end)
-	local stats = { rebirths = 0, rebirthRerolls = 0, maxRebirth = 0, hired = 0, trainedLevels = 0, timeline = {} }
+	local stats = {
+		rebirths = 0,
+		rebirthRerolls = 0,
+		maxRebirth = 0,
+		hired = 0,
+		trainedLevels = 0,
+		timeline = {},
+		face = { acc = 0, wanted = 0, lockets = 0, mirrors = 0, short = 0 }, -- 顔の道具を使った数（D-405 ⑥）
+	}
 	local function ctx(t: number, online: boolean): any
 		return { now = t, master = master, online = online, friendCount = friends }
 	end
@@ -223,6 +245,8 @@ function Days.run(opts: any, master: any): any
 	local prevGold = state.gold
 	local reachedAt: number? = nil
 	local finishedDays = 0
+	local continueAfter = opts.continueAfterMaxGrowth == true
+	local atMax: any = nil -- 最大の育成に届いた時点の記録（continueAfter のとき）
 
 	for d = 0, opts.days - 1 do
 		local dayStart = dayBase + d * DAY
@@ -279,7 +303,24 @@ function Days.run(opts: any, master: any): any
 				end
 				checkMilestones(now)
 				if milestones["最大の育成"] then
-					break
+					if not continueAfter then
+						break
+					end
+					if atMax == nil then
+						atMax = {
+							ledger = deepCopy(ledger),
+							time = {
+								online = time.online + (now - loginAt),
+								offline = time.offline,
+								offlineActive = time.offlineActive,
+							},
+							stats = deepCopy(stats),
+							merchantStats = deepCopy(Policy.merchantStats),
+						}
+						if trace then
+							trace({ type = "MaxGrowth", at = now }, true)
+						end
+					end
 				end
 			end
 			-- ログアウト：自動再派遣を付け、最後に保存した時刻を書く（サーバーの保存の代わり：D-161, D-193）
@@ -294,7 +335,9 @@ function Days.run(opts: any, master: any): any
 			dayOnline += outAt - loginAt
 			if milestones["最大の育成"] then
 				reachedAt = milestones["最大の育成"]
-				break
+				if not continueAfter then
+					break
+				end
 			end
 		end
 
@@ -371,12 +414,46 @@ function Days.run(opts: any, master: any): any
 			loginDay = state.login.day,
 			playtimeSteps = state.playtime.claimedSteps,
 			rebirths = state.stats.rebirths or 0,
+			-- 顔の道具（D-405 ⑥）：その日の入手、日の終わりの持ち数、使った数の累計（stats.face）
+			mirrorsGained = sum("mirrors"),
+			locketsGained = sum("lockets"),
+			mirrorsHeld = state.items.itm_potion_appearance_change or 0,
+			locketsHeld = state.items.itm_potion_appearance_keep or 0,
+			face = table.clone(stats.face),
 		})
 		prevGold = state.gold
 		finishedDays = d + 1
 		if reachedAt then
-			break
+			if not continueAfter then
+				break
+			end
+			if atMax and atMax.finishedDays == nil then
+				atMax.finishedDays = finishedDays
+				atMax.dayRowCount = #dayRows
+			end
 		end
+	end
+
+	-- 最後まで回した分（D-405）
+	local full = {
+		ledger = ledger,
+		time = time,
+		stats = stats,
+		dayRows = dayRows,
+		finishedDays = finishedDays,
+		merchantStats = Policy.merchantStats,
+	}
+	if atMax then
+		-- 今までの指標は最大の育成に届いた時点の値で測る
+		ledger = atMax.ledger
+		time = atMax.time
+		stats = atMax.stats
+		finishedDays = atMax.finishedDays
+		local rows = {}
+		for i = 1, atMax.dayRowCount do
+			rows[i] = dayRows[i]
+		end
+		dayRows = rows
 	end
 
 	return {
@@ -393,6 +470,8 @@ function Days.run(opts: any, master: any): any
 		finishedDays = finishedDays,
 		onlinePerDay = onlinePerDay,
 		friends = friends,
+		merchantStats = if atMax then atMax.merchantStats else Policy.merchantStats,
+		full = full,
 	}
 end
 

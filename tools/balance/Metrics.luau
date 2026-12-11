@@ -4,6 +4,7 @@
 
 local Ledger = require("../autoplay/Ledger")
 local Policy = require("../autoplay/Policy")
+local Progress = require("./Progress")
 
 local Metrics = {}
 
@@ -116,8 +117,8 @@ Metrics.autoplay = {
 		return onlineRatio(r, "chests", "raidChests") -- レイドの宝箱を含む（D-200）
 	end,
 	maxBalanceDays = maxBalanceDays,
-	merchantGoodShare = function(_r: any): number?
-		local ms = Policy.merchantStats
+	merchantGoodShare = function(r: any): number?
+		local ms = r.merchantStats or Policy.merchantStats -- 最大の育成に届いた時点（Days の continueAfterMaxGrowth）
 		if ms.offers == 0 then
 			return nil
 		end
@@ -187,6 +188,13 @@ Metrics.EXPERIENCE = {
 for _, name in Metrics.EXPERIENCE do
 	Metrics.autoplay[name] = function(r: any): any
 		return r.experience and r.experience[name]
+	end
+end
+
+-- 進み方の指標（MR-1。D-405。tools/balance/Progress.luau が最大の育成の後も含めた出来事の記録から出す。r.progress に入っている）
+for _, name in Progress.METRICS do
+	Metrics.autoplay[name] = function(r: any): any
+		return r.progress and r.progress[name]
 	end
 end
 
