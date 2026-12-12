@@ -51,7 +51,9 @@ local CELL = 76
 local DETAIL_W = 400
 local CARD_PIC = 120 -- 右の詳細の装備の絵（面の低い端末でも、下の比べる棒と Equip まで収まる大きさ）
 local CARD_H = CARD_PIC + 10
-local ODDS_H = 48 -- 札の下の凄さの数字「1/N」の行（D-400）
+local COMPARE_H = 40 -- 詳細の比べる棒の行（棒 32 が入る高さ）
+local STRONGER_H = 22 -- その上の「Stronger for 名前」の1行（文字の余白は上の行の間に入る）
+local ODDS_H = 40 -- 札の下の凄さの数字「1/N」の行（D-400）
 local FEED_LINES = 8
 local GOLD_FLY_COINS = 5 -- Done で Gold のマスから所持金へ飛ばす金貨の数
 local SOLD_FLY_MAX = 40 -- Done で見えている売却のマスから飛ばす金貨の上限（それより多いマスは飛ばさずに空にする）
@@ -374,7 +376,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local n = ChestFx.odds(item, master)
 		local label = Components.text({
 			text = "",
-			size = 38,
+			size = 32, -- 詳細の高さが足りない端末でもエンチャントの行と比べる棒を入れるため 38 → 32
 			color = C.rewardGlow,
 			font = Tokens.font.number,
 			xAlign = Enum.TextXAlignment.Left,
@@ -687,7 +689,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			ScrollBarImageColor3 = C.inkMid,
 			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
 			[CHILDREN] = {
-				new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+				new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 			},
 			Parent = detail,
 		})
@@ -699,7 +701,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 	end
 	local function placeEnchant(push: (GuiObject) -> (), item: any)
-		local enchant = ChestCommon.enchantLabel(item, 19, true)
+		local enchant = ChestCommon.enchantLabel(item, 17, true)
 		if enchant then
 			enchant.TextXAlignment = Enum.TextXAlignment.Left
 			enchant.Size = UDim2.new(1, -8, 0, 0)
@@ -728,21 +730,32 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			if oddsLine(detail, y - 6, item) then
 				y += ODDS_H - 6
 			end
-			local box, push = stackAt(y, if item.equippedBy then 0 else 74)
-			placeEnchant(push, item)
 			if item.equippedBy then
+				local box, push = stackAt(y, 0)
+				placeEnchant(push, item)
 				local who = v.adventurers[item.equippedBy]
 				push(lineText(box, 0, string.format(W.equippedBy, if who then who.name else ""), C.okGreen, 21))
 				return
 			end
+			-- 比べる棒は Equip のすぐ上に固定する（エンチャントの行が長くても切れない。入りきらないのは上の行のスクロールで見せる）
 			local best = Upgrades.forItem(v, item.uid, master, ChestCommon.deps)[1]
+			local reserve = if best then 78 else 74 -- 棒は Equip から 4 離す
 			if best then
-				local adv = v.adventurers[best.advUid]
-				push(lineText(box, 0, string.format(W.stronger, if adv then adv.name else ""), C.up, 21))
 				local row = ChestCommon.compareRow(best.slot, best.value, best.current)
-				row.Size = UDim2.new(1, 0, 0, 52)
-				push(row)
+				row.AnchorPoint = Vector2.new(0, 1)
+				row.Position = UDim2.new(0, 0, 1, -reserve)
+				row.Size = UDim2.new(1, 0, 0, COMPARE_H)
+				row.Parent = detail
+				reserve += COMPARE_H + 4
+				-- 「誰が強くなるか」の1行も棒のすぐ上に（棒と1組で読む）
+				local adv = v.adventurers[best.advUid]
+				local who = lineText(detail, 0, string.format(W.stronger, if adv then adv.name else ""), C.up, 21)
+				who.AnchorPoint = Vector2.new(0, 1)
+				who.Position = UDim2.new(0, 4, 1, -reserve)
+				reserve += STRONGER_H
 			end
+			local _, push = stackAt(y, reserve)
+			placeEnchant(push, item)
 			local equip = Components.button({
 				kind = if best then "gold" else "brown",
 				width = DETAIL_W - 60,
