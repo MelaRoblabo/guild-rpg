@@ -359,12 +359,12 @@ return {
 		},
 		{
 			id = "bal_lockets_per_day",
-			decision = "D-329・D-330",
+			decision = "D-329・D-330・D-421",
 			name = "形見のロケットの1日あたりの数（初回踏破・ウィークリー）",
 			source = "autoplay",
 			metric = "locketsPerDay",
 			judge = "near",
-			value = 0.55, -- 仮。30日で初回踏破12・ウィークリー4
+			value = 0.7, -- 仮。30日で初回踏破16・ウィークリー4・ログイン1（D-421：ダンジョンが16になった D-407 に合わせ 0.55 → 0.7）
 			tol = 0.25, -- 仮
 			profiles = { "core" },
 		},

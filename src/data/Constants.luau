@@ -204,7 +204,7 @@ return {
 	chestFxSignatureScore = 30,
 	-- 自動売却が残すエンチャント装備のランクの下限（D-313 ③：中ランク以上を残す）
 	autoSellKeepEnchantMinTier = 2,
-	potionChanceRarePlus = 0.0056, -- 仮。MB-5：D-298。MB-6：0.014。D-330：宝箱からは指南書だけを出す（手鏡・ロケットの分を除き、指南書の数は保つ：0.014 × 0.4）
+	potionChanceRarePlus = 0.012, -- D-421：宝箱を減らした（D-408）分、指南書が半分になったので 0.0056 → 0.012。 -- 仮。MB-5：D-298。MB-6：0.014。D-330：宝箱からは指南書だけを出す（手鏡・ロケットの分を除き、指南書の数は保つ：0.014 × 0.4）
 	potionKindWeights = { -- D-330：手鏡・ロケットは宝箱から出さない（D-329）
 		{ id = "job_change", weight = 1 },
 	},
@@ -299,8 +299,9 @@ return {
 	-- レアダンジョンのレアドロップ（D-329 → D-413）：踏破して帰ったとき、行ごとに chance で1個。
 	--   1日（Calendar の日）に行ごとに dailyCap 個まで。手鏡・ロケットの2日目以降の主な入手先（D-413）。確率は仮
 	rareDungeonDrops = {
-		{ itemId = "itm_potion_appearance_change", chance = 0.25, dailyCap = 2 }, -- 手鏡
-		{ itemId = "itm_potion_appearance_keep", chance = 0.15, dailyCap = 2 }, -- ロケット
+		-- D-421：0 にした（転生が終わった後も毎日入り続け、2日目以降の入手が転生の 0.5〜0.7 になっていた）。仕組みは残す
+		{ itemId = "itm_potion_appearance_change", chance = 0, dailyCap = 2 }, -- 手鏡（0.25 → 0）
+		{ itemId = "itm_potion_appearance_keep", chance = 0, dailyCap = 2 }, -- ロケット（0.15 → 0）
 	},
 	-- ダンジョンの初回踏破の報酬（D-329）：どのダンジョンでも同じ。受け取り箱を通さず、帰還のときに直接入る
 	firstClearRewards = { items = { itm_potion_appearance_change = 1, itm_potion_appearance_keep = 1 } },

@@ -99,7 +99,7 @@
 | `chestFxSignatureScore` | 30（特産品の開封演出の点。エンチャントの点に足す。仮） | D-411, D-318 |
 | `lootPityChests` / `lootPityRerolls` | 30 / 20（天井：今より強くなる品が30箱続けて出なければ次の箱で寄せる。引き直しは最大20回。仮） | D-409 ② |
 | `autoSellKeepEnchantMinTier` | 2（自動売却が残すエンチャント装備のランクの下限＝中） | D-313 |
-| `potionChanceRarePlus` / `potionKindWeights` | レア以上の宝箱のおまけの確率と種類。D-330 で指南書（転職）だけ（手鏡・ロケットは宝箱から出さない：D-329）。確率は仮 | Q-011, D-330 |
+| `potionChanceRarePlus` / `potionKindWeights` | レア以上の宝箱のおまけの確率と種類。D-330 で指南書（転職）だけ（手鏡・ロケットは宝箱から出さない：D-329）。確率は仮（D-421 で 0.0056 → 0.012：宝箱を減らした分を戻す） | Q-011, D-330, D-421 |
 | `itemEventWeights` | チケット0.02 / 売却用0.98 | Q-011, D-074, D-097 |
 | `sellRarityMult` | 1 / 1.5 / 2.5 / 4 / 7 / 12 / 20 / 35（仮。レアリティの数だけ。7・8段目は MX-4 B案） | 06章, D-085, D-407 |
 | `sellGradeCoef` | 0.5（仮） | 06章 |
@@ -108,7 +108,7 @@
 | （`guildExp*`・`guildLevelMax`） | ギルドLvとともに廃止。拡張の条件は Expansions の `requires`（全段。D-414 で `requiresClear` から替えた。種類は初回踏破 `cleared`・踏破の回数の累計 `clears`・転生の回数の累計 `rebirths`。D-420：1〜4番目と12番目の初回踏破で開く段は `cleared` のまま、5〜11番目の段は `rebirths`（10・18・32・50・65・82・98）にして、そのダンジョンと次のダンジョンの初回踏破の間に置く。`requiresClear` が残っていたらエラー） | D-325, D-414, D-420 |
 | `merchantSupplies` | 旅の商人の数量限定の品：`{ itemId, count, stock, chance, goldMult }`。在庫（stock）が残っているかぎり1回 count 個ずつ何度でも買える。価格＝基準のダンジョンの rewardGoldBase × goldMult。仮（チケット1枚ずつ・在庫8・必ず・×10）。手鏡・ロケットは売らない | D-325, D-328, D-329 |
 | `firstClearRewards` | ダンジョンの初回踏破の報酬（報酬の形は §9。どのダンジョンも同じ）。手鏡・ロケット各1。帰還のときに直接入る | D-329 |
-| `rareDungeonDrops` | レアダンジョンのレアドロップ：`{ { itemId, chance, dailyCap }, … }`。レアダンジョンからの帰還で行ごとに chance で1個、1日 行ごとに dailyCap 個まで。仮（手鏡 0.25・2／ロケット 0.15・2。D-413 で手鏡 0.03・1 から。前の `rareDungeonMirror` が残っていたらエラー） | D-329, D-413 |
+| `rareDungeonDrops` | レアダンジョンのレアドロップ：`{ { itemId, chance, dailyCap }, … }`。レアダンジョンからの帰還で行ごとに chance で1個、1日 行ごとに dailyCap 個まで。仮（D-421 で手鏡・ロケットとも chance 0。転生が終わった後も毎日入り余っていた。D-413 では手鏡 0.25・2／ロケット 0.15・2。前の `rareDungeonMirror` が残っていたらエラー） | D-329, D-413, D-421 |
 | （宝箱の保管上限） | なし（旧 `chestStorageMax` 500 は廃止） | D-084 |
 | `chestBatchOpen` | 100（まとめて開く個数） | D-089 |
 | `chestFxScorePerTier` | 10（価値点の強さの点で、アイテムレベル1つ分＝×equipTierMult を何点にするか。仮） | D-317 |
