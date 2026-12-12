@@ -109,6 +109,22 @@ return {
 			gap = 0.1,
 			jitter = 0,
 		}, -- 馬車が帰還
+		map_result_clear = {
+			asset = "rbxassetid://74196451955405",
+			by = "group 377268203",
+			file = "assets/se/success.mp3",
+			volume = 1,
+			gap = 0.5,
+			jitter = 0,
+		}, -- ダンジョン攻略成功のハンコと同時に鳴るジングル（ユーザーが作った音）
+		map_result_fail = {
+			asset = "rbxassetid://140661512426836",
+			by = "group 377268203",
+			file = "assets/se/fail.mp3",
+			volume = 1,
+			gap = 0.5,
+			jitter = 0,
+		}, -- ダンジョン攻略失敗のハンコと同時に鳴るジングル（ユーザーが作った音）
 		map_merchant_appear = {
 			asset = "rbxassetid://83716269776593",
 			by = "group 377268203",

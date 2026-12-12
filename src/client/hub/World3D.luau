@@ -707,6 +707,7 @@ local function showResult(place: BasePart, clear: boolean)
 		if clear then Tokens.color.coinGold else Tokens.color.warnDark,
 		210
 	)
+	Sfx.play(if clear then "map_result_clear" else "map_result_fail") -- ハンコと同時にジングル（ハンコの音は Motion.stamp が鳴らす）
 	if clear and not Motion.reduced() then
 		local spark: ParticleEmitter = new("ParticleEmitter", {
 			Texture = "rbxasset://textures/particles/sparkles_main.dds",
