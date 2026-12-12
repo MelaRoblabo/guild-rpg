@@ -6,9 +6,10 @@
 --   - スズメ：見えて走っている馬車の行く先の道（なければ注目点に近い道）でついばみ、馬車が近づくと一斉に飛び立つ
 --     （SparrowFlock）。地面では立った姿の模型、飛び立つ瞬間に翼を分けた飛ぶ姿の模型へ替える。
 --   - 鹿：馬車の行く先の道ばたで草を食み、馬車が近づくと頭を上げて固まり、跳ねて逃げる（DeerRun・QuadRig）。
---   - 兎などはここに足していく。
+--   - 兎：ギルドの近くの草地で草をかじり・跳ね・立ち上がって見回し、馬車が近づくとジグザグに逃げる（RabbitRun・QuadRig）。
+--   - ほかの生き物はここに足していく。
 --   - 画面の変更はこの端末の中だけ。触っても何も起きない（CanQuery を切る）。
---   - Studio では Workspace の属性 WildlifeSpawn に種類（"hawk"・"sparrows"・"deer"）を入れると、すぐに出す（見た目の確かめ用）。
+--   - Studio では Workspace の属性 WildlifeSpawn に種類（"hawk"・"sparrows"・"deer"・"rabbit"）を入れると、すぐに出す（見た目の確かめ用）。
 -- ここの値は見た目の調整用（ゲームの数値ではない）。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +20,7 @@ local BirdFlight = require("../world/BirdFlight")
 local BirdRig = require("./BirdRig")
 local MapCamera = require("./MapCamera")
 local DeerRun = require("../world/DeerRun")
+local RabbitRun = require("../world/RabbitRun")
 local QuadRig = require("./QuadRig")
 local SparrowFlock = require("../world/SparrowFlock")
 
@@ -55,13 +57,21 @@ local SPARROW_FADE_IN = 1 -- 現れて見えきるまでの秒
 local DEER_AHEAD_MIN, DEER_AHEAD_MAX = 9, 15
 local DEER_SIDE_MIN, DEER_SIDE_MAX = 1.6, 2.6
 local DEER_ALERT = 9
--- 出す物の割合（置ける道がないときは鷹）
-local CHANCE = { sparrows = 0.4, deer = 0.3, hawk = 0.3 }
+-- 兎：注目点から RABBIT_NEAR 以内にギルドがあれば、ギルドの模型の縁から RABBIT_RING 外の、道から RABBIT_OFF_ROAD 離れた草地に出す
+-- （動き回る輪 WANDER が模型にかからない所。道は横切ってよい）。
+-- 馬の鼻先が RABBIT_ALERT まで来たら逃げる
+local RABBIT_NEAR = 26
+local RABBIT_RING_MIN, RABBIT_RING_MAX = 2.6, 5.5
+local RABBIT_OFF_ROAD = 1
+local RABBIT_ALERT = 5
+-- 出す物の割合（置けなかったときは鷹）
+local CHANCE = { sparrows = 0.3, deer = 0.25, rabbit = 0.25, hawk = 0.2 }
 
 type Obstacle = { x: number, z: number, r: number, top: number } -- 地図の上の模型の足もと（半径）と高さ（地図から）
 export type Source = {
 	carts: () -> { { pos: Vector3, dir: Vector3 } }, -- 見えて走っている馬車（位置・進む向き）
 	roads: () -> { { a: Vector3, b: Vector3 } }, -- 馬車が見えて走る道（ギルド→ダンジョン）
+	guild: () -> Vector3?, -- ギルドの足もと
 }
 
 -- 出ている生き物。step が false を返したら片付ける
@@ -456,7 +466,7 @@ local function stepDeer(d: DeerState, now: number): boolean
 	local cf = CFrame.new(p.x, mapTop, p.z) * CFrame.Angles(0, p.yaw, 0)
 	local rig = d.rig
 	if rig then
-		QuadRig.pose(rig, cf, p.y, p.pitch, p.neck, p.legF, p.legH, p.tail)
+		QuadRig.pose(rig, cf, p)
 	else
 		d.model:PivotTo(cf * CFrame.new(0, p.y, 0))
 	end
@@ -503,6 +513,132 @@ local function spawnDeer(now: number): boolean
 	return true
 end
 
+-- 兎 -----------------------------------------------------------------------
+
+type RabbitState = {
+	plan: RabbitRun.Rabbit,
+	model: Model,
+	rig: QuadRig.Rig?,
+	parts: { BasePart },
+	shown: number,
+	born: number,
+	alertAt: number?,
+	awayYaw: number?,
+	homeX: number,
+	homeZ: number,
+}
+
+local function stepRabbit(r: RabbitState, now: number): boolean
+	local t = now - r.born
+	if r.alertAt == nil then
+		local here = RabbitRun.pose(r.plan, t, nil, nil)
+		local fromX: number?, fromZ: number? = nil, nil
+		local src = source
+		if src then
+			for _, c in src.carts() do
+				local nose = c.pos + c.dir * CART_FRONT
+				if (nose.X - here.x) ^ 2 + (nose.Z - here.z) ^ 2 < RABBIT_ALERT * RABBIT_ALERT then
+					fromX, fromZ = c.pos.X, c.pos.Z
+					break
+				end
+			end
+		end
+		if fromX == nil and t > r.plan.idle then
+			-- 気まぐれに、ギルドから離れる向きへ
+			fromX, fromZ = r.homeX, r.homeZ
+		end
+		if fromX and fromZ then
+			r.alertAt = t
+			local ax, az = here.x - fromX, here.z - fromZ
+			if ax * ax + az * az < 0.01 then
+				ax, az = math.cos(here.yaw), -math.sin(here.yaw)
+			end
+			r.awayYaw = math.atan2(-az, ax)
+		end
+	end
+	if r.alertAt and t > r.alertAt + RabbitRun.leaveLength() then
+		return false
+	end
+	local p = RabbitRun.pose(r.plan, t, r.alertAt, r.awayYaw)
+	r.shown = setShown(r.parts, p.shown, r.shown)
+	local cf = CFrame.new(p.x, mapTop, p.z) * CFrame.Angles(0, p.yaw, 0)
+	local rig = r.rig
+	if rig then
+		QuadRig.pose(rig, cf, p)
+	else
+		r.model:PivotTo(cf * CFrame.new(0, p.y, 0))
+	end
+	return true
+end
+
+-- 道から離れているか
+local function offRoad(x: number, z: number, margin: number): boolean
+	local src = source
+	if src == nil then
+		return true
+	end
+	local p = Vector3.new(x, 0, z)
+	for _, r in src.roads() do
+		local a, b = r.a * Vector3.new(1, 0, 1), r.b * Vector3.new(1, 0, 1)
+		local ab = b - a
+		local u = math.clamp((p - a):Dot(ab) / math.max(ab:Dot(ab), 1e-6), 0, 1)
+		if (a + ab * u - p).Magnitude < margin then
+			return false
+		end
+	end
+	return true
+end
+
+local function spawnRabbit(now: number): boolean
+	local tpl = template("WildRabbit")
+	local src = source
+	if tpl == nil or folder == nil or src == nil then
+		return false
+	end
+	local g = src.guild()
+	if g == nil then
+		return false
+	end
+	local focus = MapCamera.state()
+	if ((focus - g) * Vector3.new(1, 0, 1)).Magnitude > RABBIT_NEAR then
+		return false
+	end
+	-- ギルドの模型の縁（いちばん近い障害物の半径）
+	local edge = 2
+	for _, o in obstacles do
+		if (o.x - g.X) ^ 2 + (o.z - g.Z) ^ 2 < 4 then
+			edge = math.max(edge, o.r)
+		end
+	end
+	for _ = 1, 24 do
+		local a = rand() * math.pi * 2
+		local d = edge + RABBIT_RING_MIN + rand() * (RABBIT_RING_MAX - RABBIT_RING_MIN)
+		local x, z = g.X + math.cos(a) * d, g.Z + math.sin(a) * d
+		if not insideObstacle(x, z, RabbitRun.WANDER + 0.3) and offRoad(x, z, RABBIT_OFF_ROAD) then
+			local model = tpl:Clone()
+			local r: RabbitState = {
+				plan = RabbitRun.plan(x, z, rand() * math.pi * 2, rand),
+				model = model,
+				rig = QuadRig.new(model),
+				parts = partsOf(model),
+				shown = -1,
+				born = now,
+				homeX = g.X,
+				homeZ = g.Z,
+			}
+			model.Parent = folder
+			table.insert(active, {
+				model = model,
+				step = function(now2: number, _dt: number): boolean
+					return stepRabbit(r, now2)
+				end,
+			})
+			return true
+		end
+	end
+	return false
+end
+
 -- 種類ごとの出し方。出せなかったら false
 local SPAWN: { [string]: (now: number) -> boolean } = {
 	hawk = function(now: number): boolean
@@ -511,6 +647,7 @@ local SPAWN: { [string]: (now: number) -> boolean } = {
 	end,
 	sparrows = spawnSparrows,
 	deer = spawnDeer,
+	rabbit = spawnRabbit,
 }
 
 local function spawn(kind: string, now: number): boolean

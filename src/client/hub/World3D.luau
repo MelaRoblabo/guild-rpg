@@ -442,6 +442,9 @@ function World3D.mount(h: Handlers)
 			roads = function()
 				return World3D.wildRoads()
 			end,
+			guild = function()
+				return if guildObj then groundOf(guildObj :: BasePart) else nil
+			end,
 		}
 	)
 	makeReticle(boardFolder :: Instance)
