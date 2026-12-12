@@ -125,7 +125,7 @@ function Game.newState(master: any, seed: number, now: number, opts: { tutorial:
 		login = Login.newState(), -- D-155。次のオンラインの advance で1日目
 		playtime = Playtime.newState(), -- D-154
 		inbox = {}, -- 受け取り箱（D-164）
-		friend = Friend.newState(), -- フレンドボタン（D-157）。version 9
+		friend = Friend.newState(), -- フレンドの宝箱（D-157, D-430）。version 9（progress は version 25）
 		referral = Friend.newReferralState(), -- 紹介（D-157, D-180）。version 9
 		loginTimes = {}, -- 直近のログイン時刻（1日の中の位置・秒。D-196）。サーバーがログインのたびに Notify.recordLogin で足す。version 11
 		tutorial = if withTutorial then Tutorial.newState() else Tutorial.doneState(), -- D-372〜D-376。version 23
@@ -624,6 +624,8 @@ local function advanceOnline(state: any, ctx: Ctx, events: { any })
 	Login.advance(state, ctx.now, master, events) -- D-155・D-356：その日の最初のオンラインの advance で受け取れることを知らせる
 	-- プレイ時間：前回の advance からのオンラインの経過秒を足す（D-154。留守番の時間は数えない）。届いた段は画面で受け取る（D-356）
 	Playtime.advance(state, t0, ctx.now, master, events)
+	-- フレンドの宝箱：同じサーバーにフレンドがいる間だけ時計を進める（D-430。人数はサーバーが数えて ctx.friendCount）
+	Friend.advance(state, t0, ctx.now, ctx.friendCount or 0, master, events)
 end
 
 -- 留守番（ctx.online == false。ログイン時の留守の計算：05章 §3、06章 §13・§14、D-161, D-172）
@@ -2132,10 +2134,10 @@ handlers.ClaimInbox = function(state, _cmd, ctx)
 	return { ok = true, events = events }
 end
 
--- フレンドボタン（05章 ClaimFriendReward、D-157）：友達の数はサーバーが数えて ctx.friendCount で渡す（M7b-5）
--- 受け取り箱には入れず、その場でゴールドを渡す
+-- フレンドの宝箱（05章 ClaimFriendReward、D-157, D-430）：友達の数はサーバーが数えて ctx.friendCount で渡す（M7b-5）
+-- 受け取り箱には入れず、その場で宝箱の山へ入れる
 handlers.ClaimFriendReward = function(state, _cmd, ctx)
-	local ev, err = Friend.claim(state, ctx.now, ctx.friendCount or 0, ctx.master)
+	local ev, err = Friend.claim(state, ctx.now, ctx.friendCount or 0, rngTaker(state), ctx.master)
 	if err then
 		return fail(err)
 	end
@@ -2331,14 +2333,15 @@ function Game.query.weeklyVisitor(state: any, now: number, master: any): any
 	return Visitor.summary(state, now, master)
 end
 
--- フレンドボタン（D-157）：次に押せる時刻・今日押した回数・1日の上限・今押したときのゴールド
+-- フレンドの宝箱（D-157, D-430）：たまった秒・受け取れる秒・今日受け取った回数・1日の上限・今押したときの宝箱の数
 function Game.query.friend(state: any, now: number, friendCount: number, master: any): any
 	local F = state.friend
 	return {
-		nextAt = F.nextAt,
+		progress = F.progress or 0,
+		interval = master.K.friendRewardIntervalSeconds,
 		todayCount = if F.dayIndex == Calendar.dayIndex(now) then F.todayCount else 0,
 		dailyCap = master.K.friendRewardDailyCap,
-		gold = Friend.gold(state, friendCount, master),
+		chests = Friend.chestCount(friendCount, master),
 		blocker = Friend.blocker(state, now, friendCount, master),
 	}
 end

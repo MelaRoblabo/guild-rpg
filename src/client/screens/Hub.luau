@@ -21,6 +21,7 @@ local PartyIcon = require("../ui/PartyIcon")
 local MapCamera = require("../hub/MapCamera")
 local World3D = require("../hub/World3D")
 local EventWorld = require("../hub/EventWorld")
+local FriendButton = require("../hub/FriendButton")
 local Nav = require("../ui/Nav")
 local Guide = require("../hub/Guide")
 local Hints = require("../tutorial/Hints")
@@ -671,7 +672,7 @@ local function buildEdges(parent: Frame)
 	loginBadge = postBadge:Clone()
 	loginBadge.Parent = loginBtn
 	local questHolder, quest = topButton("✔", Words.quests, "quest")
-	questHolder.LayoutOrder = 1
+	questHolder.LayoutOrder = 2 -- D-430：Friends・Quests の順
 	questHolder.Parent = topRight
 	questButton = quest
 	quest.Activated:Connect(function()
@@ -694,9 +695,12 @@ local function buildEdges(parent: Frame)
 		[CHILDREN] = { Components.corner(16), Components.stroke(C.ch75, 2) },
 		Parent = quest:FindFirstChild("Icon") or quest,
 	})
-	local friendHolder = topButton("♟", Words.friends, "friend") -- 押したときの動きはまだない（D-213 ⑯）
-	friendHolder.LayoutOrder = 2
+	-- Friends（D-430）：フレンドがいると人数とバーの札・受け取りボタンに変わる。いなければ招待の窓
+	local friendHolder, friendCircle = topButton("♟", Words.friends, "friend")
+	friendHolder.Name = "Friends"
+	friendHolder.LayoutOrder = 1
 	friendHolder.Parent = topRight
+	FriendButton.attach(friendHolder, friendCircle)
 	local gearHolder, gear = topButton("⚙", Words.settings, "settings")
 	gearHolder.LayoutOrder = 3
 	gearHolder.Parent = topRight
@@ -775,6 +779,7 @@ local function buildEdges(parent: Frame)
 				b.Position = UDim2.fromOffset(btn * 0.86, btn * 0.14)
 			end
 		end
+		FriendButton.layout(btn, labelH, scale) -- 丸を右へ寄せ、札を左へ伸ばす（D-430）
 		topRight.Position = UDim2.new(1, -m.right, 0, centerY - btn / 2)
 		pc.Position = UDim2.new(1, -m.right, 0, centerY - btn / 2 + btn + labelH + 10 / scale)
 	end
@@ -1156,6 +1161,7 @@ local function refreshMoving(view: any)
 		return
 	end
 	refreshPlaytime(view)
+	FriendButton.update(view) -- フレンドの宝箱のバー（D-430）
 	World3D.refresh(view)
 	refreshGuide(view)
 	-- ギルドの上の NEW の顔（全員が冒険中に雇った人：D-265 ②。雇った直後にも出すので 0.1 秒ごとに見る）

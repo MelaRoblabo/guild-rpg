@@ -369,14 +369,13 @@ return {
 			profiles = { "core" },
 		},
 		{
-			id = "bal_friend_gold",
-			decision = "D-157・D-160",
-			name = "フレンドのゴールドの割合（友達1人）",
+			-- D-430：フレンドの報酬はゴールドをやめて宝箱に。割合の目標は未定なので並べるだけ
+			id = "bal_friend_chests",
+			decision = "D-157・D-160・D-430",
+			name = "フレンドの宝箱の割合（友達1人）",
 			source = "autoplay",
-			metric = "friendGoldShare",
-			judge = "near",
-			value = 5,
-			tolAbs = 2, -- 仮
+			metric = "friendChestShare",
+			judge = "observe",
 			profiles = { "core" },
 			friends = 1,
 		},

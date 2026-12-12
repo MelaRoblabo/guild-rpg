@@ -135,27 +135,16 @@ return function(t)
 				expect(questGold(8) > questGold(0)).toBeTruthy()
 			end
 		)
-		it("D-190 フレンドボタンのゴールドは踏破に応じて増える", function()
-			local function expected(s: any, n: number): number
-				local c = math.min(n, K.friendRewardMaxFriends)
-				return goldOf(s, K.friendRewardGoldMult * (1 + K.friendRewardBonusPerFriend * (c - 1)))
-			end
-			local a = newState()
-			local b = newState()
-			clearUpTo(b, 7)
-			for n = 1, 4 do
-				expect(Friend.gold(a, n, master)).toBe(expected(a, n))
-				expect(Friend.gold(b, n, master)).toBe(expected(b, n))
-				expect(Friend.gold(b, n, master) > Friend.gold(a, n, master)).toBeTruthy()
-			end
-			expect(Friend.gold(b, 0, master)).toBe(0)
-			-- 押したときに入る額・画面用の見込みも同じ
-			local gold0 = b.gold
-			local r = Game.execute(b, { type = "ClaimFriendReward" }, ctx(T0, 2))
+		it("D-190 D-430 フレンドボタンはゴールドを出さない（宝箱に替わった）", function()
+			local s = newState()
+			clearUpTo(s, 7)
+			s.friend.progress = K.friendRewardIntervalSeconds
+			local gold0 = s.gold
+			local r = Game.execute(s, { type = "ClaimFriendReward" }, ctx(T0, 2))
 			expect(r.ok).toBeTruthy()
-			expect(r.events[1].gold).toBe(expected(b, 2))
-			expect(b.gold).toBe(gold0 + expected(b, 2))
-			expect(Game.query.friend(b, T0, 2, master).gold).toBe(expected(b, 2))
+			expect(r.events[1].gold).toBe(nil)
+			expect(s.gold).toBe(gold0)
+			expect(Friend.chestCount(2, master)).toBe(2 * K.friendRewardChestsPerFriend)
 		end)
 	end)
 
@@ -176,9 +165,9 @@ return function(t)
 			)).toBeTruthy()
 			expect(has(
 				errorsOf(function(d)
-					d.Constants.friendRewardGoldMult = nil
+					d.Constants.friendRewardChestsPerFriend = nil
 				end),
-				"Constants.friendRewardGoldMult"
+				"Constants.friendRewardChestsPerFriend"
 			)).toBeTruthy()
 		end)
 		it(

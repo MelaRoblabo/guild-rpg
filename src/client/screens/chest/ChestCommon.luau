@@ -54,6 +54,7 @@ local SPECIAL_ICON = {
 	["special:quest"] = "@quest",
 	["special:login"] = "@login",
 	["special:playtime"] = "@time",
+	["special:friend"] = "@friend", -- フレンドの宝箱（D-430）
 	["special:raid"] = "@raid",
 	["special:rare"] = "@rare_dungeon",
 }

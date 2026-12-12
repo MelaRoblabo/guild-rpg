@@ -387,11 +387,10 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:probability(p .. ".specialVisitorChance", k.specialVisitorChance)
 	c:probability(p .. ".weeklyVisitorChance", k.weeklyVisitorChance) -- D-158, D-170
 
-	-- フレンドボタン・紹介（D-157）
+	-- フレンドの宝箱・紹介（D-157, D-430）
 	c:integer(p .. ".friendRewardIntervalSeconds", k.friendRewardIntervalSeconds, 1)
 	c:integer(p .. ".friendRewardMaxFriends", k.friendRewardMaxFriends, 1)
-	c:number(p .. ".friendRewardGoldMult", k.friendRewardGoldMult, 0) -- D-190
-	c:number(p .. ".friendRewardBonusPerFriend", k.friendRewardBonusPerFriend, 0)
+	c:integer(p .. ".friendRewardChestsPerFriend", k.friendRewardChestsPerFriend, 1)
 	c:integer(p .. ".friendRewardDailyCap", k.friendRewardDailyCap, 1)
 	c:integer(p .. ".referralWeeklyCap", k.referralWeeklyCap, 1)
 	-- 招待された人の進み具合の条件（D-192）

@@ -123,20 +123,19 @@ return {
 	-- 今週の訪問者（D-158, D-170。06章 §18）：候補1人ごとに、まずこの確率で今週の訪問者を判定する
 	weeklyVisitorChance = 0.03, -- 仮（M7b-6）
 
-	-- 報酬のゴールド（D-190。06章 §22）：プレイ時間・クエスト・ログインボーナス・フレンドボタン
+	-- 報酬のゴールド（D-190。06章 §22）：プレイ時間・クエスト・ログインボーナス（フレンドボタンは D-430 で宝箱に替わった）
 	--   ゴールド = floor(rewardGoldBase[基準のダンジョン] × 報酬ごとの係数)
 	--   基準のダンジョン＝踏破した一番深いダンジョン（まだどこも踏破していなければ古い墓地：D-187）
-	--   報酬ごとの係数は rewards の goldMult（Quests・PlaytimeRewards・LoginBonus）と friendRewardGoldMult
+	--   報酬ごとの係数は rewards の goldMult（Quests・PlaytimeRewards・LoginBonus）
 	--   基準額 rewardGoldBase はダンジョンごとに持つ（Dungeons。tools/sim/DungeonTemplates に書き calibrate が写す：D-198）
 
-	-- フレンドボタン（D-157, D-190。06章 §20）。量は仮（M7b-6）
-	--   ゴールド = floor(rewardGoldBase[基準のダンジョン] × friendRewardGoldMult
-	--                    × (1 + friendRewardBonusPerFriend × (min(友達の数, friendRewardMaxFriends) − 1)))
-	friendRewardIntervalSeconds = 600, -- 仮（M7b-6）。押したら次に押せるまでの秒（押さないとたまらない）
-	friendRewardMaxFriends = 3, -- 報酬が増えるのは3人分まで
-	friendRewardGoldMult = 5, -- MB-6（配分 D-160 のフレンド約5%。M7b-6 は 7）。友達1人のときの係数（rewardGoldBase に掛ける）
-	friendRewardBonusPerFriend = 0.25, -- 仮（M7b-6）。2人目から1人ごとに増える割合
-	friendRewardDailyCap = 12, -- 仮（M7b-6）。1日に押せる回数
+	-- フレンドの宝箱（D-157, D-430。06章 §20）
+	--   同じサーバーにフレンドがいる間だけ時計が進み、friendRewardIntervalSeconds たまると受け取れる（受け取れる間は止めて貯めない）
+	--   宝箱の数 = min(押したときのフレンドの数, friendRewardMaxFriends) × friendRewardChestsPerFriend（特別な宝箱 special:friend）
+	friendRewardIntervalSeconds = 300, -- D-430。フレンドといる5分ごと
+	friendRewardMaxFriends = 5, -- D-430。数えるのは5人まで
+	friendRewardChestsPerFriend = 1, -- D-430。フレンド1人につき1個
+	friendRewardDailyCap = 12, -- 仮（M7b-6）。1日に受け取れる回数（D-430 でも残す）
 
 	-- 紹介（D-157, D-180, D-192。05章 GrantReferral）。報酬は受け取り箱へ（rewards の形はクエストと同じ）
 	-- 報酬はステータススロットチケット。招待した側・された側とも、招待された人が referralProgressCondition に届いたときに渡す

@@ -468,64 +468,125 @@ return function(t)
 		)
 	end)
 
-	describe("フレンドボタン（D-157、06章 §20）", function()
+	describe("フレンドの宝箱（D-157, D-430、06章 §20）", function()
+		local function friendChests(s: any): number
+			local n = 0
+			for _, c in s.chests[Friend.PILE] or {} do
+				n += c
+			end
+			return n
+		end
+		-- 時計をためる（同じサーバーにフレンドがいる想定で、オンラインの advance を進める）
+		local function fill(s: any, now: number, friends: number?): number
+			local later = now + K.friendRewardIntervalSeconds
+			Game.advance(s, ctx(later, nil, friends or 1))
+			return later
+		end
 		it(
-			"D-157 押すとゴールドがその場で入り、人数で少し増える（上限 friendRewardMaxFriends 人分）",
+			"D-430 押すと押したときのフレンドの数だけ special:friend の宝箱がその場で入る（5人まで・ゴールドなし）",
 			function()
-				-- まだどこも踏破していないので基準は古い墓地（D-187, D-190）
-				local function expected(n: number): number
-					local c = math.min(n, K.friendRewardMaxFriends)
-					return math.floor(
-						master.dungeons.dng_graveyard.rewardGoldBase
-							* K.friendRewardGoldMult
-							* (1 + K.friendRewardBonusPerFriend * (c - 1))
-					)
+				for n = 1, 7 do
+					local s = newState()
+					local now = fill(s, T0, n)
+					local gold = s.gold
+					local r = exec(s, { type = "ClaimFriendReward" }, now, nil, n)
+					expect(r.ok).toBeTruthy()
+					local want = math.min(n, K.friendRewardMaxFriends) * K.friendRewardChestsPerFriend
+					expect(friendChests(s)).toBe(want)
+					expect(r.events[1].type).toBe("FriendReward")
+					expect(r.events[1].friendCount).toBe(math.min(n, K.friendRewardMaxFriends))
+					expect(s.gold).toBe(gold) -- ゴールドはやめた（D-430 ⑤）
+					expect(#s.inbox).toBe(0) -- 受け取り箱には入れない
 				end
-				local s = newState()
-				for n = 1, 5 do
-					expect(Friend.gold(s, n, master)).toBe(expected(n))
-				end
-				expect(Friend.gold(s, 2, master) > Friend.gold(s, 1, master)).toBeTruthy()
-				expect(Friend.gold(s, 5, master)).toBe(Friend.gold(s, K.friendRewardMaxFriends, master))
-				local gold = s.gold
-				local r = exec(s, { type = "ClaimFriendReward" }, T0, nil, 2)
-				expect(r.ok).toBeTruthy()
-				expect(s.gold).toBe(gold + expected(2))
-				expect(r.events[1].type).toBe("FriendReward")
-				expect(#s.inbox).toBe(0) -- 受け取り箱には入れない
+				expect(K.friendRewardMaxFriends).toBe(5)
+				expect(K.friendRewardIntervalSeconds).toBe(300)
+				expect(Friend.chestCount(0, master)).toBe(0)
 			end
 		)
-		it("D-157 同じサーバーに友達がいなければ押せない", function()
-			local s = newState()
-			expect(exec(s, { type = "ClaimFriendReward" }, T0, nil, 0).error).toBe("NO_FRIEND")
-			expect(exec(s, { type = "ClaimFriendReward" }, T0).error).toBe("NO_FRIEND")
-		end)
-		it("D-157 一定時間ごとに押せる。押さないとたまらない", function()
-			local s = newState()
-			local iv = K.friendRewardIntervalSeconds
-			expect(exec(s, { type = "ClaimFriendReward" }, T0, nil, 1).ok).toBeTruthy()
-			expect(exec(s, { type = "ClaimFriendReward" }, T0 + iv - 1, nil, 1).error).toBe("FRIEND_NOT_READY")
-			expect(exec(s, { type = "ClaimFriendReward" }, T0 + iv, nil, 1).ok).toBeTruthy()
-			-- 長く空けても1回分だけ
-			local later = T0 + iv + 10 * iv
-			expect(exec(s, { type = "ClaimFriendReward" }, later, nil, 1).ok).toBeTruthy()
-			expect(exec(s, { type = "ClaimFriendReward" }, later + 1, nil, 1).error).toBe("FRIEND_NOT_READY")
-			expect(s.friend.nextAt).toBe(later + iv)
-		end)
-		it("D-157 D-168 1日の上限まで。日の区切りで戻る", function()
-			local s = newState()
-			local iv = K.friendRewardIntervalSeconds
-			local now = T0
-			for _ = 1, K.friendRewardDailyCap do
-				expect(exec(s, { type = "ClaimFriendReward" }, now, nil, 1).ok).toBeTruthy()
-				now += iv
+		it(
+			"D-430 数は押したときの人数（たまる間に多くいても、押したときの人数）",
+			function()
+				local s = newState()
+				local now = fill(s, T0, 4)
+				expect(exec(s, { type = "ClaimFriendReward" }, now, nil, 2).ok).toBeTruthy()
+				expect(friendChests(s)).toBe(2 * K.friendRewardChestsPerFriend)
 			end
-			expect(Calendar.dayIndex(now)).toBe(Calendar.dayIndex(T0)) -- 同じ日のうちに上限まで押せる値
-			expect(exec(s, { type = "ClaimFriendReward" }, now, nil, 1).error).toBe("DAILY_LIMIT")
-			expect(Game.query.friend(s, now, 1, master).blocker).toBe("DAILY_LIMIT")
-			local tomorrow = Calendar.nextDayStart(now)
-			expect(exec(s, { type = "ClaimFriendReward" }, tomorrow, nil, 1).ok).toBeTruthy()
-			expect(s.friend.todayCount).toBe(1)
+		)
+		it(
+			"D-157 D-430 同じサーバーに友達がいなければ押せない（たまっていても）",
+			function()
+				local s = newState()
+				local now = fill(s, T0, 1)
+				expect(exec(s, { type = "ClaimFriendReward" }, now, nil, 0).error).toBe("NO_FRIEND")
+				expect(exec(s, { type = "ClaimFriendReward" }, now).error).toBe("NO_FRIEND")
+				expect(exec(s, { type = "ClaimFriendReward" }, now, nil, 1).ok).toBeTruthy()
+			end
+		)
+		it(
+			"D-430 時計はフレンドがいる間だけ進み、いないと止まって続きから。受け取れる間は貯めない",
+			function()
+				local s = newState()
+				local iv = K.friendRewardIntervalSeconds
+				expect(exec(s, { type = "ClaimFriendReward" }, T0, nil, 1).error).toBe("FRIEND_NOT_READY")
+				Game.advance(s, ctx(T0 + 100, nil, 1))
+				expect(s.friend.progress).toBe(100)
+				Game.advance(s, ctx(T0 + 1000, nil, 0)) -- いない間は進まない
+				expect(s.friend.progress).toBe(100)
+				local ev = Game.advance(s, ctx(T0 + 1000 + iv - 101, nil, 1))
+				expect(s.friend.progress).toBe(iv - 1)
+				expect(exec(s, { type = "ClaimFriendReward" }, T0 + 1000 + iv - 101, nil, 1).error).toBe(
+					"FRIEND_NOT_READY"
+				)
+				local ready = false
+				for _, e in ev do
+					ready = ready or e.type == "FriendRewardReady"
+				end
+				expect(ready).toBe(false)
+				ev = Game.advance(s, ctx(T0 + 1000 + iv + 5000, nil, 1)) -- 長く空けても1回分だけ
+				expect(s.friend.progress).toBe(iv)
+				for _, e in ev do
+					ready = ready or e.type == "FriendRewardReady"
+				end
+				expect(ready).toBe(true) -- 受け取れるようになった瞬間に知らせる（状態を送るきっかけ）
+				local now = T0 + 1000 + iv + 5000
+				expect(exec(s, { type = "ClaimFriendReward" }, now, nil, 3).ok).toBeTruthy()
+				expect(s.friend.progress).toBe(0)
+				expect(exec(s, { type = "ClaimFriendReward" }, now, nil, 3).error).toBe("FRIEND_NOT_READY")
+			end
+		)
+		it("D-430 D-161 留守中（offline の advance）は数えない", function()
+			local s = newState()
+			Game.advance(s, { now = T0 + 3 * 3600, master = master, online = false, friendCount = 3 })
+			expect(s.friend.progress).toBe(0)
+		end)
+		it(
+			"D-157 D-168 1日の上限まで。上限の間は時計も進めない。日の区切りで戻る",
+			function()
+				local s = newState()
+				local now = T0
+				for _ = 1, K.friendRewardDailyCap do
+					now = fill(s, now, 1)
+					expect(exec(s, { type = "ClaimFriendReward" }, now, nil, 1).ok).toBeTruthy()
+				end
+				expect(Calendar.dayIndex(now)).toBe(Calendar.dayIndex(T0)) -- 同じ日のうちに上限まで押せる値
+				now = fill(s, now, 1)
+				expect(s.friend.progress).toBe(0)
+				expect(Game.query.friend(s, now, 1, master).blocker).toBe("DAILY_LIMIT")
+				local tomorrow = Calendar.nextDayStart(now)
+				Game.advance(s, ctx(tomorrow, nil, 1))
+				now = fill(s, tomorrow, 1)
+				expect(exec(s, { type = "ClaimFriendReward" }, now, nil, 1).ok).toBeTruthy()
+				expect(s.friend.todayCount).toBe(1)
+			end
+		)
+		it("D-430 画面用の見込み（Game.query.friend）", function()
+			local s = newState()
+			local q = Game.query.friend(s, T0, 7, master)
+			expect(q.progress).toBe(0)
+			expect(q.interval).toBe(K.friendRewardIntervalSeconds)
+			expect(q.chests).toBe(K.friendRewardMaxFriends * K.friendRewardChestsPerFriend)
+			expect(q.blocker).toBe("FRIEND_NOT_READY")
+			expect(Game.query.friend(s, T0, 0, master).blocker).toBe("NO_FRIEND")
 		end)
 		it(
 			"D-157 友達の数はクライアントから受け取らない（サーバーが ctx で渡す）",
@@ -692,7 +753,7 @@ return function(t)
 			expect(n.referral).toEqual(Friend.newReferralState())
 			-- JSON にして戻しても動く
 			local decoded = serde.decode("json", serde.encode("json", s))
-			expect(exec(decoded, { type = "ClaimFriendReward" }, T0, nil, 1).ok).toBeTruthy()
+			expect(exec(decoded, { type = "ClaimFriendReward" }, T0, nil, 1).error).toBe("FRIEND_NOT_READY") -- D-430：時計は 0 から
 		end)
 		it(
 			"D-177 D-185 既存のユニークに専用ギフトを足す。枠がいっぱいなら giftIds の先頭と入れ替える",

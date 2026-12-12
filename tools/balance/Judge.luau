@@ -157,7 +157,7 @@ local function unitOf(metric: string): string?
 	if metric == "milestoneDays" or metric == "daysToMaxGrowth" or metric == "daysToDone" then
 		return "days"
 	end
-	if string.sub(metric, 1, 5) == "share" or metric == "friendGoldShare" then
+	if string.sub(metric, 1, 5) == "share" or metric == "friendChestShare" then
 		return "pt"
 	end
 	return nil

@@ -187,7 +187,10 @@ function Ledger.onCommand(L: any, _state: any, cmd: any, result: any, extra: any
 				end
 			end
 		elseif ev.type == "FriendReward" then
-			add(L, "gold", "friend", ev.gold)
+			-- フレンドの宝箱（D-430。ゴールドはやめた）
+			for _, c in ev.chests or {} do
+				add(L, "chests", "friend", c.count)
+			end
 		elseif ev.type == "ChestsOpened" then
 			for _, list in { ev.normal, ev.special } do
 				for _, res in list do

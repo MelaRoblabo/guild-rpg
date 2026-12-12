@@ -189,8 +189,8 @@ export type PlayerState = {
 		reachedSteps: number,         -- 今日届いた段階の数（D-356）
 		claimedSteps: number,         -- 今日受け取った段階の数（reachedSteps 以下。受け取らなかった段は日の区切りで破棄：D-356）
 	},
-	friend: {                         -- フレンドボタン（D-157）。version 9
-		nextAt: number,               -- 次に押せる時刻
+	friend: {                         -- フレンドの宝箱（D-157, D-430）。version 9
+		progress: number,             -- 同じサーバーにフレンドがいた秒（オンラインの advance で足す。friendRewardIntervalSeconds で止まる。受け取ったら 0）。version 25（前は nextAt）
 		dayIndex: number, todayCount: number,  -- 1日の上限の数え方
 	},
 	referral: {                       -- 紹介（D-157, D-192）。version 9。他のプレイヤーの UserId を含む referredBy・rewardedInvitees・claimedDeliveries は Protocol.view で除く（D-192）
@@ -352,6 +352,12 @@ D-152〜D-168 で足す状態は、まとめて1つの版にせず、**M7b の�
 | `raidRank` | 1 | D-412 |
 | `totals` | `clears` ＝ 初回踏破したダンジョンの数（踏破の回数の記録がないため）、`rebirths` ＝ `stats.rebirths` | D-414 |
 | `rareDrop.count` | `counts = { 手鏡 = count }` に替える | D-413 |
+
+### version 24 → 25（D-430）　`Migration.CURRENT = 25`
+
+| 項目 | 旧版からの変換 | 根拠 |
+| --- | --- | --- |
+| `friend` | `nextAt` を消し、`progress = 0`（フレンドといた秒は 0 から） | D-430 |
 
 ### version 13 → 14 以降
 

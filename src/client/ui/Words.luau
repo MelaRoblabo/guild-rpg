@@ -56,6 +56,12 @@ local Words = {
 	quests = "Quests",
 	settings = "Settings",
 	friends = "Friends",
+	-- フレンドの宝箱（D-430）
+	friendTomorrow = "Again tomorrow",
+	friendNotReady = "Chest when the bar fills",
+	friendDailyDone = "No more friend chests today",
+	friendGone = "Your friend left",
+	friendInviteOff = "Invites aren't available here",
 	invite = "Invite",
 	allow = "Allow",
 	sort = "Sort",

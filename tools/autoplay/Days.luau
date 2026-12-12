@@ -201,9 +201,10 @@ function Days.run(opts: any, master: any): any
 			end
 		end
 		if friends > 0 then
+			-- フレンドの宝箱（D-430）：フレンドがいる間だけ時計が進むので、たまるまでの残りの秒
 			local f = Game.query.friend(state, now, friends, master)
 			if f.blocker ~= "DAILY_LIMIT" and f.blocker ~= "NO_FRIEND" then
-				t = math.min(t, math.max(f.nextAt, now + 1))
+				t = math.min(t, math.max(now + (f.interval - f.progress), now + 1))
 			end
 		end
 		return math.max(t, now + 1)
@@ -408,7 +409,7 @@ function Days.run(opts: any, master: any): any
 			rare = ed.rareDungeon or 0,
 			raid = ed.raid or 0,
 			merchant = state.stats.merchantBought or 0,
-			friendGold = dayLedger.gold.friend or 0,
+			friendChests = dayLedger.chests.friend or 0, -- D-430
 			questsDaily = qDone.daily,
 			questsWeekly = qDone.weekly,
 			loginDay = state.login.day,
@@ -828,7 +829,7 @@ function Days.report(r: any, opts: any, elapsed: number): (string, string)
 		"rare",
 		"raid",
 		"merchant",
-		"friendGold",
+		"friendChests",
 		"questsDaily",
 		"questsWeekly",
 		"loginDay",

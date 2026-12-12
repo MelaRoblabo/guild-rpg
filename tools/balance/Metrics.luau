@@ -157,8 +157,8 @@ Metrics.autoplay = {
 	locketsPerDay = function(r: any): number?
 		return perDay(r, "lockets")
 	end,
-	friendGoldShare = function(r: any): number
-		return (Ledger.sharesByKey(r.ledger.totals, { "gold" })).friend
+	friendChestShare = function(r: any): number -- D-430：フレンドの宝箱の割合
+		return (Ledger.sharesByKey(r.ledger.totals, { "chests" })).friend
 	end,
 	raidPartiesNeeded = raidPartiesNeeded,
 }

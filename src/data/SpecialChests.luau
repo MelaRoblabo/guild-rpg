@@ -29,6 +29,11 @@ return {
 		rarityWeights = { 50, 30, 15, 5 }, -- 仮（M7b-6）
 	},
 	{
+		id = "spc_friend",
+		pileKey = "special:friend",
+		rarityWeights = { 50, 30, 15, 5 }, -- 仮（D-430）。クエスト・ログインと同じ表
+	},
+	{
 		id = "spc_playtime",
 		pileKey = "special:playtime",
 		rarityWeights = { 70, 20, 8, 2 }, -- 仮（M7b-6）

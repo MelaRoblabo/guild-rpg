@@ -95,6 +95,7 @@ local SPECIAL_PILE_NAME = {
 	["special:login"] = "ログインボーナスの宝箱",
 	["special:playtime"] = "プレイ時間の宝箱",
 	["special:raid"] = "レイドの宝箱",
+	["special:friend"] = "フレンドの宝箱", -- D-430
 }
 local function pileName(pileKey: string, master: any): string
 	local d = master.dungeons[pileKey]
@@ -151,6 +152,15 @@ end
 
 function Text.errorText(code: string?): string
 	return ERRORS[code or ""] or tostring(code)
+end
+
+-- 宝箱の並び（{ pileKey, rank, count }）の合計
+local function chestTotal(list: { any }?): number
+	local n = 0
+	for _, c in list or {} do
+		n += c.count
+	end
+	return n
 end
 
 local function hms(sec: number): string
@@ -873,8 +883,10 @@ function Text.events(events: { any }, save: any, master: any): string
 			table.insert(
 				lines,
 				t
-					.. `フレンドボタン：友達{e.friendCount}人で {e.gold}G を得た（今日{e.todayCount}回目）`
+					.. `フレンドの宝箱：友達{e.friendCount}人で宝箱 {chestTotal(e.chests)} 個を得た（今日{e.todayCount}回目）`
 			)
+		elseif e.type == "FriendRewardReady" then
+			table.insert(lines, t .. "フレンドの宝箱を受け取れる（friend で受け取る）")
 		elseif e.type == "ReferralGranted" then
 			table.insert(lines, t .. `紹介の報酬（受け取り箱へ）`)
 		elseif e.type == "PlaytimeReward" then

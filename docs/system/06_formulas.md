@@ -377,8 +377,10 @@ rng = Rng.new(Rng.derive(calendarSeed, weekIndex))           -- 全員共通。�
               7日目：master の loginOrder の一番小さいログイン用ユニーク（1人だけ：D-332）。いない・持っている（受け取り箱に届いている）なら fallback
 プレイ時間の足し方：オンラインの advance ごとに 経過秒 = ctx.now − 前回の advance の時刻（ログイン時の留守の計算で前回の時刻は ctx.now になるので、ログイン直後の最初の advance は 0）
               日が変わっていたら seconds・claimedSteps を 0 に戻し、足すのは今日の区切り（Calendar.dayStart）より後の分だけ
-フレンド    ：ctx.now ≥ friend.nextAt のとき押せる。報酬は人数 min(friendCount, friendRewardMaxFriends) で少し増える。押したら nextAt = ctx.now + friendRewardIntervalSeconds（押さないとたまらない）
-              ゴールド = floor(基準のダンジョンの rewardGoldBase × friendRewardGoldMult × (1 + friendRewardBonusPerFriend × (min(friendCount, friendRewardMaxFriends) − 1)))   -- §22、D-190
+フレンド    ：オンラインの advance ごとに、ctx.friendCount ≥ 1 で今日の上限に届いていなければ
+                friend.progress = min(friendRewardIntervalSeconds, progress + 経過秒)   -- フレンドといる間だけ進む・貯めない（D-430）
+              progress = friendRewardIntervalSeconds のとき押せる。押したら progress = 0
+              宝箱の数 = min(friendCount, friendRewardMaxFriends) × friendRewardChestsPerFriend（押したときの人数。special:friend をその場で宝箱の山へ）  -- D-430
               friendCount はサーバーが数えて ctx.friendCount で渡す（M7b-5）。1 未満なら押せない（NO_FRIEND）
               1日に friendRewardDailyCap 回まで（friend.dayIndex が今日と違えば todayCount を 0 として数える）
 紹介        ：報酬はステータススロットチケット（referralRewards）。招待した側・された側とも、招待された人が進み具合の条件に届いたときに渡す（D-192）
@@ -411,12 +413,12 @@ rng = Rng.new(Rng.derive(calendarSeed, weekIndex))           -- 全員共通。�
                    まだどこも踏破していなければ一番浅いダンジョン（古い墓地：D-187）      -- Chest.baseDungeon
 ゴールド         = floor(基準のダンジョンの rewardGoldBase × 報酬ごとの係数)               -- Formulas.rewardGold
 報酬ごとの係数   = プレイ時間・クエスト・ログインボーナス：rewards の goldMult（Quests・PlaytimeRewards・LoginBonus、全部達成のボーナスも同じ形）
-                   フレンドボタン：friendRewardGoldMult × (1 + friendRewardBonusPerFriend × (min(friendCount, friendRewardMaxFriends) − 1))（§20）
-額を決める時     = 受け取り箱に入れたとき（InboxEntry.rewards.gold に額を保存。後で深く踏破しても変わらない）。フレンドボタンは押したとき
+                   （フレンドボタンは D-430 でゴールドをやめ、宝箱にした：§20）
+額を決める時     = 受け取り箱に入れたとき（InboxEntry.rewards.gold に額を保存。後で深く踏破しても変わらない）
 ```
 
 - 報酬のゴールドに固定額は置かない（rewards に `gold` を書くと検証で止める）。`rewardGoldBase` はダンジョンごとに1つ（全ダンジョン必須）。ダンジョンのひな形（`tools/sim/DungeonTemplates`）に書き、calibrate が `Dungeons` に写す（D-198。`Constants` には置かない）。
-- 値（各 `goldMult`・`friendRewardGoldMult`）は M7b-6 の自動プレイで配分（D-160）に合わせた（docs/reports/M7b6_balance.md）。`rewardGoldBase` は仮のまま（下）。仮の `rewardGoldBase` は各ダンジョンの `battleReward.gold` に比例させ、古い墓地を 100 にした。
+- 値（各 `goldMult`）は M7b-6 の自動プレイで配分（D-160）に合わせた（docs/reports/M7b6_balance.md）。`rewardGoldBase` は仮のまま（下）。仮の `rewardGoldBase` は各ダンジョンの `battleReward.gold` に比例させ、古い墓地を 100 にした。
 
 ## 23. ゲーム外の通知：いつも遊ぶ時刻・許可の画面（D-159, D-196）
 

@@ -20,6 +20,8 @@
 --   loadState { json }             セーブ（state の JSON）に差し替える（MR-5 のテストプレイ用。自動プレイの途中の状態を読む）。
 --                                  初めて差し替えるときだけ、今のセーブを DataStore の別の鍵（…_adminBackup）に控える。すぐ保存する。Claude（MCP）専用で ⚙ の面には出さない
 --   restoreState                   控えたセーブに戻す（控えは消さない）。すぐ保存する
+--   fakeFriends { count, left? }    同じサーバーにフレンドが count 人いることにする（0 で戻す）。left（秒）があればフレンドの宝箱の時計を
+--                                  残り left 秒にする（Studio の1人の再生でフレンドの宝箱を確かめる用：D-430）。Claude（MCP）専用で ⚙ の面には出さない
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
@@ -173,6 +175,19 @@ ops.restoreState = function(session, _req, sessions)
 	end
 	session.state = Migration.migrate(rec.state, sessions.master)
 	return { gold = session.state.gold }
+end
+
+ops.fakeFriends = function(session, req, sessions)
+	local n = req.count
+	if type(n) ~= "number" or n ~= n or n < 0 or n > 8 then
+		return nil, "BAD_COUNT"
+	end
+	sessions.friends:setFake(session.userId, math.floor(n))
+	if type(req.left) == "number" and req.left == req.left then
+		local iv = sessions.master.K.friendRewardIntervalSeconds
+		session.state.friend.progress = math.clamp(iv - req.left, 0, iv)
+	end
+	return { count = sessions.friends:count(session.userId), progress = session.state.friend.progress }
 end
 
 ops.forceEvent = function(session, req, sessions)

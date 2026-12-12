@@ -8,7 +8,7 @@ local ExclusiveGift = require("./ExclusiveGift")
 
 local Migration = {}
 
-Migration.CURRENT = 24
+Migration.CURRENT = 25
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -363,6 +363,15 @@ local STEPS: { [number]: (any, any) -> () } = {
 			end
 		end
 		state.version = 24
+	end,
+	-- v24 → v25：フレンドの宝箱（D-430）。次に押せる時刻（nextAt）をやめ、フレンドといた秒（progress）にする
+	[24] = function(state)
+		local F = state.friend
+		if F ~= nil then
+			F.nextAt = nil
+			F.progress = F.progress or 0
+		end
+		state.version = 25
 	end,
 }
 

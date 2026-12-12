@@ -64,7 +64,7 @@
 | クエスト | quest | daily / weekly、D-153 |
 | プレイ時間報酬 | playtimeReward | D-154 |
 | ログインボーナス | loginBonus | D-155 |
-| フレンドボタン | friendReward | D-157 |
+| フレンドボタン | friendReward | D-157。報酬は「フレンドの宝箱」（`special:friend`：フレンドといる間だけ進む5分ごと・押したときの人数分、5人まで：D-430） |
 | 今週の訪問者 | weeklyVisitor | D-158 |
 | 専用ギフト | exclusive | Gifts の印、D-165 |
 | 宝箱の山 | chestPile / pileKey | 通常は dungeonId、特別は special:xxx、D-166 |

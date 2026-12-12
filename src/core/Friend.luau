@@ -1,7 +1,8 @@
 --!strict
--- フレンドボタンと紹介（D-157, D-180, D-190, D-192, D-195、docs/system/06_formulas.md §20、05_commands.md ClaimFriendReward・GrantReferral）
---   Friend.claim          フレンドボタン。同じサーバーの友達の数（サーバーが数えて ctx.friendCount で渡す：M7b-5）でゴールドが少し増える。
---                         一定時間ごとに押せる（押さないとたまらない）・1日の上限あり。受け取り箱には入れず、その場で渡す
+-- フレンドの宝箱と紹介（D-157, D-180, D-192, D-195, D-430、docs/system/06_formulas.md §20、05_commands.md ClaimFriendReward・GrantReferral）
+--   Friend.advance        同じサーバーにフレンドがいる間だけ時計を進める（オンラインの advance。D-430）
+--   Friend.claim          フレンドの宝箱。時計がたまったら、同じサーバーのフレンドの数（サーバーが数えて ctx.friendCount で渡す：M7b-5）
+--                         だけ特別な宝箱 special:friend を渡す（5人まで）。1日の上限あり。受け取り箱には入れず、その場で渡す
 --   Friend.referralProgressReached  招待された人が紹介の進み具合（referralProgressCondition。転生回数の累計：D-195）に届いたか（D-192）。
 --                         サーバーはこれを見て、招待した人へ届け物を書き（markInviterDelivered）、招待された側に GrantReferral（invitee）を実行する
 --   Friend.grantReferral  紹介の報酬を受け取り箱へ入れる。招待された側は1回だけで、進み具合に届いてから（D-192）。
@@ -12,15 +13,14 @@
 -- 日・週の区切りは Calendar（D-168）。状態を持たない（関数の集合）。
 
 local Calendar = require("./Calendar")
-local Chest = require("./Chest")
-local Formulas = require("./Formulas")
 local Inbox = require("./Inbox")
 local Rng = require("./Rng")
 
 local Friend = {}
 
 function Friend.newState(): any
-	return { nextAt = 0, dayIndex = -1, todayCount = 0 }
+	-- progress：フレンドと同じサーバーにいた秒（friendRewardIntervalSeconds で止まる。D-430）
+	return { progress = 0, dayIndex = -1, todayCount = 0 }
 end
 
 function Friend.newReferralState(): any
@@ -34,19 +34,42 @@ function Friend.newReferralState(): any
 	}
 end
 
--- 報酬のゴールド（06章 §20・§22、D-190）：人数は friendRewardMaxFriends まで。
--- 基準のダンジョン（踏破した一番深いダンジョン、なければ古い墓地：D-187）の rewardGoldBase に係数を掛ける
-function Friend.gold(state: any, friendCount: number, master: any): number
+Friend.PILE = "special:friend" -- フレンドの宝箱の山（D-430）
+
+-- 受け取ったときの宝箱の数（06章 §20、D-430）：min(フレンドの数, friendRewardMaxFriends) × friendRewardChestsPerFriend
+function Friend.chestCount(friendCount: number, master: any): number
 	local K = master.K
 	local n = math.min(math.floor(friendCount), K.friendRewardMaxFriends)
 	if n < 1 then
 		return 0
 	end
-	return Formulas.rewardGold(
-		Chest.baseDungeon(state, master),
-		K.friendRewardGoldMult * (1 + K.friendRewardBonusPerFriend * (n - 1)),
-		K
-	)
+	return n * K.friendRewardChestsPerFriend
+end
+
+-- 今日受け取った回数（日の区切り：D-168）
+local function todayCount(F: any, now: number): number
+	return if F.dayIndex == Calendar.dayIndex(now) then F.todayCount else 0
+end
+
+-- オンラインの advance で呼ぶ（D-430）。from = 前回の advance の時刻、now = 今。
+--   同じサーバーにフレンドが1人以上いる間だけ時計を進める（留守番の advance では呼ばない）。
+--   friendRewardIntervalSeconds で止める（受け取れる間は貯めない）。今日の上限に届いていれば進めない。
+--   受け取れるようになった瞬間に FriendRewardReady を出す（クライアントへ状態を送るきっかけ）
+function Friend.advance(state: any, from: number, now: number, friendCount: number, master: any, events: { any })
+	local F = state.friend
+	local K = master.K
+	if friendCount < 1 or todayCount(F, now) >= K.friendRewardDailyCap then
+		return
+	end
+	local interval = K.friendRewardIntervalSeconds
+	local before = F.progress or 0
+	if before >= interval then
+		return
+	end
+	F.progress = math.min(interval, before + math.max(0, now - from))
+	if F.progress >= interval then
+		table.insert(events, { type = "FriendRewardReady", at = now })
+	end
 end
 
 -- 押せるか。押せなければエラーコード
@@ -55,18 +78,24 @@ function Friend.blocker(state: any, now: number, friendCount: number, master: an
 	if friendCount < 1 then
 		return "NO_FRIEND"
 	end
-	local todayCount = if F.dayIndex == Calendar.dayIndex(now) then F.todayCount else 0
-	if todayCount >= master.K.friendRewardDailyCap then
+	if todayCount(F, now) >= master.K.friendRewardDailyCap then
 		return "DAILY_LIMIT"
 	end
-	if now < F.nextAt then
+	if (F.progress or 0) < master.K.friendRewardIntervalSeconds then
 		return "FRIEND_NOT_READY"
 	end
 	return nil
 end
 
--- フレンドボタンを押す。成功ならイベント、失敗ならエラーコード
-function Friend.claim(state: any, now: number, friendCount: number, master: any): (any?, string?)
+-- 受け取る（D-430）。押したときのフレンドの数だけ special:friend の宝箱をその場で宝箱の山へ入れる（受け取り箱は通さない）。
+-- 成功ならイベント、失敗ならエラーコード
+function Friend.claim(
+	state: any,
+	now: number,
+	friendCount: number,
+	takeRng: () -> Rng.Rng,
+	master: any
+): (any?, string?)
 	local err = Friend.blocker(state, now, friendCount, master)
 	if err then
 		return nil, err
@@ -78,15 +107,14 @@ function Friend.claim(state: any, now: number, friendCount: number, master: any)
 		F.todayCount = 0
 	end
 	F.todayCount += 1
-	F.nextAt = now + master.K.friendRewardIntervalSeconds -- 押さないとたまらない（06章 §20）
-	local gold = Friend.gold(state, friendCount, master)
-	state.gold += gold
+	F.progress = 0 -- 次の5分は 0 から（D-430）
+	local n = Friend.chestCount(friendCount, master)
+	local got = Inbox.grant(state, { chests = { { pileKey = Friend.PILE, count = n } } }, takeRng, master)
 	return {
 		type = "FriendReward",
 		at = now,
-		gold = gold,
+		chests = got.chests or {},
 		friendCount = math.min(math.floor(friendCount), master.K.friendRewardMaxFriends),
-		nextAt = F.nextAt,
 		todayCount = F.todayCount,
 	},
 		nil

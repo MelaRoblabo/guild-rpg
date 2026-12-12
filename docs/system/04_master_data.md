@@ -129,10 +129,10 @@
 | `questDailyCount` / `questWeeklyCount` | 3 / 4（ウィークリーは 3〜5 のうち仮。M7b-6） | D-153 |
 | `questDailyBonus` / `questWeeklyBonus` | 全部達成のボーナス（報酬の形は §9）。デイリー：ゴールド係数145・チケット12、ウィークリー：ゴールド係数532・チケット46・手鏡・ロケット各1（M7b-6 で配分 D-160・D-200 に合わせた。手鏡・ロケットはお題ごとには出さず、ウィークリーの全部達成のボーナスだけ：D-329。D-355 で宝箱（150・700）をやめ、その分をゴールド係数に足した：60 → 145、220 → 532） | D-153, D-329, D-355 |
 | `playtimeDailyCapSeconds` | 7200（1日2時間まで） | D-154 |
-| `friendRewardIntervalSeconds` | 600（仮。M7b-6） | D-157 |
-| `friendRewardMaxFriends` | 3（報酬が増えるのは3人分まで） | D-157 |
-| `friendRewardGoldMult` / `friendRewardBonusPerFriend` | 7 / 0.25（7 は M7b-6 で配分 D-160 のフレンド約5%に合わせた。0.25 は仮）。ゴールド = floor(基準のダンジョンの rewardGoldBase × friendRewardGoldMult × (1 + friendRewardBonusPerFriend × (min(友達の数, friendRewardMaxFriends) − 1)))（06章 §20・§22） | D-157, D-190 |
-| `friendRewardDailyCap` | 12（1日に押せる回数。仮。M7b-6） | D-157 |
+| `friendRewardIntervalSeconds` | 300（同じサーバーにフレンドがいる間だけ進む時計がこの秒たまると受け取れる） | D-157, D-430 |
+| `friendRewardMaxFriends` | 5（宝箱の数に数えるのは5人まで） | D-157, D-430 |
+| `friendRewardChestsPerFriend` | 1（フレンド1人につき宝箱1個。宝箱は `special:friend`）。宝箱の数 = min(友達の数, friendRewardMaxFriends) × friendRewardChestsPerFriend（06章 §20）。ゴールドはやめた（D-430 で friendRewardGoldMult・friendRewardBonusPerFriend をなくした） | D-430 |
+| `friendRewardDailyCap` | 12（1日に受け取れる回数。仮。M7b-6。D-430 でも残す） | D-157, D-430 |
 | `referralWeeklyCap` | 3（招待した側が報酬を受け取れる人数／週。仮。M7b-6） | D-157 |
 | `referralRewards` | `invitee`（招待された側）・`inviter`（招待した側）の報酬（形は §9 の rewards）。中身はステータススロットチケット、量はどちらも2（仮。M7b-6） | D-157, D-180, D-192 |
 | `referralProgressCondition` | 招待された人の進み具合の条件。両者の報酬はこれに届いたときに渡す。`{ kind = "rebirthsTotal", count = 1 }`（これまでに転生した回数の累計 `stats.rebirths` が count 回以上＝初転生。解雇で戻らない。仮。M7b-6）。判定は core の `Friend.referralProgressReached`（サーバーがこれを見て届け物を書き、招待された側に GrantReferral（invitee）を実行する）。検証：kind は `rebirthsTotal` だけ、count は1以上の整数 | D-157, D-192, D-195 |
@@ -327,6 +327,7 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 | `spc_quest` | `special:quest` | クエストの報酬（D-153）。D-355 でクエストは宝箱を出さなくなった。前に受け取った箱を開けるために表は残す |
 | `spc_login` | `special:login` | ログインボーナス（D-155） |
 | `spc_playtime` | `special:playtime` | プレイ時間報酬（D-154） |
+| `spc_friend` | `special:friend` | フレンドの宝箱（D-430）。表はクエスト・ログインと同じ 50/30/15/5（仮） |
 
 - 出現率（`rarityWeights`）は仮（M7b-6）。開封演出の線は持たない（D-317・D-364・D-402：今の装備との比べ方と、凄さの数字の比の桁で決まる）。
 - M7b-4 で置いた仮の値：
