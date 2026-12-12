@@ -435,7 +435,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			heading(rb, Words.boss)
 			local hp = if raidInfo then math.max(1, raidInfo.hp or 1) else 1
 			local remain = if raidInfo then math.max(0, hp - (raidInfo.damage or 0)) else hp
-			local track = bar(rb, 1, remain / hp, 250, 26)
+			local track = bar(rb, 1, remain / hp, 200, 26) -- 見出し 78＋棒＋「Rank 20」が面の幅に入る幅
 			local fill = track:FindFirstChild("Value") :: Frame? -- 棒の中身（D-395）
 			if fill then
 				fill.BackgroundColor3 = C.dangerRed
