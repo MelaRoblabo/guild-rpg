@@ -7,9 +7,10 @@
 --     （SparrowFlock）。地面では立った姿の模型、飛び立つ瞬間に翼を分けた飛ぶ姿の模型へ替える。
 --   - 鹿：馬車の行く先の道ばたで草を食み、馬車が近づくと頭を上げて固まり、跳ねて逃げる（DeerRun・QuadRig）。
 --   - 兎：ギルドの近くの草地で草をかじり・跳ね・立ち上がって見回し、馬車が近づくとジグザグに逃げる（RabbitRun・QuadRig）。
+--   - 渡り鳥：ガンの群れが V 字に並んで、見ている所の近くをまっすぐ渡っていく（GooseFlock・BirdRig）。
 --   - ほかの生き物はここに足していく。
 --   - 画面の変更はこの端末の中だけ。触っても何も起きない（CanQuery を切る）。
---   - Studio では Workspace の属性 WildlifeSpawn に種類（"hawk"・"sparrows"・"deer"・"rabbit"）を入れると、すぐに出す（見た目の確かめ用）。
+--   - Studio では Workspace の属性 WildlifeSpawn に種類（"hawk"・"sparrows"・"deer"・"rabbit"・"geese"）を入れると、すぐに出す（見た目の確かめ用）。
 -- ここの値は見た目の調整用（ゲームの数値ではない）。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +21,7 @@ local BirdFlight = require("../world/BirdFlight")
 local BirdRig = require("./BirdRig")
 local MapCamera = require("./MapCamera")
 local DeerRun = require("../world/DeerRun")
+local GooseFlock = require("../world/GooseFlock")
 local RabbitRun = require("../world/RabbitRun")
 local QuadRig = require("./QuadRig")
 local SparrowFlock = require("../world/SparrowFlock")
@@ -65,7 +67,7 @@ local RABBIT_RING_MIN, RABBIT_RING_MAX = 2.6, 5.5
 local RABBIT_OFF_ROAD = 1
 local RABBIT_ALERT = 5
 -- 出す物の割合（置けなかったときは鷹）
-local CHANCE = { sparrows = 0.3, deer = 0.25, rabbit = 0.25, hawk = 0.2 }
+local CHANCE = { sparrows = 0.25, deer = 0.2, rabbit = 0.2, geese = 0.15, hawk = 0.2 }
 
 type Obstacle = { x: number, z: number, r: number, top: number } -- 地図の上の模型の足もと（半径）と高さ（地図から）
 export type Source = {
@@ -639,6 +641,64 @@ local function spawnRabbit(now: number): boolean
 	return false
 end
 
+-- 渡り鳥（ガンの群れ） --------------------------------------------------------
+
+type GooseState = {
+	plan: GooseFlock.Flock,
+	born: number,
+	birds: { { model: Model, rig: BirdRig.Rig?, parts: { BasePart }, shown: number, lift: number } },
+}
+
+local function stepGeese(g: GooseState, now: number, dt: number): boolean
+	local t = now - g.born
+	if t > g.plan.length then
+		return false
+	end
+	local yaw = math.atan2(-g.plan.dz, g.plan.dx)
+	for i, b in g.birds do
+		local x, y, z, shown = GooseFlock.at(g.plan, i, t)
+		local want = liftAt(x, z, y)
+		b.lift = if want > b.lift
+			then math.min(want, b.lift + CLIMB_RATE * dt)
+			else math.max(want, b.lift - SINK_RATE * dt)
+		b.shown = setShown(b.parts, shown, b.shown)
+		local shoulder, tip, heave = GooseFlock.wings(g.plan, i, t)
+		local cf = CFrame.new(x, mapTop + y + b.lift, z) * CFrame.Angles(0, yaw, 0)
+		local rig = b.rig
+		if rig then
+			BirdRig.pose(rig, cf, shoulder, tip, heave)
+		else
+			b.model:PivotTo(cf)
+		end
+	end
+	return true
+end
+
+local function spawnGeese(now: number): boolean
+	local tpl = template("WildGoose")
+	if tpl == nil or folder == nil then
+		return false
+	end
+	local focus = MapCamera.state()
+	local plan = GooseFlock.plan(focus.X, focus.Z, rand)
+	local group = Instance.new("Folder")
+	group.Name = "Geese"
+	local g: GooseState = { plan = plan, born = now, birds = {} }
+	for _ = 1, #plan.geese do
+		local model = tpl:Clone()
+		model.Parent = group
+		table.insert(g.birds, { model = model, rig = BirdRig.new(model), parts = partsOf(model), shown = -1, lift = 0 })
+	end
+	group.Parent = folder
+	table.insert(active, {
+		model = group,
+		step = function(now2: number, dt: number): boolean
+			return stepGeese(g, now2, dt)
+		end,
+	})
+	return true
+end
+
 -- 種類ごとの出し方。出せなかったら false
 local SPAWN: { [string]: (now: number) -> boolean } = {
 	hawk = function(now: number): boolean
@@ -648,6 +708,7 @@ local SPAWN: { [string]: (now: number) -> boolean } = {
 	sparrows = spawnSparrows,
 	deer = spawnDeer,
 	rabbit = spawnRabbit,
+	geese = spawnGeese,
 }
 
 local function spawn(kind: string, now: number): boolean
