@@ -246,7 +246,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local item = view.equipment[c.uid]
 			-- エンチャント（最大3つ＋特産品の効果）は札に並べると行からはみ出すので、値の札の下に折り返す行で出す（D-410）。
 			-- 2行になる品の行だけ高くする
-			local enchant = ChestCommon.enchantLabel(item, 17)
+			local enchant = ChestCommon.enchantLabel(item, 17, true)
 			local long = enchant ~= nil and #enchant.Text > 50 -- 1行（約50字）に収まらないときだけ高くする
 			local h = if long then 124 else 86
 			local r = row(1 + i, c.uid, pick == c.uid, h)

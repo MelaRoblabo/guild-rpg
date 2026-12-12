@@ -213,7 +213,8 @@ function ChestCommon.enchantText(item: any): string?
 end
 
 -- 品名の下に置くエンチャントの効果の行（D-315）。幅いっぱいで折り返す。エンチャントがなければ nil
-function ChestCommon.enchantLabel(item: any, size: number?): TextLabel?
+-- onDark：暗い地に乗せるときは明るい紫（羊皮紙の上は濃い紫）
+function ChestCommon.enchantLabel(item: any, size: number?, onDark: boolean?): TextLabel?
 	local text = ChestCommon.enchantText(item)
 	if text == nil then
 		return nil
@@ -221,7 +222,7 @@ function ChestCommon.enchantLabel(item: any, size: number?): TextLabel?
 	local label = Components.text({
 		text = text,
 		size = size or 21,
-		color = Tokens.color.specialPurple,
+		color = if onDark then Tokens.color.specialPurpleLight else Tokens.color.specialPurple,
 		font = Tokens.font.bodyStrong,
 	})
 	label.Name = "Enchant"

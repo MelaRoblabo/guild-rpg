@@ -699,7 +699,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 	end
 	local function placeEnchant(push: (GuiObject) -> (), item: any)
-		local enchant = ChestCommon.enchantLabel(item, 19)
+		local enchant = ChestCommon.enchantLabel(item, 19, true)
 		if enchant then
 			enchant.TextXAlignment = Enum.TextXAlignment.Left
 			enchant.Size = UDim2.new(1, -8, 0, 0)
