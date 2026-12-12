@@ -47,16 +47,36 @@ return function(t)
 			end
 		)
 		it(
-			"D-325 D-414 拡張の全段に解放の条件（今はすべて初回踏破）があり、ギルドLvの条件はない",
+			"D-325 D-414 拡張の全段に解放の条件（初回踏破か転生の累計）があり、ギルドLvの条件はない",
 			function()
 				for _, e in master.raw.Expansions do
 					for _, st in e.steps do
-						expect(st.requires.kind).toBe("cleared") -- 累計の条件の値は MR-3 で決める
-						expect(master.dungeons[st.requires.dungeonId] ~= nil).toBeTruthy()
+						local kind = st.requires.kind
+						expect(kind == "cleared" or kind == "rebirths").toBeTruthy()
+						if kind == "cleared" then
+							expect(master.dungeons[st.requires.dungeonId] ~= nil).toBeTruthy()
+						end
 						expect((st :: any).guildLevel).toBe(nil)
 						expect((st :: any).requiresClear).toBe(nil)
 					end
 				end
+			end
+		)
+		it(
+			"D-420 転生の累計の条件は、同じ拡張の中で後の段ほど大きい（下がらない）",
+			function()
+				local used = 0
+				for _, e in master.raw.Expansions do
+					local last = 0
+					for _, st in e.steps do
+						if st.requires.kind == "rebirths" then
+							expect(st.requires.count >= last).toBeTruthy()
+							last = st.requires.count
+							used += 1
+						end
+					end
+				end
+				expect(used > 0).toBeTruthy()
 			end
 		)
 		it("ゴールドが足りなければ買えず、買えば減る", function()
@@ -75,6 +95,7 @@ return function(t)
 			for _, d in master.dungeonList do
 				s.clearedDungeons[d.id] = true
 			end
+			s.totals = { clears = 10 ^ 6, rebirths = 10 ^ 6 } -- D-420：転生の累計の条件も満たす
 			s.gold = 10 ^ 12
 			for _ in master.expansions.exp_candidate.steps do
 				expect(exec(s, { type = "BuyExpansion", expansionId = "exp_candidate" }).ok).toBeTruthy()

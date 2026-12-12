@@ -54,6 +54,17 @@ return {
 			profiles = { "light", "core", "heavy" },
 		},
 		{
+			id = "bal_growth_end_share",
+			decision = "D-405・D-419",
+			name = "成長の最後のダンジョン（12番目）の初回踏破の日 ÷ やることがなくなる日（4〜5割）",
+			source = "autoplay",
+			metric = "growthEndShareOfDone",
+			judge = "near",
+			value = 0.45,
+			tolAbs = 0.05,
+			profiles = { "light", "core", "heavy" },
+		},
+		{
 			id = "bal_done_parts",
 			decision = "D-405",
 			name = "やることがなくなる日の内訳（最後のダンジョンの初回踏破・装備の更新が静かになる日・最大の育成。経過日数）",

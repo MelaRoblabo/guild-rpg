@@ -285,10 +285,21 @@ function Progress.finish(c: Collector, r: any, master: any, S: any): { [string]:
 	out.daysToDone = done
 	local maxGrowthDay = if r.reachedAt then (r.reachedAt - r.firstLogin) / DAY else nil
 	out.maxGrowthShareOfDone = if done and maxGrowthDay and done > 0 then maxGrowthDay / done else nil
+	-- 成長の最後のダンジョン（深層でない最後。今は12番目）の初回踏破 ÷ やることがなくなる日（D-419：ダンジョンの間隔）
+	local growthLast: string? = nil
+	for _, dg in master.dungeonList do
+		if dg.deepOf == nil then
+			growthLast = dg.id
+		end
+	end
+	local growthClear = if growthLast then c.firstClears[growthLast] else nil
+	out.growthEndClearDay = if growthClear then (growthClear - first) / DAY else nil
+	out.growthEndShareOfDone = if done and out.growthEndClearDay and done > 0 then out.growthEndClearDay / done else nil
 	out.doneParts = {
 		["最後のダンジョンの初回踏破（日）"] = out.lastDungeonClearDay,
 		["×1.1以上の装備の更新が1日1回を下回り続ける（日）"] = out.upgradeQuietDay,
 		["最大の育成（日）"] = maxGrowthDay,
+		["成長の最後のダンジョン（12番目）の初回踏破（日）"] = out.growthEndClearDay,
 		["やることがなくなる日（日）"] = done,
 	}
 	-- 期間の終わり（後半・ログインごとの数え方）：やることがなくなる日、届かなければ最後のログアウト
@@ -489,6 +500,7 @@ end
 Progress.METRICS = {
 	"daysToDone",
 	"maxGrowthShareOfDone",
+	"growthEndShareOfDone",
 	"doneParts",
 	"rebirthSpread",
 	"rebirth1LeadOnlineH",
