@@ -64,7 +64,7 @@ export type Expedition = {
 	dailyTraitId: string?,            -- 出発時に当たっていた日替わりの特性（D-156）。留守番も出発した日の特性。M7b-3（version 7）で追加
 	eventSlot: number?,               -- マップイベントへの派遣なら、そのイベントの時間帯の番号（D-152、06章 §12）
 	tutorial: number?,                -- チュートリアルの洞窟への冒険なら、その回の番号（D-373 ⑤）。何にも数えない（Expedition.isTutorial）
-	raidDamage: number?,              -- レイドへの派遣なら、出発時に計算したダメージ（到着時刻に入れる。D-152）
+	raidDamage: number?,              -- レイドへの派遣なら、出発時に計算したダメージ（ボスとの戦闘を流し終わった時刻＝arriveAt + log.replaySeconds に入れる。D-152, D-423）
 	merchant: boolean?,               -- 旅の商人への派遣（D-274）。placeId（行き先の場所）・arriveAt（着く時刻）・leaveAt（帰り始めた時刻。まだなら nil）・
 	                                  --   dungeonIds（派遣したときの品の候補のダンジョン）・bought（買った品の番号 → 装備は true、数量限定の品は買った回数：D-328）を持つ。log は floors なし、
 	                                  --   replaySeconds＝とどまる長さ（Leave までは merchantStayMaxSeconds、Leave で縮める）

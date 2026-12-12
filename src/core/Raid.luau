@@ -46,6 +46,83 @@ function Raid.damage(snaps: { any }, K: any): number
 	return math.floor(total * K.raidDamagePerAtk)
 end
 
+-- ボスとの戦闘の記録（D-423。見せるだけ：ダメージと討伐は Raid.damage と Raid.arrive のまま）。乱数は使わない。
+--   damage（Raid.damage）をメンバーの攻撃力（特産品の上乗せ込み）の割合で分け、raidBattleTurns ターンに等分する（端数は最後のターン）。
+--   bossLeft：画面のボスの HP（出発時の残り）。削りきったらそのターンで倒れる（outcome "win"、残れば "timeout"）。
+--   ボスは毎ターン1人（隊列順に回る）を floor(最大 HP × raidBossHitRate) だけ殴る。HP は1より下げない（戦闘不能にしない）。
+--   返す：探索の記録の1フロア（Expedition.FloorLog の形）と、その秒数
+function Raid.battleLog(snaps: { any }, damage: number, bossLeft: number, startOffset: number, K: any): (any, number)
+	local turnsN = K.raidBattleTurns
+	local weights, total = {}, 0
+	for i, s in snaps do
+		weights[i] = s.atk * (1 + (s.raidDamageRate or 0))
+		total += weights[i]
+	end
+	-- メンバーごとの分（合計が damage にそろうよう、端数は先頭のメンバーへ）
+	local share, sum = {}, 0
+	for i in snaps do
+		share[i] = if total > 0 then math.floor(damage * weights[i] / total) else 0
+		sum += share[i]
+	end
+	if #snaps > 0 then
+		share[1] += damage - sum
+	end
+	local top = math.max(1, bossLeft)
+	local monsterHp = top
+	local hp = {}
+	for i, s in snaps do
+		hp[i] = s.maxHp
+	end
+	local turns = {}
+	local outcome = "timeout"
+	for t = 1, turnsN do
+		local actions = {}
+		for i, s in snaps do
+			local per = math.floor(share[i] / turnsN)
+			local amount = if t == turnsN then share[i] - per * (turnsN - 1) else per
+			if amount > 0 and monsterHp > 0 then
+				table.insert(actions, { kind = "attack", slot = s.slot, amount = amount, crit = false })
+				monsterHp = math.max(0, monsterHp - amount)
+			end
+		end
+		local turn: any = { actions = actions, monsterHp = monsterHp }
+		if monsterHp <= 0 then
+			outcome = "win"
+			table.insert(turns, turn)
+			break
+		end
+		if #snaps > 0 then
+			local i = (t - 1) % #snaps + 1
+			local amount = math.min(math.floor(snaps[i].maxHp * K.raidBossHitRate), hp[i] - 1)
+			if amount > 0 then
+				hp[i] -= amount
+				turn.monster = { target = snaps[i].slot, amount = amount }
+			end
+		end
+		table.insert(turns, turn)
+	end
+	local duration = #turns * K.replaySecondsPerTurn
+	local floor = {
+		floor = 1,
+		kind = "battle",
+		startOffset = startOffset,
+		duration = duration,
+		monsterId = K.raidBossMonsterId,
+		monsterStats = { hp = top, atk = 0, pdef = 0, mdef = 0, exp = 0, gold = 0, scale = 1 },
+		turns = turns,
+		outcome = outcome,
+		hpAfter = hp,
+		giftTriggers = {},
+		gained = { exp = {}, gold = 0, items = {}, chestFrom = 1, chestTo = 0 },
+	}
+	return floor, duration
+end
+
+-- ダメージが入る時刻（D-423：ボスに着いて、戦闘を流し終わった時刻。古い記録は replaySeconds = 0 で着いた時刻）
+function Raid.hitAt(e: any): number
+	return e.arriveAt + ((e.log and e.log.replaySeconds) or 0)
+end
+
 -- 今の時間帯のレイドの状態（なければ nil。古い時間帯の分は使わない：03章）
 function Raid.stateFor(state: any, slot: number): any?
 	local r = state.raid
@@ -86,7 +163,7 @@ function Raid.arrive(state: any, e: any, takeRng: () -> Rng.Rng, master: any, ev
 	end
 	r.damage += e.raidDamage
 	r.arrived += 1
-	local at = e.arriveAt
+	local at = Raid.hitAt(e) -- 戦闘を流し終わった時刻（D-423）
 	local chests = 0
 	local justDefeated = false
 	if r.defeated then
@@ -142,6 +219,7 @@ end
 -- マップに出ているレイドボス（画面用：D-275）。{ { eventSlot, placeId, phase, closesIn?, coming, arriveIn? } }
 --   phase："open"（出発できる3分間）・"closed"（3分間は過ぎたが、向かっているパーティがまだ着いていない）
 --   coming：向かっている（まだ着いていない）パーティの番号。討伐したら出さない
+--   fighting・backIn（D-423）：着いて戦っている（戦闘を流し終わる前の）パーティの番号と、その最初の帰還までの秒
 function Raid.presence(state: any, now: number, master: any): { any }
 	local bySlot: { [number]: any } = {}
 	local function entry(slot: number): any
@@ -152,7 +230,7 @@ function Raid.presence(state: any, now: number, master: any): { any }
 		local e = bySlot[slot]
 		if e == nil then
 			local ev = MapEvent.eventAt(slot, master, state)
-			e = { eventSlot = slot, placeId = ev.placeId, phase = "closed", coming = {} }
+			e = { eventSlot = slot, placeId = ev.placeId, phase = "closed", coming = {}, fighting = {} }
 			bySlot[slot] = e
 		end
 		return e
@@ -173,12 +251,19 @@ function Raid.presence(state: any, now: number, master: any): { any }
 				table.insert(e.coming, x.partyIndex)
 				e.arriveIn = math.min(e.arriveIn or math.huge, x.arriveAt - now) -- 最初に着くパーティまで
 			end
+		elseif x.raidDamage and not x.raidArrived and now < Raid.hitAt(x) then
+			local e = entry(x.eventSlot)
+			if e then
+				table.insert(e.fighting, x.partyIndex)
+				e.backIn = math.min(e.backIn or math.huge, x.returnAt - now)
+			end
 		end
 	end
 	local out = {}
 	for _, e in bySlot do
-		if e.phase == "open" or #e.coming > 0 then
+		if e.phase == "open" or #e.coming > 0 or #e.fighting > 0 then
 			table.sort(e.coming)
+			table.sort(e.fighting)
 			table.insert(out, e)
 		end
 	end

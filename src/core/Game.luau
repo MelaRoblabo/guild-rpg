@@ -548,13 +548,14 @@ end
 local function raidArrivals(state: any, now: number, master: any, events: { any }, online: boolean?)
 	local list = {}
 	for _, e in state.expeditions do
-		if e.raidDamage and not e.raidArrived and e.arriveAt <= now then
+		if e.raidDamage and not e.raidArrived and Raid.hitAt(e) <= now then -- 戦闘を流し終わった時刻（D-423）
 			table.insert(list, e)
 		end
 	end
 	table.sort(list, function(x, y)
-		if x.arriveAt ~= y.arriveAt then
-			return x.arriveAt < y.arriveAt
+		local hx, hy = Raid.hitAt(x), Raid.hitAt(y)
+		if hx ~= hy then
+			return hx < hy
 		end
 		return tonumber(string.sub(x.uid, 4)) < tonumber(string.sub(y.uid, 4))
 	end)
@@ -1872,7 +1873,7 @@ handlers.DispatchEvent = function(state, cmd, ctx)
 			returnAt = e.returnAt,
 		})
 	else
-		-- レイド：ダメージは出発時に計算し、到着時刻にボスへ入れる（D-152, D-179、07章 §4b）
+		-- レイド：ダメージは出発時に計算し、ボスとの戦闘（見せるだけ）を流し終わった時刻にボスへ入れる（D-152, D-179, D-423、07章 §4b）
 		local K = master.K
 		local snaps = Party.snapshots(state, cmd.partyIndex, master)
 		local damage = Raid.damage(snaps, K)
@@ -1884,6 +1885,9 @@ handlers.DispatchEvent = function(state, cmd, ctx)
 		local dungeonId = MapEvent.rareDungeonTarget(state, master).dungeonId
 		local travel = K.raidTravelSeconds
 		Raid.join(state, slot, cmd.partyIndex, master)
+		-- 画面のボスの HP は出発時の残り（D-423）
+		local left = math.max(1, state.raid.hp - state.raid.damage)
+		local battle, replay = Raid.battleLog(snaps, damage, left, travel, K)
 		local e = commitExpedition(state, {
 			uid = "",
 			partyIndex = cmd.partyIndex,
@@ -1891,7 +1895,7 @@ handlers.DispatchEvent = function(state, cmd, ctx)
 			seed = 0,
 			departAt = ctx.now,
 			arriveAt = ctx.now + travel,
-			returnAt = ctx.now + travel * 2,
+			returnAt = ctx.now + travel * 2 + replay,
 			memberUids = memberUids,
 			log = {
 				engineVersion = Expedition.ENGINE_VERSION,
@@ -1899,11 +1903,11 @@ handlers.DispatchEvent = function(state, cmd, ctx)
 				dungeonId = dungeonId,
 				departAt = ctx.now,
 				result = "raid",
-				reachedFloor = 0,
+				reachedFloor = 1,
 				travelSeconds = travel,
-				replaySeconds = 0,
-				totalSeconds = travel * 2,
-				floors = {},
+				replaySeconds = replay,
+				totalSeconds = travel * 2 + replay,
+				floors = { battle },
 				rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0 },
 			},
 			eventSlot = slot,

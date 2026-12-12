@@ -1252,7 +1252,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 			bg.Image = (
 				if rare
 					then (Art.rareDungeonBackground() or Art.background(e.dungeonId))
-					elseif e.raid then (Art.eventBackground("raid") or Art.background(e.dungeonId))
+					elseif e.raidDamage ~= nil then (Art.eventBackground("raid") or Art.background(e.dungeonId))
 					else Art.background(e.dungeonId)
 			) or ""
 			for i, hp in st.hp do
@@ -1261,8 +1261,11 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 			lastHp = table.clone(st.hp)
 		end
 		setRepeat(isRepeat)
+		-- レイドボス（D-423）：ボスのフロア1つだけ。繰り返しはない（その時間帯だけのイベント）
+		local raid = e.raidDamage ~= nil
+		repeatHolder.Visible = not raid
 		-- フロアが変わった
-		local d = master.dungeons[e.dungeonId]
+		local d = if raid then nil else master.dungeons[e.dungeonId]
 		if st.floorIndex ~= lastFloor then
 			lastFloor = st.floorIndex
 			lastTurnKey = ""

@@ -318,6 +318,11 @@ return {
 	raidHpSpread = { min = 0.6, max = 1.4 }, -- M7b-6（同上）
 	raidDamagePerAtk = 1, -- M7b-6（HP の側で合わせたので 1 のまま）
 	raidTravelSeconds = 30, -- レイドへの片道秒（到着でダメージを入れ、同じ秒数で帰る）。M7b-6：オンラインの価値（D-161）のため 60→30
+	-- レイドボスとの戦闘（D-423。見せるだけ：ダメージと討伐は変えない）。着いてから raidBattleTurns ターン（× replaySecondsPerTurn 秒）を流し、
+	--   流し終わった時刻にダメージを入れる。ボスは毎ターン1人を 最大 HP × raidBossHitRate だけ殴る（戦闘不能にはしない）。仮
+	raidBattleTurns = 6,
+	raidBossHitRate = 0.1,
+	raidBossMonsterId = "mon_raid_boss", -- バトル画面のボス（Monsters・Images.monsters）
 	-- 旅の商人（D-152。06章 §12）
 	-- 品のレアリティは、そのダンジョンの宝箱の表からコモンを除いて引く（コモンしかない表ならコモン：D-189）
 	merchantItemCount = { min = 3, max = 5 }, -- 品の数（プレイヤーごと）

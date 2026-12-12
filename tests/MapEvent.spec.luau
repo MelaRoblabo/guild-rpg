@@ -66,6 +66,10 @@ return function(t)
 		end
 		return slot
 	end
+	-- レイドのダメージが入り終わる時刻（D-423：着いて、ボスとの戦闘を最後のターンまで流し終わった時刻。倒せばもっと早い）
+	local function hitBy(at: number, m: any): number
+		return at + m.K.raidTravelSeconds + m.K.raidBattleTurns * m.K.replaySecondsPerTurn
+	end
 	local function startOf(slot: number): number
 		return MapEvent.startOf(slot, K)
 	end
@@ -479,13 +483,16 @@ return function(t)
 				local e = expeditionOf(s, 1)
 				expect(e.raidDamage).toBe(math.floor(atk * m.K.raidDamagePerAtk))
 				expect(e.arriveAt).toBe(at + m.K.raidTravelSeconds)
-				expect(e.returnAt).toBe(at + m.K.raidTravelSeconds * 2)
+				-- D-423：着いてからボスとの戦闘を流し、流し終わった時刻にダメージを入れる。帰りはその分遅れる
+				expect(e.log.replaySeconds).toBe(m.K.raidBattleTurns * m.K.replaySecondsPerTurn) -- 倒せない HP なので最後のターンまで
+				expect(Raid.hitAt(e)).toBe(e.arriveAt + e.log.replaySeconds)
+				expect(e.returnAt).toBe(at + m.K.raidTravelSeconds * 2 + e.log.replaySeconds)
 				-- 出発後に装備を外しても、ダメージは変わらない（結果は出発時に決まる）
 				local adv = s.adventurers[s.parties[1].slots[1]]
 				adv.equipment.weapon = nil
-				Game.advance(s, ctx(e.arriveAt - 1, true, m))
+				Game.advance(s, ctx(Raid.hitAt(e) - 1, true, m))
 				expect(s.raid.damage).toBe(0)
-				local evs = Game.advance(s, ctx(e.arriveAt, true, m))
+				local evs = Game.advance(s, ctx(Raid.hitAt(e), true, m))
 				expect(s.raid.damage).toBe(e.raidDamage)
 				expect(eventsOf(evs, "RaidHit")[1].damage).toBe(e.raidDamage)
 				expect(s.raid.defeated).toBe(false)
@@ -519,10 +526,10 @@ return function(t)
 				expect(exec(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, at + 31, m).error).toBe(
 					"EVENT_ALREADY_JOINED"
 				)
-				local evs = Game.advance(s, ctx(at + m.K.raidTravelSeconds, true, m))
+				local evs = Game.advance(s, ctx(hitBy(at, m), true, m))
 				expect(s.raid.defeated).toBe(false)
 				expect(#raidInbox(s)).toBe(0)
-				evs = Game.advance(s, ctx(at + 30 + m.K.raidTravelSeconds, true, m))
+				evs = Game.advance(s, ctx(hitBy(at + 30, m), true, m))
 				expect(s.raid.defeated).toBe(true)
 				expect(#eventsOf(evs, "RaidDefeated")).toBe(1)
 				local rr = eventsOf(evs, "RaidReward")
@@ -545,11 +552,11 @@ return function(t)
 			local p2 = addParty(s, m)
 			local at = startOf(slot)
 			exec(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, at, m)
-			Game.advance(s, ctx(at + m.K.raidTravelSeconds, true, m))
+			Game.advance(s, ctx(hitBy(at, m), true, m))
 			expect(s.raid.defeated).toBe(true)
 			expect(s.raidPending.count).toBe(1)
 			expect(exec(s, { type = "DispatchEvent", partyIndex = p2, eventSlot = slot }, at + 100, m).ok).toBe(true)
-			local evs = Game.advance(s, ctx(at + 100 + m.K.raidTravelSeconds, true, m))
+			local evs = Game.advance(s, ctx(hitBy(at + 100, m), true, m))
 			expect(#eventsOf(evs, "RaidDefeated")).toBe(0)
 			expect(s.raidPending.count).toBe(2)
 		end)
@@ -564,7 +571,7 @@ return function(t)
 				local at = startOf(slot)
 				exec(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, at, m)
 				expect(s.raid.rank).toBe(10)
-				local evs = Game.advance(s, ctx(at + m.K.raidTravelSeconds, true, m))
+				local evs = Game.advance(s, ctx(hitBy(at, m), true, m))
 				local d = eventsOf(evs, "RaidDefeated")[1]
 				expect(d.rank).toBe(10)
 				expect(d.nextRank).toBe(11)
@@ -579,7 +586,7 @@ return function(t)
 				s2.raidRank = 4
 				local at2 = startOf(slot2)
 				exec(s2, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot2 }, at2, hard)
-				Game.advance(s2, ctx(at2 + hard.K.raidTravelSeconds, true, hard))
+				Game.advance(s2, ctx(hitBy(at2, hard), true, hard))
 				expect(s2.raid.defeated).toBe(false)
 				expect(s2.raidRank).toBe(4)
 			end
@@ -652,7 +659,7 @@ return function(t)
 				local s = newState(1, m)
 				local at = startOf(slot)
 				exec(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, at, m)
-				Game.advance(s, ctx(at + m.K.raidTravelSeconds, true, m))
+				Game.advance(s, ctx(hitBy(at, m), true, m))
 				expect(s.raidPending.count).toBe(1)
 				local r = exec(s, { type = "DismissRaidReward" }, at + 120, m)
 				expect(r.ok).toBe(true)
@@ -661,8 +668,8 @@ return function(t)
 				-- 受け取り待ちのままゲームを離れた：次のログイン（留守の計算）で受け取り箱へ
 				local s2 = newState(1, m)
 				exec(s2, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, at, m)
-				Game.advance(s2, ctx(at + m.K.raidTravelSeconds, true, m))
-				s2.lastSavedAt = at + m.K.raidTravelSeconds
+				Game.advance(s2, ctx(hitBy(at, m), true, m))
+				s2.lastSavedAt = hitBy(at, m)
 				Game.advance(s2, ctx(at + 3600, false, m))
 				expect(s2.raidPending).toBe(nil)
 				expect(#raidInbox(s2)).toBe(1)
@@ -684,6 +691,65 @@ return function(t)
 				expect(s.raid.eventSlot).toBe(slot)
 				expect(s.raid.parties).toEqual({ 1 })
 				expect(Game.query.raid(s, findSlot("merchant"), master)).toBe(nil)
+			end
+		)
+		it(
+			"D-423 ボスとの戦闘の記録：攻撃の合計は出発時のダメージ。攻撃力の割合で分け、ボスは誰も倒さない。乱数は使わない",
+			function()
+				local m = raidMaster(100)
+				local slot = findSlot("raid", m)
+				local s = newState(1, m)
+				local counter = s.rngCounter
+				local at = startOf(slot)
+				exec(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, at, m)
+				expect(s.rngCounter).toBe(counter)
+				local e = expeditionOf(s, 1)
+				local log = e.log
+				expect(#log.floors).toBe(1)
+				local f = log.floors[1]
+				expect(f.kind).toBe("battle")
+				expect(f.monsterId).toBe(m.K.raidBossMonsterId)
+				expect(f.startOffset).toBe(m.K.raidTravelSeconds)
+				expect(f.monsterStats.hp).toBe(s.raid.hp) -- 出発時の残り（まだ誰も入れていない）
+				expect(#f.turns).toBe(m.K.raidBattleTurns)
+				expect(f.outcome).toBe("timeout")
+				local snaps = Party.snapshots(s, 1, m)
+				local bySlot, total = {}, 0
+				for _, turn in f.turns do
+					for _, a in turn.actions do
+						bySlot[a.slot] = (bySlot[a.slot] or 0) + a.amount
+						total += a.amount
+					end
+				end
+				expect(total).toBe(e.raidDamage)
+				expect(f.turns[#f.turns].monsterHp).toBe(s.raid.hp - e.raidDamage)
+				-- 攻撃力の多い人ほど多く削る
+				table.sort(snaps, function(a, b)
+					return a.atk > b.atk
+				end)
+				expect(bySlot[snaps[1].slot] >= bySlot[snaps[#snaps].slot]).toBe(true)
+				for i, hp in f.hpAfter do
+					expect(hp >= 1).toBe(true)
+					expect(hp < Party.snapshots(s, 1, m)[i].maxHp).toBe(true) -- 1回は殴られる（6ターン・4人）
+				end
+			end
+		)
+		it(
+			"D-423 残りの HP を削りきったら、そのターンで倒れて戦闘が終わる（そのぶん早く入る）",
+			function()
+				local m = raidMaster(0.01)
+				local slot = findSlot("raid", m)
+				local s = newState(1, m)
+				local at = startOf(slot)
+				exec(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, at, m)
+				local e = expeditionOf(s, 1)
+				local f = e.log.floors[1]
+				expect(f.outcome).toBe("win")
+				expect(f.turns[#f.turns].monsterHp).toBe(0)
+				expect(#f.turns < m.K.raidBattleTurns).toBe(true)
+				expect(e.log.replaySeconds).toBe(#f.turns * m.K.replaySecondsPerTurn)
+				Game.advance(s, ctx(Raid.hitAt(e), true, m))
+				expect(s.raid.defeated).toBe(true)
 			end
 		)
 		it("D-152 レイドの帰還は踏破に数えず、宝箱の山にも入れない", function()
@@ -1017,7 +1083,13 @@ return function(t)
 				local p1 = Raid.presence(s, leave + 5, master)
 				expect(p1[1].phase).toBe("closed")
 				expect(p1[1].coming).toEqual({ 1 })
-				expect(#Raid.presence(s, leave + K.raidTravelSeconds, master)).toBe(0)
+				-- D-423：着いてからボスとの戦闘を流し終わるまでも出ている（戦っているパーティ）
+				local e = expeditionOf(s, 1)
+				local p2 = Raid.presence(s, e.arriveAt, master)
+				expect(p2[1].coming).toEqual({})
+				expect(p2[1].fighting).toEqual({ 1 })
+				expect(p2[1].backIn).toBe(e.returnAt - e.arriveAt)
+				expect(#Raid.presence(s, Raid.hitAt(e), master)).toBe(0)
 				-- 討伐したら出さない
 				local s2 = newState()
 				exec(s2, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, at)
@@ -1454,6 +1526,28 @@ return function(t)
 				true
 			) ~= nil).toBe(true)
 		end)
+		it(
+			"D-423 ボスとの戦闘を足すとダメージが次の時間帯に重なる設定は止める。レイドボスのモンスターは表にある",
+			function()
+				expect(string.find(
+					errorsOf(function(d)
+						d.Constants.raidTravelSeconds = 115
+						d.Constants.raidBattleTurns = 10
+					end),
+					"raidTravelSeconds",
+					1,
+					true
+				) ~= nil).toBe(true)
+				expect(string.find(
+					errorsOf(function(d)
+						d.Constants.raidBossMonsterId = "mon_nothing"
+					end),
+					"raidBossMonsterId",
+					1,
+					true
+				) ~= nil).toBe(true)
+			end
+		)
 		it("D-152 場所の一覧は1行以上", function()
 			expect(string.find(
 				errorsOf(function(d)

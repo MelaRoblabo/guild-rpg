@@ -35,6 +35,7 @@ return {
 		mon_labyrinth_bull = "rbxassetid://72283524902952",
 		mon_mimic = "rbxassetid://71659674227083",
 		mon_deep_sorcerer = "rbxassetid://112920526109725",
+		mon_raid_boss = "rbxassetid://116699711242086", -- レイドボス（D-423）
 		mon_labyrinth_warden = "rbxassetid://134752605677244",
 		mon_fallen_monk = "rbxassetid://116407191612354",
 		mon_wraith = "rbxassetid://108297965659171",

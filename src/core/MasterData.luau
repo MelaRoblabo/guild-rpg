@@ -501,6 +501,8 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	end
 	c:number(p .. ".raidDamagePerAtk", k.raidDamagePerAtk, 0)
 	c:integer(p .. ".raidTravelSeconds", k.raidTravelSeconds, 0)
+	c:integer(p .. ".raidBattleTurns", k.raidBattleTurns, 1) -- D-423
+	c:number(p .. ".raidBossHitRate", k.raidBossHitRate, 0)
 	if
 		type(k.mapEventWindowSeconds) == "number"
 		and type(k.mapEventIntervalSeconds) == "number"
@@ -511,7 +513,10 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 			c:error(p .. ".mapEventWindowSeconds", "出ている3分間と予告が次の時間帯に重なる")
 		end
 		-- レイドのダメージが次の時間帯までに入り終わるように（レイドの状態は今の時間帯の分だけ持つ：03章）
-		if k.mapEventWindowSeconds + k.raidTravelSeconds > k.mapEventIntervalSeconds then
+		local battle = if type(k.raidBattleTurns) == "number" and type(k.replaySecondsPerTurn) == "number"
+			then k.raidBattleTurns * k.replaySecondsPerTurn
+			else 0 -- ボスとの戦闘を流し終わってからダメージが入る（D-423）
+		if k.mapEventWindowSeconds + k.raidTravelSeconds + battle > k.mapEventIntervalSeconds then
 			c:error(
 				p .. ".raidTravelSeconds",
 				"最後に出発したパーティの到着が次の時間帯に重なる"
@@ -851,6 +856,9 @@ local function validateContent(c: Checker, d: any)
 
 	-- モンスター
 	local monsterIds = c:uniqueIds("Monsters", d.Monsters, "mon_")
+	if type(d.Constants) == "table" then
+		c:ref("Constants.raidBossMonsterId", d.Constants.raidBossMonsterId, monsterIds) -- レイドボス（D-423）
+	end
 	if type(d.Monsters) == "table" then
 		for i, m in d.Monsters do
 			oneOf(c, `Monsters[{i}].attackType`, m.attackType, ATTACK_TYPES)

@@ -143,7 +143,8 @@
 | `raidRankHpMult` / `raidRankItemLevelEvery` | 1.15 / 5（レイドの段位：HP は段位ごとに ×1.15、宝箱のアイテムレベルは5段位ごとに1つ深いダンジョン。仮） | D-412 |
 | `forecast` | 送り出しの目安（06章 §26）。`{ runs = 20, seedStep = 7919, fairMin = 0.3, firstWinMin = 0.5 }`：探索を runs 回、種 i×seedStep で計算し、全回踏破＝Safe／踏破の割合 fairMin 以上＝Fair／最初の戦闘に勝つ割合 firstWinMin 以上＝Hard／それ未満＝Hopeless。検証：runs・seedStep は1以上の整数、fairMin・firstWinMin は 0〜1 | D-352 |
 | `raidHpMult` / `raidHpSpread` / `raidDamagePerAtk` | 式は 06章 §12 の仮の式のまま。値は M7b-6 で 3 / `{ min = 0.6, max = 1.4 }` / 1（1パーティでときどき・2パーティでたいてい・3パーティでほぼ倒せる。docs/reports/M7b6_balance.md）。D-342 で敵の HP と武器が上がったので `raidHpMult` は 1.2（HP ÷ パーティの攻撃力の合計を保つ）。D-345 の後は 1.6（D-347。core の自動プレイで 1:10%・2:70%・3:20%） | D-152, D-179, D-342, D-347 |
-| `raidTravelSeconds` | レイドへの片道秒（30。M7b-6 で 60 から短くした：オンラインの価値 D-161）。`mapEventWindowSeconds + raidTravelSeconds ≤ mapEventIntervalSeconds` を検証（最後のダメージが次の時間帯より前に入る） | D-152 |
+| `raidTravelSeconds` | レイドへの片道秒（30。M7b-6 で 60 から短くした：オンラインの価値 D-161）。`mapEventWindowSeconds + raidTravelSeconds + raidBattleTurns × replaySecondsPerTurn ≤ mapEventIntervalSeconds` を検証（最後のダメージが次の時間帯より前に入る。戦闘の分は D-423） | D-152, D-423 |
+| `raidBattleTurns` / `raidBossHitRate` / `raidBossMonsterId` | 6 / 0.1 / `mon_raid_boss`（レイドボスとの戦闘の記録：ターン数・ボスが1回に削る最大 HP の割合・バトル画面のボス。見せるだけでダメージと討伐は変えない。数値は仮。`raidBossMonsterId` は Monsters にあることを検証） | D-423 |
 | `volumeSteps` | 設定の音量の段（0〜10。S-61） | D-237 ③ |
 | `cutInSeconds` | 3（カットインが自動で次へ進むまで） | D-238 ③ |
 | `returnToastSeconds` | 5（帰還のトーストを出しておく時間） | D-238 ③ |

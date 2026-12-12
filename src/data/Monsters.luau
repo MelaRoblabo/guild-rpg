@@ -251,4 +251,12 @@ return {
 		raceTag = "dragon",
 		attackType = "physical",
 	},
+	-- レイドボス（D-423。どのダンジョンにも出ない。バトル画面で見せるだけ：強さは Raid.hp・Raid.damage）
+	{
+		id = "mon_raid_boss",
+		name = "影の魔獣",
+		nameEn = "Shadow Fiend",
+		raceTag = "demon",
+		attackType = "physical",
+	},
 }

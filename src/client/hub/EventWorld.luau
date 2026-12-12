@@ -5,7 +5,7 @@
 --   - 商人：Game.query.merchantPresence。頭上の札＝待っている「Leaves in 2:31」／向かっている＝パーティの顔＋「Arrives in 0:12」／
 --     着いている＝パーティの顔＋「Shopping」。
 --   - レイドボス：Game.query.raidPresence。頭上の札＝出発できる間「Leaves in 2:31」／3分間の後に向かっているパーティがいれば
---     その顔＋「Arrives in」。討伐したら去る。
+--     その顔＋「Arrives in」、着いて戦っている間（D-423）はその顔＋「Back in」。討伐したら去る。
 --   - レアダンジョン（D-304）：出発できる3分間と、パーティが向かっている・中にいる間（帰り道に入るまで）。馬車は祠へ向かう。
 --     頭上の札＝出発できる間「Leaves in 2:31」、3分間の後は「Back in」（最初に帰るパーティまで）。向かっている・中にいるパーティがいればその顔。
 --     祠のまわりの宝石（Orbit の Crystal1〜）は浮いてゆっくり回る。
@@ -654,10 +654,15 @@ function EventWorld.refresh(view: any)
 				endingTick(e, p.closesIn or 0)
 				local text, color = timerText(p.closesIn or 0)
 				setChip(chip, "@time", text, color)
-			else
+			elseif #p.coming > 0 then
 				icon.Visible = true
 				PartyIcon.set(icon, view, p.coming[1], "moving")
 				setChip(chip, "@time", Words.arrivesIn .. " " .. clock(p.arriveIn or 0))
+			else
+				-- 着いて戦っている（D-423）：水晶の祠の中にいるときと同じ形（パーティの顔＋Back in）
+				icon.Visible = true
+				PartyIcon.set(icon, view, p.fighting[1], "exploring")
+				setChip(chip, "@time", Words.backIn .. " " .. clock(p.backIn or 0))
 			end
 		end
 	end
