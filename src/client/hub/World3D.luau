@@ -33,6 +33,7 @@ local Create = require("../ui/Create")
 local HubState = require("./HubState")
 local MapAmbience = require("./MapAmbience")
 local MapCamera = require("./MapCamera")
+local Wildlife = require("./Wildlife")
 local DailyWorld = require("./DailyWorld")
 local EventWorld = require("./EventWorld")
 local PartyIcon = require("../ui/PartyIcon")
@@ -429,6 +430,7 @@ function World3D.mount(h: Handlers)
 	MapCamera.onTap = World3D.pick
 	MapCamera.enable()
 	MapAmbience.mount(mapPart) -- 光・色・被写界深度・埃
+	Wildlife.mount(mapPart, folder) -- 空を回る鷹など、たまに出る生き物（D-429）
 	makeReticle(boardFolder :: Instance)
 	cartIconLayer = new("ScreenGui", {
 		Name = "CartIcons",
