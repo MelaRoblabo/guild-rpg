@@ -278,7 +278,7 @@ local function supplies(state: any, slot: number, master: any, discount: number)
 	return out
 end
 
--- 装備の品ぞろえ：{ { item = 装備の中身（baseId・rarity・grade・itemLevel・modifierIds）, price, dungeonId } }
+-- 装備の品ぞろえ：{ { item = 装備の中身（baseId・rarity・grade・itemLevel・modifierIds・look：D-426）, price, dungeonId } }
 -- 乱数の消費順：品の数 → 品ごとに（ダンジョン → レアリティ → 装備の抽選）
 function Merchant.goods(state: any, slot: number, master: any): { any }
 	local K = master.K
@@ -287,10 +287,11 @@ function Merchant.goods(state: any, slot: number, master: any): { any }
 	local n = rng:int(K.merchantItemCount.min, K.merchantItemCount.max)
 	local out = {}
 	local discount = Merchant.discount(state, slot, master) -- 値切り上手（D-314）
-	for _ = 1, n do
+	for i = 1, n do
 		local d = master.dungeons[rng:pickWeighted(dungeonIds, uniform)]
 		local rank = rng:pickWeighted(Merchant.rarityTable(d, K), weightOf).rank -- D-189, D-204
 		local item = Chest.rollEquipment(rank, d, rng, master)
+		item.look = (slot + i) % K.equipLookVariants + 1 -- 見た目の種類は棚の番号と並び順で決め、買っても変えない（D-426。乱数は使わない）
 		table.insert(out, { item = item, price = Merchant.price(item, master, discount), dungeonId = d.id })
 	end
 	return out

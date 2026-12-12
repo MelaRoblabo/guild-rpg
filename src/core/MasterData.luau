@@ -1378,11 +1378,12 @@ local function validateHiringData(c: Checker, d: any)
 	end
 	local _ = appearanceIds
 
-	-- 装備の見た目（D-254）：基本アイテムごとに、段 1〜(最深の段÷まとめる数) の普通の見た目と、武器・防具・盾は銘入りがそろうこと
+	-- 装備の見た目（D-254・D-426）：基本アイテムごとに、段 1〜(最深の段÷まとめる数) × 種類の普通の見た目と、武器・防具・盾は銘入りがそろうこと
 	local lk = d.Constants or {}
 	c:integer("Constants.equipLookTiersPerBand", lk.equipLookTiersPerBand, 1)
 	c:integer("Constants.equipLookAccessoryTiersPerBand", lk.equipLookAccessoryTiersPerBand, 1)
 	c:integer("Constants.equipLookNamedMinRarity", lk.equipLookNamedMinRarity, 1)
+	c:integer("Constants.equipLookVariants", lk.equipLookVariants, 1)
 	if type(d.EquipmentLooks) == "table" and type(d.EquipmentBases) == "table" and type(d.Dungeons) == "table" then
 		c:uniqueIds("EquipmentLooks", d.EquipmentLooks, "eq_")
 		local baseSet: { [string]: any } = {}
@@ -1401,24 +1402,38 @@ local function validateHiringData(c: Checker, d: any)
 			local p = `EquipmentLooks[{i}]`
 			c:ref(p .. ".baseId", l.baseId, baseSet)
 			c:integer(p .. ".band", l.band, 1)
-			have[`{l.baseId}:{l.band}:{l.named == true}`] = true
+			c:integer(p .. ".variant", l.variant, 1) -- 種類（D-426）
+			if
+				type(l.variant) == "number"
+				and type(lk.equipLookVariants) == "number"
+				and l.variant > lk.equipLookVariants
+			then
+				c:error(p .. ".variant", `種類の数（equipLookVariants {lk.equipLookVariants}）を超えている`)
+			end
+			local key = `{l.baseId}:{l.band}:{l.named == true}:{l.variant}`
+			if have[key] then
+				c:error(p, `{l.baseId} の段 {l.band} の種類 {l.variant} が重なっている`)
+			end
+			have[key] = true
 		end
 		for _, b in d.EquipmentBases do
 			local acc = b.kind == "accessory"
 			local per = if acc then lk.equipLookAccessoryTiersPerBand else lk.equipLookTiersPerBand
 			if type(per) == "number" and per >= 1 then
 				for band = 1, math.ceil(maxTier / per) do
-					if not have[`{b.id}:{band}:false`] then
-						c:warn(
-							"EquipmentLooks",
-							`{b.id} の段 {band} の普通の見た目がない（基本アイテムの名前で出す）`
-						)
-					end
-					if not acc and not have[`{b.id}:{band}:true`] then
-						c:warn(
-							"EquipmentLooks",
-							`{b.id} の段 {band} の銘入りがない（普通の見た目で出す）`
-						)
+					for v = 1, (if type(lk.equipLookVariants) == "number" then lk.equipLookVariants else 1) do
+						if not have[`{b.id}:{band}:false:{v}`] then
+							c:warn(
+								"EquipmentLooks",
+								`{b.id} の段 {band} の種類 {v} の普通の見た目がない（種類1か基本アイテムの名前で出す）`
+							)
+						end
+						if not acc and not have[`{b.id}:{band}:true:{v}`] then
+							c:warn(
+								"EquipmentLooks",
+								`{b.id} の段 {band} の種類 {v} の銘入りがない（普通の見た目で出す）`
+							)
+						end
 					end
 				end
 			end
@@ -2887,15 +2902,11 @@ function MasterData.load(data: any): any
 		table.insert(signaturesByDungeon[s.dungeonId], s)
 	end
 	-- 装備の見た目を基本アイテム×段で引けるようにする（D-254）
-	local lookIndex: { [string]: { [number]: { normal: any?, named: any? } } } = {}
+	local lookIndex: { [string]: { [number]: { normal: { [number]: any }, named: { [number]: any } } } } = {}
 	for _, l in data.EquipmentLooks do
 		lookIndex[l.baseId] = lookIndex[l.baseId] or {}
-		local slot = lookIndex[l.baseId][l.band] or {}
-		if l.named then
-			slot.named = l
-		else
-			slot.normal = l
-		end
+		local slot = lookIndex[l.baseId][l.band] or { normal = {}, named = {} }
+		slot[if l.named then "named" else "normal"][l.variant or 1] = l -- 種類ごと（D-426）
 		lookIndex[l.baseId][l.band] = slot
 	end
 	-- core が使う形にまとめる（読み取り専用）
@@ -2910,7 +2921,7 @@ function MasterData.load(data: any): any
 		modifiers = byId(data.Modifiers),
 		modifiersByTier = modifiersByTier(data.Modifiers), -- ランク（tier）ごとのエンチャントの ID（データの順。D-313）
 		equipmentBases = byId(data.EquipmentBases),
-		equipmentLooks = lookIndex, -- [baseId][band] = { normal = 見た目, named = 見た目? }（D-254）
+		equipmentLooks = lookIndex, -- [baseId][band] = { normal = { [種類] = 見た目 }, named = { [種類] = 見た目 } }（D-254・D-426）
 		images = data.Images, -- 画像のアセットID（15章 §4）
 		items = byId(data.Items),
 		monsters = byId(data.Monsters),

@@ -32,6 +32,7 @@ export type EquipmentItem = {
 	modifierIds: { string }?, -- エンチャント（D-313）。数はレアリティで決まる（D-410。同じ系統は重ねない。v24 で modifierId から並びに）。値は Modifiers の段ごとの値（品には持たない。v16 で modifierValue をなくした）
 	equippedBy: string?,      -- 冒険者 uid
 	locked: boolean,
+	look: number?,            -- 見た目の種類 1〜3（D-426）。旅の商人で買った品だけが持つ（棚の番号と並び順で決まる）。ほかの品は持たず、uid の数字 N から N mod 3 + 1 で決まる。省略可（版は上げない）
 	fromMerchant: boolean?,   -- 旅の商人で買った装備。一括売却・自動売却で売らない（D-152, D-175）。M7b-4 の段階で追加（version はその段階で上げる）
 }
 

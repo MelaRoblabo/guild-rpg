@@ -80,6 +80,7 @@ function Inventory.newEquipment(state: any, fields: any): any
 		modifierIds = if fields.modifierIds and #fields.modifierIds > 0 then table.clone(fields.modifierIds) else nil, -- D-410
 		modifierValue = fields.modifierValue,
 		signatureId = fields.signatureId, -- 特産品（D-411）
+		look = fields.look, -- 見た目の種類（D-426）。旅の商人の品だけが持つ。ほかは uid から決まる（EquipmentLook.variant）
 		equippedBy = nil,
 		locked = false,
 	}

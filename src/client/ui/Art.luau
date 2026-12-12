@@ -178,6 +178,20 @@ function Art.preload(list: { string })
 	end)
 end
 
+-- 持っている装備の絵を先に読み込む（倉庫・開封で初めて出すときに待たないため：D-426）。一度頼んだ絵はもう頼まない
+local requestedEquip: { [string]: boolean } = {}
+function Art.preloadEquipment(equipment: { [string]: any }?)
+	local list = {}
+	for _, item in equipment or {} do
+		local img = Art.equip(item)
+		if img and not requestedEquip[img] then
+			requestedEquip[img] = true
+			table.insert(list, img)
+		end
+	end
+	Art.preload(list)
+end
+
 export type PutOptions = {
 	inset: number?, -- 枠の内側の余白（px）
 	scaleType: Enum.ScaleType?, -- 既定は Fit（背景は Crop）

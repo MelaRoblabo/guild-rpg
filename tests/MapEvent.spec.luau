@@ -6,6 +6,7 @@ local serde = require("@lune/serde")
 local Chest = require("../src/core/Chest")
 local CommandText = require("../src/core/CommandText")
 local DailyTrait = require("../src/core/DailyTrait")
+local EquipmentLook = require("../src/core/EquipmentLook")
 local Expedition = require("../src/core/Expedition")
 local Formulas = require("../src/core/Formulas")
 local Game = require("../src/core/Game")
@@ -893,6 +894,24 @@ return function(t)
 				expect(q.partyIndex).toBe(1)
 				-- 一括売却で売らない（D-175）
 				expect(Inventory.isWeakForBulkSell(s, eq, master)).toBe(false)
+			end
+		)
+		it(
+			"D-426 商人の品の見た目の種類は棚に並んだときに決まり、買っても変わらない",
+			function()
+				local slot = findSlot("merchant")
+				local s = newState()
+				s.gold = 10 ^ 9
+				local g = Merchant.goods(s, slot, master)
+				local e = sendToMerchant(s, slot)
+				for i, row in g do
+					expect(row.item.look).toBe((slot + i) % K.equipLookVariants + 1)
+					local r = exec(s, { type = "BuyFromMerchant", eventSlot = slot, itemIndex = i }, e.arriveAt)
+					expect(r.ok).toBe(true)
+					local eq = s.equipment[eventsOf(r.events, "MerchantBought")[1].equipmentUid]
+					expect(eq.look).toBe(row.item.look)
+					expect(EquipmentLook.nameEn(eq, master)).toBe(EquipmentLook.nameEn(row.item, master))
+				end
 			end
 		)
 		it(

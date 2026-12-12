@@ -1219,7 +1219,9 @@ function Hub.mount()
 	Hints.mount() -- あとの案内（D-379）
 	RaidWatch.mount() -- レイドの終わり：討伐のウィンドウ・失敗の札（D-356）
 	Art.preloadChests() -- 開封の演出の箱の絵を先に読み込む（D-267）
+	Art.preloadEquipment(if Session.view then Session.view.equipment else nil) -- 持っている装備の絵も先に（D-426）
 	Session.changed:connect(function(view)
+		Art.preloadEquipment(view.equipment)
 		refreshStatic(view)
 		refreshMoving(view)
 	end)

@@ -19,7 +19,7 @@
 | `Gifts.luau` | ギフト | `gift_` |
 | `Modifiers.luau` | エンチャント（修飾語）。系統ごとに段（tier 1〜3）の行。値は段ごとに1つ（D-313） | `mod_` |
 | `EquipmentBases.luau` | 基本アイテム | `eq_` |
-| `EquipmentLooks.luau` | 装備の見た目（名前と絵。基本アイテム×段×銘入り。D-254） | `eq_` |
+| `EquipmentLooks.luau` | 装備の見た目（名前と絵。基本アイテム×段×種類×銘入り。D-254・D-426） | `eq_` |
 | `Items.luau` | アイテム | `itm_` |
 | `Dungeons.luau` | ダンジョン | `dng_` |
 | `Monsters.luau` | モンスター | `mon_` |
