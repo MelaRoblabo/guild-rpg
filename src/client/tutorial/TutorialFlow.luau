@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Interrupts = require("./Interrupts")
+local Intro = require("../Intro")
 local Lines = require("./Lines")
 local Motion = require("../ui/Motion")
 local Nav = require("../ui/Nav")
@@ -246,7 +247,8 @@ refresh = function()
 	local view = Session.view
 	local t = view and view.tutorial
 	syncWorld(t)
-	if view == nil or t == nil or t.done or skipping then
+	-- 受付嬢の会話は、読み込み画面の窓が開き終わってから（D-431）
+	if view == nil or t == nil or t.done or skipping or not Intro.isDone() then
 		guideKeys = nil
 		NoraTalk.hide()
 		return
@@ -392,6 +394,9 @@ function TutorialFlow.mount()
 		end
 	end)
 	Session.changed:connect(function()
+		refresh()
+	end)
+	Intro.whenDone(function()
 		refresh()
 	end)
 	Nav.changed:connect(function()

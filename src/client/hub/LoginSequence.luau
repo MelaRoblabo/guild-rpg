@@ -11,6 +11,7 @@
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Guide = require("./Guide")
+local Intro = require("../Intro")
 local LoginFlow = require("../login/LoginFlow")
 local LoginSummary = require("../screens/login/LoginSummary")
 local Nav = require("../ui/Nav")
@@ -179,7 +180,10 @@ function LoginSequence.mount()
 			while Session.view == nil and waited < 10 do
 				waited += task.wait(0.1)
 			end
-			LoginSequence.start(events)
+			-- 読み込み画面の窓が開き終わってから出す（D-431）
+			Intro.whenDone(function()
+				LoginSequence.start(events)
+			end)
 		end)
 	end
 	if Session.loadEvents then

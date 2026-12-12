@@ -16,6 +16,7 @@ src/（文字列 require のまま）──rojo serve / rojo build──▶ Robl
 | `src/data` | `ReplicatedStorage.Data` | ModuleScript（`init.luau`）。各ファイルがその子 |
 | `src/server` | `ServerScriptService.Server` | `*.server.luau` が Script、それ以外は ModuleScript |
 | `src/client` | `StarterPlayer.StarterPlayerScripts.Client` | `*.client.luau` が LocalScript 相当、それ以外は ModuleScript |
+| `src/first` | `ReplicatedFirst.Loading` | 読み込み画面（D-431）。`init.client.luau` が LocalScript、`LoadingPlan.luau` がその子の ModuleScript |
 
 - `src/core` と `src/data` は ReplicatedStorage に置く（サーバーとクライアントの両方で使う。クライアントは表示用の計算と再生にのみ使う）。
 
@@ -43,7 +44,7 @@ src/（文字列 require のまま）──rojo serve / rojo build──▶ Robl
 
 - `src/server`・`src/client` のうち、Roblox API も `@game/...` も使わない純粋なモジュール（例：セッションロックの判定）は、`tests/` から相対パスで require して Lune でテストする。
 - Roblox API を使う部分（DataStore・Remote・Players など）は薄く保ち、Studio のプレイテストで確認する（Studio MCP を使ってよい）。
-- 静的解析：`src/server`・`src/client` は selene の `roblox` 標準（`selene.roblox.toml`）で検査する（`tools/check` から実行。selene 0.32 以降）。`src/core`・`src/data`・`tools`・`tests` は従来どおり `luau` 標準。
+- 静的解析：`src/server`・`src/client`・`src/first` は selene の `roblox` 標準（`selene.roblox.toml`）で検査する（`tools/check` から実行。selene 0.32 以降）。`src/core`・`src/data`・`tools`・`tests` は従来どおり `luau` 標準。
 - 運用の値（自動保存の間隔など。ゲームの数値ではないもの）は `src/server/Config.luau` に置く。ゲームの数値・確率・コンテンツは従来どおり `src/data`。
 
 ## 2. サーバー権限
@@ -274,6 +275,23 @@ patch = {
 - `eventgo`・`buy` で時間帯を省いたら、送る前に今の時間帯（`Game.query.mapEvent(今, master).current.eventSlot`）で埋める（テキスト版と同じ）。
 - `notify`：通知の許可の画面を出す（§8.4。設定画面に置くものの仮）。
 - 要約が変わるたびに（表示の更新のたびに）`NotificationPrompt.onView(view, …)` を呼び、`notifyPromptDue` があれば許可の画面を出す（§8.4、D-196）。
+
+### 5.1 読み込み画面（D-431）
+
+- `ReplicatedFirst.Loading`（`src/first/init.client.luau`）が、ゲームに入った直後に画面を出し、`ReplicatedFirst:RemoveDefaultLoadingScreen()` で Roblox の標準の画面を消す。ReplicatedStorage より先に動くので、`Core`・`Data`・`src/client` を require しない（色・文字は Guild UI の値を写す）。画像・音は使わない。
+- 合図は `Players.LocalPlayer` の属性で受け渡す（その端末の中だけ。複製されない）。
+
+| 属性 | 書く側 | 意味 |
+| --- | --- | --- |
+| `LoadProgress` | `Main`（`Intro.progress`） | 本当の進み具合 0〜1（`LoadingPlan.progress`）。戻さない |
+| `LoadLessMotion` | `Main` | ゲームの設定で点滅を減らすか（`Motion.reduced()`）。終わりの動きを簡単にする |
+| `LoadReady` | `Main`（`Intro.ready`） | 地図・模型・画面の絵の読み込みと、最初の要約（view）の受け取りが済んだ |
+| `LoadReveal` | 読み込み画面 | 窓が開き始めた。`Intro` がカメラを降ろす（`MapCamera.intro`）・効果音 `loading_reveal` |
+| `LoadDone` | 読み込み画面 | 画面が消えた。`Intro.whenDone` で待たせていたもの（ログインの流れ・受付嬢の会話）を始める |
+
+- 読み込む物：`Workspace.MAP`・`MAP Object`・`Table`・`ReplicatedStorage.MapModels`・`PlayerGui` の画面（読み込み画面を除く）のうち、メッシュ・絵を持つもの。6 個ずつの束を並べて `ContentProvider:PreloadAsync` し、読み終わった束を数える。30 秒で打ち切る。
+- 閉じ込めない：読み込み画面は合図が来なくても 60 秒で閉じる。`Intro` も `LoadReady` から 5 秒で `LoadDone` を待たずに先へ進む。
+- 確かめ方（Studio）：Edit で `Workspace` の属性 `LoadingHold = true` にしてから Play すると、読み込み中の画面のまま止まる。Client で `false` にすると切り替えが始まる。確かめ終えたら属性を消す。
 
 ## 6. マルチ表示（廃止：D-371）
 

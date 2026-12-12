@@ -14,6 +14,9 @@
         "Admin": { "$className": "RemoteFunction" }
       }
     },
+    "ReplicatedFirst": {
+      "Loading": { "$path": "src/first" }
+    },
     "ServerScriptService": {
       "Server": { "$path": "src/server" }
     },

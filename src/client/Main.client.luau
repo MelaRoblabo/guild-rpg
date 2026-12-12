@@ -233,6 +233,80 @@ end)
 renderDebug()
 task.spawn(Session.resync)
 
+-- 読み込み画面（D-431）---------------------------------------------------------
+-- 地図・模型・画面の絵の読み込みと、セーブ（今の状態）の受け取りを見て、進み具合と終わりを読み込み画面へ知らせる。
+-- 窓が開き始めたら、カメラを高い真上から地図の俯瞰へ降ろす
+do
+	local ContentProvider = game:GetService("ContentProvider")
+	local Workspace = game:GetService("Workspace")
+	local Intro = require("./Intro")
+	local LoadingPlan = require("@game/ReplicatedFirst/Loading/LoadingPlan")
+	local MapCamera = require("./hub/MapCamera")
+	local Motion = require("./ui/Motion")
+	local Sfx = require("./audio/Sfx")
+	local PRELOAD_CAP = 30 -- これより待っても読み終わらない絵は待たない（秒。画面の動きの値）
+	local CHUNK = 6
+
+	Intro.watch(function()
+		if not Motion.reduced() then
+			MapCamera.intro()
+		end
+		Sfx.play("loading_reveal")
+	end)
+
+	task.spawn(function()
+		local playerGui = (Players.LocalPlayer :: Player):WaitForChild("PlayerGui")
+		-- 中身（メッシュ・絵）を持つ物を集める
+		local list: { Instance } = {}
+		local function add(root: Instance?)
+			if root == nil then
+				return
+			end
+			for _, d in root:GetDescendants() do
+				if
+					d:IsA("MeshPart")
+					or d:IsA("Decal")
+					or d:IsA("SurfaceAppearance")
+					or d:IsA("SpecialMesh")
+					or d:IsA("ImageLabel")
+					or d:IsA("ImageButton")
+				then
+					table.insert(list, d)
+				end
+			end
+		end
+		add(Workspace:FindFirstChild("MAP"))
+		add(Workspace:FindFirstChild("MAP Object"))
+		add(Workspace:FindFirstChild("Table"))
+		add(ReplicatedStorage:FindFirstChild("MapModels"))
+		for _, g in playerGui:GetChildren() do
+			if g:IsA("ScreenGui") and g.Name ~= "LoadingScreen" then
+				add(g)
+			end
+		end
+		-- まとめて並べて読む（読み終わった束を数えて進み具合にする）
+		local chunks = math.ceil(#list / CHUNK)
+		local doneChunks = 0
+		for c = 1, chunks do
+			local part = table.move(list, (c - 1) * CHUNK + 1, math.min(c * CHUNK, #list), 1, {})
+			task.spawn(function()
+				pcall(ContentProvider.PreloadAsync, ContentProvider, part)
+				doneChunks += 1
+			end)
+		end
+		local waited = 0
+		while (doneChunks < chunks or Session.view == nil) and waited < PRELOAD_CAP do
+			Intro.progress(LoadingPlan.progress(doneChunks, chunks, Session.view ~= nil))
+			waited += task.wait(0.1)
+		end
+		-- 状態が届いたら、地図に模型が置かれるまで少し待つ（World3D は 0.1 秒ごとに置き直す）
+		task.wait(0.2)
+		-- ゲームの設定で点滅を減らすなら、読み込み画面の終わりも簡単にする
+		Players.LocalPlayer:SetAttribute("LoadLessMotion", Motion.reduced())
+		Intro.ready()
+	end)
+end
+
 -- 探索の進み具合（残り秒数など）を更新する
 task.spawn(function()
 	while true do

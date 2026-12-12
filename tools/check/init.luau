@@ -10,7 +10,7 @@ local Data = require("../src/data")
 local TARGETS = { "src", "tools", "tests" }
 -- selene は Roblox API を使うかどうかで標準ライブラリを分ける（11章 §1）
 local LUAU_TARGETS = { "src/core", "src/data", "tools", "tests" }
-local ROBLOX_TARGETS = { "src/server", "src/client" }
+local ROBLOX_TARGETS = { "src/server", "src/client", "src/first" }
 
 local failed = false
 

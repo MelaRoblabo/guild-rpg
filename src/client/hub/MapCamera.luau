@@ -34,13 +34,19 @@ local PAD_ROTATE = 1.6 -- 右スティックを倒しきったときの回る速
 local PAD_ZOOM = 1.5 -- R2・L2 を押しきったときの寄る速さ（E・Q に対する倍率）
 local TAP_MOVE = 10 -- これより動いたらタップではない（画素）
 local TAP_TIME = 0.45
+-- 読み込み画面の窓が開くときの入り（D-431）：高い真上から、回りながら今の俯瞰へ降りる
+local INTRO_TIME = 2.8
+local INTRO_DIST = 250 -- 天井（地図から 300）より下
+local INTRO_PITCH = math.rad(86)
+local INTRO_TURN = math.rad(-70) -- 降りながら回る量
 
 local focus = Vector3.zero
 local yaw, pitch, dist = math.rad(200), math.rad(58), 130
 local bounds = { minX = -90, maxX = 90, minZ = -90, maxZ = 90, y = 5 }
 local orbiting = false
 local orbitVel = 0 -- 今の旋回の速さ。物へ移る間・面を開いた間も止めない（自分で動かしたときだけ 0 に）
-local tween: { t: number, from: { f: Vector3, d: number, p: number }, to: { f: Vector3, d: number, p: number } }? = nil
+type Pose = { f: Vector3, d: number, p: number, y: number? }
+local tween: { t: number, from: Pose, to: Pose, time: number?, intro: boolean? }? = nil
 local enabled = false
 local follow: (() -> Vector3?)? = nil -- 寄った物が動くとき（馬車）、その位置を毎フレーム返す
 
@@ -106,6 +112,18 @@ function MapCamera.focus(pos: Vector3, getPos: (() -> Vector3?)?)
 		to = { f = clampFocus(pos), d = FOCUS_DIST, p = FOCUS_PITCH },
 	}
 	follow = getPos
+end
+
+-- 読み込み画面の窓が開くときの入り（D-431）：高い真上から回りながら、今の俯瞰（注目点・距離・角度）へ降りる
+function MapCamera.intro()
+	tween = {
+		t = 0,
+		from = { f = focus, d = INTRO_DIST, p = INTRO_PITCH, y = yaw + INTRO_TURN },
+		to = { f = focus, d = dist, p = pitch, y = yaw },
+		time = INTRO_TIME,
+		intro = true,
+	}
+	follow = nil
 end
 
 -- 今の注目点とカメラまでの距離（被写界深度のピント合わせに使う）
@@ -304,6 +322,11 @@ local function ease(x: number): number
 	return 1 - (1 - x) ^ 3
 end
 
+-- 入り（D-431）：ゆっくり動き出して、速く降り、ゆっくり止まる
+local function easeIntro(x: number): number
+	return if x < 0.5 then 4 * x * x * x else 1 - (-2 * x + 2) ^ 3 / 2
+end
+
 RunService:BindToRenderStep("GuildMapCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	if not enabled or suspended then
 		return
@@ -316,7 +339,7 @@ RunService:BindToRenderStep("GuildMapCamera", Enum.RenderPriority.Camera.Value +
 	-- 動く物を追うときは、行き先をその物の今の位置にする
 	local target = if follow then follow() else nil
 	-- 旋回：物へ移っている間も回り続ける。止まっていたとき（自分で動かした後）はなめらかに速さを上げる
-	if tw or orbiting then
+	if (tw and not tw.intro) or orbiting then
 		orbitVel = math.min(ORBIT_SPEED, orbitVel + ORBIT_SPEED * dt / ORBIT_RAMP)
 		yaw += dt * orbitVel
 	end
@@ -325,13 +348,18 @@ RunService:BindToRenderStep("GuildMapCamera", Enum.RenderPriority.Camera.Value +
 		if target then
 			tw.to.f = clampFocus(target)
 		end
-		local a = ease(math.clamp(tw.t / FOCUS_TIME, 0, 1))
+		local x = math.clamp(tw.t / (tw.time or FOCUS_TIME), 0, 1)
+		local a = if tw.intro then easeIntro(x) else ease(x)
 		focus = tw.from.f:Lerp(tw.to.f, a)
 		dist = tw.from.d + (tw.to.d - tw.from.d) * a
 		pitch = tw.from.p + (tw.to.p - tw.from.p) * a
-		if a >= 1 then
+		local y0, y1 = tw.from.y, tw.to.y
+		if y0 and y1 then
+			yaw = y0 + (y1 - y0) * ease(x)
+		end
+		if x >= 1 then
 			tween = nil
-			orbiting = true
+			orbiting = not tw.intro -- 入りのあとは、入る前と同じく止まったまま
 		end
 	elseif orbiting then
 		if target then

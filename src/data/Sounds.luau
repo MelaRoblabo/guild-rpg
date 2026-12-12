@@ -92,6 +92,7 @@ return {
 		}, -- 左の帰還のトースト（馬車の鈴）
 
 		-- 2. メイン画面（3D マップ）（まだ選んでいない音は asset なし）
+		loading_reveal = { same = "fx_enchant", volume = 1, gap = 1, jitter = 0 }, -- 読み込み画面の羅針盤が開いて地図が見える（D-431。仮：fx_enchant と同じ音）
 		map_tap_object = { same = "ui_select", volume = 1, gap = 0.1, jitter = 0 }, -- ダンジョン・ギルド・馬車を押した
 		map_cart_depart = {
 			asset = "rbxassetid://139146625743817",
