@@ -212,7 +212,7 @@ function ChestCommon.enchantText(item: any): string?
 	return if head then head .. " · " .. text else text
 end
 
--- 品名の下に置くエンチャントの効果の行（D-315）。エンチャントがなければ nil
+-- 品名の下に置くエンチャントの効果の行（D-315）。幅いっぱいで折り返す。エンチャントがなければ nil
 function ChestCommon.enchantLabel(item: any, size: number?): TextLabel?
 	local text = ChestCommon.enchantText(item)
 	if text == nil then
@@ -225,6 +225,10 @@ function ChestCommon.enchantLabel(item: any, size: number?): TextLabel?
 		font = Tokens.font.bodyStrong,
 	})
 	label.Name = "Enchant"
+	-- エンチャントは最大3つ＋特産品の効果で1行に収まらないので、幅いっぱいで折り返す（D-410・D-411）
+	label.AutomaticSize = Enum.AutomaticSize.Y
+	label.Size = UDim2.fromScale(1, 0)
+	label.TextWrapped = true
 	return label
 end
 

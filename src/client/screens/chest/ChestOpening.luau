@@ -671,6 +671,41 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		l.Parent = parent
 		return l
 	end
+	-- 札の下の行を上から順に積む枠（エンチャントの行は数で高さが変わるので、決まった y に置かない：D-410）。
+	-- 下の Equip・Keep（高さ 66）と重ならないよう、下に reserve だけ空ける。低い画面で入りきらない分はスクロールで見せる
+	local function stackAt(y: number, reserve: number): (ScrollingFrame, (GuiObject) -> ())
+		local box: ScrollingFrame = new("ScrollingFrame", {
+			Name = "Lines",
+			Position = UDim2.fromOffset(0, y),
+			Size = UDim2.new(1, 0, 1, -(y + reserve)),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			ScrollBarThickness = 4,
+			ScrollBarImageColor3 = C.inkMid,
+			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+			[CHILDREN] = {
+				new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+			},
+			Parent = detail,
+		})
+		local order = 0
+		return box, function(g: GuiObject)
+			order += 1
+			g.LayoutOrder = order
+			g.Parent = box
+		end
+	end
+	local function placeEnchant(push: (GuiObject) -> (), item: any)
+		local enchant = ChestCommon.enchantLabel(item, 19)
+		if enchant then
+			enchant.TextXAlignment = Enum.TextXAlignment.Left
+			enchant.Size = UDim2.new(1, -8, 0, 0)
+			push(enchant)
+		end
+	end
 	showDetail = function(cell: Cell?)
 		markSelected(cell)
 		if cell == nil then
@@ -693,25 +728,20 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			if oddsLine(detail, y - 6, item) then
 				y += ODDS_H - 6
 			end
-			local enchant = ChestCommon.enchantLabel(item, 19)
-			if enchant then
-				enchant.Position = UDim2.fromOffset(4, y)
-				enchant.Parent = detail
-				y += 34
-			end
+			local box, push = stackAt(y, if item.equippedBy then 0 else 74)
+			placeEnchant(push, item)
 			if item.equippedBy then
 				local who = v.adventurers[item.equippedBy]
-				lineText(detail, y, string.format(W.equippedBy, if who then who.name else ""), C.okGreen, 21)
+				push(lineText(box, 0, string.format(W.equippedBy, if who then who.name else ""), C.okGreen, 21))
 				return
 			end
 			local best = Upgrades.forItem(v, item.uid, master, ChestCommon.deps)[1]
 			if best then
 				local adv = v.adventurers[best.advUid]
-				lineText(detail, y, string.format(W.stronger, if adv then adv.name else ""), C.up, 21)
+				push(lineText(box, 0, string.format(W.stronger, if adv then adv.name else ""), C.up, 21))
 				local row = ChestCommon.compareRow(best.slot, best.value, best.current)
-				row.Position = UDim2.fromOffset(0, y + 34)
 				row.Size = UDim2.new(1, 0, 0, 52)
-				row.Parent = detail
+				push(row)
 			end
 			local equip = Components.button({
 				kind = if best then "gold" else "brown",
@@ -744,18 +774,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				return
 			end
 			bigCard(detail, e.item, 0)
-			local enchant = ChestCommon.enchantLabel(e.item, 19)
 			local y = CARD_H + 10
 			if oddsLine(detail, y - 6, e.item) then
 				y += ODDS_H - 6
 			end
-			if enchant then
-				enchant.Position = UDim2.fromOffset(4, y)
-				enchant.Parent = detail
-				y += 34
-			end
-			lineText(detail, y, string.format(W.sellsFor, HubState.formatNumber(e.price)), C.numHi, 21)
-			lineText(detail, y + 34, W.autoSoldNote, C.inkMid, 17)
+			local box, push = stackAt(y, 74)
+			placeEnchant(push, e.item)
+			push(lineText(box, 0, string.format(W.sellsFor, HubState.formatNumber(e.price)), C.numHi, 21))
+			push(lineText(box, 0, W.autoSoldNote, C.inkMid, 17))
 			local keep = Components.button({
 				kind = "gold",
 				width = DETAIL_W - 60,

@@ -86,9 +86,12 @@ local function itemCard(parent: Frame, item: any, x: number, band: number, onPin
 	end
 	-- 絵（仮）と保護のピン
 	-- 絵の下地はくぼみの部品（D-395）。エンチャントのランクは面の色（D-316）。レアリティはカードの縁と上の形の色で見せるので輪は出さない
+	-- エンチャントの行が2段以上になる品は、その分だけ絵を低くしてカードに収める（D-410）
+	local enchantText = ChestCommon.enchantText(item)
+	local artShrink = if enchantText and #enchantText > 36 then 40 else 0
 	local art, artFill = ChestCommon.equipWell(item, {
 		name = "Art",
-		size = UDim2.new(1, 0, 0, if odds then 150 else 220),
+		size = UDim2.new(1, 0, 0, (if odds then 150 else 220) - artShrink),
 		ring = 0,
 	})
 	art.LayoutOrder = 2
@@ -138,9 +141,13 @@ local function itemCard(parent: Frame, item: any, x: number, band: number, onPin
 		font = Tokens.font.display,
 	})
 	name.LayoutOrder = 3
+	-- エンチャントの名前が前に付くと長くなるので、カードの幅で折り返す（D-410）
+	name.AutomaticSize = Enum.AutomaticSize.Y
+	name.Size = UDim2.fromScale(1, 0)
+	name.TextWrapped = true
 	name.Parent = content
 	-- エンチャントの効果（品名の下：D-315）
-	local enchant = ChestCommon.enchantLabel(item, 23)
+	local enchant = ChestCommon.enchantLabel(item, 21)
 	if enchant then
 		enchant.LayoutOrder = 4
 		enchant.Parent = content

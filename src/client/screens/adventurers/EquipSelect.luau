@@ -149,12 +149,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			},
 			Parent = leftContent,
 		})
-		local function row(order: number, id: string, selected: boolean): TextButton
+		local function row(order: number, id: string, selected: boolean, height: number?): TextButton
 			-- 行はカードの部品。選んだ行は琥珀の細い輪（D-395）
 			local r = Components.skin("card", {
 				name = "Row_" .. (if id == "" then "Unequip" else id),
 				button = true,
-				size = UDim2.new(1, 0, 0, 86), -- 品の絵（66）が行の縁にくっつかないよう 80 → 86
+				size = UDim2.new(1, 0, 0, height or 86), -- 品の絵（66）が行の縁にくっつかないよう 80 → 86
 				material = "card",
 				grain = 0.55,
 			}) :: TextButton
@@ -244,12 +244,36 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 		for i, c in list do
 			local item = view.equipment[c.uid]
-			local r = row(1 + i, c.uid, pick == c.uid)
+			-- エンチャント（最大3つ＋特産品の効果）は札に並べると行からはみ出すので、値の札の下に折り返す行で出す（D-410）。
+			-- 2行になる品の行だけ高くする
+			local enchant = ChestCommon.enchantLabel(item, 17)
+			local long = enchant ~= nil and #enchant.Text > 50 -- 1行（約50字）に収まらないときだけ高くする
+			local h = if long then 124 else 86
+			local r = row(1 + i, c.uid, pick == c.uid, h)
 			well(r, I[tab], item.rarity, item.grade, false, Art.equip(item), item)
+			local icon = r:FindFirstChild("Icon") :: GuiObject?
+			if icon then
+				icon.Position = UDim2.fromOffset(10, (h - 66) // 2)
+			end
 			local vals: Frame = new("Frame", {
 				Name = "Values",
 				Position = UDim2.fromOffset(86, 0),
 				Size = UDim2.new(1, -86 - 150, 1, 0),
+				BackgroundTransparency = 1,
+				ZIndex = 3,
+				[CHILDREN] = {
+					new("UIListLayout", {
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 4),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+				},
+				Parent = r,
+			})
+			local pills: Frame = new("Frame", {
+				Name = "Pills",
+				LayoutOrder = 1,
+				Size = UDim2.new(1, 0, 0, 36),
 				BackgroundTransparency = 1,
 				ZIndex = 3,
 				[CHILDREN] = {
@@ -260,18 +284,20 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						SortOrder = Enum.SortOrder.LayoutOrder,
 					}),
 				},
-				Parent = r,
+				Parent = vals,
 			})
 			for k, v in WarehouseCommon.values(item) do
-				local p = WarehouseCommon.pill(
-					v.icon,
-					v.text,
-					if v.icon == WarehouseCommon.icon.modifier then 21 else 23,
-					nil,
-					"tag"
-				)
-				p.LayoutOrder = k
-				p.Parent = vals
+				if v.icon ~= WarehouseCommon.icon.modifier then
+					local p = WarehouseCommon.pill(v.icon, v.text, 23, nil, "tag")
+					p.LayoutOrder = k
+					p.Parent = pills
+				end
+			end
+			if enchant then
+				enchant.TextXAlignment = Enum.TextXAlignment.Left
+				enchant.LayoutOrder = 2
+				enchant.ZIndex = 3
+				enchant.Parent = vals
 			end
 			local txt, col = deltaText(c)
 			delta(r, txt, col)

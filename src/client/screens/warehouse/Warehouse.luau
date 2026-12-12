@@ -283,13 +283,27 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		left.Name = "Stock"
 		left.Parent = body
-		local right, rightContent = Components.panel({
+		local right, rightPanel = Components.panel({
 			size = UDim2.fromOffset(SUMMARY_W, 396),
 			position = UDim2.new(1, -40, 0, band + 98),
 			anchor = Vector2.new(1, 0),
 		})
 		right.Name = "Summary"
 		right.Parent = body
+		-- 中身はスクロールできる枠に入れる（エンチャントが3つ・職業の札が2段だと面の高さを超える：D-410）
+		local rightContent: ScrollingFrame = new("ScrollingFrame", {
+			Name = "Scroll",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			ScrollBarThickness = 6,
+			ScrollBarImageColor3 = C.inkMid,
+			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+			Parent = rightPanel,
+		})
 		local cells = grid(leftContent)
 		local actions = Screen.actionRow(body)
 		local showingDetail = false -- 右の面に品の詳細を出したか（出していなければ案内の1行）
@@ -354,9 +368,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				shape.Parent = band2
 				-- 絵と保護のピン（押すと SetLock：D-217）
 				-- 絵の下地はくぼみの部品（D-395）。エンチャントのランクは面の色（D-316）。レアリティは上の帯で見せるので輪は出さない
+				-- エンチャントの行が2段以上になる品は、その分だけ絵を低くして面に収める（D-410）
+				local enchantText = ChestCommon.enchantText(item)
 				local pic, picFill = ChestCommon.equipWell(item, {
 					name = "Picture",
-					size = UDim2.new(1, 0, 0, 110),
+					size = UDim2.new(1, 0, 0, if enchantText and #enchantText > 36 then 70 else 110),
 					ring = 0,
 				})
 				pic.LayoutOrder = 2
@@ -427,12 +443,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				name.TextWrapped = true
 				name.Parent = rightContent
 				-- エンチャントの効果（品名の下：D-315）
-				local enchant = ChestCommon.enchantLabel(item)
+				local enchant = ChestCommon.enchantLabel(item, 19)
 				if enchant then
 					enchant.LayoutOrder = 4
-					enchant.AutomaticSize = Enum.AutomaticSize.Y
-					enchant.Size = UDim2.fromScale(1, 0)
-					enchant.TextWrapped = true
 					enchant.Parent = rightContent
 				end
 				local vals: Frame = new("Frame", {
