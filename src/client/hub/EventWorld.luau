@@ -78,6 +78,9 @@ local entries: { [string]: Entry } = {} -- "種類:時間帯" → 物
 local leavingCrystals: { { crystals: { Crystal }, core: BasePart, t0: number } } = {} -- 散っていく宝石（D-304）
 local first = true -- 最初の表示（読み込んだときから出ている物）は演出なし
 local ENDING_TICKS = 3 -- 締め切り間近の時計の刻みは3回まで
+
+-- 物が新しく出たとき（読み込んだときから出ている物は除く）。カメラを寄せるのに使う（D-427）
+EventWorld.onAppear = nil :: ((kind: string, eventSlot: number) -> ())?
 local endingTicks: { [Entry]: { n: number, sec: number } } = {} -- 物ごとの刻んだ回数と、最後に刻んだ残り秒
 
 local function clock(s: number): string
@@ -472,6 +475,10 @@ local function spawn(kind: string, p: any): Entry?
 			scaleModel(model, MIN_SCALE, 1)
 			Sfx.play(if kind == "raid" then "map_raid_appear" else "map_merchant_appear")
 		end
+		local cb = EventWorld.onAppear
+		if cb then
+			task.defer(cb, kind, p.eventSlot) -- entries に入ってから呼ぶ
+		end
 	end
 	return entry
 end
@@ -568,6 +575,12 @@ end
 function EventWorld.model(kind: string, eventSlot: number): Model?
 	local e = entries[kind .. ":" .. eventSlot]
 	return if e then e.model else nil
+end
+
+-- まだ地図に出ていて、去りかけていないか（D-427：閉じたときに寄せる前に確かめる）
+function EventWorld.present(kind: string, eventSlot: number): boolean
+	local e = entries[kind .. ":" .. eventSlot]
+	return e ~= nil and not e.leaving
 end
 
 function EventWorld.folder(): Folder?

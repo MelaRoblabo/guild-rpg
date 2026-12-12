@@ -20,6 +20,7 @@ local Portrait = require("../ui/Portrait")
 local PartyIcon = require("../ui/PartyIcon")
 local MapCamera = require("../hub/MapCamera")
 local World3D = require("../hub/World3D")
+local EventWorld = require("../hub/EventWorld")
 local Nav = require("../ui/Nav")
 local Guide = require("../hub/Guide")
 local Hints = require("../tutorial/Hints")
@@ -226,6 +227,27 @@ local function mount3D()
 			end
 		end,
 	})
+	-- マップイベント（レアダンジョン・商人・レイドボス）が新しく出たらカメラを寄せる（D-427）。
+	-- 面を開いている間・開封演出などでカメラを止めている間は待ち、閉じてマップに戻ったときに寄せる（最後に出た1つだけ）
+	local pendingEvent: { kind: string, slot: number }? = nil
+	local function focusPendingEvent()
+		local ev = pendingEvent
+		if ev == nil or Nav.depth() > 0 or MapCamera.isSuspended() then
+			return
+		end
+		pendingEvent = nil
+		if EventWorld.present(ev.kind, ev.slot) then
+			World3D.focusEvent(ev.kind, ev.slot)
+		end
+	end
+	EventWorld.onAppear = function(kind: string, slot: number)
+		pendingEvent = { kind = kind, slot = slot }
+		focusPendingEvent()
+	end
+	Nav.changed:connect(function()
+		task.defer(focusPendingEvent)
+	end)
+
 	-- キーボードでカメラを動かすのは、マップを見ているときだけ（面がない・パーティやダンジョンの面だけ）
 	MapCamera.keysAllowed = function(): boolean
 		return Nav.depth() == 0 or Nav.topPassThrough()
