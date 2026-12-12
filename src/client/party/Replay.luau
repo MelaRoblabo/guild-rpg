@@ -168,7 +168,7 @@ function Replay.battleLines(
 	for _, a in st.actions do
 		local who = names[indexOfSlot(memberSlots, a.slot) or 0] or "?"
 		if a.kind == "attack" then
-			if a.double then
+			if a.double or a.again then -- 2回攻撃（D-313）・連続行動（D-425）のもう1回
 				table.insert(out, string.format(w.again, who, a.amount))
 			elseif a.crit then
 				table.insert(out, string.format(w.crit, who, monsterName, a.amount))

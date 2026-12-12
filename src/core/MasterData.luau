@@ -186,6 +186,8 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:number(p .. ".critCoef", k.critCoef, 0)
 	c:probability(p .. ".critCap", k.critCap)
 	c:number(p .. ".critMult", k.critMult, 1)
+	c:number(p .. ".extraActionCoef", k.extraActionCoef, 0) -- 連続行動（D-425）
+	c:probability(p .. ".extraActionCap", k.extraActionCap)
 	c:integer(p .. ".maxTurns", k.maxTurns, 1)
 	c:number(p .. ".monsterScalePerBattle", k.monsterScalePerBattle, 0)
 

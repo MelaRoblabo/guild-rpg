@@ -1161,8 +1161,8 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 					if c then
 						lunge(c.body, 0, -16)
 					end
-					if a.double then
-						-- 2回攻撃のもう1回：速さの筋
+					if a.double or a.again then
+						-- 2回攻撃のもう1回・連続行動（D-425）：速さの筋
 						fadeOut(
 							fxImage(monHolder, "speed", C.inkWhite, Vector2.new(MONSTER * 1.4, MONSTER * 1.4), 33),
 							0.25

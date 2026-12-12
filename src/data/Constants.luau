@@ -9,6 +9,10 @@ return {
 	critCoef = 200,
 	critCap = 0.30,
 	critMult = 1.5,
+	-- 連続行動（D-425）：行動のあと、この確率でもう1回行動する（1ターンに1回まで）
+	--   確率 = clamp((実効agi ÷ ダンジョンの refAgi − 1) × extraActionCoef, 0, extraActionCap)
+	extraActionCoef = 0.4,
+	extraActionCap = 0.30,
 	maxTurns = 30,
 	monsterScalePerBattle = 0.20,
 

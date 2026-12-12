@@ -32,6 +32,8 @@ local function lineOf(key: string): string
 		local K = master.K
 		local mult = string.format("%g", K.critMult)
 		return string.format(W.dex, math.floor(K.critCap * 100 + 0.5), mult)
+	elseif key == "agi" then
+		return string.format(W.agi, math.floor(master.K.extraActionCap * 100 + 0.5)) -- 連続行動（D-425）
 	end
 	return (W :: any)[key]
 end

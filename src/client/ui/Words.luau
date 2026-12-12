@@ -192,7 +192,7 @@ Words.statHelp = {
 	title = "Stats",
 	str = "ATK for physical fighters, added to the weapon's ATK.",
 	mag = "ATK for magic users. Healers also heal more.",
-	agi = "Acts sooner in battle. The party travels faster.",
+	agi = "Acts sooner. Faster than the dungeon: may act twice, up to %d%%. Travels faster.", -- D-425
 	dex = "Critical hit chance, up to %d%% (×%s damage). Helps avoid traps.",
 	hp = "Max HP. At 0, the adventurer is out of the fight.",
 }

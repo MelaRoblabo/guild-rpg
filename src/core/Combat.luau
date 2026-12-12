@@ -1,6 +1,7 @@
 --!strict
 -- 戦闘1回分（docs/system/07_expedition_engine.md §2「戦闘1回」）
 -- 乱数の消費順（07章 §3）：各行動のクリティカル判定（→ 2回攻撃を持つ者だけ2回攻撃の判定 → もう1回のクリティカル判定）
+--   → 連続行動の確率が 0 より大きい者だけ連続行動の判定（当たればもう1回の行動を同じ順で：D-425）
 --   → モンスターの被弾対象抽選。吸収・反撃・不屈は乱数を使わない（D-313）
 
 local Formulas = require("./Formulas")
@@ -24,6 +25,7 @@ export type MonsterState = {
 	pdef: number,
 	mdef: number,
 	boss: boolean?, -- ボス（最下層の戦闘）。特産品のボスの攻撃を防ぐ効果に使う（D-411）
+	refAgi: number?, -- ダンジョンの基準の俊敏。連続行動の確率に使う（D-425。nil なら連続行動なし）
 }
 
 export type Action = {
@@ -34,6 +36,7 @@ export type Action = {
 	target: number?, -- heal の対象の隊列番号
 	double: boolean?, -- 2回攻撃のもう1回（D-313）
 	leech: number?, -- 吸収で戻った HP（D-313）
+	again: boolean?, -- 連続行動のもう1回の行動（D-425）
 }
 
 export type TurnLog = {
@@ -113,12 +116,16 @@ function Combat.run(members: { MemberState }, monster: MonsterState, rng: Rng.Rn
 		local turn: TurnLog = { actions = {}, monsterHp = monster.hp }
 		table.insert(turns, turn)
 
-		for _, m in Combat.actionOrder(members) do
+		-- 1人の1回の行動。モンスターを倒したら true
+		local function act(m: MemberState, again: boolean): boolean
 			local healTarget = if m.snap.heals then Combat.healTarget(members, K) else nil
 			if healTarget then
 				local amount = math.min(Formulas.healAmount(m.snap, K), healTarget.snap.maxHp - healTarget.hp)
 				healTarget.hp += amount
-				table.insert(turn.actions, { kind = "heal", slot = m.slot, amount = amount, target = healTarget.slot })
+				table.insert(
+					turn.actions,
+					{ kind = "heal", slot = m.slot, amount = amount, target = healTarget.slot, again = again or nil }
+				)
 			else
 				-- 2回攻撃（D-313）：もう1回では判定しない
 				local hits = 1
@@ -140,6 +147,8 @@ function Combat.run(members: { MemberState }, monster: MonsterState, rng: Rng.Rn
 					local action: Action = { kind = "attack", slot = m.slot, amount = dmg, crit = crit }
 					if h == 2 then
 						action.double = true
+					elseif again then
+						action.again = true
 					end
 					-- 吸収（D-313）：与えたダメージの割合だけ戻る
 					if (m.snap.lifesteal or 0) > 0 then
@@ -151,10 +160,25 @@ function Combat.run(members: { MemberState }, monster: MonsterState, rng: Rng.Rn
 					end
 					table.insert(turn.actions, action)
 					if monster.hp <= 0 then
-						turn.monsterHp = 0
-						return { outcome = "win", turns = turns, giftTriggers = triggers }
+						return true
 					end
 				end
+			end
+			return false
+		end
+
+		for _, m in Combat.actionOrder(members) do
+			local won = act(m, false)
+			-- 連続行動（D-425）：確率が 0 より大きい者だけ判定する（乱数の消費を変えないため）
+			if not won then
+				local rate = Formulas.extraActionRate(m.snap.agi, monster.refAgi, K)
+				if rate > 0 and rng:chance(rate) then
+					won = act(m, true)
+				end
+			end
+			if won then
+				turn.monsterHp = 0
+				return { outcome = "win", turns = turns, giftTriggers = triggers }
 			end
 		end
 		turn.monsterHp = monster.hp

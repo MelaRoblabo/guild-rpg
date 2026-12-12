@@ -59,6 +59,7 @@
 | --- | --- | --- |
 | `hitWeights` | {0.45, 0.25, 0.20, 0.10} | D-005 |
 | `critCoef` / `critCap` / `critMult` | 200 / 0.30 / 1.5 | D-010 |
+| `extraActionCoef` / `extraActionCap` | 0.4 / 0.30（連続行動の係数と上限。06章 §3） | D-425 |
 | `maxTurns` | 30 | D-009 |
 | `monsterScalePerBattle` | 0.20 | D-003 |
 | `eventWeights` | 宝箱0.10 / アイテム0.15 / 罠0.20 / 泉0.10 / なし0.45（D-408 で宝箱 0.40 → 0.10、減らした分は「なし」へ。仮） | D-014, D-408 |

@@ -358,6 +358,14 @@ function Formulas.critRate(dex: number, K: any): number
 	return math.min(dex / (dex + K.critCoef), K.critCap) -- D-010
 end
 
+-- D-425：連続行動の確率。ダンジョンの基準の俊敏（refAgi）より速い分だけ上がる
+function Formulas.extraActionRate(agi: number, refAgi: number?, K: any): number
+	if not refAgi or refAgi <= 0 then
+		return 0
+	end
+	return math.clamp((agi / refAgi - 1) * K.extraActionCoef, 0, K.extraActionCap)
+end
+
 -- add：会心のエンチャント（D-313）でクリティカルの倍率に足す値（省略時 0）
 function Formulas.critDamage(dmg: number, K: any, add: number?): number
 	return math.floor(dmg * (K.critMult + (add or 0)))

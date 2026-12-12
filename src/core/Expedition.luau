@@ -15,7 +15,8 @@ local Expedition = {}
 -- v4：A・B をまとめ、宝箱を増やす判定を「日替わり → 専用ギフト → レアダンジョン」の順にした（07章 §3 の 4〜6、D-173, D-174, D-152）
 -- v5：2回攻撃の判定（エンチャント：D-313）と宝探しの判定（ギフト：D-314）を足した（持つ者がいるときだけ引く。07章 §3）
 -- v6：幸運（D-408）は箱の格を上げるだけになり、当たったときのランクの抽選（追加の箱）を引かなくなった
-Expedition.ENGINE_VERSION = 6
+-- v7：連続行動の判定（D-425）を足した（確率が 0 より大きい者だけ、行動のあとに引く）
+Expedition.ENGINE_VERSION = 7
 
 export type Input = {
 	seed: number,
@@ -174,6 +175,7 @@ function Expedition.simulate(input: Input, master: any): Log
 				pdef = stats.pdef,
 				mdef = stats.mdef,
 				boss = floor == dungeon.floors,
+				refAgi = dungeon.refAgi, -- 連続行動（D-425）
 			}
 			local combat = Combat.run(members, monster, rng, K)
 			-- 応急手当（D-314）：勝ったら、生き残った持ち主が最大 HP の割合だけ回復する（乱数は使わない）

@@ -106,6 +106,88 @@ return function(t)
 		end)
 	end)
 
+	describe("連続行動（D-425）", function()
+		local function run(agi: number, refAgi: number?, heals: boolean?)
+			local members = {
+				M({ slot = 1, maxHp = 100, agi = 1 }, if heals then 10 else nil),
+				M({ slot = 2, agi = agi, atk = 10, heals = heals, mag = 10 }),
+			}
+			return Combat.run(
+				members,
+				Fixtures.monster({ hp = 1000000, atk = 0, pdef = 0, refAgi = refAgi }),
+				Rng.new(3),
+				K
+			)
+		end
+		local function stats(r): (number, number)
+			local agains, turns = 0, 0
+			for _, turn in r.turns do
+				turns += 1
+				local n = 0
+				for _, a in turn.actions do
+					if a.slot == 2 then
+						n += 1
+						if a.again then
+							agains += 1
+						end
+					end
+				end
+				expect(n <= 2).toBe(true) -- 1ターンに1回まで（3回目はない）
+			end
+			return agains, turns
+		end
+		it(
+			"D-425 基準の俊敏より速ければ、もう1回行動する（もう1回には again の印）",
+			function()
+				local agains = 0
+				for seed = 1, 20 do
+					local members = { M({ slot = 2, agi = 300, atk = 10 }) }
+					local r = Combat.run(
+						members,
+						Fixtures.monster({ hp = 1000000, atk = 0, pdef = 0, refAgi = 100 }),
+						Rng.new(seed),
+						K
+					)
+					local a, _ = stats(r)
+					agains += a
+				end
+				expect(agains > 0).toBe(true)
+			end
+		)
+		it("D-425 基準の俊敏以下・基準なし（refAgi nil）なら連続行動しない", function()
+			expect((stats(run(100, 100)))).toBe(0)
+			expect((stats(run(1000, nil)))).toBe(0)
+		end)
+		it("D-425 統計: 上限の速さなら約30%のターンでもう1回行動する", function()
+			local agains, turns = 0, 0
+			for seed = 1, 200 do
+				local members = { M({ slot = 2, agi = 1000, atk = 10 }) }
+				local r = Combat.run(
+					members,
+					Fixtures.monster({ hp = 1000000, atk = 0, pdef = 0, refAgi = 100 }),
+					Rng.new(seed),
+					K
+				)
+				local a, n = stats(r)
+				agains += a
+				turns += n
+			end
+			expect(agains / turns).toBeCloseTo(0.30, 0.03)
+		end)
+		it("D-425 回復役のもう1回の行動は回復", function()
+			local r = run(1000, 100, true)
+			local found = false
+			for _, turn in r.turns do
+				for _, a in turn.actions do
+					if a.again and a.kind == "heal" then
+						found = true
+					end
+				end
+			end
+			expect(found).toBe(true)
+		end)
+	end)
+
 	describe("支援系", function()
 		it("D-034 HP70%未満の味方がいれば、HP割合が最も低い味方を回復", function()
 			local members = {
