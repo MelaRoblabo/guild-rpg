@@ -31,6 +31,7 @@ local Components = require("../ui/Components")
 local Motion = require("../ui/Motion")
 local Create = require("../ui/Create")
 local HubState = require("./HubState")
+local CloudShadows = require("./CloudShadows")
 local MapAmbience = require("./MapAmbience")
 local MapCamera = require("./MapCamera")
 local Wildlife = require("./Wildlife")
@@ -432,6 +433,7 @@ function World3D.mount(h: Handlers)
 	MapCamera.onTap = World3D.pick
 	MapCamera.enable()
 	MapAmbience.mount(mapPart) -- 光・色・被写界深度・埃
+	CloudShadows.mount(mapPart) -- 上空を流れる雲と、模型にもかかる影（D-429）
 	Wildlife.mount(
 		mapPart,
 		folder,
