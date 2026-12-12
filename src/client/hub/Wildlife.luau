@@ -5,9 +5,10 @@
 --   - 鷹：注目点のまわりを大きな輪で回り、たまに羽ばたく。模型の上はゆっくり上って越える（BirdFlight・BirdRig）。
 --   - スズメ：見えて走っている馬車の行く先の道（なければ注目点に近い道）でついばみ、馬車が近づくと一斉に飛び立つ
 --     （SparrowFlock）。地面では立った姿の模型、飛び立つ瞬間に翼を分けた飛ぶ姿の模型へ替える。
---   - 鹿・兎などはここに足していく。
+--   - 鹿：馬車の行く先の道ばたで草を食み、馬車が近づくと頭を上げて固まり、跳ねて逃げる（DeerRun・QuadRig）。
+--   - 兎などはここに足していく。
 --   - 画面の変更はこの端末の中だけ。触っても何も起きない（CanQuery を切る）。
---   - Studio では Workspace の属性 WildlifeSpawn に種類（"hawk"・"sparrows"）を入れると、すぐに出す（見た目の確かめ用）。
+--   - Studio では Workspace の属性 WildlifeSpawn に種類（"hawk"・"sparrows"・"deer"）を入れると、すぐに出す（見た目の確かめ用）。
 -- ここの値は見た目の調整用（ゲームの数値ではない）。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +18,8 @@ local Workspace = game:GetService("Workspace")
 local BirdFlight = require("../world/BirdFlight")
 local BirdRig = require("./BirdRig")
 local MapCamera = require("./MapCamera")
+local DeerRun = require("../world/DeerRun")
+local QuadRig = require("./QuadRig")
 local SparrowFlock = require("../world/SparrowFlock")
 
 local Wildlife = {}
@@ -47,7 +50,13 @@ local CART_FRONT = 1.6
 local FLEE_DIST = 5
 local SPARROW_LIFT = 0.2 -- 飛ぶ姿の基準点（胴の真ん中）の、足もとからの高さ
 local SPARROW_FADE_IN = 1 -- 現れて見えきるまでの秒
-local SPARROW_CHANCE = 0.6 -- 置ける道があるとき、鷹ではなくスズメにする割合
+-- 鹿：馬車が DEER_AHEAD_MIN〜MAX 秒で着く所の道ばた（道から DEER_SIDE_MIN〜MAX 横）で草を食む。
+-- 馬の鼻先が DEER_ALERT まで来たら気づいて固まり、馬車と道から離れる向きへ逃げる
+local DEER_AHEAD_MIN, DEER_AHEAD_MAX = 9, 15
+local DEER_SIDE_MIN, DEER_SIDE_MAX = 1.6, 2.6
+local DEER_ALERT = 9
+-- 出す物の割合（置ける道がないときは鷹）
+local CHANCE = { sparrows = 0.4, deer = 0.3, hawk = 0.3 }
 
 type Obstacle = { x: number, z: number, r: number, top: number } -- 地図の上の模型の足もと（半径）と高さ（地図から）
 export type Source = {
@@ -250,8 +259,9 @@ local function insideObstacle(x: number, z: number, margin: number): boolean
 	return false
 end
 
--- スズメを置く所と道の向き（長さ1）を探す。置ける所がなければ nil
-local function sparrowSpot(): (Vector3?, Vector3?)
+-- 生き物を置く道の上の所と道の向き（長さ1）を探す。見えて走っている馬車があれば、その馬車が aheadMin〜aheadMax 秒で
+-- 着く所。なければ注目点にいちばん近い道の上。置ける所がなければ nil
+local function roadSpot(aheadMin: number, aheadMax: number): (Vector3?, Vector3?)
 	local src = source
 	if src == nil then
 		return nil, nil
@@ -268,7 +278,7 @@ local function sparrowSpot(): (Vector3?, Vector3?)
 	end
 	for _ = 1, #order do
 		local c = table.remove(order, rng:NextInteger(1, #order)) :: any
-		local ahead = CART_SPEED * (SPARROW_AHEAD_MIN + rand() * (SPARROW_AHEAD_MAX - SPARROW_AHEAD_MIN))
+		local ahead = CART_SPEED * (aheadMin + rand() * (aheadMax - aheadMin))
 		local at = c.pos + c.dir * ahead
 		if not insideObstacle(at.X, at.Z, 1.5) then
 			return at, c.dir
@@ -360,7 +370,7 @@ local function spawnSparrows(now: number): boolean
 	if groundTpl == nil or flyTpl == nil or folder == nil then
 		return false
 	end
-	local at, dir = sparrowSpot()
+	local at, dir = roadSpot(SPARROW_AHEAD_MIN, SPARROW_AHEAD_MAX)
 	if at == nil or dir == nil then
 		return false
 	end
@@ -397,6 +407,102 @@ local function spawnSparrows(now: number): boolean
 	return true
 end
 
+-- 鹿 -----------------------------------------------------------------------
+
+type DeerState = {
+	plan: DeerRun.Deer,
+	model: Model,
+	rig: QuadRig.Rig?,
+	parts: { BasePart },
+	shown: number,
+	born: number,
+	alertAt: number?, -- 気づいた時刻（生まれてからの秒）
+	awayYaw: number?,
+	sideX: number, -- 道から鹿の方への向き（逃げる向きに混ぜる）
+	sideZ: number,
+}
+
+local function stepDeer(d: DeerState, now: number): boolean
+	local t = now - d.born
+	if d.alertAt == nil then
+		local fromX: number?, fromZ: number? = nil, nil
+		local src = source
+		if src then
+			for _, c in src.carts() do
+				local nose = c.pos + c.dir * CART_FRONT
+				if (nose.X - d.plan.x) ^ 2 + (nose.Z - d.plan.z) ^ 2 < DEER_ALERT * DEER_ALERT then
+					fromX, fromZ = c.pos.X, c.pos.Z
+					break
+				end
+			end
+		end
+		if fromX == nil and t > d.plan.idle then
+			fromX, fromZ = d.plan.x - d.sideX, d.plan.z - d.sideZ -- 道の方で何かに驚いた
+		end
+		if fromX and fromZ then
+			d.alertAt = t
+			-- 馬車から離れる向きに、道から離れる向きを混ぜる（道を横切って逃げない）
+			local ax, az = d.plan.x - fromX, d.plan.z - fromZ
+			local len = math.max(0.01, math.sqrt(ax * ax + az * az))
+			ax, az = ax / len + d.sideX * 1.2, az / len + d.sideZ * 1.2
+			d.awayYaw = math.atan2(-az, ax)
+		end
+	end
+	local p = DeerRun.pose(d.plan, t, d.alertAt, d.awayYaw)
+	if d.alertAt and t > d.alertAt + DeerRun.leaveLength() then
+		return false
+	end
+	d.shown = setShown(d.parts, p.shown, d.shown)
+	local cf = CFrame.new(p.x, mapTop, p.z) * CFrame.Angles(0, p.yaw, 0)
+	local rig = d.rig
+	if rig then
+		QuadRig.pose(rig, cf, p.y, p.pitch, p.neck, p.legF, p.legH, p.tail)
+	else
+		d.model:PivotTo(cf * CFrame.new(0, p.y, 0))
+	end
+	return true
+end
+
+local function spawnDeer(now: number): boolean
+	local tpl = template("WildDeer")
+	if tpl == nil or folder == nil then
+		return false
+	end
+	local at, dir = roadSpot(DEER_AHEAD_MIN, DEER_AHEAD_MAX)
+	if at == nil or dir == nil then
+		return false
+	end
+	-- 道の左右どちらかの道ばた
+	local side = if rand() < 0.5 then 1 else -1
+	local sx, sz = -dir.Z * side, dir.X * side
+	local off = DEER_SIDE_MIN + rand() * (DEER_SIDE_MAX - DEER_SIDE_MIN)
+	local x, z = at.X + sx * off, at.Z + sz * off
+	if insideObstacle(x, z, 1.2) then
+		return false
+	end
+	-- 道に沿った向きから少しずらして立つ
+	local yaw = math.atan2(-dir.Z, dir.X) + (if rand() < 0.5 then 0 else math.pi) + (rand() * 2 - 1) * math.rad(50)
+	local model = tpl:Clone()
+	local d: DeerState = {
+		plan = DeerRun.plan(x, z, yaw, rand),
+		model = model,
+		rig = QuadRig.new(model),
+		parts = partsOf(model),
+		shown = -1,
+		born = now,
+		sideX = sx,
+		sideZ = sz,
+	}
+	model.Parent = folder
+	table.insert(active, {
+		model = model,
+		step = function(now2: number, _dt: number): boolean
+			return stepDeer(d, now2)
+		end,
+	})
+	return true
+end
+
 -- 種類ごとの出し方。出せなかったら false
 local SPAWN: { [string]: (now: number) -> boolean } = {
 	hawk = function(now: number): boolean
@@ -404,6 +510,7 @@ local SPAWN: { [string]: (now: number) -> boolean } = {
 		return true
 	end,
 	sparrows = spawnSparrows,
+	deer = spawnDeer,
 }
 
 local function spawn(kind: string, now: number): boolean
@@ -411,10 +518,17 @@ local function spawn(kind: string, now: number): boolean
 	return f ~= nil and f(now)
 end
 
--- 次に何を出すか（置ける道があればスズメも選ぶ）
+-- 次に何を出すか（CHANCE の割合で選ぶ。道がなくて置けなければ鷹）
 local function spawnSomething(now: number)
-	if rand() < SPARROW_CHANCE and spawn("sparrows", now) then
-		return
+	local r = rand()
+	for kind, w in CHANCE do
+		r -= w
+		if r < 0 then
+			if spawn(kind, now) then
+				return
+			end
+			break
+		end
 	end
 	spawn("hawk", now)
 end
