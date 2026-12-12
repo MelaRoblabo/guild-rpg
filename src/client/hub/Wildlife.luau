@@ -197,7 +197,7 @@ local function stepHawk(a: Hawk, now: number, dt: number): boolean
 	local shoulder, tip, heave = BirdFlight.wings(p, t)
 	-- 頭（+X）を進む向きへ、輪の内側へ傾ける
 	local yaw = math.atan2(-dz, dx)
-	local roll = -p.turn * BirdFlight.BANK * bank
+	local roll = p.turn * BirdFlight.BANK * bank
 	local cf = CFrame.new(x, mapTop + y, z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(roll, 0, 0)
 	local rig = a.rig
 	if rig then
