@@ -17,7 +17,12 @@
 --   raidResult { defeated }        参加したレイドを終わらせる。defeated なら受け取り待ちの宝箱を2つ（討伐のウィンドウ）、でなければ倒せなかった（失敗の札）（D-356）
 --   loginDue                       今日のログインボーナスをまだ受け取っていない状態に戻す（ホームの Login ボタンの確かめ用：D-356）
 --   addPlaytime { minutes, fresh? } 今日のプレイ時間を minutes 分足し、届いた段を受け取れるようにする。fresh なら今日の分を0から（プレイ時間の画面の確かめ用：D-356）
+--   loadState { json }             セーブ（state の JSON）に差し替える（MR-5 のテストプレイ用。自動プレイの途中の状態を読む）。
+--                                  初めて差し替えるときだけ、今のセーブを DataStore の別の鍵（…_adminBackup）に控える。すぐ保存する。Claude（MCP）専用で ⚙ の面には出さない
+--   restoreState                   控えたセーブに戻す（控えは消さない）。すぐ保存する
 
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -26,6 +31,7 @@ local Game = require("@game/ReplicatedStorage/Core/Game")
 local MapEvent = require("@game/ReplicatedStorage/Core/MapEvent")
 local Calendar = require("@game/ReplicatedStorage/Core/Calendar")
 local Inbox = require("@game/ReplicatedStorage/Core/Inbox")
+local Migration = require("@game/ReplicatedStorage/Core/Migration")
 local Playtime = require("@game/ReplicatedStorage/Core/Playtime")
 local Config = require("./Config")
 
@@ -136,6 +142,39 @@ ops.raidResult = function(session, req, sessions)
 	return { eventSlot = slot }
 end
 
+-- 控えの鍵（ふだんのセーブの鍵に _adminBackup を付けたもの。同じ DataStore）
+local function backupStore(): (DataStore, string)
+	return DataStoreService:GetDataStore(Config.dataStoreName), Config.keyPrefix
+end
+
+ops.loadState = function(session, req, sessions)
+	if type(req.json) ~= "string" then
+		return nil, "BAD_JSON"
+	end
+	local okDecode, decoded = pcall(HttpService.JSONDecode, HttpService, req.json)
+	if not okDecode or type(decoded) ~= "table" then
+		return nil, "BAD_JSON"
+	end
+	local state = Migration.migrate(decoded, sessions.master)
+	local store, prefix = backupStore()
+	local key = prefix .. tostring(session.userId) .. "_adminBackup"
+	if store:GetAsync(key) == nil then
+		store:SetAsync(key, { state = session.state, savedAt = os.time() })
+	end
+	session.state = state
+	return { gold = state.gold, version = state.version }
+end
+
+ops.restoreState = function(session, _req, sessions)
+	local store, prefix = backupStore()
+	local rec = store:GetAsync(prefix .. tostring(session.userId) .. "_adminBackup")
+	if type(rec) ~= "table" or type(rec.state) ~= "table" then
+		return nil, "NO_BACKUP"
+	end
+	session.state = Migration.migrate(rec.state, sessions.master)
+	return { gold = session.state.gold }
+end
+
 ops.forceEvent = function(session, req, sessions)
 	local kindId = if type(req.kind) == "string" then EVENT_KINDS[req.kind] else nil
 	if kindId == nil then
@@ -212,11 +251,12 @@ function Admin.start(sessions: any)
 			return { ok = false, error = err }
 		end
 		print(`[Admin] {player.Name}（{player.UserId}）が {op} を実行`)
-		if op == "resetData" then
+		local full = op == "resetData" or op == "loadState" or op == "restoreState"
+		if full then
 			sessions:saveNow(session)
 		end
 		if sessions.onAdminChanged then
-			sessions.onAdminChanged(session, op == "resetData")
+			sessions.onAdminChanged(session, full)
 		end
 		return { ok = true, result = result }
 	end

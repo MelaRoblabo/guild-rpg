@@ -348,6 +348,8 @@ Roblox のエクスペリエンス通知で、遊んでいないプレイヤー�
   - `setGold { gold }`：所持金を 0〜1e12 の整数にする。
   - `resetData`：自分のデータを新規と同じ状態に戻し（乱数の元も引き直す）、すぐ保存して全体を送り直す。
   - `forceEvent { kind }`：`"raid"`／`"rareDungeon"` を今の時間帯に出す（そのプレイヤーだけ）。`state.forcedEvent` に書き、今から3分間出発できる（`MapEvent.force`）。同じ時間帯の参加の記録は消す。
+  - `loadState { json }`：セーブ（state の JSON）に差し替え、移行（Migration）を通して、すぐ保存して全体を送り直す。初めて差し替えるときだけ、今のセーブを同じ DataStore の `<鍵>_adminBackup` に控える。MR-5 のテストプレイで、自動プレイの途中の状態（2時間後・2日目・後半）を読むため。JSON は大きいので ⚙ の面には出さず、Claude（MCP）から呼ぶ。
+  - `restoreState`：控えたセーブに戻す（控えは消さない）。すぐ保存して全体を送り直す。
 - **送りすぎの制限**：1人1秒に5回。コマンド・時間経過と同じ `busy` で順番に処理する。
 - **端末**：`src/client/admin/AdminTool.luau`。左上の Roblox のメニューの横（`GuiService.TopbarInset` の左端）に ⚙ のボタン。押すと Admin の面（所持金・Force Raid・Force Rare Dungeon・Reset My Data は2回押し）。
 - **Claude（Studio の MCP）から**：テストプレイ中の Client で `game.ReplicatedStorage.Remotes.Admin:InvokeServer({ op = "setGold", gold = 99999 })` のように呼ぶ。
