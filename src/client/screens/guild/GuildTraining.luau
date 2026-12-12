@@ -28,6 +28,7 @@ local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
 local Portrait = require("../../ui/Portrait")
 local Root = require("../../ui/Root")
+local StatHelp = require("../../ui/StatHelp")
 local Screen = require("../Screen")
 local Session = require("../../Session")
 local Sfx = require("../../audio/Sfx")
@@ -53,10 +54,12 @@ local TOP = 98 -- 帯の下から面の上まで（タイトルの下）
 local GROUNDS_H = 104 -- 練習場の帯の高さ
 local ROW_H = 84 -- 一覧の行の高さ
 local ROW_PIC = 64 -- 一覧の肖像
-local HERO_PIC_W = 210 -- 選んだ人のバストアップの幅
+local HERO_PIC_MIN = 160 -- 選んだ人のバストアップ（正方形。絵も正方形なので顔が切れない）。面の高さに合わせてこの間で決める
+local HERO_PIC_MAX = 220
+local HERO_PAD_V = 52 -- 面の中身の上下の余白の合計（枠 14＋面の標準の余白）
 local ACTIONS_H = 85 -- 右下のボタンの列（Screen.actionRow）
 local HINT_GAP = 34 -- 選んだ人の面とボタンの間（「Hold to repeat」が入る。面の中身が縁にかからないよう 40 → 34）
-local STAT_H = 42 -- 能力の札の高さ（窓の縁との間をあけるため 50 → 42）
+local STAT_H = 40 -- 能力の札の高さ（窓の縁との間をあけるため 50 → 42 → 40）
 
 -- 能力の色（冒険者の詳細の能力の行と同じ：Components.statRow）
 local STAT_COLOR: { [string]: Color3 } = {
@@ -408,7 +411,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if pad then
 			pad.PaddingTop = UDim.new(0, 0)
 			pad.PaddingBottom = UDim.new(0, 0)
-			pad.PaddingLeft = UDim.new(0, 18)
+			pad.PaddingLeft = UDim.new(0, 24) -- 枠（14）の内から 10（面の標準と同じ）
 			pad.PaddingRight = UDim.new(0, 26) -- 四隅の鋲にボタンをかけない
 		end
 		-- 幅が狭い（1280 の画面で左の列 540）ので、印は付けず語と値の2行＋右に Upgrade（印なし）
@@ -479,32 +482,31 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		hero.Name = "Selected"
 		hero.Parent = body
-		local heroPad = heroContent:FindFirstChildOfClass("UIPadding")
-		if heroPad then
-			for _, k in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
-				(heroPad :: any)[k] = UDim.new(0, 16)
-			end
-		end
+		-- 余白は面の標準のまま（前は 16 に詰めていて、文字や札が枠にかかっていた）
 		local reason: string? = nil
 		if adv then
 			local cap = Training.levelCap(adv, view, master)
 			local atCap = adv.level >= cap
-			local pic = portraitBox(UDim2.new(0, HERO_PIC_W, 1, 0), 120, adv)
+			-- 上の段：左に正方形のバストアップ、右に名前・職業・Lv・XP。下の段：能力（横いっぱい）。
+			-- 低い画面（iPhone など）では面が低いので、バストアップの大きさを残りの高さで決める
+			local statsH = STAT_H * 3 + 16
+			local heroPic = math.clamp(heroH - HERO_PAD_V - 12 - statsH, HERO_PIC_MIN, HERO_PIC_MAX)
+			local pic = portraitBox(UDim2.fromOffset(heroPic, heroPic), 100, adv)
 			pic.Parent = heroContent
 			local info: Frame = new("Frame", {
 				Name = "Info",
-				Position = UDim2.fromOffset(HERO_PIC_W + 20, 0),
-				Size = UDim2.new(1, -(HERO_PIC_W + 20), 1, 0),
+				Position = UDim2.fromOffset(heroPic + 20, 0),
+				Size = UDim2.new(1, -(heroPic + 20), 0, heroPic),
 				BackgroundTransparency = 1,
 				ZIndex = 7,
 				[CHILDREN] = {
-					new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+					new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 				},
 				Parent = heroContent,
 			})
 			local nm = label(adv.name, 32, C.inkLight, Tokens.font.display)
 			nm.AutomaticSize = Enum.AutomaticSize.None
-			nm.Size = UDim2.new(1, 0, 0, 38)
+			nm.Size = UDim2.new(1, 0, 0, 34)
 			nm.TextXAlignment = Enum.TextXAlignment.Left
 			nm.TextTruncate = Enum.TextTruncate.AtEnd
 			nm.LayoutOrder = 1
@@ -519,7 +521,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local lvLine: Frame = new("Frame", {
 				Name = "Level",
 				LayoutOrder = 4,
-				Size = UDim2.new(1, 0, 0, 48),
+				Size = UDim2.new(1, 0, 0, 42),
 				BackgroundTransparency = 1,
 				ZIndex = 7,
 				[CHILDREN] = {
@@ -532,7 +534,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				},
 				Parent = info,
 			})
-			local lvText = label("Lv " .. adv.level, 40, C.lvOrange, Tokens.font.number)
+			local lvText = label("Lv " .. adv.level, 36, C.lvOrange, Tokens.font.number)
 			lvText.LayoutOrder = 1
 			lvText.ZIndex = 8
 			lvText.Parent = lvLine
@@ -624,13 +626,36 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			for _, st in HireCommon.STATS do
 				words[st.key] = st.label
 			end
+			local statsBlock: Frame = new("Frame", {
+				Name = "StatsBlock",
+				Position = UDim2.fromOffset(0, heroPic + 12),
+				Size = UDim2.new(1, 0, 0, statsH),
+				BackgroundTransparency = 1,
+				ZIndex = 7,
+				[CHILDREN] = {
+					new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+				},
+				Parent = heroContent,
+			})
+			-- 1段目：HP（横長）と、その右に能力の説明の入口（?）
+			local hpRow: Frame = new("Frame", {
+				Name = "HpRow",
+				LayoutOrder = 1,
+				Size = UDim2.new(1, 0, 0, STAT_H),
+				BackgroundTransparency = 1,
+				ZIndex = 7,
+				Parent = statsBlock,
+			})
 			local hp = statCell("hp", words.hp)
-			hp.LayoutOrder = 8
-			hp.Size = UDim2.new(1, 0, 0, STAT_H)
-			hp.Parent = info
+			hp.Size = UDim2.new(1, -52, 1, 0)
+			hp.Parent = hpRow
+			local help = StatHelp.button()
+			help.AnchorPoint = Vector2.new(1, 0.5)
+			help.Position = UDim2.new(1, 13, 0.5, 0) -- 見える丸（40）の右端を札の右端にそろえる（押せる広さ 66）
+			help.Parent = hpRow
 			local grid: Frame = new("Frame", {
 				Name = "Stats",
-				LayoutOrder = 9,
+				LayoutOrder = 2,
 				Size = UDim2.new(1, 0, 0, STAT_H * 2 + 8),
 				BackgroundTransparency = 1,
 				[CHILDREN] = {
@@ -640,7 +665,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						SortOrder = Enum.SortOrder.LayoutOrder,
 					}),
 				},
-				Parent = info,
+				Parent = statsBlock,
 			})
 			for i, key in { "str", "mag", "agi", "dex" } do
 				local c = statCell(key, words[key])

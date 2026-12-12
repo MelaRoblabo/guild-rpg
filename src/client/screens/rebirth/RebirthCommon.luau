@@ -13,6 +13,7 @@ local Party = require("@game/ReplicatedStorage/Core/Party")
 local Rebirth = require("@game/ReplicatedStorage/Core/Rebirth")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
+local StatHelp = require("../../ui/StatHelp")
 local Tokens = require("../../ui/Tokens")
 local master = require("../../Master")
 
@@ -272,6 +273,7 @@ function RebirthCommon.statPanel(
 	})
 	frame.Name = "Stats"
 	frame.Parent = parent
+	StatHelp.attach(frame) -- 能力の説明の入口
 	new("UIListLayout", {
 		Padding = UDim.new(0, 6),
 		SortOrder = Enum.SortOrder.LayoutOrder,

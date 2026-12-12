@@ -29,6 +29,7 @@ local RebirthCommon = require("./RebirthCommon")
 local Screen = require("../Screen")
 local Session = require("../../Session")
 local Sfx = require("../../audio/Sfx")
+local StatHelp = require("../../ui/StatHelp")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
@@ -663,6 +664,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	head.Size = UDim2.new(1, -8, 0, 30)
 	head.LayoutOrder = 1
 	head.Parent = content
+	-- 能力の説明の入口：1行目の右端（能力の行のすぐ上）
+	local help = StatHelp.button()
+	help.AnchorPoint = Vector2.new(1, 0.5)
+	help.Position = UDim2.new(1, 13, 0.5, 0) -- 見える丸（40）の右端を行の右端にそろえる（押せる広さ 66）
+	help.Parent = head
 	local data = RebirthCommon.preview(adv)
 	local scale = 1
 	for _, st in RebirthCommon.STATS do

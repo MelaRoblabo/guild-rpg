@@ -186,6 +186,16 @@ Words.reason.trainCap = "Max Lv %d. Rebirth to go higher"
 
 -- 雇用の画面（D-283）
 Words.back = "Back" -- 採用の後にギルド（受付の広間）へ戻る
+-- 能力の説明の窓（S-?：雇用の面接・トレーニング・転生の能力の面の ? から開く）。中身は 06章 §3〜§6 の式の言い換え。
+-- 数字（会心の上限・倍率）は Constants から入れる
+Words.statHelp = {
+	title = "Stats",
+	str = "ATK for physical fighters, added to the weapon's ATK.",
+	mag = "ATK for magic users. Healers also heal more.",
+	agi = "Acts sooner in battle. The party travels faster.",
+	dex = "Critical hit chance, up to %d%% (×%s damage). Helps avoid traps.",
+	hp = "Max HP. At 0, the adventurer is out of the fight.",
+}
 Words.growth = "Growth" -- 求人票の職業を押すと出る伸びやすさの見出し（D-046・D-269 ④）
 Words.total = "Total" -- 面接の最後の合計（HP を含む5項目：D-404）
 Words.great = "Great" -- Total が hireTotalGreat 以上

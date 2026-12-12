@@ -12,6 +12,7 @@ local Portrait = require("../../ui/Portrait")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Tokens = require("../../ui/Tokens")
+local StatHelp = require("../../ui/StatHelp")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
 
@@ -335,6 +336,11 @@ function HireCommon.statPanel(parent: Frame, candidate: any, roll: any, prev: an
 	local growthHead = Components.statHeader(Words.growth)
 	growthHead.LayoutOrder = 0
 	growthHead.Parent = content
+	-- 能力の説明の入口：見出しの行の右端（能力の行のすぐ上）
+	local help = StatHelp.button(30) -- 見出しの行は低い（22）ので丸を小さく
+	help.AnchorPoint = Vector2.new(1, 0.5)
+	help.Position = UDim2.new(1, 18, 0.5, 0) -- 見える丸（30）の右端を行の右端にそろえる（押せる広さ 66）
+	help.Parent = growthHead
 	for i, s in HireCommon.STATS do
 		local r = Components.statRow({
 			stat = s.key,
