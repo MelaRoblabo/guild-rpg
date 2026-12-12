@@ -46,6 +46,13 @@ return function(t)
 				MasterData.load(d)
 			end).toThrow("Constants.eventWeights")
 		end)
+		it("D-415 段ごとの宝箱の重みが eventWeights の「宝箱＋なし」を超えると失敗", function()
+			local d = clone(Data)
+			d.Constants.chestEventWeightByTier[1] = 0.9
+			expect(function()
+				MasterData.load(d)
+			end).toThrow("chestEventWeightByTier")
+		end)
 		it(
 			"D-356 報酬の宝箱の rarityWeights は rank と同時に置けず、合計が0より大きい",
 			function()

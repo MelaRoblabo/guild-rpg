@@ -325,7 +325,7 @@ return {
 		},
 		bosses = { { id = "mon_fortress_colossus", weight = 1 } },
 		trapLevel = 19,
-		chestRarityWeights = { 0, 8, 28, 36, 14, 13, 1 },
+		chestRarityWeights = { 0, 8, 28, 36, 14, 13, 15 }, -- D-418（7・8段目を出やすく。装備集めの終わりを早める）
 		battleReward = { exp = 2247, gold = 1296 },
 		rewardGoldBase = 8640,
 		sellableItems = { { id = "itm_steel_cog", weight = 1 } },
@@ -342,7 +342,7 @@ return {
 		distance = 5.78,
 		refAgi = 406,
 		terrainTags = { "outdoor" },
-		base = { hp = 24275, atk = 347.7, pdef = 394, mdef = 394 },
+		base = { hp = 21546, atk = 308.6, pdef = 349, mdef = 349 },
 		monsters = {
 			{ id = "mon_drake", weight = 4 },
 			{ id = "mon_wyvern", weight = 3 },
@@ -350,7 +350,7 @@ return {
 		},
 		bosses = { { id = "mon_elder_dragon", weight = 1 } },
 		trapLevel = 19,
-		chestRarityWeights = { 0, 7, 27, 37, 14.3, 13.17, 1.5, 0.03 },
+		chestRarityWeights = { 0, 7, 27, 37, 14.3, 13.17, 20, 6 }, -- D-418（7・8段目を出やすく。装備集めの終わりを早める）
 		battleReward = { exp = 2247, gold = 1879 },
 		rewardGoldBase = 12530,
 		sellableItems = { { id = "itm_dragon_scale", weight = 1 } },
@@ -367,7 +367,7 @@ return {
 		distance = 6.21,
 		refAgi = 406,
 		terrainTags = { "indoor" },
-		base = { hp = 23060, atk = 410, pdef = 256, mdef = 854 },
+		base = { hp = 18867, atk = 335.4, pdef = 210, mdef = 699 },
 		monsters = {
 			{ id = "mon_demon_knight", weight = 3 },
 			{ id = "mon_hellhound", weight = 2 },
@@ -376,7 +376,7 @@ return {
 		bosses = { { id = "mon_gate_keeper", weight = 1 } },
 		trapLevel = 19,
 		campSeconds = 30, -- 片道ごとのキャンプの秒（D-344）
-		chestRarityWeights = { 0, 6.5, 26, 38, 14.8, 12.64, 2, 0.06 },
+		chestRarityWeights = { 0, 6.5, 26, 38, 14.8, 12.64, 25, 9 }, -- D-418（7・8段目を出やすく。装備集めの終わりを早める）
 		battleReward = { exp = 2247, gold = 2724 },
 		rewardGoldBase = 18170,
 		sellableItems = { { id = "itm_demon_horn", weight = 1 } },
@@ -393,7 +393,7 @@ return {
 		distance = 5.42,
 		refAgi = 406,
 		terrainTags = { "outdoor" },
-		base = { hp = 43092, atk = 617.3, pdef = 699, mdef = 699 },
+		base = { hp = 29446, atk = 421.8, pdef = 478, mdef = 478 },
 		monsters = {
 			{ id = "mon_sky_sentinel", weight = 4 },
 			{ id = "mon_storm_spirit", weight = 3 },
@@ -402,7 +402,7 @@ return {
 		bosses = { { id = "mon_sky_tyrant", weight = 1 } },
 		trapLevel = 19,
 		campSeconds = 45, -- 片道ごとのキャンプの秒（D-344）
-		chestRarityWeights = { 0, 6.5, 25.9, 37.9, 14.9, 12.7, 2, 0.1 },
+		chestRarityWeights = { 0, 6.5, 25.9, 37.9, 14.9, 12.7, 30, 12 }, -- D-418（7・8段目を出やすく。装備集めの終わりを早める）
 		battleReward = { exp = 2247, gold = 3950 },
 		rewardGoldBase = 26350,
 		sellableItems = { { id = "itm_sky_feather", weight = 1 } },

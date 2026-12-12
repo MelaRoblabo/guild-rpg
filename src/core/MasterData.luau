@@ -191,6 +191,26 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 
 	-- イベント
 	c:weights(p .. ".eventWeights", k.eventWeights, "weight", true)
+	-- D-415：段ごとの宝箱の重み。差は「なし」で埋めるので、「宝箱＋なし」を超えられない
+	if k.chestEventWeightByTier ~= nil then
+		if type(k.chestEventWeightByTier) ~= "table" then
+			c:error(p .. ".chestEventWeightByTier", "段ごとの数の並びが必要（D-415）")
+		else
+			local room = 0
+			for _, e in (if type(k.eventWeights) == "table" then k.eventWeights else {}) do
+				if type(e) == "table" and (e.id == "chest" or e.id == "none") and type(e.weight) == "number" then
+					room += e.weight
+				end
+			end
+			for tier, w in k.chestEventWeightByTier do
+				local path = `{p}.chestEventWeightByTier[{tier}]`
+				c:probability(path, w)
+				if type(w) == "number" and w > room + 1e-9 then
+					c:error(path, `eventWeights の「宝箱＋なし」（{room}）を超えている（D-415）`)
+				end
+			end
+		end
+	end
 	c:probability(p .. ".fountainHealRate", k.fountainHealRate)
 	c:integer(p .. ".chestBatchOpen", k.chestBatchOpen, 1) -- D-089
 	-- 凄さの数字「1/N」（D-400）。どれも0以上の数
@@ -2758,6 +2778,33 @@ local function modifiersByTier(rows: { any }): { [number]: { string } }
 	return out
 end
 
+-- フロアのイベントの抽選表（D-014・D-415）：段が chestEventWeightByTier にあれば宝箱の重みを替え、差を「なし」で埋める。
+-- 並びにない段は eventWeights をそのまま使う
+local function eventTableFor(K: any, tier: number?): any
+	local byTier = K.chestEventWeightByTier
+	local w = if byTier ~= nil and tier ~= nil then byTier[tier] else nil
+	if w == nil then
+		return K.eventWeights
+	end
+	local base = 0
+	for _, e in K.eventWeights do
+		if e.id == "chest" then
+			base = e.weight
+		end
+	end
+	local t = {}
+	for _, e in K.eventWeights do
+		local nw = e.weight
+		if e.id == "chest" then
+			nw = w
+		elseif e.id == "none" then
+			nw = e.weight + base - w
+		end
+		table.insert(t, { id = e.id, weight = nw })
+	end
+	return t
+end
+
 function MasterData.load(data: any): any
 	local issues = MasterData.validate(data)
 	local errors = {}
@@ -2784,6 +2831,7 @@ function MasterData.load(data: any): any
 			end
 		end
 		dg.chestRarityTable = t
+		dg.eventTable = eventTableFor(data.Constants, dg.tier)
 	end
 	-- 特別な宝箱（D-166）：pileKey → 行。表を持つ行には 0 を除いた { rank, weight } を付ける
 	local specialChests = {}

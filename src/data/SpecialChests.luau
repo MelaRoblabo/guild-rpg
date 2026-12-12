@@ -14,8 +14,8 @@ return {
 		rarityWeights = { 0, 0, 70, 22, 7, 1 }, -- 仮（M7b-6）。レイドのレアな宝箱（D-152）。段位1から
 		-- 段位（D-412）：fromRank 以上の段位を倒した宝箱はこの表。7段目は段位10から 1%・8段目は段位20から 0.5%（仮。レアの分から回す）
 		rankTables = {
-			{ fromRank = 10, rarityWeights = { 0, 0, 69, 22, 7, 1, 1 } },
-			{ fromRank = 20, rarityWeights = { 0, 0, 68.5, 22, 7, 1, 1, 0.5 } },
+			{ fromRank = 10, rarityWeights = { 0, 0, 69, 22, 7, 1, 15 } }, -- D-418
+			{ fromRank = 20, rarityWeights = { 0, 0, 68.5, 22, 7, 1, 15, 8 } }, -- D-418
 		},
 	},
 	{

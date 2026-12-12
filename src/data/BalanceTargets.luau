@@ -31,8 +31,8 @@ return {
 		-- 進行速度（D-405 ①②：暦日数は「やることがなくなる日」で判定し、最大の育成はその 6〜7割の目安）
 		{
 			id = "bal_days_to_done",
-			decision = "D-161・D-291・D-299・D-320・D-348・D-405",
-			name = "やることがなくなる日（最後のダンジョンの初回踏破と、装備の更新が1日1回を下回り続ける日の遅い方）",
+			decision = "D-161・D-291・D-299・D-320・D-348・D-405・D-418",
+			name = "やることがなくなる日（最後のダンジョンの初回踏破と、×1.1以上の装備の更新が1日1回を下回り続ける日の遅い方）",
 			source = "autoplay",
 			metric = "daysToDone",
 			judge = "near",
@@ -99,13 +99,12 @@ return {
 		},
 		{
 			id = "bal_heavy_day1_third_rebirth",
-			decision = "D-405",
-			name = "1日目に3回目の転生に届いた人数（ヘビーで1〜2人）",
+			decision = "D-405・D-417",
+			-- D-417：人に近い型の3回目を約4時間にすると、ヘビー（自動プレイは約2倍速い）は夜の4時間で全員届く。それでよい（観察だけ）
+			name = "1日目に3回目の転生に届いた人数（ヘビー。D-417 で観察だけ）",
 			source = "autoplay",
 			metric = "day1ThirdRebirthCount",
-			judge = "near",
-			value = 1.5,
-			tolAbs = 0.5,
+			judge = "observe",
 			profiles = { "heavy" },
 		},
 		{
@@ -121,13 +120,13 @@ return {
 		-- 節目の間隔（D-405 ④）
 		{
 			id = "bal_milestones_first30m",
-			decision = "D-405",
-			name = "最初の30分（オンライン）の節目の数（5〜10分に1つ＝3〜6）",
+			decision = "D-405・D-417",
+			-- D-417：節目は多いほうが良い。下限だけ（10分に1つ以上）
+			name = "最初の30分（オンライン）の節目の数（3以上。多いほうが良い）",
 			source = "autoplay",
 			metric = "milestonesFirst30m",
-			judge = "near",
-			value = 4.5,
-			tolAbs = 1.5,
+			judge = "atLeast",
+			value = 3,
 			profiles = { "player" },
 		},
 		{
@@ -142,13 +141,13 @@ return {
 		},
 		{
 			id = "bal_milestones_to2h",
-			decision = "D-405",
-			name = "30分〜2時間（オンライン）の節目の数（20〜30分に1つ＝3〜4.5）",
+			decision = "D-405・D-417",
+			-- D-417：節目は多いほうが良い。下限だけ（30分に1つ以上）
+			name = "30分〜2時間（オンライン）の節目の数（3以上。多いほうが良い）",
 			source = "autoplay",
 			metric = "milestones30mTo2h",
-			judge = "near",
-			value = 3.75,
-			tolAbs = 0.75,
+			judge = "atLeast",
+			value = 3,
 			profiles = { "player" },
 		},
 		{

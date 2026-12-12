@@ -19,8 +19,11 @@ return function(t)
 	end
 
 	describe("D-403 5つ目の壁をならす", function()
-		it("D-403 転生1周目の実質の必要経験値は、最初の周回より軽い", function()
-			expect(effectiveCycleExp(1) < effectiveCycleExp(0)).toBe(true)
+		-- D-403 ②（転生1周目を最初の周回より軽く）は D-416 で置き換えた：0周目を大きく軽くし（最初の転生を約30分に）、
+		-- 1・2周目を重くして転生の間隔を広げる（D-405：0.5時間 → 2時間 → 約4時間）
+		it("D-416 実質の必要経験値は 0周目 < 1周目 < 2周目（転生の間隔が広がる）", function()
+			expect(effectiveCycleExp(0) < effectiveCycleExp(1)).toBe(true)
+			expect(effectiveCycleExp(1) < effectiveCycleExp(2)).toBe(true)
 		end)
 
 		it(

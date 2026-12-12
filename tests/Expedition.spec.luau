@@ -141,11 +141,13 @@ return function(t)
 		end
 
 		it(
-			"D-014・D-408 統計: イベント確率は eventWeights どおり（宝箱 10%。5万回、誤差±1%）",
+			"D-014・D-408・D-415 統計: 段の並びより深いダンジョンのイベント確率は eventWeights どおり（宝箱 10%。5万回、誤差±1%）",
 			function()
 				local counts = {}
 				local n = 50000
-				local ctx = ctxWith({ Fixtures.memberState({ maxHp = 1000000, dex = 1000000 }) })
+				local deep = "dng_iron_fortress"
+				expect(K.chestEventWeightByTier[master.dungeons[deep].tier] == nil).toBe(true)
+				local ctx = ctxWith({ Fixtures.memberState({ maxHp = 1000000, dex = 1000000 }) }, deep)
 				for _ = 1, n do
 					local kind = Events.run(ctx)
 					counts[kind] = (counts[kind] or 0) + 1
@@ -158,6 +160,41 @@ return function(t)
 				for id, w in want do
 					expect((counts[id] or 0) / n).toBeCloseTo(w, 0.01)
 				end
+			end
+		)
+		it(
+			"D-415 統計: 序盤（1〜4つ目）は宝箱 40%、差は「なし」から取り、ほかのイベントの確率は変えない（罠の遺跡。5万回、誤差±1%）",
+			function()
+				local counts = {}
+				local n = 50000
+				expect(master.dungeons.dng_ruins.tier).toBe(2)
+				expect(K.chestEventWeightByTier[2]).toBeCloseTo(0.40)
+				local ctx = ctxWith({ Fixtures.memberState({ maxHp = 1000000, dex = 1000000 }) }, "dng_ruins")
+				for _ = 1, n do
+					local kind = Events.run(ctx)
+					counts[kind] = (counts[kind] or 0) + 1
+				end
+				local base = {}
+				for _, e in K.eventWeights do
+					base[e.id] = e.weight
+				end
+				local want = table.clone(base)
+				want.chest = 0.40
+				want.none = base.none + base.chest - 0.40
+				for id, w in want do
+					expect((counts[id] or 0) / n).toBeCloseTo(w, 0.01)
+				end
+			end
+		)
+		it(
+			"D-415 段の並びは5つ目から下げ、並びより深い段は eventWeights の宝箱の重みのまま",
+			function()
+				local byTier = K.chestEventWeightByTier
+				for tier = 2, #byTier do
+					expect(byTier[tier] <= byTier[tier - 1]).toBe(true)
+				end
+				expect(byTier[5] < byTier[4]).toBe(true)
+				expect(master.dungeons.dng_sky_throne.eventTable).toBe(K.eventWeights)
 			end
 		)
 		it(

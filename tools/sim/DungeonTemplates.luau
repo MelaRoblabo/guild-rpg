@@ -324,7 +324,7 @@ return {
 			{ id = "mon_arcane_turret", weight = 2 },
 		},
 		bosses = { { id = "mon_fortress_colossus", weight = 1 } },
-		chestRarityWeights = { 0, 8, 28, 36, 14, 13, 1 },
+		chestRarityWeights = { 0, 8, 28, 36, 14, 13, 15 }, -- D-418（7・8段目を出やすく。装備集めの終わりを早める）
 		rewardGoldBase = 8640,
 		sellableItems = { { id = "itm_steel_cog", weight = 1 } },
 		jobPotionTargets = { "job_warrior", "job_knight" },
@@ -334,7 +334,7 @@ return {
 		name = "竜の巣・深層",
 		nameEn = "Deep Dragon's Nest",
 		deepOf = "dng_dragon_nest",
-		deepMult = 1.69,
+		deepMult = 1.5, -- D-416（D-407 の 1.69 から。16番目の初回踏破をやることがなくなる日のころに）
 		mapStuds = 92.4,
 		floors = 23,
 		terrainTags = { "outdoor" },
@@ -345,7 +345,7 @@ return {
 			{ id = "mon_dragon_cultist", weight = 3 },
 		},
 		bosses = { { id = "mon_elder_dragon", weight = 1 } },
-		chestRarityWeights = { 0, 7, 27, 37, 14.3, 13.17, 1.5, 0.03 },
+		chestRarityWeights = { 0, 7, 27, 37, 14.3, 13.17, 20, 6 }, -- D-418（7・8段目を出やすく。装備集めの終わりを早める）
 		rewardGoldBase = 12530,
 		sellableItems = { { id = "itm_dragon_scale", weight = 1 } },
 		jobPotionTargets = { "job_mage", "job_sage" },
@@ -355,7 +355,7 @@ return {
 		name = "魔界の門・深層",
 		nameEn = "Deep Demon Gate",
 		deepOf = "dng_demon_gate",
-		deepMult = 2.2,
+		deepMult = 1.8, -- D-416（2.2 から）
 		mapStuds = 99.3,
 		campSeconds = 30,
 		floors = 23,
@@ -367,7 +367,7 @@ return {
 			{ id = "mon_abyss_caster", weight = 5 },
 		},
 		bosses = { { id = "mon_gate_keeper", weight = 1 } },
-		chestRarityWeights = { 0, 6.5, 26, 38, 14.8, 12.64, 2, 0.06 }, -- 各レアリティ以上の割合が深いほど増えるように少し直した
+		chestRarityWeights = { 0, 6.5, 26, 38, 14.8, 12.64, 25, 9 }, -- D-418（7・8段目を出やすく。装備集めの終わりを早める）
 		rewardGoldBase = 18170,
 		sellableItems = { { id = "itm_demon_horn", weight = 1 } },
 		jobPotionTargets = { "job_thief", "job_ninja" },
@@ -377,7 +377,7 @@ return {
 		name = "天空の玉座・深層",
 		nameEn = "Deep Sky Throne",
 		deepOf = "dng_sky_throne",
-		deepMult = 3.0,
+		deepMult = 2.05, -- D-416（3.0 から）
 		mapStuds = 86.7,
 		campSeconds = 45,
 		floors = 25,
@@ -389,7 +389,7 @@ return {
 			{ id = "mon_fallen_seraph", weight = 3 },
 		},
 		bosses = { { id = "mon_sky_tyrant", weight = 1 } },
-		chestRarityWeights = { 0, 6.5, 25.9, 37.9, 14.9, 12.7, 2, 0.1 }, -- 同上
+		chestRarityWeights = { 0, 6.5, 25.9, 37.9, 14.9, 12.7, 30, 12 }, -- D-418（7・8段目を出やすく。装備集めの終わりを早める）
 		rewardGoldBase = 26350,
 		sellableItems = { { id = "itm_sky_feather", weight = 1 } },
 		jobPotionTargets = { "job_priest", "job_bishop" },

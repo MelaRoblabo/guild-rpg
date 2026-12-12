@@ -261,11 +261,11 @@ function Progress.finish(c: Collector, r: any, master: any, S: any): { [string]:
 		lastLogout = math.max(lastLogout, s.logout or s.login)
 	end
 
-	-- 装備の更新：暦日ごとの数
+	-- 装備の更新：暦日ごとの数（×upgradeQuietMinRatio 以上の更新だけ。D-418）
 	local perDay = table.create(nDays, 0)
 	for _, u in c.upgrades do
 		local d = calDay(u.at)
-		if d >= 1 and d <= nDays then
+		if d >= 1 and d <= nDays and u.ratio >= S.upgradeQuietMinRatio then
 			perDay[d] += 1
 		end
 	end
@@ -287,7 +287,7 @@ function Progress.finish(c: Collector, r: any, master: any, S: any): { [string]:
 	out.maxGrowthShareOfDone = if done and maxGrowthDay and done > 0 then maxGrowthDay / done else nil
 	out.doneParts = {
 		["最後のダンジョンの初回踏破（日）"] = out.lastDungeonClearDay,
-		["装備の更新が1日1回を下回り続ける（日）"] = out.upgradeQuietDay,
+		["×1.1以上の装備の更新が1日1回を下回り続ける（日）"] = out.upgradeQuietDay,
 		["最大の育成（日）"] = maxGrowthDay,
 		["やることがなくなる日（日）"] = done,
 	}
