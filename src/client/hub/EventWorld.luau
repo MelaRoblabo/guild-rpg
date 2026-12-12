@@ -20,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 
 local Chest = require("@game/ReplicatedStorage/Core/Chest")
 local Game = require("@game/ReplicatedStorage/Core/Game")
+local Raid = require("@game/ReplicatedStorage/Core/Raid")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
 local Motion = require("../ui/Motion")
@@ -498,7 +499,8 @@ local function despawn(key: string, e: Entry)
 		Sfx.play("map_merchant_leave")
 	elseif e.kind == "raid" then
 		-- 討伐して去るときだけ鳴らす（倒せずに去るときは RaidWatch の失敗の札とハンコ）
-		local r = Game.query.raid(Session.view, e.slot, master)
+		--   Game.query.raid は使わない：出発していない時間帯だと HP の見込みを計算し、端末に送らない seed が要るため止まる
+		local r = Raid.stateFor(Session.view, e.slot)
 		if r and r.defeated then
 			Sfx.play("map_raid_defeat")
 		end
