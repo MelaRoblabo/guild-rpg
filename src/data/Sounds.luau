@@ -113,7 +113,7 @@ return {
 			asset = "rbxassetid://74196451955405",
 			by = "group 377268203",
 			file = "assets/se/success.mp3",
-			volume = 1,
+			volume = 1.5,
 			gap = 0.5,
 			jitter = 0,
 		}, -- ダンジョン攻略成功のハンコと同時に鳴るジングル（ユーザーが作った音）
@@ -121,7 +121,7 @@ return {
 			asset = "rbxassetid://140661512426836",
 			by = "group 377268203",
 			file = "assets/se/fail.mp3",
-			volume = 1,
+			volume = 1.5,
 			gap = 0.5,
 			jitter = 0,
 		}, -- ダンジョン攻略失敗のハンコと同時に鳴るジングル（ユーザーが作った音）
