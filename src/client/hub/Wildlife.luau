@@ -2,9 +2,12 @@
 -- マップの賑やかし（D-429）：ぼーっと地図を見ているだけでも面白いように、本物らしく動く生き物をランダムでたまに出す。
 --   - いつも出すのではなく、間をあけてたまに。今カメラが見ている所のまわりに出す（見ていない所に出しても見えない）。
 --   - カメラを寄せているときだけ出す（引いていると点になって見えないため。寄るまで待つ）。
---   - 今は鷹だけ（空を大きな輪で回り、たまに羽ばたく。BirdFlight・BirdRig）。スズメ・鹿・兎などはここに足していく。
+--   - 鷹：注目点のまわりを大きな輪で回り、たまに羽ばたく。模型の上はゆっくり上って越える（BirdFlight・BirdRig）。
+--   - スズメ：見えて走っている馬車の行く先の道（なければ注目点に近い道）でついばみ、馬車が近づくと一斉に飛び立つ
+--     （SparrowFlock）。地面では立った姿の模型、飛び立つ瞬間に翼を分けた飛ぶ姿の模型へ替える。
+--   - 鹿・兎などはここに足していく。
 --   - 画面の変更はこの端末の中だけ。触っても何も起きない（CanQuery を切る）。
---   - Studio では Workspace の属性 WildlifeSpawn に種類（"hawk"）を入れると、すぐに出す（見た目の確かめ用）。
+--   - Studio では Workspace の属性 WildlifeSpawn に種類（"hawk"・"sparrows"）を入れると、すぐに出す（見た目の確かめ用）。
 -- ここの値は見た目の調整用（ゲームの数値ではない）。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local BirdFlight = require("../world/BirdFlight")
 local BirdRig = require("./BirdRig")
 local MapCamera = require("./MapCamera")
+local SparrowFlock = require("../world/SparrowFlock")
 
 local Wildlife = {}
 
@@ -32,18 +36,27 @@ local SINK_RATE = 0.6
 local FOLLOW_FAR = 12
 local FOLLOW_SPEED = 2 -- スタッド／秒
 
-type Obstacle = { x: number, z: number, r: number, top: number } -- 地図の上の模型の足もと（半径）と高さ（地図から）
+-- スズメ：馬車の行く先の、馬車が SPARROW_AHEAD_MIN〜MAX 秒で着く所に出す（馬車はどこへも 1.6 スタッド／秒：D-343）。
+-- 馬の鼻先（馬車の基準点から CART_FRONT 前）が、いちばん近いスズメから FLEE_DIST まで来たら飛び立つ
+-- （群れの真ん中で測ると、端の鳥は馬に触れるまで逃げなかった）。馬車が近くにいなければ、注目点から ROAD_NEAR までの道に出す
+local CART_SPEED = 1.6
+local SPARROW_AHEAD_MIN, SPARROW_AHEAD_MAX = 7, 12
+local CART_NEAR = 30 -- 注目点からこれより遠い馬車は使わない
+local ROAD_NEAR = 22
+local CART_FRONT = 1.6
+local FLEE_DIST = 5
+local SPARROW_LIFT = 0.2 -- 飛ぶ姿の基準点（胴の真ん中）の、足もとからの高さ
+local SPARROW_FADE_IN = 1 -- 現れて見えきるまでの秒
+local SPARROW_CHANCE = 0.6 -- 置ける道があるとき、鷹ではなくスズメにする割合
 
-type Active = {
-	kind: string,
-	model: Model,
-	rig: BirdRig.Rig?,
-	plan: BirdFlight.Plan,
-	born: number,
-	lift: number, -- 模型を越えるために今足している高さ（なめらかに変える）
-	parts: { BasePart },
-	shown: number, -- 今の見え方（同じ値なら透明度を書かない）
+type Obstacle = { x: number, z: number, r: number, top: number } -- 地図の上の模型の足もと（半径）と高さ（地図から）
+export type Source = {
+	carts: () -> { { pos: Vector3, dir: Vector3 } }, -- 見えて走っている馬車（位置・進む向き）
+	roads: () -> { { a: Vector3, b: Vector3 } }, -- 馬車が見えて走る道（ギルド→ダンジョン）
 }
+
+-- 出ている生き物。step が false を返したら片付ける
+type Active = { step: (now: number, dt: number) -> boolean, model: Instance }
 
 local rng = Random.new()
 local folder: Folder? = nil
@@ -52,6 +65,7 @@ local active: { Active } = {}
 local nextAt = math.huge
 local obstacles: { Obstacle } = {}
 local lastStep: number? = nil
+local source: Source? = nil
 
 local function rand(): number
 	return rng:NextNumber()
@@ -63,53 +77,41 @@ local function template(name: string): Model?
 	return if m and m:IsA("Model") then m else nil
 end
 
-local function spawnHawk(now: number)
-	local tpl = template("WildHawk")
-	if tpl == nil or folder == nil then
-		return
-	end
-	local model = tpl:Clone()
+type Hawk = {
+	model: Model,
+	rig: BirdRig.Rig?,
+	plan: BirdFlight.Plan,
+	born: number,
+	lift: number, -- 模型を越えるために今足している高さ（なめらかに変える）
+	parts: { BasePart },
+	shown: number, -- 今の見え方（同じ値なら透明度を書かない）
+}
+
+-- 模型の部品を、触れない・当たらない形にして返す（はじめは見えない）
+local function partsOf(model: Instance): { BasePart }
+	local parts: { BasePart } = {}
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
 			d.CanCollide = false
 			d.CanQuery = false
 			d.CanTouch = false
-		end
-	end
-	local focus = MapCamera.state()
-	-- 去る向き：カメラから離れる向き（カメラの見ている向きを地図の上に落とす）
-	local look = (Workspace.CurrentCamera :: Camera).CFrame.LookVector
-	local plan = BirdFlight.plan(focus.X, focus.Z, rand, look.X, look.Z)
-	local parts: { BasePart } = {}
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
 			d.LocalTransparencyModifier = 1
 			table.insert(parts, d)
 		end
 	end
-	model.Parent = folder
-	table.insert(active, {
-		kind = "hawk",
-		model = model,
-		rig = BirdRig.new(model),
-		plan = plan,
-		born = now,
-		lift = 0,
-		parts = parts,
-		shown = 0,
-	})
+	return parts
 end
 
-local SPAWN: { [string]: (now: number) -> () } = {
-	hawk = spawnHawk,
-}
-
-local function spawn(kind: string, now: number)
-	local f = SPAWN[kind]
-	if f then
-		f(now)
+-- 見え方（0〜1）を部品の透明度にする（手元だけ）。細かく刻み、変わったときだけ書く
+local function setShown(parts: { BasePart }, shown: number, last: number): number
+	local v = math.floor(math.clamp(shown, 0, 1) * 40 + 0.5) / 40
+	if v ~= last then
+		for _, part in parts do
+			part.LocalTransparencyModifier = 1 - v
+		end
 	end
+	return v
 end
 
 -- MAP Object の模型の足もとと高さを読む（地図を開いたときに1回。プレイ中は模型を動かさない）
@@ -150,8 +152,12 @@ local function liftAt(x: number, z: number, y: number): number
 	return lift
 end
 
-local function stepHawk(a: Active, t: number, dt: number)
+local function stepHawk(a: Hawk, now: number, dt: number): boolean
+	local t = now - a.born
 	local p = a.plan
+	if t >= p.total then
+		return false
+	end
 	-- カメラが離れたら、輪の中心をゆっくり注目点へ寄せる（見ている所の上を回る）。去り始めたら寄せない
 	local focus = MapCamera.state()
 	local fx, fz = focus.X - p.cx, focus.Z - p.cz
@@ -166,13 +172,7 @@ local function stepHawk(a: Active, t: number, dt: number)
 	a.lift = if want > a.lift then math.min(want, a.lift + CLIMB_RATE * dt) else math.max(want, a.lift - SINK_RATE * dt)
 	y += a.lift
 	-- 現れる・去るときの薄さ（部品の透明度を手元だけで変える）
-	local shown = math.floor(BirdFlight.fade(p, t) * 40 + 0.5) / 40
-	if shown ~= a.shown then
-		a.shown = shown
-		for _, part in a.parts do
-			part.LocalTransparencyModifier = 1 - shown
-		end
-	end
+	a.shown = setShown(a.parts, BirdFlight.fade(p, t), a.shown)
 	local shoulder, tip, heave = BirdFlight.wings(p, t)
 	-- 頭（+X）を進む向きへ、輪の内側へ傾ける
 	local yaw = math.atan2(-dz, dx)
@@ -184,6 +184,239 @@ local function stepHawk(a: Active, t: number, dt: number)
 	else
 		a.model:PivotTo(cf)
 	end
+	return true
+end
+
+local function spawnHawk(now: number)
+	local tpl = template("WildHawk")
+	if tpl == nil or folder == nil then
+		return
+	end
+	local model = tpl:Clone()
+	local focus = MapCamera.state()
+	-- 去る向き：カメラから離れる向き（カメラの見ている向きを地図の上に落とす）
+	local look = (Workspace.CurrentCamera :: Camera).CFrame.LookVector
+	local plan = BirdFlight.plan(focus.X, focus.Z, rand, look.X, look.Z)
+	local h: Hawk = {
+		model = model,
+		rig = BirdRig.new(model),
+		plan = plan,
+		born = now,
+		lift = 0,
+		parts = partsOf(model),
+		shown = -1,
+	}
+	model.Parent = folder
+	table.insert(active, {
+		model = model,
+		step = function(now2: number, dt: number): boolean
+			return stepHawk(h, now2, dt)
+		end,
+	})
+end
+
+-- スズメの群れ ---------------------------------------------------------------
+
+type Sparrow = {
+	bird: SparrowFlock.Bird,
+	ground: Model,
+	fly: Model,
+	rig: BirdRig.Rig?,
+	groundParts: { BasePart },
+	flyParts: { BasePart },
+	shown: number,
+	flying: boolean,
+	x0: number, -- 飛び立った所
+	z0: number,
+}
+type Flock = {
+	plan: SparrowFlock.Flock,
+	birds: { Sparrow },
+	born: number,
+	fleeAt: number?,
+	awayYaw: number?,
+	fromX: number,
+	fromZ: number,
+	model: Folder,
+}
+
+-- 点 (x, z) が模型の足もとに入っているか（少し広めに見る）
+local function insideObstacle(x: number, z: number, margin: number): boolean
+	for _, o in obstacles do
+		if (x - o.x) ^ 2 + (z - o.z) ^ 2 < (o.r + margin) ^ 2 then
+			return true
+		end
+	end
+	return false
+end
+
+-- スズメを置く所と道の向き（長さ1）を探す。置ける所がなければ nil
+local function sparrowSpot(): (Vector3?, Vector3?)
+	local src = source
+	if src == nil then
+		return nil, nil
+	end
+	local focus = MapCamera.state()
+	-- 見えて走っている馬車の行く先
+	local carts = src.carts()
+	local order = {}
+	for _, c in carts do
+		local d = (c.pos - focus) * Vector3.new(1, 0, 1)
+		if d.Magnitude < CART_NEAR then
+			table.insert(order, c)
+		end
+	end
+	for _ = 1, #order do
+		local c = table.remove(order, rng:NextInteger(1, #order)) :: any
+		local ahead = CART_SPEED * (SPARROW_AHEAD_MIN + rand() * (SPARROW_AHEAD_MAX - SPARROW_AHEAD_MIN))
+		local at = c.pos + c.dir * ahead
+		if not insideObstacle(at.X, at.Z, 1.5) then
+			return at, c.dir
+		end
+	end
+	-- 馬車がいなければ、注目点にいちばん近い道の上
+	local best: Vector3?, bestDir: Vector3?, bestD = nil, nil, ROAD_NEAR
+	for _, r in src.roads() do
+		local ab = (r.b - r.a) * Vector3.new(1, 0, 1)
+		local len = ab.Magnitude
+		if len > 1 then
+			local u = math.clamp((focus - r.a):Dot(ab) / (len * len), 0.1, 0.9)
+			local pt = r.a + ab * u
+			local d = ((pt - focus) * Vector3.new(1, 0, 1)).Magnitude
+			if d < bestD and not insideObstacle(pt.X, pt.Z, 1.5) then
+				best, bestDir, bestD = pt, ab.Unit, d
+			end
+		end
+	end
+	return best, bestDir
+end
+
+local function stepFlock(f: Flock, now: number): boolean
+	local t = now - f.born
+	-- 馬車が近づいたら（来なければ気まぐれに）飛び立つ
+	if f.fleeAt == nil then
+		local src = source
+		if src then
+			for _, c in src.carts() do
+				local nose = c.pos + c.dir * CART_FRONT
+				for _, s in f.birds do
+					if (nose.X - s.x0) ^ 2 + (nose.Z - s.z0) ^ 2 < FLEE_DIST * FLEE_DIST then
+						f.fleeAt = now
+						f.fromX, f.fromZ = c.pos.X, c.pos.Z
+						break
+					end
+				end
+				if f.fleeAt then
+					break
+				end
+			end
+		end
+		if f.fleeAt == nil and t > f.plan.idle then
+			f.fleeAt = now
+			local a = rand() * math.pi * 2
+			f.fromX, f.fromZ = f.plan.cx - math.cos(a), f.plan.cz - math.sin(a)
+		end
+	end
+	local alive = false
+	for _, s in f.birds do
+		local b = s.bird
+		local startAt = if f.fleeAt then f.fleeAt + b.delay else math.huge
+		if now < startAt then
+			alive = true
+			local x, z, y, yaw, pitch = SparrowFlock.ground(f.plan, b, t)
+			s.x0, s.z0 = x, z
+			s.shown = setShown(s.groundParts, t / SPARROW_FADE_IN, s.shown)
+			s.ground:PivotTo(CFrame.new(x, mapTop + y, z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, -pitch))
+		else
+			if not s.flying then
+				-- 飛び立つ瞬間に飛ぶ姿へ替える
+				s.flying = true
+				setShown(s.groundParts, 0, -1)
+				s.shown = -1
+			end
+			local u = now - startAt
+			local away = math.atan2(-(s.z0 - f.fromZ), s.x0 - f.fromX)
+			local x, z, y, yaw, pitch, wing, shown = SparrowFlock.flight(b, u, s.x0, s.z0, away)
+			if shown > 0 then
+				alive = true
+			end
+			s.shown = setShown(s.flyParts, shown, s.shown)
+			local cf = CFrame.new(x, mapTop + SPARROW_LIFT + y, z)
+				* CFrame.Angles(0, yaw, 0)
+				* CFrame.Angles(0, 0, pitch)
+			local rig = s.rig
+			if rig then
+				BirdRig.pose(rig, cf, wing, 0, 0)
+			else
+				s.fly:PivotTo(cf)
+			end
+		end
+	end
+	return alive
+end
+
+local function spawnSparrows(now: number): boolean
+	local groundTpl, flyTpl = template("WildSparrow"), template("WildSparrowFly")
+	if groundTpl == nil or flyTpl == nil or folder == nil then
+		return false
+	end
+	local at, dir = sparrowSpot()
+	if at == nil or dir == nil then
+		return false
+	end
+	local plan = SparrowFlock.plan(at.X, at.Z, dir.X, dir.Z, rand, SparrowFlock.IDLE_MAX + 2)
+	local group = Instance.new("Folder")
+	group.Name = "Sparrows"
+	local f: Flock = { plan = plan, birds = {}, born = now, fromX = at.X, fromZ = at.Z, model = group }
+	for _, b in plan.birds do
+		local g = groundTpl:Clone()
+		local fl = flyTpl:Clone()
+		local s: Sparrow = {
+			bird = b,
+			ground = g,
+			fly = fl,
+			rig = BirdRig.new(fl),
+			groundParts = partsOf(g),
+			flyParts = partsOf(fl),
+			shown = -1,
+			flying = false,
+			x0 = b.x,
+			z0 = b.z,
+		}
+		g.Parent = group
+		fl.Parent = group
+		table.insert(f.birds, s)
+	end
+	group.Parent = folder
+	table.insert(active, {
+		model = group,
+		step = function(now2: number, _dt: number): boolean
+			return stepFlock(f, now2)
+		end,
+	})
+	return true
+end
+
+-- 種類ごとの出し方。出せなかったら false
+local SPAWN: { [string]: (now: number) -> boolean } = {
+	hawk = function(now: number): boolean
+		spawnHawk(now)
+		return true
+	end,
+	sparrows = spawnSparrows,
+}
+
+local function spawn(kind: string, now: number): boolean
+	local f = SPAWN[kind]
+	return f ~= nil and f(now)
+end
+
+-- 次に何を出すか（置ける道があればスズメも選ぶ）
+local function spawnSomething(now: number)
+	if rand() < SPARROW_CHANCE and spawn("sparrows", now) then
+		return
+	end
+	spawn("hawk", now)
 end
 
 local function step()
@@ -192,29 +425,27 @@ local function step()
 	lastStep = now
 	for i = #active, 1, -1 do
 		local a = active[i]
-		local t = now - a.born
-		if t >= a.plan.total then
+		if not a.step(now, dt) then
 			a.model:Destroy()
 			table.remove(active, i)
 			nextAt = now + GAP_MIN + rand() * (GAP_MAX - GAP_MIN)
-		else
-			stepHawk(a, t, dt)
 		end
 	end
 	local _, dist = MapCamera.state()
 	if #active == 0 and now >= nextAt and dist <= SHOW_DIST then
 		nextAt = math.huge -- 去ったときに次を決める
-		spawn("hawk", now)
+		spawnSomething(now)
 	end
 end
 
-function Wildlife.mount(mapPart: BasePart?, objects: Instance?)
+function Wildlife.mount(mapPart: BasePart?, objects: Instance?, src: Source?)
 	if folder then
 		return
 	end
 	if mapPart then
 		mapTop = mapPart.Position.Y + mapPart.Size.Y / 2
 	end
+	source = src
 	readObstacles(objects)
 	local f = Instance.new("Folder")
 	f.Name = "Wildlife"

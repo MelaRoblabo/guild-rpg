@@ -105,6 +105,8 @@ local campRigs: { [number]: CampRig.Rig } = {} -- 組み立てて片付ける動
 local cartRigs: { [number]: CartRig.Rig? } = {} -- 部品に分けた馬車の動かし方（D-358。見本が分けていなければ nil）
 local cartIdle: { [number]: number } = {} -- 馬の待機の度合い（0＝移動、1＝キャンプ中の待機）
 local lastStepAt: number? = nil
+-- 賑やかしの生き物（D-429）に渡す、見えて走っている馬車の位置と進む向き（毎フレーム作り直す）
+local wildCarts: { { pos: Vector3, dir: Vector3 } } = {}
 local cartTemplate: Model? = nil
 local cartRadius = 1.6 -- 馬車の足もとの半径（見本を読んだら見本の広がりから出す）
 local beams: { [number]: Beam } = {}
@@ -430,7 +432,18 @@ function World3D.mount(h: Handlers)
 	MapCamera.onTap = World3D.pick
 	MapCamera.enable()
 	MapAmbience.mount(mapPart) -- 光・色・被写界深度・埃
-	Wildlife.mount(mapPart, folder) -- 空を回る鷹など、たまに出る生き物（D-429）
+	Wildlife.mount(
+		mapPart,
+		folder,
+		{ -- 空を回る鷹・道でついばむスズメなど、たまに出る生き物（D-429）
+			carts = function()
+				return wildCarts
+			end,
+			roads = function()
+				return World3D.wildRoads()
+			end,
+		}
+	)
 	makeReticle(boardFolder :: Instance)
 	cartIconLayer = new("ScreenGui", {
 		Name = "CartIcons",
@@ -1494,6 +1507,24 @@ local function hideCamp(i: number)
 end
 
 -- 毎フレーム：馬車を道の上で動かす（行きはギルド→ダンジョン、帰りはダンジョン→ギルド。along で位置）
+-- 賑やかしの生き物（D-429）が使う道：ギルドから、見えているダンジョンそれぞれへの、馬車が見えて走る区間
+function World3D.wildRoads(): { { a: Vector3, b: Vector3 } }
+	local list = {}
+	local g = guildObj
+	if g == nil then
+		return list
+	end
+	local blockers = blockerShapes()
+	local from = groundOf(g)
+	for _, obj in dungeonObjs do
+		if not hidden[obj] then
+			local a, b = visibleRoad(from, groundOf(obj), blockers)
+			table.insert(list, { a = a, b = b })
+		end
+	end
+	return list
+end
+
 function World3D.step()
 	local view = Session.view
 	if view == nil or guildObj == nil then
@@ -1507,6 +1538,7 @@ function World3D.step()
 	stepHops(clock)
 	local blockers: { Blocker }? = nil -- 模型の足もとの範囲（このフレームで一度だけ集める）
 	local camping: { [number]: boolean } = {}
+	table.clear(wildCarts)
 	for i, cart in carts do
 		if cartMoving[i] and cart.PrimaryPart then
 			local e = Game.query.expeditionOf(view, i)
@@ -1537,6 +1569,9 @@ function World3D.step()
 					placeCamp(i, pos, Vector3.new(p.X - g.X, 0, p.Z - g.Z), ce, cs, clock)
 				end
 				local hide = touchesAny(pos, blockers :: { Blocker })
+				if not hide and not pr.camping and dir.Magnitude > 0.01 then
+					table.insert(wildCarts, { pos = pos, dir = dir.Unit })
+				end
 				local parent: Instance? = if hide then nil else cartFolder
 				if cart.Parent ~= parent then
 					cart.Parent = parent
