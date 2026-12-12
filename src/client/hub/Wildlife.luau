@@ -7,10 +7,11 @@
 --     （SparrowFlock）。地面では立った姿の模型、飛び立つ瞬間に翼を分けた飛ぶ姿の模型へ替える。
 --   - 鹿：馬車の行く先の道ばたで草を食み、馬車が近づくと頭を上げて固まり、跳ねて逃げる（DeerRun・QuadRig）。
 --   - 兎：ギルドの近くの草地で草をかじり・跳ね・立ち上がって見回し、馬車が近づくとジグザグに逃げる（RabbitRun・QuadRig）。
+--   - 狐：見ている所に近い道のそばの草地で、嗅ぎながら小走りし、ネズミ捕りの跳びかかりをする。馬車が近づくと駆け去る（FoxRun・QuadRig）。
 --   - 渡り鳥：ガンの群れが V 字に並んで、見ている所の近くをまっすぐ渡っていく（GooseFlock・BirdRig）。
 --   - ほかの生き物はここに足していく。
 --   - 画面の変更はこの端末の中だけ。触っても何も起きない（CanQuery を切る）。
---   - Studio では Workspace の属性 WildlifeSpawn に種類（"hawk"・"sparrows"・"deer"・"rabbit"・"geese"）を入れると、すぐに出す（見た目の確かめ用）。
+--   - Studio では Workspace の属性 WildlifeSpawn に種類（"hawk"・"sparrows"・"deer"・"rabbit"・"fox"・"geese"）を入れると、すぐに出す（見た目の確かめ用）。
 -- ここの値は見た目の調整用（ゲームの数値ではない）。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +22,7 @@ local BirdFlight = require("../world/BirdFlight")
 local BirdRig = require("./BirdRig")
 local MapCamera = require("./MapCamera")
 local DeerRun = require("../world/DeerRun")
+local FoxRun = require("../world/FoxRun")
 local GooseFlock = require("../world/GooseFlock")
 local RabbitRun = require("../world/RabbitRun")
 local QuadRig = require("./QuadRig")
@@ -67,7 +69,10 @@ local RABBIT_RING_MIN, RABBIT_RING_MAX = 2.6, 5.5
 local RABBIT_OFF_ROAD = 1
 local RABBIT_ALERT = 5
 -- 出す物の割合（置けなかったときは鷹）
-local CHANCE = { sparrows = 0.25, deer = 0.2, rabbit = 0.2, geese = 0.15, hawk = 0.2 }
+-- 狐：注目点に近い道から横へこの幅の草地に出す（道は陸の上を通るので、水の上に出さない）
+local FOX_SIDE_MIN, FOX_SIDE_MAX = 2.4, 4.2
+local FOX_ALERT = 6
+local CHANCE = { sparrows = 0.2, deer = 0.2, rabbit = 0.15, fox = 0.15, geese = 0.15, hawk = 0.15 }
 
 type Obstacle = { x: number, z: number, r: number, top: number } -- 地図の上の模型の足もと（半径）と高さ（地図から）
 export type Source = {
@@ -641,6 +646,131 @@ local function spawnRabbit(now: number): boolean
 	return false
 end
 
+-- 狐 -----------------------------------------------------------------------
+
+type FoxState = {
+	plan: FoxRun.Fox,
+	model: Model,
+	rig: QuadRig.Rig?,
+	parts: { BasePart },
+	shown: number,
+	born: number,
+	alertAt: number?,
+	awayYaw: number?,
+	homeX: number,
+	homeZ: number,
+}
+
+local function stepFox(f: FoxState, now: number): boolean
+	local t = now - f.born
+	if f.alertAt == nil then
+		local here = FoxRun.pose(f.plan, t, nil, nil)
+		local fromX: number?, fromZ: number? = nil, nil
+		local src = source
+		if src then
+			for _, c in src.carts() do
+				local nose = c.pos + c.dir * CART_FRONT
+				if (nose.X - here.x) ^ 2 + (nose.Z - here.z) ^ 2 < FOX_ALERT * FOX_ALERT then
+					fromX, fromZ = c.pos.X, c.pos.Z
+					break
+				end
+			end
+		end
+		-- 跳びかかりの途中では気まぐれに去らない（頭を突っ込んだまま消えない）
+		if fromX == nil and t > f.plan.idle then
+			local busy = false
+			for _, a in f.plan.acts do
+				if a.kind == "pounce" and t >= a.at and t < a.at + a.dur then
+					busy = true
+				end
+			end
+			if not busy then
+				-- 道から離れる向きへ
+				fromX, fromZ = f.homeX, f.homeZ
+			end
+		end
+		if fromX and fromZ then
+			f.alertAt = t
+			local ax, az = here.x - fromX, here.z - fromZ
+			if ax * ax + az * az < 0.01 then
+				ax, az = math.cos(here.yaw), -math.sin(here.yaw)
+			end
+			f.awayYaw = math.atan2(-az, ax)
+		end
+	end
+	if f.alertAt and t > f.alertAt + FoxRun.leaveLength() then
+		return false
+	end
+	local p = FoxRun.pose(f.plan, t, f.alertAt, f.awayYaw)
+	f.shown = setShown(f.parts, p.shown, f.shown)
+	local cf = CFrame.new(p.x, mapTop, p.z) * CFrame.Angles(0, p.yaw, 0)
+	local rig = f.rig
+	if rig then
+		QuadRig.pose(rig, cf, p)
+	else
+		f.model:PivotTo(cf * CFrame.new(0, p.y, 0))
+	end
+	return true
+end
+
+local function spawnFox(now: number): boolean
+	local tpl = template("WildFox")
+	local src = source
+	if tpl == nil or folder == nil or src == nil then
+		return false
+	end
+	local focus = MapCamera.state()
+	-- 注目点に近い道の上の点（近い順に試す）
+	local spots = {}
+	for _, r in src.roads() do
+		local ab = (r.b - r.a) * Vector3.new(1, 0, 1)
+		local len = ab.Magnitude
+		if len > 1 then
+			local u = math.clamp((focus - r.a):Dot(ab) / (len * len), 0, 1)
+			local pt = r.a + ab * u
+			local d = ((pt - focus) * Vector3.new(1, 0, 1)).Magnitude
+			if d < ROAD_NEAR then
+				table.insert(spots, { pt = pt, dir = ab.Unit, d = d })
+			end
+		end
+	end
+	table.sort(spots, function(a, b)
+		return a.d < b.d
+	end)
+	for _, sp in spots do
+		for _ = 1, 6 do
+			local side = if rand() < 0.5 then 1 else -1
+			local off = FOX_SIDE_MIN + rand() * (FOX_SIDE_MAX - FOX_SIDE_MIN)
+			local along = (rand() * 2 - 1) * 3
+			local x = sp.pt.X + sp.dir.X * along - sp.dir.Z * off * side
+			local z = sp.pt.Z + sp.dir.Z * along + sp.dir.X * off * side
+			if not insideObstacle(x, z, FoxRun.WANDER + 0.5) and offRoad(x, z, FOX_SIDE_MIN - 0.4) then
+				local model = tpl:Clone()
+				local f: FoxState = {
+					plan = FoxRun.plan(x, z, rand() * math.pi * 2, rand),
+					model = model,
+					rig = QuadRig.new(model),
+					parts = partsOf(model),
+					shown = -1,
+					born = now,
+					-- 気まぐれに去るときは道から離れる向きへ（道の上の点から逃げる）
+					homeX = sp.pt.X,
+					homeZ = sp.pt.Z,
+				}
+				model.Parent = folder
+				table.insert(active, {
+					model = model,
+					step = function(now2: number, _dt: number): boolean
+						return stepFox(f, now2)
+					end,
+				})
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- 渡り鳥（ガンの群れ） --------------------------------------------------------
 
 type GooseState = {
@@ -709,6 +839,7 @@ local SPAWN: { [string]: (now: number) -> boolean } = {
 	deer = spawnDeer,
 	rabbit = spawnRabbit,
 	geese = spawnGeese,
+	fox = spawnFox,
 }
 
 local function spawn(kind: string, now: number): boolean

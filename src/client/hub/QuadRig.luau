@@ -2,7 +2,7 @@
 -- マップの賑やかし（D-429）：四つ足の生き物（鹿など）の模型を骨で曲げる。動きの数は DeerRun など、ここは置いて曲げるだけ。
 --   見本（属性 Skinned）は Meshy の模型に Blender で骨を入れたもの（皮が骨について曲がるので、首や脚の付け根に切れ目が出ない）。
 --   部品は Body（MeshPart）1つで、その中に骨：Root → Chest（→ Neck1 →（Neck2 →）Head（→ EarL・EarR）、FrontLUp → FrontLLow、
---   FrontRUp → FrontRLow）、Root → Hips（→ HindLUp → HindLLow、HindRUp → HindRLow、Tail）。ない骨は回さない（鹿に耳の骨はない、兎に Neck2 はない）。
+--   FrontRUp → FrontRLow）、Root → Hips（→ HindLUp → HindLLow、HindRUp → HindRLow、Tail（→ Tail2））。ない骨は回さない（鹿に耳の骨はない、兎に Neck2 はない）。
 --   基準点は足もとの真ん中で、頭は +X・上は +Y。
 --   アニメーションは使わず、毎フレーム骨の Transform を書く。回すのはどれも横の軸（模型の Z）まわりで、
 --   正の角度で頭が上がる・脚が前へ出る・尾が下がる向き。
@@ -25,9 +25,12 @@ export type Pose = {
 	neck: number, -- 首（上げるほど正）
 	legF: number, -- 前脚・後ろ脚（前へ振るほど正）
 	legH: number,
+	legFR: number?, -- 右の前脚・後ろ脚（ないときは左と同じ。狐の小走りは対角の脚をそろえる）
+	legHR: number?,
 	spine: number?, -- 丸めた背を伸ばす（正で伸ばす）
 	ears: number?, -- 耳（後ろへ倒すほど負）
 	tail: number, -- 尾（上げるほど負）
+	tail2: number?, -- 尾の先（狐の尾は2本の骨。ないときは根元の半分だけ続けて曲げる）
 }
 
 export type Rig = {
@@ -96,20 +99,21 @@ function QuadRig.pose(rig: Rig, cf: CFrame, p: Pose)
 	turn(rig, "Chest", spine)
 	turn(rig, "Hips", -spine)
 	local legF, legH = p.legF, p.legH
+	local legFR, legHR = p.legFR or legF, p.legHR or legH
 	turn(rig, "FrontLUp", legF)
-	turn(rig, "FrontRUp", legF)
+	turn(rig, "FrontRUp", legFR)
 	turn(rig, "FrontLLow", math.min(0, legF) * KNEE_FOLD)
-	turn(rig, "FrontRLow", math.min(0, legF) * KNEE_FOLD)
+	turn(rig, "FrontRLow", math.min(0, legFR) * KNEE_FOLD)
 	turn(rig, "HindLUp", legH)
-	turn(rig, "HindRUp", legH)
+	turn(rig, "HindRUp", legHR)
 	-- 前へ出すと飛節を折り、後ろへ蹴ると足先まで伸ばす
-	local foot = if legH > 0 then -legH * KNEE_FOLD else legH * FOOT_KICK
-	turn(rig, "HindLLow", foot)
-	turn(rig, "HindRLow", foot)
+	turn(rig, "HindLLow", if legH > 0 then -legH * KNEE_FOLD else legH * FOOT_KICK)
+	turn(rig, "HindRLow", if legHR > 0 then -legHR * KNEE_FOLD else legHR * FOOT_KICK)
 	-- 耳の骨は上を向いているので、後ろへ倒すのは正の向き
 	turn(rig, "EarL", -(p.ears or 0))
 	turn(rig, "EarR", -(p.ears or 0))
 	turn(rig, "Tail", p.tail)
+	turn(rig, "Tail2", p.tail2 or p.tail * 0.5)
 end
 
 return QuadRig
