@@ -24,6 +24,7 @@ local FOCUS_DIST = 26 -- 物へ寄ったときの距離
 local FOCUS_PITCH = math.rad(50)
 local FOCUS_TIME = 0.8 -- 物へ移る秒
 local ORBIT_SPEED = 0.04 -- 旋回の速さ（ラジアン／秒）
+local ORBIT_RAMP = 1.2 -- 止まっていた旋回が、この秒で元の速さまで上がる
 local ROTATE_SPEED = 0.006
 local KEY_PAN = 0.6 -- W・A・S・D で1秒に動く量（今の距離に対する割合）
 local KEY_ZOOM = 1.6 -- E・Q で1秒に変わる距離の倍率
@@ -38,6 +39,7 @@ local focus = Vector3.zero
 local yaw, pitch, dist = math.rad(200), math.rad(58), 130
 local bounds = { minX = -90, maxX = 90, minZ = -90, maxZ = 90, y = 5 }
 local orbiting = false
+local orbitVel = 0 -- 今の旋回の速さ。物へ移る間・面を開いた間も止めない（自分で動かしたときだけ 0 に）
 local tween: { t: number, from: { f: Vector3, d: number, p: number }, to: { f: Vector3, d: number, p: number } }? = nil
 local enabled = false
 local follow: (() -> Vector3?)? = nil -- 寄った物が動くとき（馬車）、その位置を毎フレーム返す
@@ -78,6 +80,7 @@ local function stopAuto()
 	orbiting = false
 	tween = nil
 	follow = nil
+	orbitVel = 0
 end
 
 -- 地図の範囲（MAP の Part）を渡す
@@ -94,14 +97,14 @@ function MapCamera.setBounds(mapPart: BasePart)
 	focus = Vector3.new(c.X, bounds.y, c.Z)
 end
 
--- その物へ移って旋回する。getPos を渡すと、移ったあともその位置を追う（動く馬車）
+-- その物へ移って旋回する。getPos を渡すと、移ったあともその位置を追う（動く馬車）。
+-- 移る間も旋回は続ける（画面を切り替えたり寄せる物を変えたりしても、回る動きが一瞬止まらないように）
 function MapCamera.focus(pos: Vector3, getPos: (() -> Vector3?)?)
 	tween = {
 		t = 0,
 		from = { f = focus, d = dist, p = pitch },
 		to = { f = clampFocus(pos), d = FOCUS_DIST, p = FOCUS_PITCH },
 	}
-	orbiting = false
 	follow = getPos
 end
 
@@ -312,6 +315,11 @@ RunService:BindToRenderStep("GuildMapCamera", Enum.RenderPriority.Camera.Value +
 	local tw = tween
 	-- 動く物を追うときは、行き先をその物の今の位置にする
 	local target = if follow then follow() else nil
+	-- 旋回：物へ移っている間も回り続ける。止まっていたとき（自分で動かした後）はなめらかに速さを上げる
+	if tw or orbiting then
+		orbitVel = math.min(ORBIT_SPEED, orbitVel + ORBIT_SPEED * dt / ORBIT_RAMP)
+		yaw += dt * orbitVel
+	end
 	if tw then
 		tw.t += dt
 		if target then
@@ -326,7 +334,6 @@ RunService:BindToRenderStep("GuildMapCamera", Enum.RenderPriority.Camera.Value +
 			orbiting = true
 		end
 	elseif orbiting then
-		yaw += dt * ORBIT_SPEED
 		if target then
 			focus = clampFocus(target)
 		elseif follow then

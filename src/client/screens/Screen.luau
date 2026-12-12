@@ -20,14 +20,20 @@ local MAP_VEIL = 0.35 -- マップの上に重ねる膜の透明度（画面の�
 
 local Screen = {}
 
--- 画面いっぱいの場面（仮の絵：ギルドの室内の暖かい暗がり）
+-- 画面いっぱいの場面。背景は 3D マップ（旋回しているカメラの今の景色）を暗い膜ごしに透かす（D-428）。
+-- カメラは動かさず、下に重なった画面とホームの GUI は隠し、画面が消えたら戻す。
+-- ギルドのページ（広間・Hire・Training・Upgrades）は上に Screen.backdrop でギルドの絵を敷く
 function Screen.scene(name: string): Frame
-	return new("Frame", {
+	local frame: Frame = new("Frame", {
 		Name = name,
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = MAP_VEIL,
 		[CHILDREN] = { Components.gradient(C.ch17, C.ch05) },
 	})
+	local show = Screen.hideBelow(frame)
+	frame.Destroying:Connect(show)
+	return frame
 end
 
 -- 3D マップを背景に透かす場面（冒険者・倉庫・宝箱の一覧）。開くとカメラをギルドのある街へ寄せ、
@@ -77,6 +83,9 @@ end
 
 -- 3D の舞台を透かして見せる画面（宝箱の演出・転生の演出）で、下に重なった画面（宝箱の一覧・冒険者の詳細など）と
 -- メインの帯を隠す。frame が画面に置かれてから隠す（build の中では親がまだない）。返した関数で元に戻す
+-- 隠した数（いくつもの画面が同じ物を隠すことがある。全部が戻すまで出さない：D-428）
+local hiddenBy: { [GuiObject]: number } = {}
+
 function Screen.hideBelow(frame: GuiObject): () -> ()
 	local hidden: { GuiObject } = {}
 	local done = false
@@ -92,11 +101,12 @@ function Screen.hideBelow(frame: GuiObject): () -> ()
 			if
 				c ~= holder
 				and c:IsA("GuiObject")
-				and c.Visible
+				and (c.Visible or hiddenBy[c] ~= nil)
 				and c.Name ~= "MotionLayer"
 				and c.Name ~= "GoldBand"
 			then
 				c.Visible = false
+				hiddenBy[c] = (hiddenBy[c] or 0) + 1
 				table.insert(hidden, c)
 			end
 		end
@@ -104,8 +114,14 @@ function Screen.hideBelow(frame: GuiObject): () -> ()
 	return function()
 		done = true
 		for _, c in hidden do
-			if c.Parent then
-				c.Visible = true
+			local n = (hiddenBy[c] or 1) - 1
+			if n > 0 then
+				hiddenBy[c] = n
+			else
+				hiddenBy[c] = nil
+				if c.Parent then
+					c.Visible = true
+				end
 			end
 		end
 		table.clear(hidden)
