@@ -151,7 +151,7 @@ Words.upgrades = "Upgrades"
 Words.upgrade = "Upgrade"
 Words.training = "Training"
 Words.guildDesc = { -- 分かれ道の札の説明（1行・12語まで）
-	hire = "Find new adventurers",
+	hire = "Find new heroes", -- D-434 ④：adventurer → hero
 	training = "Level up with gold",
 	upgrades = "Grow your guild",
 }
@@ -203,7 +203,7 @@ Words.statHelp = {
 	mag = "ATK for magic users. Healers also heal more.",
 	agi = "Acts sooner. Faster than the dungeon: may act twice, up to %d%%. Travels faster.", -- D-425
 	dex = "Critical hit chance, up to %d%% (×%s damage). Helps avoid traps.",
-	hp = "Max HP. At 0, the adventurer is out of the fight.",
+	hp = "Max HP. At 0, the hero is out of the fight.", -- D-434 ④
 }
 Words.growth = "Growth" -- 求人票の職業を押すと出る伸びやすさの見出し（D-046・D-269 ④）
 Words.total = "Total" -- 面接の最後の合計（HP を含む5項目：D-404）
