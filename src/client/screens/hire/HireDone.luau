@@ -7,7 +7,9 @@
 --     控えの列では雇った人が先頭で NEW・脈打つ（D-265 ①）。
 --   - 全員が冒険中なら：「Can't add to a party on an adventure」のアラートを出し、カードはマップのギルドの建物へ
 --     飛び込む（建物に NEW の顔）。パーティが帰ったら、馬車 → Edit Party を一度だけ光らせる（HubState.newcomers）。
---   - 閉じる × はメイン画面へ。「もう一度呼ぶ」は出さない（D-226 ③ の Home・Party の2つは D-265・D-283 で置き換え）。
+--   - Add to Party の左に茶の「Hire Again」（ベル＋雇用費）：続けて次の冒険者を雇う（Hire のページの Hire と同じ。
+--     雇った人は控えの列に残る）。枠がいっぱい・お金が足りないときは押せない色で、押すと理由を1行（D-264 ②）。
+--   - 閉じる × はメイン画面へ。
 
 local TweenService = game:GetService("TweenService")
 
@@ -22,6 +24,7 @@ local Nav = require("../../ui/Nav")
 local Portrait = require("../../ui/Portrait")
 local Root = require("../../ui/Root")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
@@ -173,8 +176,45 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			api.replace("HireDesk")
 		end,
 	})
-	back.LayoutOrder = 1
+	back.LayoutOrder = 0
 	back.Parent = actions
+	-- Hire Again（茶）：続けて次の冒険者を雇う（Hire のページの Hire と同じ流れ）
+	local v = Session.view
+	local members = 0
+	for _ in (v and v.adventurers) or {} do
+		members += 1
+	end
+	local full = v == nil or members >= v.expansions.rosterSize
+	local cost = master.K.hireCost
+	local canPay = v ~= nil and v.gold >= cost
+	local again = Components.button({
+		kind = if full or not canPay then "disabled" else "brown",
+		width = 280,
+		height = 66,
+		icon = I.bell,
+		label = Words.hireAgain,
+		name = "HireAgain",
+		cost = HubState.formatNumber(cost),
+		glyph = "X",
+		reason = if full then Words.reason.rosterFull elseif not canPay then Words.reason.notEnoughGold else nil,
+		blocked = { reason = if full then "condition" else "gold", target = "hire" }, -- 計測（D-390）
+		onClick = function()
+			if sent then
+				return
+			end
+			sent = true
+			local r = Session.sendAndWait({ type = "HireStart" })
+			if r and r.ok then
+				Sfx.play("gold_spend") -- 雇用費を払った
+				api.replace("HirePostings")
+			else
+				sent = false
+			end
+		end,
+	})
+	again.LayoutOrder = 1
+	again.Visible = not Guide.is("addParty") -- チュートリアルで Add to Party へ導いている間は出さない（D-372 ②）
+	again.Parent = actions
 	task.delay(0.9, function()
 		if frame.Parent then
 			TweenService:Create(stamp, TweenInfo.new(0.3), { Size = UDim2.fromOffset(110, 110) }):Play()

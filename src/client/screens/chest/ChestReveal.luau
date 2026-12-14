@@ -1,6 +1,6 @@
 --!strict
 -- S-31c・d 演出つきの宝箱を1つずつ明かす（D-089・D-144・D-223 ③）。
---   1拍目（溜め）：上に何個目かの★。中身は段（fxLevel：D-317）ごとの演出の部品（client/chest/FxStages：D-318）。
+--   1拍目（溜め）：上に何個目かの★（2つ以上なら「Rare Chest 1 of 2」を添え、明かしたあとも左下に残す）。中身は段（fxLevel：D-317）ごとの演出の部品（client/chest/FxStages：D-318）。
 --     ボタンなし（触ると速まる・長押しで飛ばす）。演出を作り替えるときは FxStages を差し替える（この画面は触らない）。
 --   2拍目（明かす）：演出のもとになった品（fxUid）を見せる。左に品のカード（レアリティの形と色・名前・グレード・比べる値・修飾語、保護のピン）。
 --     右に「誰が強くなるか」（バストアップ・名前の札・比べる値の行）。Equip が金、次の宝箱が茶（D-223 ③）。
@@ -240,7 +240,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		BackgroundTransparency = 1,
 		Parent = frame,
 	})
-	-- 何個目か（★の列。溜めの間だけ）
+	-- 何個目か（★の列）。演出つきの宝箱が2つ以上なら「Rare Chest 1 of 2」の語を添え、明かしたあとも左下に残す
+	-- （次にもう1つ来ることが分かるように。1つだけなら溜めの間だけ★を出す）
+	local multi = #batch.special >= 2
 	local pips: Frame = new("Frame", {
 		Name = "Pips",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -252,12 +254,25 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		[CHILDREN] = {
 			new("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
 				Padding = UDim.new(0, 14),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
-		Parent = buildUp,
+		Parent = if multi then frame else buildUp,
 	})
+	if multi then
+		local which = Components.text({
+			text = string.format(Words.chestOpen.rareOf, index, #batch.special),
+			size = Tokens.text.label,
+			color = C.inkLight,
+			font = Tokens.font.number,
+			stroke = true,
+		})
+		which.LayoutOrder = 0
+		which.ZIndex = 9
+		which.Parent = pips
+	end
 	for i = 1, #batch.special do
 		local on = i == index
 		local pip: Frame = new("Frame", {
@@ -290,6 +305,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	local function showReveal()
 		buildUp.Visible = false
+		if multi then
+			-- 明かしたあとは左下へ（上は品のカードと重なる。右下はボタンの列）
+			pips.AnchorPoint = Vector2.new(0, 1)
+			pips.Position = UDim2.new(0, 40, 1, -40)
+		end
 		if use3D then
 			frame.BackgroundColor3 = Color3.new(0, 0, 0)
 			frame.BackgroundTransparency = 0.45 -- 3D のカードが透けて見える暗さ

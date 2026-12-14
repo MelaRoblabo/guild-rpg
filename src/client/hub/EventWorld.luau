@@ -81,6 +81,8 @@ local ENDING_TICKS = 3 -- 締め切り間近の時計の刻みは3回まで
 
 -- 物が新しく出たとき（読み込んだときから出ている物は除く）。カメラを寄せるのに使う（D-427）
 EventWorld.onAppear = nil :: ((kind: string, eventSlot: number) -> ())?
+-- パーティが商人のところに着いた（向かっている → 買い物中。読み込んだときから着いている物は除く）。カメラを寄せる（D-432）
+EventWorld.onArrive = nil :: ((kind: string, eventSlot: number) -> ())?
 local endingTicks: { [Entry]: { n: number, sec: number } } = {} -- 物ごとの刻んだ回数と、最後に刻んだ残り秒
 
 local function clock(s: number): string
@@ -155,6 +157,84 @@ local function puff(at: Vector3, size: number)
 	task.delay(2, function()
 		p:Destroy()
 	end)
+end
+
+-- レイドボスのまわりにいつも出す気配（足もとを這う暗い瘴気・昇る赤い火の粉・赤い光）。
+-- 見本の模型（パッケージ）の中身に頼ると、模型の差し替えで消えてしまったので、コードで付ける（D-275）。
+-- 模型の子に置くので、膨らむ・しぼむ（Model:ScaleTo）と一緒に大きさが変わり、模型と一緒に消える
+local RAID_MIASMA = Color3.fromRGB(150, 40, 110)
+local RAID_EMBER = Color3.fromRGB(255, 92, 60)
+local function raidAura(model: Model, base: Vector3, width: number, height: number)
+	local reduced = Motion.reduced()
+	local p: Part = new("Part", {
+		Name = "RaidAura",
+		Anchored = true,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		Transparency = 1,
+		Size = Vector3.new(width * 0.9, 0.2, width * 0.9),
+		Position = base + Vector3.new(0, 0.15, 0),
+		Parent = model,
+	})
+	new("ParticleEmitter", {
+		Name = "Miasma",
+		Texture = SMOKE_TEXTURE,
+		Color = ColorSequence.new(RAID_MIASMA, Color3.fromRGB(60, 10, 50)),
+		LightEmission = 0.6,
+		LightInfluence = 0.3,
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, width * 0.22),
+			NumberSequenceKeypoint.new(1, width * 0.45),
+		}),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.2, 0.3),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Lifetime = NumberRange.new(2.2, 3.4),
+		Rate = if reduced then 12 else 30,
+		Speed = NumberRange.new(width * 0.03, width * 0.08),
+		SpreadAngle = Vector2.new(180, 10),
+		Acceleration = Vector3.new(0, height * 0.04, 0),
+		Drag = 1,
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-20, 20),
+		EmissionDirection = Enum.NormalId.Top,
+		Shape = Enum.ParticleEmitterShape.Disc,
+		ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward,
+		Parent = p,
+	})
+	new("ParticleEmitter", {
+		Name = "Embers",
+		Texture = SPARK_TEXTURE,
+		Color = ColorSequence.new(Color3.fromRGB(255, 170, 90), RAID_EMBER),
+		LightEmission = 0.8,
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, width * 0.06),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Lifetime = NumberRange.new(1.2, 2),
+		Rate = if reduced then 0 else 20,
+		Speed = NumberRange.new(height * 0.2, height * 0.4),
+		SpreadAngle = Vector2.new(25, 25),
+		Acceleration = Vector3.new(0, height * 0.05, 0),
+		Drag = 0.5,
+		EmissionDirection = Enum.NormalId.Top,
+		Shape = Enum.ParticleEmitterShape.Disc,
+		Parent = p,
+	})
+	new("PointLight", {
+		Color = RAID_EMBER,
+		Brightness = 2.5,
+		Range = math.max(width, height) * 1.2,
+		Shadows = false,
+		Parent = p,
+	})
 end
 
 -- 膨らむ／しぼむ（from → to の大きさ）。終わったら done
@@ -435,6 +515,9 @@ local function spawn(kind: string, p: any): Entry?
 		Position = base + Vector3.new(0, size.Y + BOARD_LIFT, 0),
 		Parent = model,
 	})
+	if kind == "raid" then
+		raidAura(model, base, math.max(size.X, size.Z), size.Y)
+	end
 	local crystals: { Crystal } = {}
 	local core = model.PrimaryPart
 	local orbit = model:FindFirstChild("Orbit")
@@ -630,7 +713,15 @@ function EventWorld.refresh(view: any)
 			end
 		end
 		if e then
+			local before = e.phase
 			e.phase = p.phase
+			if kind == "merchant" and before == "coming" and p.phase == "here" and not first then
+				Sfx.play("fx_toast") -- 馬車の鈴（着いた）
+				local cb = EventWorld.onArrive
+				if cb then
+					task.defer(cb, kind, p.eventSlot)
+				end
+			end
 		end
 		return e
 	end

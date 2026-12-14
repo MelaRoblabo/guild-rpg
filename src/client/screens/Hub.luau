@@ -24,6 +24,7 @@ local EventWorld = require("../hub/EventWorld")
 local FriendButton = require("../hub/FriendButton")
 local Nav = require("../ui/Nav")
 local Guide = require("../hub/Guide")
+local Intro = require("../Intro")
 local Hints = require("../tutorial/Hints")
 local TutorialFlow = require("../tutorial/TutorialFlow")
 local Dim = require("../ui/Dim")
@@ -178,16 +179,38 @@ local function openHaul(partyIndex: number)
 	Nav.open("ChestOpening", { batch = batch })
 end
 
+-- ギルドを開く（D-432）：地図の上のギルドの街へカメラが飛び込んでから、ギルドの画面（S-20）へ切り替える。
+-- 開けないとき（チュートリアルの見張り）は飛ばない。「点滅を減らす」・面を開いている間はすぐ開く
+local guildDiving = false
+local function openGuild()
+	if guildDiving then
+		return
+	end
+	local guard = Nav.guard
+	if guard and not guard("GuildHall") then
+		return
+	end
+	local wait = if Motion.reduced() or Nav.depth() > 0 or MapCamera.isSuspended() then nil else World3D.diveGuild()
+	if wait == nil then
+		World3D.focusGuild()
+		Nav.open("GuildHall")
+		return
+	end
+	guildDiving = true
+	task.delay(wait, function()
+		guildDiving = false
+		Nav.open("GuildHall") -- ギルド（S-20＝分かれ道：D-122・D-326）
+		World3D.focusGuild() -- 画面の裏で、いつもの寄り方に戻しておく（閉じたときに近すぎないように）
+	end)
+end
+
 local function mount3D()
 	World3D.mount({
 		onDungeon = function(id: string)
 			closeMapPanels() -- 前の面（パーティの面・行き先の一覧）を下に残さない
 			Nav.open("DungeonPanel", { dungeonId = id }) -- 面がカメラをそのダンジョンへ寄せる
 		end,
-		onGuild = function()
-			World3D.focusGuild()
-			Nav.open("GuildHall") -- ギルド（S-20＝分かれ道：D-122・D-326）
-		end,
+		onGuild = openGuild,
 		onParty = openParty,
 		-- レイドボス（D-275）・レアダンジョンの水晶の祠（D-304）：出発できる間は出発の面
 		onRaid = function(slot: number)
@@ -228,26 +251,90 @@ local function mount3D()
 			end
 		end,
 	})
-	-- マップイベント（レアダンジョン・商人・レイドボス）が新しく出たらカメラを寄せる（D-427）。
-	-- 面を開いている間・開封演出などでカメラを止めている間は待ち、閉じてマップに戻ったときに寄せる（最後に出た1つだけ）
-	local pendingEvent: { kind: string, slot: number }? = nil
-	local function focusPendingEvent()
-		local ev = pendingEvent
-		if ev == nil or Nav.depth() > 0 or MapCamera.isSuspended() then
+	-- マップの出来事へカメラを寄せる（D-427・D-432）：マップイベント（レアダンジョン・商人・レイドボス）が新しく出た、
+	-- 新しいダンジョンを解放した、パーティが商人のところに着いた。
+	-- 面を開いている間・開封演出などでカメラを止めている間・読み込み画面の窓が開く前は待ち、マップに戻ったときに寄せる。
+	-- マップイベントは最後に出た1つだけ。解放は全部を順に（1つ見せたら FOCUS_GAP 秒あけて次）。去った物には寄せない
+	local FOCUS_GAP = 2.2 -- 寄せてから次を寄せるまで（見せ場を見終える間。見た目の調整用）
+	local REVEAL_DELAY = 0.7 -- 寄りはじめてから、解放したダンジョンが光って現れるまで（カメラが着く頃）
+	type FocusItem = { key: string, alive: () -> boolean, run: () -> () }
+	local focusQueue: { FocusItem } = {}
+	local focusBusyUntil = 0
+	local focusNext: () -> ()
+	focusNext = function()
+		if #focusQueue == 0 or Nav.depth() > 0 or MapCamera.isSuspended() or not Intro.isDone() then
 			return
 		end
-		pendingEvent = nil
-		if EventWorld.present(ev.kind, ev.slot) then
-			World3D.focusEvent(ev.kind, ev.slot)
+		local now = os.clock()
+		if now < focusBusyUntil then
+			task.delay(focusBusyUntil - now, focusNext)
+			return
+		end
+		local item = table.remove(focusQueue, 1) :: FocusItem
+		if not item.alive() then
+			focusNext()
+			return
+		end
+		focusBusyUntil = now + FOCUS_GAP
+		item.run()
+		if #focusQueue > 0 then
+			task.delay(FOCUS_GAP, focusNext)
 		end
 	end
+	local function queueFocus(item: FocusItem, replaceKey: string?)
+		if replaceKey then
+			for i = #focusQueue, 1, -1 do
+				if string.sub(focusQueue[i].key, 1, #replaceKey) == replaceKey then
+					table.remove(focusQueue, i)
+				end
+			end
+		end
+		table.insert(focusQueue, item)
+		focusNext()
+	end
 	EventWorld.onAppear = function(kind: string, slot: number)
-		pendingEvent = { kind = kind, slot = slot }
-		focusPendingEvent()
+		queueFocus({
+			key = "event:" .. kind .. ":" .. slot,
+			alive = function()
+				return EventWorld.present(kind, slot)
+			end,
+			run = function()
+				World3D.focusEvent(kind, slot)
+			end,
+		}, "event:")
+	end
+	EventWorld.onArrive = function(kind: string, slot: number)
+		queueFocus({
+			key = "arrive:" .. kind .. ":" .. slot,
+			alive = function()
+				return EventWorld.present(kind, slot)
+			end,
+			run = function()
+				World3D.focusEvent(kind, slot)
+			end,
+		})
+	end
+	World3D.onDungeonUnlocked = function(id: string)
+		-- ゴールドで先に解放したとき（D-279）：面がもうそのダンジョンへ寄っているので、その場で見せる
+		if Nav.topId() == "DungeonPanel" then
+			World3D.revealDungeon(id)
+			return
+		end
+		queueFocus({
+			key = "unlock:" .. id,
+			alive = function()
+				return World3D.revealPending(id)
+			end,
+			run = function()
+				World3D.focusDungeon(id)
+				task.delay(if Motion.reduced() then 0 else REVEAL_DELAY, World3D.revealDungeon, id)
+			end,
+		})
 	end
 	Nav.changed:connect(function()
-		task.defer(focusPendingEvent)
+		task.defer(focusNext)
 	end)
+	Intro.whenDone(focusNext)
 
 	-- キーボードでカメラを動かすのは、マップを見ているときだけ（面がない・パーティやダンジョンの面だけ）
 	MapCamera.keysAllowed = function(): boolean
@@ -850,9 +937,7 @@ local function buildEdges(parent: Frame)
 		if i == 1 then
 			guildButton = b
 			-- ギルド（S-20 は M8-6）。それまでは雇用の受付（S-21a）を直接開く
-			b.Activated:Connect(function()
-				Nav.open("GuildHall") -- S-20 分かれ道（D-326）
-			end)
+			b.Activated:Connect(openGuild) -- S-20 分かれ道（D-326）。街へ飛び込んでから開く（D-432）
 			-- 買える Upgrades があれば赤い丸（ギルドの中の NEW と同じ条件・同じ赤。数字は入れない：D-357・D-366）
 			guildBadge = new("Frame", {
 				Name = "Notice",

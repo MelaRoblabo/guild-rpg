@@ -6,6 +6,8 @@
 local Words = {
 	-- 出発・パーティ
 	go = "Go",
+	goAgain = "Go Again", -- 帰還のトースト：同じ所へもう一度
+	returned = "Returned", -- 帰還のトーストの見出し
 	goAll = "Go All",
 	editParty = "Edit Party", -- 編成の面・その入口（D-265 ⑥。Menu・Party をそろえた）
 	addToParty = "Add to Party", -- 採用の後・控えの人（D-265）
@@ -37,6 +39,7 @@ local Words = {
 	-- ギルド・雇用
 	guild = "Guild",
 	hire = "Hire",
+	hireAgain = "Hire Again", -- 採用の後：続けて次の冒険者を雇う
 	expand = "Expand",
 	home = "Home",
 	-- 冒険者
@@ -367,6 +370,8 @@ Words.chestOpen = {
 	noRoom = "No room in Warehouse",
 	noGold = "Not enough Gold",
 	sellWeaker = "Also sell gear weaker than all heroes'", -- 自動売却の設定（S-51）
+	rareChests = "Rare Chests!", -- 演出つきの宝箱が2つ以上：レア演出の前の知らせ（数の横）
+	rareOf = "Rare Chest %d of %d", -- レア演出の何個目か（★の列の横）
 }
 
 -- 送り出しの目安（D-352）。段の語（目盛りの数と色と一緒に出す）

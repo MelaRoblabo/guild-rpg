@@ -10,6 +10,8 @@
 --   - 狐：見ている所に近い道のそばの草地で、嗅ぎながら小走りし、ネズミ捕りの跳びかかりをする。馬車が近づくと駆け去る（FoxRun・QuadRig）。
 --   - 渡り鳥：ガンの群れが V 字に並んで、見ている所の近くをまっすぐ渡っていく（GooseFlock・BirdRig）。
 --   - ほかの生き物はここに足していく。
+--   - 足もとに柔らかい影を敷く（blobs）。小さな生き物は Roblox の日差しの影がほとんど出ず、地図から浮いて見えたため。
+--     影は地図の面の上に、太陽と反対の向きへ高さのぶんずらして置き、高く飛ぶほど薄く広くする。
 --   - 画面の変更はこの端末の中だけ。触っても何も起きない（CanQuery を切る）。
 --   - Studio では Workspace の属性 WildlifeSpawn に種類（"hawk"・"sparrows"・"deer"・"rabbit"・"fox"・"geese"）を入れると、すぐに出す（見た目の確かめ用）。
 -- ここの値は見た目の調整用（ゲームの数値ではない）。
@@ -18,6 +20,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Lighting = game:GetService("Lighting")
+
+local Art = require("../ui/Art")
 local BirdFlight = require("../world/BirdFlight")
 local BirdRig = require("./BirdRig")
 local MapCamera = require("./MapCamera")
@@ -72,6 +77,13 @@ local RABBIT_ALERT = 5
 -- 狐：注目点に近い道から横へこの幅の草地に出す（道は陸の上を通るので、水の上に出さない）
 local FOX_SIDE_MIN, FOX_SIDE_MAX = 2.4, 4.2
 local FOX_ALERT = 6
+-- 足もとの影（見た目の調整用）
+local BLOB_ALPHA = 1 -- 地面にいるときの濃さ（0〜1。影の絵そのものが薄いので、絵を2枚重ねたうえで最大）
+local BLOB_SPREAD = 1.25 -- 体の大きさに対する影の広さ
+local BLOB_MIN_SIDE = 0.55 -- 細い体でも影が線にならないよう、短い辺は長い辺のこの割合まで広げる
+local BLOB_FADE_HEIGHT = 10 -- この高さで影がいちばん薄くなる
+local BLOB_FAR_ALPHA = 0.25 -- 高く飛んでいるときの濃さ（地面の時の割合）
+local BLOB_LIFT = 0.03 -- 地図の面から浮かせる高さ（ちらつき防止）
 local CHANCE = { sparrows = 0.2, deer = 0.2, rabbit = 0.15, fox = 0.15, geese = 0.15, hawk = 0.15 }
 
 type Obstacle = { x: number, z: number, r: number, top: number } -- 地図の上の模型の足もと（半径）と高さ（地図から）
@@ -91,6 +103,7 @@ local active: { Active } = {}
 local nextAt = math.huge
 local obstacles: { Obstacle } = {}
 local lastStep: number? = nil
+local blobs: { [Model]: { part: Part, decals: { Decal } } } = {}
 local source: Source? = nil
 
 local function rand(): number
@@ -862,6 +875,98 @@ local function spawnSomething(now: number)
 	spawn("hawk", now)
 end
 
+-- 出ている生き物の模型を1体ずつ（群れは中の1羽ずつ）
+local function units(root: Instance, out: { Model })
+	if root:IsA("Model") then
+		table.insert(out, root)
+		return
+	end
+	for _, c in root:GetChildren() do
+		if c:IsA("Model") then
+			table.insert(out, c)
+		end
+	end
+end
+
+local function blobFor(model: Model): { part: Part, decals: { Decal } }?
+	local b = blobs[model]
+	if b then
+		return b
+	end
+	local f = folder
+	local skin = Art.skin("shadow")
+	if f == nil or skin == nil then
+		return nil
+	end
+	local part = Instance.new("Part")
+	part.Name = "Shadow"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.new(1, 0.05, 1)
+	local decals: { Decal } = {}
+	for _ = 1, 2 do
+		local decal = Instance.new("Decal")
+		decal.Face = Enum.NormalId.Top
+		decal.Texture = skin.image
+		decal.Color3 = Color3.new(0, 0, 0)
+		decal.Transparency = 1
+		decal.Parent = part
+		table.insert(decals, decal)
+	end
+	part.Parent = f
+	local nb = { part = part, decals = decals }
+	blobs[model] = nb
+	return nb
+end
+
+-- 影を今の生き物の位置・見え方に合わせる。いなくなった物の影は片付ける
+local function stepBlobs()
+	local seen: { [Model]: boolean } = {}
+	local list: { Model } = {}
+	for _, a in active do
+		units(a.model, list)
+	end
+	local sun = Lighting:GetSunDirection()
+	local sy = math.max(sun.Y, 0.25) -- 低い太陽で影が遠くへ伸びすぎないように
+	for _, m in list do
+		local first = m:FindFirstChildWhichIsA("BasePart", true)
+		if first == nil then
+			continue
+		end
+		local shown = 1 - first.LocalTransparencyModifier
+		local b = if shown > 0.01 then blobFor(m) else blobs[m]
+		if b == nil then
+			continue
+		end
+		seen[m] = true
+		local cf, size = m:GetBoundingBox()
+		local h = math.max(0, cf.Position.Y - size.Y / 2 - mapTop)
+		local k = math.clamp(h / BLOB_FADE_HEIGHT, 0, 1)
+		local ground = Vector3.new(cf.Position.X, mapTop + BLOB_LIFT, cf.Position.Z)
+			- Vector3.new(sun.X, 0, sun.Z) / sy * h
+		local _, yaw = cf:ToEulerAnglesYXZ()
+		local long = math.max(size.X, size.Z)
+		local sx = math.max(size.X, long * BLOB_MIN_SIDE) * BLOB_SPREAD * (1 + k * 0.5)
+		local sz = math.max(size.Z, long * BLOB_MIN_SIDE) * BLOB_SPREAD * (1 + k * 0.5)
+		b.part.Size = Vector3.new(sx, 0.05, sz)
+		b.part.CFrame = CFrame.new(ground) * CFrame.Angles(0, yaw, 0)
+		local tr = 1 - BLOB_ALPHA * shown * (1 - k * (1 - BLOB_FAR_ALPHA))
+		for _, d in b.decals do
+			d.Transparency = tr
+		end
+	end
+	for m, b in blobs do
+		if not seen[m] then
+			b.part:Destroy()
+			blobs[m] = nil
+		end
+	end
+end
+
 local function step()
 	local now = os.clock()
 	local dt = math.min(now - (lastStep or now), 0.1)
@@ -874,6 +979,7 @@ local function step()
 			nextAt = now + GAP_MIN + rand() * (GAP_MAX - GAP_MIN)
 		end
 	end
+	stepBlobs()
 	local _, dist = MapCamera.state()
 	if #active == 0 and now >= nextAt and dist <= SHOW_DIST then
 		nextAt = math.huge -- 去ったときに次を決める

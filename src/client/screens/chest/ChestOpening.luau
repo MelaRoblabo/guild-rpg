@@ -5,6 +5,7 @@
 --   開く順：レアリティの低い宝箱から。中身が自動売却だけの宝箱は速く開き、右の詳細に品の名前だけ流す（絵は読まない）。
 --       倉庫へ行く品が出た宝箱は遅くし、右に絵つきで出し、マスもその装備の絵に変わる。1箱の中身の数だけマスが分かれる。
 --       演出つき（D-317 の門を通った品）の宝箱は最後に回し、レア演出（ChestReveal）を1つずつ見せてから戻る。ここでは Equip を出さない。
+--       演出つきが2つ以上なら、その前に当たりのマスを1つずつ金に光らせ、真ん中に「2 Rare Chests!」を出して数を知らせる。
 --       一覧の段（D-363）の品が出た宝箱は、開く番にそのマスが光って揺れながら大きくなり、開いた絵に変わって画面が揺れる（chest/ListGlint）。
 --   開き終わったら：自動売却の品はその場でゴールドのマス（上に売値）になり、空の宝箱は消える。ゴールドのマスを押すと
 --       右にその装備の詳細と Keep。Keep でマスがその装備の絵に戻る（倉庫へ）。ゴールドに変わるのは Done を押したとき。
@@ -12,6 +13,7 @@
 --   右下の Done：下の Warehouse と Gold の数字を数え上げてから閉じる（ゴールドはサーバーで先に入っているが、ここまで見せない）。
 --   触ると速まる・長押しで飛ばす（D-218 ④）。開いている間の × は残りを一気に開ける。
 
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local ChestFx = require("@game/ReplicatedStorage/Core/ChestFx")
@@ -58,6 +60,11 @@ local FEED_LINES = 8
 local GOLD_FLY_COINS = 5 -- Done で Gold のマスから所持金へ飛ばす金貨の数
 local SOLD_FLY_MAX = 40 -- Done で見えている売却のマスから飛ばす金貨の上限（それより多いマスは飛ばさずに空にする）
 local SLOT_WORD = { weapon = "Weapon", armor = "Armor", sub = "Accessory" }
+-- 演出つきの宝箱が2つ以上のときの知らせ（レア演出の前）
+local RARE_STEP = 0.28 -- 当たりのマスが1つずつ光る間隔
+local RARE_HOLD = 1.1 -- 「2 Rare Chests!」を見せておく秒
+local RARE_BANNER_H = 120
+local RARE_NUMBER = 72 -- 数の文字の大きさ
 
 type Cell = {
 	frame: Frame,
@@ -585,6 +592,102 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		skip = wasSkip
 	end
 
+	-- 演出つきの宝箱が2つ以上：レア演出の前に「いくつ当たったか」を見せる。
+	-- 当たりのマスが1つずつ金に光って弾み（光ったまま順番を待つ）→ 真ん中に「2 Rare Chests!」。
+	-- 同じ演出が2回流れて「繰り返した？」と見えないように、先に数を知らせる
+	local function announceRares()
+		local rares = {}
+		for _, r in batch.special do
+			if r.effect then
+				table.insert(rares, r)
+			end
+		end
+		local n = #rares
+		if n < 2 or revealSkipAll or not alive then
+			return
+		end
+		local reduced = Motion.reduced()
+		for _, r in rares do
+			local c = chestCell[r]
+			if c then
+				scrollTo(c)
+				local stroke = c.frame:FindFirstChildOfClass("UIStroke")
+				if stroke then
+					stroke.Color = C.rewardGlow
+					stroke.Thickness = 4
+				end
+				c.frame.BackgroundColor3 = C.ch16:Lerp(C.rewardGlow, 0.25)
+				Motion.bump(c.frame, 0.25)
+				Motion.burst(c.frame, C.rewardGlow, CELL * 1.2)
+				Sfx.play("chest_hold_up")
+			end
+			if not reduced and not skip then
+				task.wait(RARE_STEP / speed)
+			end
+			if not alive then
+				return
+			end
+		end
+		local banner: Frame = new("Frame", {
+			Name = "RareCount",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(0, RARE_BANNER_H),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundColor3 = C.ch10,
+			ZIndex = 40,
+			[CHILDREN] = {
+				Components.corner(RARE_BANNER_H / 2),
+				Components.stroke(C.rewardGlow, 3),
+				Components.padding(0, 48, 0, 44),
+				new("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 18),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+			},
+			Parent = frame,
+		})
+		local number = Components.text({
+			text = tostring(n),
+			size = RARE_NUMBER,
+			color = C.rewardGlow,
+			font = Tokens.font.number,
+			stroke = true,
+		})
+		number.LayoutOrder = 1
+		number.ZIndex = 41
+		number.Parent = banner
+		local word =
+			Components.text({ text = W.rareChests, size = T.display, color = C.inkLight, font = Tokens.font.display })
+		word.LayoutOrder = 2
+		word.ZIndex = 41
+		word.Parent = banner
+		local grow: UIScale = new("UIScale", { Scale = if reduced then 1 else 0.6, Parent = banner })
+		if not reduced then
+			TweenService
+				:Create(grow, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+				:Play()
+		end
+		Sfx.play("chest_swarm")
+		Sfx.play("fx_count_end")
+		task.delay(0.2, function()
+			if number.Parent then
+				Motion.bump(number, 0.4)
+				Motion.burst(number, C.rewardGlow, 160)
+			end
+		end)
+		task.wait((if skip then 0.4 else RARE_HOLD) / speed)
+		if not reduced and banner.Parent then
+			TweenService
+				:Create(grow, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0 })
+				:Play()
+			task.wait(0.15)
+		end
+		banner:Destroy()
+	end
+
 	-- 開き終わった：自動売却の品はその場でゴールドのマス（上に売値）になる。空の宝箱は消す。強くなる品に ▲ ----
 	-- ゴールドに変わるのは Done を押したとき（D-351）。それまでは Keep で装備に戻せる
 	local soldCells: { Cell } = {}
@@ -1100,11 +1203,16 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	task.spawn(function()
 		task.wait(0.3)
 		local total = #sequence
+		local announced = false
 		for k, r in sequence do
 			if not alive then
 				return
 			end
 			if r.effect then
+				if not announced then
+					announced = true
+					announceRares()
+				end
 				revealOne(r, k, total)
 			else
 				openOne(r, k, total)

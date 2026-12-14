@@ -39,6 +39,11 @@ local INTRO_TIME = 2.8
 local INTRO_DIST = 250 -- 天井（地図から 300）より下
 local INTRO_PITCH = math.rad(86)
 local INTRO_TURN = math.rad(-70) -- 降りながら回る量
+-- 入る物へ飛び込む（ギルドを開く前：D-432）：低く・近くへ、だんだん速く寄る。DIVE_OPEN で画面を開く（寄りきる少し前）
+local DIVE_TIME = 0.9
+local DIVE_DIST = 8
+local DIVE_PITCH = math.rad(34)
+local DIVE_OPEN = 0.72 -- 寄りきるまでの割合（この時に画面を切り替える）
 
 local focus = Vector3.zero
 local yaw, pitch, dist = math.rad(200), math.rad(58), 130
@@ -46,7 +51,7 @@ local bounds = { minX = -90, maxX = 90, minZ = -90, maxZ = 90, y = 5 }
 local orbiting = false
 local orbitVel = 0 -- 今の旋回の速さ。物へ移る間・面を開いた間も止めない（自分で動かしたときだけ 0 に）
 type Pose = { f: Vector3, d: number, p: number, y: number? }
-local tween: { t: number, from: Pose, to: Pose, time: number?, intro: boolean? }? = nil
+local tween: { t: number, from: Pose, to: Pose, time: number?, intro: boolean?, dive: boolean? }? = nil
 local enabled = false
 local follow: (() -> Vector3?)? = nil -- 寄った物が動くとき（馬車）、その位置を毎フレーム返す
 
@@ -112,6 +117,20 @@ function MapCamera.focus(pos: Vector3, getPos: (() -> Vector3?)?)
 		to = { f = clampFocus(pos), d = FOCUS_DIST, p = FOCUS_PITCH },
 	}
 	follow = getPos
+end
+
+-- 物へ飛び込む（ギルドを開く前：D-432）。だんだん速く低く寄る。戻り値は画面を切り替えるまでの秒
+-- （途中で触ってカメラが止まっても、呼んだ側はこの秒で開く）
+function MapCamera.dive(pos: Vector3): number
+	tween = {
+		t = 0,
+		from = { f = focus, d = dist, p = pitch },
+		to = { f = clampFocus(pos), d = DIVE_DIST, p = DIVE_PITCH },
+		time = DIVE_TIME,
+		dive = true,
+	}
+	follow = nil
+	return DIVE_TIME * DIVE_OPEN
 end
 
 -- 読み込み画面の窓が開くときの入り（D-431）：高い真上から回りながら、今の俯瞰（注目点・距離・角度）へ降りる
@@ -349,7 +368,7 @@ RunService:BindToRenderStep("GuildMapCamera", Enum.RenderPriority.Camera.Value +
 			tw.to.f = clampFocus(target)
 		end
 		local x = math.clamp(tw.t / (tw.time or FOCUS_TIME), 0, 1)
-		local a = if tw.intro then easeIntro(x) else ease(x)
+		local a = if tw.intro then easeIntro(x) elseif tw.dive then x * x * x else ease(x)
 		focus = tw.from.f:Lerp(tw.to.f, a)
 		dist = tw.from.d + (tw.to.d - tw.from.d) * a
 		pitch = tw.from.p + (tw.to.p - tw.from.p) * a

@@ -59,6 +59,40 @@ local function fitSlots()
 	end
 end
 
+-- 札の幅を中身（アイコン＋数）から決め直す。自動の幅（fitWidth）は、隠れている間に数が変わったときや
+-- 書体の読み込みが遅れたときに古い幅のまま残り、数が枠からはみ出すことがあった（PC）。
+-- 語の TextBounds（確実に今の文字の幅）と並べ方の中身の幅の大きい方で決める
+local function fitChip()
+	local c, l = chip, label
+	if c == nil or l == nil then
+		return
+	end
+	local row = c:FindFirstChild("Row") :: Frame?
+	local list = row and row:FindFirstChildOfClass("UIListLayout")
+	local pad = row and row:FindFirstChildOfClass("UIPadding")
+	if row == nil or list == nil or row.AbsoluteSize.Y <= 0 or row.Size.Y.Offset <= 0 then
+		return
+	end
+	local k = row.AbsoluteSize.Y / row.Size.Y.Offset -- 画面の縮尺
+	local padX = if pad then pad.PaddingLeft.Offset + pad.PaddingRight.Offset else 0
+	local items, count = 0, 0
+	for _, d in row:GetChildren() do
+		if d:IsA("GuiObject") and d.Visible then
+			count += 1
+			if d == l then
+				items += math.max(l.TextBounds.X, l.AbsoluteSize.X / k)
+			else
+				items += d.AbsoluteSize.X / k
+			end
+		end
+	end
+	local gaps = math.max(0, count - 1) * list.Padding.Offset
+	local w = math.ceil(math.max(items + gaps, list.AbsoluteContentSize.X / k) + padX)
+	if c.Size.X.Offset < w then
+		c.Size = UDim2.new(0, w, c.Size.Y.Scale, c.Size.Y.Offset)
+	end
+end
+
 local function place()
 	local c = chip
 	if c == nil then
@@ -67,6 +101,7 @@ local function place()
 	local m = GoldBand.metrics()
 	c.Size = UDim2.fromOffset(0, m.button)
 	c.Position = UDim2.new(1, -m.right, 0, m.centerY - m.button / 2)
+	task.defer(fitChip)
 	fitSlots()
 end
 
@@ -114,6 +149,9 @@ local function updateVisible()
 	local c = chip
 	if c then
 		c.Visible = not Nav.topNoGold()
+		if c.Visible then
+			task.defer(fitChip) -- 隠れている間に数が変わっていても、見せた時に幅を合わせ直す
+		end
 	end
 end
 
@@ -149,6 +187,10 @@ function GoldBand.mount()
 	place()
 	updateVisible()
 	c:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitSlots)
+	local l = label
+	if l then
+		l:GetPropertyChangedSignal("TextBounds"):Connect(fitChip)
+	end
 	Root.changed:connect(place)
 	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
 	Session.changed:connect(GoldBand.refresh)

@@ -126,6 +126,11 @@ local CAVE_ID = master.tutorial.dungeon.id
 local REVEAL_ID = master.tutorial.dungeon.chestPile -- 洞窟が崩れたあとに現れる古い墓地
 local caveObj: BasePart? = nil
 local tutorialHidden = false -- 古い墓地を隠している
+-- 新しく解放したダンジョン（D-432）：カメラが寄るまで黒い影のまま待たせ、寄ってから光って現れる
+local knownUnlocked: { [string]: boolean }? = nil -- 前の refresh で解放済みだった物（最初の refresh の前は nil）
+local pendingReveal: { [string]: boolean } = {}
+-- 遊んでいる間に新しいダンジョンが解放された（読み込み時の分は除く。ログインはカットインで知らせる：D-118）
+World3D.onDungeonUnlocked = nil :: ((id: string) -> ())?
 local RISE_DEPTH = 6 -- せり上げ・沈める深さ（スタッド。画面の動きの値）
 
 -- 跳ねているダンジョン：動かす模型（物の子）と元の位置、次の跳ねの時刻
@@ -546,6 +551,14 @@ function World3D.focusGuild()
 	end
 end
 
+-- ギルドへ飛び込む（ギルドを開く前：D-432）。戻り値は画面を切り替えるまでの秒（ギルドがなければ nil）
+function World3D.diveGuild(): number?
+	if guildObj then
+		return MapCamera.dive(groundOf(guildObj :: BasePart))
+	end
+	return nil
+end
+
 function World3D.focusDungeon(id: string)
 	local obj = dungeonObjs[id] or deepObject(id)
 	if obj then
@@ -669,7 +682,8 @@ end
 -- ダンジョンから出たときの結果のハンコ（D-307）：物の上に「Clear!」（金）か「Fail...」（赤）を、
 -- 共通のハンコの動き（D-269）で押して数秒見せる。踏破のときは金の光の粒も弾ける
 local RESULT_SECONDS = 2.6
-local function showResult(place: BasePart, clear: boolean)
+-- 物の上にハンコを押す（帰還の結果・解放：D-269 ⑤）。sparkle なら金の粒を散らす
+local function stampOn(place: BasePart, text: string, color: Color3, sparkle: boolean)
 	local parent = boardFolder
 	if parent == nil then
 		return
@@ -701,14 +715,8 @@ local function showResult(place: BasePart, clear: boolean)
 		BackgroundTransparency = 1,
 		Parent = b,
 	})
-	Motion.stamp(
-		holder,
-		if clear then Words.clear else Words.fail,
-		if clear then Tokens.color.coinGold else Tokens.color.warnDark,
-		210
-	)
-	Sfx.play(if clear then "map_result_clear" else "map_result_fail") -- ハンコと同時にジングル（ハンコの音は Motion.stamp が鳴らす）
-	if clear and not Motion.reduced() then
+	Motion.stamp(holder, text, color, 210)
+	if sparkle and not Motion.reduced() then
 		local spark: ParticleEmitter = new("ParticleEmitter", {
 			Texture = "rbxasset://textures/particles/sparkles_main.dds",
 			Enabled = false,
@@ -728,6 +736,45 @@ local function showResult(place: BasePart, clear: boolean)
 		b:Destroy()
 		anchor:Destroy()
 	end)
+end
+
+local function showResult(place: BasePart, clear: boolean)
+	stampOn(
+		place,
+		if clear then Words.clear else Words.fail,
+		if clear then Tokens.color.coinGold else Tokens.color.warnDark,
+		clear
+	)
+	Sfx.play(if clear then "map_result_clear" else "map_result_fail") -- ハンコと同時にジングル（ハンコの音は Motion.stamp が鳴らす）
+end
+
+-- 新しく解放したダンジョンを見せる（D-432）：黒い影が消えて光り、「Unlocked」のハンコ。次のダンジョンの影がせり上がる。
+-- カメラが寄ってから呼ぶ（Hub の寄せる順番待ち）
+function World3D.revealDungeon(id: string)
+	if not pendingReveal[id] then
+		return
+	end
+	pendingReveal[id] = nil
+	local before = table.clone(hidden)
+	World3D.refresh(Session.view)
+	local obj = dungeonObjs[id]
+	if obj then
+		stampOn(obj, Words.unlocked, Tokens.color.coinGold, true)
+	end
+	Sfx.play("dungeon_unlock")
+	-- 次のダンジョンの黒い影が、地面からせり上がって現れる
+	if not Motion.reduced() then
+		for o in before do
+			if hidden[o] == nil and o.Parent ~= nil then
+				rise(o)
+			end
+		end
+	end
+end
+
+-- 解放の見せ場を待っているか（寄せる順番待ちで、もう見せた物を飛ばす）
+function World3D.revealPending(id: string): boolean
+	return pendingReveal[id] == true
 end
 
 -- マップイベントの物（水晶の祠など）へ寄る（D-307）
@@ -984,11 +1031,25 @@ function World3D.refresh(view: any)
 		return
 	end
 	-- ダンジョン：解放済み＝表示、次＝黒の Highlight、その先＝出さない（D-270 ③）
+	-- 遊んでいる間に解放した物は、見せ場（revealDungeon）までは黒い影のまま（D-432）
+	local fresh: { string } = {}
+	local known = knownUnlocked
+	local nowUnlocked: { [string]: boolean } = {}
+	for id, on in view.unlockedDungeons or {} do
+		if on == true then
+			nowUnlocked[id] = true
+			if known and not known[id] and dungeonObjs[id] and not tutorialHidden then
+				pendingReveal[id] = true
+				table.insert(fresh, id)
+			end
+		end
+	end
+	knownUnlocked = nowUnlocked
 	local nextFound = false
 	for _, d in master.dungeonList do
 		local obj = dungeonObjs[d.id]
 		if obj then
-			local unlocked = view.unlockedDungeons and view.unlockedDungeons[d.id] == true
+			local unlocked = nowUnlocked[d.id] == true and not pendingReveal[d.id]
 			local show = (unlocked or not nextFound) and not (tutorialHidden and d.id == REVEAL_ID)
 			local dark = not unlocked and not nextFound
 			if not unlocked then
@@ -1035,6 +1096,15 @@ function World3D.refresh(view: any)
 				end
 				highlights[obj] = nil
 			end
+		end
+	end
+	-- 新しく解放した物は、寄せる順番待ちへ（受け手がいなければすぐ見せる）
+	for _, id in fresh do
+		local cb = World3D.onDungeonUnlocked
+		if cb then
+			task.defer(cb, id)
+		else
+			task.defer(World3D.revealDungeon, id)
 		end
 	end
 	-- パーティ：ギルド・ダンジョンの中ならアイコン、移動中なら馬車
