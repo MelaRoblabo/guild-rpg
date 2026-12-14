@@ -170,6 +170,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local equipItem: string? = nil -- Equip の面で付ける品
 	local busy = false
 	local render: () -> ()
+	-- 左の格子のスクロール位置（作り直しても保つ。タブを替えたときだけ一番上へ）
+	local gridY = 0
+	local gridTab: string? = nil
 
 	local function send(cmd: any): any?
 		busy = true
@@ -192,6 +195,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	end
 
 	render = function()
+		local oldGrid = body:FindFirstChild("Grid", true) :: ScrollingFrame?
+		gridY = if oldGrid and gridTab == tab then oldGrid.CanvasPosition.Y else 0
+		gridTab = tab
 		body:ClearAllChildren()
 		local view = Session.view
 		if view == nil then
@@ -307,6 +313,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			Parent = rightPanel,
 		})
 		local cells = grid(leftContent)
+		-- 品を選ぶたびに一覧を作り直すので、前のスクロール位置に戻す（格子の高さが決まってから）
+		local keepY = gridY
+		if keepY > 0 then
+			task.defer(function()
+				if cells.Parent then
+					cells.CanvasPosition = Vector2.new(0, keepY)
+				end
+			end)
+		end
 		local actions = Screen.actionRow(body)
 		local showingDetail = false -- 右の面に品の詳細を出したか（出していなければ案内の1行）
 
