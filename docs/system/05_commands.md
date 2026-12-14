@@ -31,7 +31,7 @@ result  = { ok = false, error = "PARTY_BUSY" }      -- 失敗（state は不変�
 | M3 | `HirePick` | candidateIndex | 面接する候補を選び初回抽選 | — | 02章 |
 | M3 | `HireReroll` | — | 引き直し（無料回数→チケット）。今回の結果が「前回」になり、それより前の結果は消える | NO_TICKET | 02章, D-086 |
 | M3 | `HireChoose` | "previous" / "current" | 採用する結果を選んで雇用確定。職業の hireEquipment（コモン+0・アイテムレベル1の3点）を付けて来る（D-266） | — | 02章, D-266 |
-| M3 | `HireCancel` | — | 雇用を中止（雇用費は戻らない） | — | 02章 |
+| M3 | `HireCancel` | — | 雇用を中止（雇用費は戻らない）。雇う前のチュートリアル中は `TUTORIAL_ACTIVE` で断る（D-435） | — | 02章 |
 | M3 | `Dismiss` | adventurerUid | 冒険者を解雇（保護中・探索中は不可） | ADVENTURER_LOCKED | Q-020 |
 | M4 | `RebirthStart` | adventurerUid, keepAppearance? | 転生費用を払って転生を開始。keepAppearance＝見た目維持ポーションを1個使って顔を残す（ユニークは使わない）。新しい顔・加算分・増えるギフトを引き、顔の段から始まる | LEVEL_NOT_AT_CAP, NOT_ENOUGH_GOLD, NO_POTION, ADVENTURER_IN_SESSION | 07章, D-080, D-322 |
 | M8 | `RebirthAppearanceReroll` | — | 顔の段で顔を引き直す（見た目変更ポーションを1個。今の顔を置き換え、前に引いた顔には戻せない） | NO_SESSION, NOT_APPEARANCE_STAGE, NO_POTION, UNIQUE_CANNOT_CHANGE | D-322 |

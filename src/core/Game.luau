@@ -757,6 +757,11 @@ function Game.advance(state: any, ctx: Ctx): { any }
 	else
 		advanceOffline(state, ctx, events)
 	end
+	-- 雇う章の行き止まりの救済（D-435）。もう止まっているセーブも、次に入ったときに進めるようになる
+	local topUp = Tutorial.rescueHireGold(state, ctx.master)
+	if topUp > 0 then
+		table.insert(events, { type = "TutorialGoldTopUp", at = ctx.now, gold = topUp })
+	end
 	state.lastAdvancedAt = math.max(state.lastAdvancedAt, ctx.now)
 	return events
 end
@@ -1250,6 +1255,9 @@ end
 handlers.HireCancel = function(state, _cmd, ctx)
 	if not state.hireSession then
 		return fail("NO_SESSION")
+	end
+	if Tutorial.hireCancelLocked(state) then
+		return fail("TUTORIAL_ACTIVE") -- 雇う前のチュートリアル中はやめられない（D-435 ①）
 	end
 	state.hireSession = nil -- 雇用費は戻らない（05章）
 	return { ok = true, events = { { type = "HireCanceled", at = ctx.now } } }

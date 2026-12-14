@@ -558,3 +558,4 @@ N = round(10 ^ 桁の点)
 - 偶数階は `floorEvents` の決まったイベント（どちらも宝箱）。共通の `eventWeights` を引かない（D-014 の例外）。
 - 最終フロアのボスは、その回の `bossMult` を HP と攻撃力に掛ける：HP ＝ max(1, floor(HP × bossMult))、攻撃力 ＝ floor(攻撃力 × bossMult)。経験値とゴールドは変えない（D-003 の例外）。回は `tutorial.attempt + 1`、3回目以降は最後の行。
 - 1回目 ×3.0 で初期の3人は必ず撤退するがボスまで行き、宝箱2個以上と、初期の所持金と合わせて雇用費以上のゴールドを持ち帰る。2回目 ×1.0 で、雇える全職業の能力の最低・最高、一般のギフトのどれを持った4人目でも必ず踏破する（`tests/Tutorial.spec.luau`）。
+- 雇う章の救済（D-435）：時間経過（`Game.advance`）のたびに、チュートリアル中・章が 5 以上・まだ雇っていない・`hireSession` がない・所持金 ＜ `hireCost` なら、所持金を `hireCost` にする（出来事 `TutorialGoldTopUp { gold ＝ 補った額 }`）。雇う前のチュートリアル中は `HireCancel` を断る（雇用費が戻らず雇えなくなるため）。

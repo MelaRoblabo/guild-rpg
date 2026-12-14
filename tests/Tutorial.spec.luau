@@ -338,6 +338,63 @@ return function(t)
 				expect(s.tutorial.chapter).toBe(5)
 			end
 		)
+		it(
+			"D-435 ① 雇う前のチュートリアル中は雇用をやめられない（雇ったあと・済んだあとはやめられる）",
+			function()
+				local s = newPlayer()
+				s.tutorial.chapter = 5
+				s.gold = K.hireCost
+				expect(run(s, { type = "HireStart" }).ok).toBe(true)
+				local r = run(s, { type = "HireCancel" })
+				expect(r.ok).toBe(false)
+				expect(r.error).toBe("TUTORIAL_ACTIVE")
+				expect(s.hireSession ~= nil).toBe(true)
+				s.tutorial.hired = true
+				expect(run(s, { type = "HireCancel" }).ok).toBe(true)
+				local done = Game.newState(master, 1, T0)
+				done.gold = K.hireCost
+				expect(run(done, { type = "HireStart" }).ok).toBe(true)
+				expect(run(done, { type = "HireCancel" }).ok).toBe(true)
+			end
+		)
+		it(
+			"D-435 ② 雇う章で雇用費に届かず雇えないときは、雇用費まで補う（1回だけ・条件の外では補わない）",
+			function()
+				local s = newPlayer()
+				s.tutorial.chapter = 5
+				s.gold = 32
+				local events = advance(s, T0 + 1)
+				expect(s.gold).toBe(K.hireCost)
+				local found = nil
+				for _, e in events do
+					if e.type == "TutorialGoldTopUp" then
+						found = e
+					end
+				end
+				expect(found ~= nil and found.gold == K.hireCost - 32).toBe(true)
+				expect(#advance(s, T0 + 2)).toBe(0)
+				expect(run(s, { type = "HireStart" }).ok).toBe(true) -- これで雇える
+				-- 補わない：雇用の途中・雇う章より前・雇ったあと・済んだあと
+				for _, case in { "session", "before", "hired", "done" } do
+					local x = newPlayer()
+					x.tutorial.chapter = 5
+					x.gold = 0
+					if case == "session" then
+						x.gold = K.hireCost
+						run(x, { type = "HireStart" })
+					elseif case == "before" then
+						x.tutorial.chapter = 4
+					elseif case == "hired" then
+						x.tutorial.hired = true
+					else
+						x.tutorial.done = true
+					end
+					local before = x.gold
+					advance(x, T0 + 1)
+					expect(x.gold).toBe(before)
+				end
+			end
+		)
 		it("D-372 画面からの章は戻らず、締めは洞窟を踏破したあとだけ", function()
 			local s = newPlayer()
 			expect(run(s, { type = "TutorialStep", chapter = 4 }).ok).toBe(true)

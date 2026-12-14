@@ -113,6 +113,29 @@ function Tutorial.onHire(state: any)
 	end
 end
 
+-- 雇う章で行き止まりにしない（D-435）。雇う前のチュートリアル中は：
+--   ① 雇用をやめられない（求人票の Cancel。やめると雇用費が戻らず、所持金が雇用費を割って雇えなくなる）
+--   ② それでも雇えない所持金なら（雇う章・まだ雇っていない・雇用の途中でない・所持金が雇用費未満）、雇用費まで補う
+function Tutorial.hireCancelLocked(state: any): boolean
+	local t = state.tutorial
+	return t ~= nil and not t.done and not t.hired
+end
+
+-- 補った額を返す（補わなければ 0）。雇う章（5）より前は所持金を使う場面がないので見ない
+function Tutorial.rescueHireGold(state: any, master: any): number
+	local t = state.tutorial
+	if t == nil or t.done or t.hired or t.chapter < 5 or state.hireSession ~= nil then
+		return 0
+	end
+	local cost = master.K.hireCost
+	if state.gold >= cost then
+		return 0
+	end
+	local added = cost - state.gold
+	state.gold = cost
+	return added
+end
+
 -- 画面からの章の進み（タップ・操作で済んだ章）。doneChapter は洞窟を踏破したあとだけ（締め）
 function Tutorial.step(state: any, chapter: number, master: any): string?
 	local t = state.tutorial
