@@ -406,7 +406,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	facePanel.Parent = frame
 	local job = master.jobs[adv.jobId]
 	local tags = Components.chip(if job and job.attackType == "magic" then "@job_magic" else "@job_physical", {
-		if job then job.nameEn else adv.jobId,
+		if job then Loc.jobName(job) else adv.jobId,
 		RebirthCommon.icon.rebirth,
 		tostring(adv.rebirthCount) .. " ▶ " .. tostring(adv.rebirthCount + 1),
 	}, C.inkLight)

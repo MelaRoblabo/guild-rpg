@@ -19,6 +19,7 @@ local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
 local Fmt = require("../../ui/Fmt")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -99,7 +100,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	panel.Name = "Faces"
 	panel.Parent = frame
 	local tags = Components.chip(if job and job.attackType == "magic" then "@job_magic" else "@job_physical", {
-		if job then job.nameEn else adv.jobId,
+		if job then Loc.jobName(job) else adv.jobId,
 		RebirthCommon.icon.rebirth,
 		tostring(adv.rebirthCount + 1),
 	}, C.inkLight)

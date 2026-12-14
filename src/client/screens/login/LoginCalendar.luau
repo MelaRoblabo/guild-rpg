@@ -380,7 +380,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		r1.LayoutOrder = 2
 		r1.Parent = footList
 		local jobIcon = if job and job.attackType == "magic" then "@job_magic" else "@job_physical"
-		pill({ jobIcon, if job then (job.nameEn or job.name) else "" }, "tag", C.inkLight, 38).Parent = r1
+		pill({ jobIcon, if job then Loc.jobName(job) else "" }, "tag", C.inkLight, 38).Parent = r1
 		pill({ "@special", W.unique }, "tag", C.inkLight, 38).Parent = r1
 	else
 		local nm = label("Rare Chest", T.title, C.inkLight, Tokens.font.display, true)
@@ -664,7 +664,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		local job = master.jobs[unique.jobId]
 		local jp = pill({
 			if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
-			if job then (job.nameEn or job.name) else "",
+			if job then Loc.jobName(job) else "",
 		}, "tag", C.inkLight, 52)
 		jp.LayoutOrder = 2
 		jp.Parent = list

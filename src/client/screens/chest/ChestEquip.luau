@@ -193,7 +193,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local job = master.jobs[r.adv.jobId]
 		Components.setParts(lv, {
 			if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
-			if job then job.nameEn else "",
+			if job then Loc.jobName(job) else "",
 			Loc.lv(r.adv.level, "tight"),
 		})
 		lv.Position = UDim2.fromOffset(90, 46)

@@ -257,8 +257,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local tags = Components.chip(
 			if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
 			if (adv.rebirthCount or 0) > 0
-				then { if job then job.nameEn else adv.jobId, I.rebirth, tostring(adv.rebirthCount), Loc.lv(adv.level) }
-				else { if job then job.nameEn else adv.jobId, Loc.lv(adv.level) },
+				then {
+					if job then Loc.jobName(job) else adv.jobId,
+					I.rebirth,
+					tostring(adv.rebirthCount),
+					Loc.lv(adv.level),
+				}
+				else { if job then Loc.jobName(job) else adv.jobId, Loc.lv(adv.level) },
 			C.inkLight
 		)
 		tags.Name = "Tags"
@@ -740,7 +745,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					})
 					local nm = pill(
 						if target and target.attackType == "magic" then "@job_magic" else "@job_physical",
-						if target then target.nameEn else row.jobId,
+						if target then Loc.jobName(target) else row.jobId,
 						23
 					)
 					nm.LayoutOrder = 1

@@ -16,6 +16,7 @@ local Screen = require("../Screen")
 local StatHelp = require("../../ui/StatHelp")
 local Tokens = require("../../ui/Tokens")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -281,7 +282,7 @@ function RebirthCommon.statPanel(
 		Parent = content,
 	})
 	local tags = Components.chip(if job and job.attackType == "magic" then "@job_magic" else "@job_physical", {
-		if job then job.nameEn else adv.jobId,
+		if job then Loc.jobName(job) else adv.jobId,
 		RebirthCommon.icon.rebirth,
 		tostring(rebirthCount or adv.rebirthCount),
 	}, C.inkLight)

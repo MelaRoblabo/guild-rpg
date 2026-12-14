@@ -44,6 +44,23 @@ function LocText.resolveKey(key: string, aliases: { [string]: string }?): string
 	return if aliases and aliases[key] then aliases[key] else key
 end
 
+-- 英語の文字を Source で引くときの引き方（同じ英語が別の意味の行にもあるときの取り違えを防ぐ）
+--   "key", Key：その Key で引く（重なる語は Context のない行）
+--   "none"：訳さない（エンチャントの語など、Key で引く所だけで訳す語）
+--   "source"：表の Source で引いてよい
+function LocText.sourceRoute(text: string, sources: any?): (string, string?)
+	if sources then
+		local k = sources.prefer and sources.prefer[text]
+		if k then
+			return "key", k
+		end
+		if sources.keyOnly and sources.keyOnly[text] then
+			return "none", nil
+		end
+	end
+	return "source", nil
+end
+
 -- Words の場所（"chestOpen.equippedBy"）の表の Key（"UI.chestOpen.equippedBy"）
 function LocText.wordsKey(path: string): string
 	return "UI." .. path

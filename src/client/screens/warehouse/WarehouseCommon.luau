@@ -97,7 +97,7 @@ function WarehouseCommon.jobs(item: any): { string }
 	local out = {}
 	for _, job in master.raw.Jobs do
 		if Inventory.canEquip(job.id, item.baseId, master) then
-			table.insert(out, job.nameEn)
+			table.insert(out, Loc.jobName(job))
 		end
 	end
 	return out
@@ -111,9 +111,9 @@ function WarehouseCommon.jobView(item: any): { kind: string, names: { string } }
 	local can, cannot = {}, {}
 	for _, job in master.raw.Jobs do
 		if Inventory.canEquip(job.id, item.baseId, master) then
-			table.insert(can, job.nameEn)
+			table.insert(can, Loc.jobName(job))
 		else
-			table.insert(cannot, job.nameEn)
+			table.insert(cannot, Loc.jobName(job))
 		end
 	end
 	if #cannot == 0 then

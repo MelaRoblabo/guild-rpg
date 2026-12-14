@@ -18,6 +18,53 @@ local function csvKeys(): { [string]: boolean }
 	return keys
 end
 
+-- CSV の行（Key・Source・Context）。改行を含む欄（二重引用符）も読む
+local function csvRows(): { { key: string, source: string, context: string } }
+	local text = fs.readFile(CSV)
+	local rows = {}
+	local fields: { string } = {}
+	local cur = ""
+	local i = 1
+	local quoted = false
+	local n = #text
+	local first = true
+	while i <= n do
+		local ch = string.sub(text, i, i)
+		if quoted then
+			if ch == '"' then
+				if string.sub(text, i + 1, i + 1) == '"' then
+					cur ..= '"'
+					i += 1
+				else
+					quoted = false
+				end
+			else
+				cur ..= ch
+			end
+		elseif ch == '"' then
+			quoted = true
+		elseif ch == "," then
+			table.insert(fields, cur)
+			cur = ""
+		elseif ch == "\n" or ch == "\r" then
+			if ch == "\r" and string.sub(text, i + 1, i + 1) == "\n" then
+				i += 1
+			end
+			table.insert(fields, cur)
+			cur = ""
+			if not first and #fields >= 3 then
+				table.insert(rows, { key = fields[1], source = fields[2], context = fields[3] })
+			end
+			first = false
+			fields = {}
+		else
+			cur ..= ch
+		end
+		i += 1
+	end
+	return rows
+end
+
 -- コードが Loc.key・Fmt.key で引く Key（文字で書いた所）
 local function codeKeys(dir: string, out: { [string]: string })
 	for _, name in fs.readDir(dir) do
@@ -185,6 +232,44 @@ return function(t)
 		it("D-438 読み込み画面（ゲーム名）は訳さない", function()
 			local src = fs.readFile("src/first/init.client.luau")
 			expect(string.find(src, "AutoLocalize = false", 1, true) ~= nil).toBe(true)
+		end)
+	end)
+
+	describe("D-437 Source で引くときに取り違えない", function()
+		it(
+			"D-437 同じ英語が2つ以上の行にあれば Context のない行の Key で引く（Sage は職業の賢者）",
+			function()
+				local route, key = LocText.sourceRoute("Sage", Data.LocSources)
+				expect(route).toBe("key")
+				expect(key).toBe("Jobs.job_sage.name")
+			end
+		)
+		it("D-437 エンチャントの語にしかない英語は Source では訳さない", function()
+			expect((LocText.sourceRoute("Mighty", Data.LocSources))).toBe("none")
+			expect((LocText.sourceRoute("Iron Sword", Data.LocSources))).toBe("source")
+		end)
+		it("D-437 LocSources は CSV と食い違っていない（表を作り直したら作り直す）", function()
+			local by: { [string]: { any } } = {}
+			for _, r in csvRows() do
+				by[r.source] = by[r.source] or {}
+				table.insert(by[r.source], r)
+			end
+			local prefer, keyOnly = {}, {}
+			for source, list in by do
+				local plain = nil
+				for _, r in list do
+					if r.context == "" and plain == nil then
+						plain = r
+					end
+				end
+				if plain == nil then
+					keyOnly[source] = true
+				elseif #list > 1 then
+					prefer[source] = plain.key
+				end
+			end
+			expect(Data.LocSources.prefer).toEqual(prefer)
+			expect(Data.LocSources.keyOnly).toEqual(keyOnly)
 		end)
 	end)
 

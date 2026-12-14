@@ -19,6 +19,7 @@ local Loc = {}
 
 local translator: Translator? = nil
 local aliases: { [string]: string } = (master.raw and master.raw.LocAliases) or {}
+local sourceRoutes: any = master.raw and master.raw.LocSources
 
 -- 型を取り出すための仮の値（{1}→"{1}"）。FormatByKey に渡すと、その言語の型がそのまま返る
 local PLACEHOLDERS = { "{1}", "{2}", "{3}", "{4}", "{5}", "{6}", "{7}", "{8}", "{9}" }
@@ -182,6 +183,13 @@ function Loc.src(text: string?): string
 	if hit then
 		return hit
 	end
+	-- 同じ英語が別の意味の行にもある語は Key で、エンチャントの語は訳さない（「Sage」が叡智の になった件）
+	local route, routeKey = LocText.sourceRoute(text, sourceRoutes)
+	if route == "key" then
+		return Loc.text(routeKey :: string, text)
+	elseif route == "none" then
+		return text
+	end
 	local t = translator
 	if t == nil then
 		return text
@@ -232,6 +240,11 @@ end
 -- 修飾語の語（エンチャントの名前）
 function Loc.modifierName(mod: any): string
 	return Loc.text(LocText.modifierKey(mod), mod.nameEn)
+end
+
+-- 職業の名前（Jobs.<id>.name。英語が同じエンチャントの語「Sage」と取り違えないよう Key で引く）
+function Loc.jobName(job: any): string
+	return Loc.text("Jobs." .. tostring(job.id) .. ".name", job.nameEn or job.name or "")
 end
 
 -- エンチャントの効果の1行（「STR +3%」「vs Undead +10%」）

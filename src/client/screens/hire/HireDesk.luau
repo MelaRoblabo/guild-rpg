@@ -182,7 +182,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			local job = master.jobs[u.jobId]
 			local jobChip = Components.chip(
 				if HireCommon.attackStat(u.jobId) == "mag" then "@job_magic" else "@job_physical",
-				if job then job.nameEn else u.jobId,
+				if job then Loc.jobName(job) else u.jobId,
 				C.bronzeHi
 			)
 			jobChip.LayoutOrder = 1

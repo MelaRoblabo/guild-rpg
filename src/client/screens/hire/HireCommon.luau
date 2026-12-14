@@ -15,6 +15,7 @@ local Tokens = require("../../ui/Tokens")
 local StatHelp = require("../../ui/StatHelp")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -321,7 +322,7 @@ function HireCommon.statPanel(parent: Frame, candidate: any, roll: any, prev: an
 	end
 	tag({
 		if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
-		if job then job.nameEn else candidate.jobId,
+		if job then Loc.jobName(job) else candidate.jobId,
 	})
 	for _, g in candidate.giftIds or {} do
 		local gift = master.gifts[g]

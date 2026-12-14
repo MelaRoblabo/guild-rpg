@@ -714,7 +714,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				nm.Parent = info
 				local jt = WarehouseCommon.pill(
 					if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
-					if job then job.nameEn else adv.jobId,
+					if job then Loc.jobName(job) else adv.jobId,
 					21,
 					C.inkLight
 				)

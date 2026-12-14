@@ -238,7 +238,7 @@ local function card(view: any, adv: any, order: number, onClick: () -> ()): Text
 	jt.Size = UDim2.fromOffset(0, 34)
 	Components.setParts(jt, {
 		if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
-		if job then job.nameEn else adv.jobId,
+		if job then Loc.jobName(job) else adv.jobId,
 	})
 	local lv: Frame = new("Frame", {
 		Name = "Level",

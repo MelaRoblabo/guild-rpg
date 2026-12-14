@@ -93,7 +93,7 @@ end
 local function jobParts(adv: any): { string }
 	local job = master.jobs[adv.jobId]
 	local mark = if HireCommon.attackStat(adv.jobId) == "mag" then "@job_magic" else "@job_physical"
-	return { mark, if job then job.nameEn else adv.jobId }
+	return { mark, if job then Loc.jobName(job) else adv.jobId }
 end
 
 local function label(text: string, size: number, color: Color3, font: Font?): TextLabel

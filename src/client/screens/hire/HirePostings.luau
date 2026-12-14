@@ -145,7 +145,7 @@ local function sheet(candidate: any, index: number): Sheet
 	jobText.Parent = jobButton
 	Components.setParts(jobText, {
 		if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
-		if job then job.nameEn else candidate.jobId,
+		if job then Loc.jobName(job) else candidate.jobId,
 		Components.icon.up, -- ▲＝伸びやすさ（押すと Growth が出る）
 	})
 
