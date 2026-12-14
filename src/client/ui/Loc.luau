@@ -234,6 +234,16 @@ function Loc.modifierName(mod: any): string
 	return Loc.text(LocText.modifierKey(mod), mod.nameEn)
 end
 
+-- エンチャントの効果の1行（「STR +3%」「vs Undead +10%」）
+function Loc.modifierDesc(mod: any): string
+	return Loc.text(LocText.modifierDescKey(mod), mod.descEn or "")
+end
+
+-- 特産品の固有の効果の1行
+function Loc.signatureDesc(sig: any): string
+	return Loc.text(LocText.signatureDescKey(sig), sig.descEn or "")
+end
+
 -- 品の名前（修飾語＋装備名。語順は言語ごとの型 UI.Loc.itemNameWithEnchant）。修飾語は一番ランクの高いエンチャント（D-410）
 function Loc.itemName(item: any): string
 	local gear = Loc.gearName(item)

@@ -84,6 +84,16 @@ function LocText.modifierKey(mod: any): string
 	return "Modifiers." .. mod.id .. ".name"
 end
 
+-- エンチャントの効果の1行の表の Key（D-315 の descEn）
+function LocText.modifierDescKey(mod: any): string
+	return "Modifiers." .. mod.id .. ".desc"
+end
+
+-- 特産品の固有の効果の1行の表の Key（D-411 の descEn）
+function LocText.signatureDescKey(sig: any): string
+	return "Signatures." .. sig.id .. ".desc"
+end
+
 -- 品名の型（修飾語＋装備名）の Key と英語の型（{1}＝修飾語、{2}＝装備名）
 LocText.itemNameWithEnchantKey = "UI.Loc.itemNameWithEnchant"
 LocText.itemNameWithEnchantEn = "{1} {2}"

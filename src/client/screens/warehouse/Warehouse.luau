@@ -374,7 +374,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local enchantText = ChestCommon.enchantText(item)
 				local pic, picFill = ChestCommon.equipWell(item, {
 					name = "Picture",
-					size = UDim2.new(1, 0, 0, if enchantText and #enchantText > 36 then 70 else 110),
+					size = UDim2.new(
+						1,
+						0,
+						0,
+						if enchantText and (utf8.len(enchantText) or #enchantText) > 36 then 70 else 110
+					),
 					ring = 0,
 				})
 				pic.LayoutOrder = 2

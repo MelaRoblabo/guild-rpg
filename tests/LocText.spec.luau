@@ -120,6 +120,14 @@ return function(t)
 				expect(keys[key]).toBe(true)
 			end
 		end)
+		it("D-437 エンチャントと特産品の効果の行は表にある", function()
+			for _, m in Data.Modifiers do
+				expect(keys[LocText.resolveKey(LocText.modifierDescKey(m), Data.LocAliases)]).toBe(true)
+			end
+			for _, sig in Data.Signatures do
+				expect(keys[LocText.resolveKey(LocText.signatureDescKey(sig), Data.LocAliases)]).toBe(true)
+			end
+		end)
 		it("D-437 モンスター・チュートリアルの行は表にある", function()
 			for _, m in Data.Monsters do
 				expect(keys["Monsters." .. m.id .. ".name"]).toBe(true)

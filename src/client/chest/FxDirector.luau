@@ -31,7 +31,7 @@ local Tokens = require("../ui/Tokens")
 local Upgrades = require("./Upgrades")
 local Words = require("../ui/Words")
 local master = require("../Master")
-local Fmt = require("../ui/Fmt")
+local Loc = require("../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -1214,7 +1214,7 @@ E.enchant = function(p)
 		local t = if label then label:FindFirstChildOfClass("TextLabel") else nil
 		local mod = ChestCommon.topModifier(item) -- 複数あれば一番ランクの高いもの（D-410）
 		if t and mod then
-			t.Text = Fmt.src(mod.descEn)
+			t.Text = Loc.modifierDesc(mod) -- 効果の行は表から（D-437）
 			t.TextColor3 = bright
 			t.TextSize = 72
 			tween(t, 0.3, { TextSize = 52 }, Enum.EasingStyle.Back)

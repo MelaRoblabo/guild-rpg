@@ -201,12 +201,12 @@ function ChestCommon.enchantText(item: any): string?
 	for _, id in Inventory.modifierIds(item) do
 		local mod = master.modifiers[id]
 		if mod then
-			table.insert(parts, mod.descEn)
+			table.insert(parts, Loc.modifierDesc(mod)) -- 効果の行は表から（D-437）
 		end
 	end
 	-- 特産品の固有の効果（D-411）は前に置く（エンチャントの外）
 	local sig = if item and item.signatureId then master.signatures[item.signatureId] else nil
-	local head = if sig then sig.descEn else nil
+	local head = if sig then Loc.signatureDesc(sig) else nil
 	if #parts == 0 then
 		return head
 	end

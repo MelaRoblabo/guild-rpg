@@ -89,7 +89,7 @@ local function itemCard(parent: Frame, item: any, x: number, band: number, onPin
 	-- 絵の下地はくぼみの部品（D-395）。エンチャントのランクは面の色（D-316）。レアリティはカードの縁と上の形の色で見せるので輪は出さない
 	-- エンチャントの行が2段以上になる品は、その分だけ絵を低くしてカードに収める（D-410）
 	local enchantText = ChestCommon.enchantText(item)
-	local artShrink = if enchantText and #enchantText > 36 then 40 else 0
+	local artShrink = if enchantText and (utf8.len(enchantText) or #enchantText) > 36 then 40 else 0
 	local art, artFill = ChestCommon.equipWell(item, {
 		name = "Art",
 		size = UDim2.new(1, 0, 0, (if odds then 150 else 220) - artShrink),
