@@ -12,6 +12,7 @@
 --       パーティごとに左の帰還のトーストで見せる（D-281）。
 --     - cutIn：最大1回（D-132）。新しいダンジョンの解放を先に（D-238 ②）、なければギルドLvアップ（上がった分の報酬を合わせる）。
 --     - loginBonus：その日の最初のログインで届いたログインボーナス（カレンダーをまとめの後に1回：D-208）。
+local Fmt = require("../ui/Fmt")
 
 local LoginFlow = {}
 
@@ -229,7 +230,7 @@ function LoginFlow.dayLabel(day: number, today: number, words: { today: string, 
 	elseif s == "tomorrow" then
 		return words.tomorrow
 	end
-	return string.format(words.day, day)
+	return Fmt.format(words.day, day)
 end
 
 -- 次の日までのタイマー「H:MM:SS」（D-335）。0 より小さければ 0:00:00

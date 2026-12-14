@@ -10,6 +10,7 @@ local Components = require("../../ui/Components")
 local HireCommon = require("./HireCommon")
 local Nav = require("../../ui/Nav")
 local Session = require("../../Session")
+local Loc = require("../../ui/Loc")
 
 local I = Components.icon
 
@@ -85,7 +86,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		-- ユニークは能力が決まっている。前回に戻したあとの引き直しは、捨てた今回が「前回」になるため止める（D-263）
 		kind, costText = "disabled", nil
 	elseif h.freeRerollsLeft > 0 then
-		kind, costText = "gold", "Free ×" .. h.freeRerollsLeft
+		kind, costText = "gold", Loc.key("UI.Common.freeRerolls", "Free ×{1}", { tostring(h.freeRerollsLeft) })
 	elseif tickets > 0 then
 		kind, costText, costIcon = "gold", tostring(tickets), I.ticket
 	else

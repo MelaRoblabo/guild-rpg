@@ -21,6 +21,7 @@ local Guide = require("../../hub/Guide")
 local Words = require("../../ui/Words")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -193,7 +194,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		Components.setParts(lv, {
 			if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
 			if job then job.nameEn else "",
-			"Lv" .. r.adv.level,
+			Loc.lv(r.adv.level, "tight"),
 		})
 		lv.Position = UDim2.fromOffset(90, 46)
 		lv.ZIndex = 3

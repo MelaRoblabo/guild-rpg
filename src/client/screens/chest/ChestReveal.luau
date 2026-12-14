@@ -30,6 +30,7 @@ local Words = require("../../ui/Words")
 local Upgrades = require("../../chest/Upgrades")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local I = ChestCommon.icon
@@ -263,7 +264,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	if multi then
 		local which = Components.text({
-			text = string.format(Words.chestOpen.rareOf, index, #batch.special),
+			text = Loc.fmt(Words.chestOpen.rareOf, index, #batch.special),
 			size = Tokens.text.label,
 			color = C.inkLight,
 			font = Tokens.font.number,
@@ -334,9 +335,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			height = if equipable then 66 else nil,
 			icon = I.next,
 			-- 残りの数は点を並べず「14 left」と語で（点だと多いときにボタンからあふれる：D-264）
-			label = Words.next .. (if index < #batch.special
-				then "  " .. string.format(Words.leftCount, #batch.special - index)
-				else ""),
+			label = Words.next
+				.. (if index < #batch.special then "  " .. Loc.fmt(Words.leftCount, #batch.special - index) else ""),
 			name = "Next",
 			glyph = if equipable then "X" else "A",
 			onClick = goNext,
@@ -389,7 +389,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		-- 職業と Lv の札
 		local tags = Components.chip(
 			if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
-			"Lv " .. adv.level,
+			Loc.lv(adv.level),
 			C.inkLight
 		)
 		tags.AnchorPoint = Vector2.new(1, 0.5)

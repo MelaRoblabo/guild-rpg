@@ -34,6 +34,7 @@ local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local I = AdvCommon.icon
@@ -256,8 +257,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local tags = Components.chip(
 			if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
 			if (adv.rebirthCount or 0) > 0
-				then { if job then job.nameEn else adv.jobId, I.rebirth, tostring(adv.rebirthCount), "Lv " .. adv.level }
-				else { if job then job.nameEn else adv.jobId, "Lv " .. adv.level },
+				then { if job then job.nameEn else adv.jobId, I.rebirth, tostring(adv.rebirthCount), Loc.lv(adv.level) }
+				else { if job then job.nameEn else adv.jobId, Loc.lv(adv.level) },
 			C.inkLight
 		)
 		tags.Name = "Tags"
@@ -622,7 +623,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			-- 押せない理由（Training のページと同じ語：D-326 ③・D-264 ②）
 			local why = if exploring
 				then Words.reason.trainAway
-				elseif adv.level >= cap then string.format(
+				elseif adv.level >= cap then Loc.fmt(
 					if adv.levelCap <= Training.facility(view, master).levelCap
 						then Words.reason.trainCap
 						else Words.reason.trainMax,
@@ -797,7 +798,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Parent = sc,
 			})
 			local q = Components.text({
-				text = "Dismiss " .. adv.name .. "?",
+				text = Loc.key("UI.AdvDetail.dismissConfirm", "Dismiss {1}?", { Loc.name(adv.name) }),
 				size = 25,
 				color = C.inkDark,
 				font = Tokens.font.display,

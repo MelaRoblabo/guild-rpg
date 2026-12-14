@@ -8,6 +8,7 @@
 --   status(facts)：3つの導線の状態の札
 
 local Words = require("../ui/Words")
+local Fmt = require("../ui/Fmt")
 
 local HallInfo = {}
 
@@ -33,9 +34,9 @@ function HallInfo.tip(f: Facts, now: number): string
 	end
 	local tips = {}
 	if f.visitorName then
-		table.insert(tips, string.format(Words.guildTip.visitor, f.visitorName))
+		table.insert(tips, Fmt.format(Words.guildTip.visitor, Fmt.name(f.visitorName)))
 	end
-	table.insert(tips, string.format(Words.guildTip.training, f.trainingCap))
+	table.insert(tips, Fmt.format(Words.guildTip.training, f.trainingCap))
 	table.insert(tips, Words.guildTip.upgrades)
 	return tips[(now // 60) % #tips + 1]
 end
@@ -55,13 +56,13 @@ function HallInfo.status(f: Facts): any
 			icon = "@special",
 			text = if f.visitorDaysLeft <= 1
 				then Words.visitorOneDay
-				else string.format(Words.visitorDaysLeft, f.visitorDaysLeft),
+				else Fmt.format(Words.visitorDaysLeft, f.visitorDaysLeft),
 		})
 	end
 	return {
 		hire = hire,
-		training = { { icon = "@up", text = string.format(Words.trainUpTo, f.trainingCap) } },
-		upgrades = if f.buyable > 0 then { { icon = "@expand", text = string.format(Words.ready, f.buyable) } } else {},
+		training = { { icon = "@up", text = Fmt.format(Words.trainUpTo, f.trainingCap) } },
+		upgrades = if f.buyable > 0 then { { icon = "@expand", text = Fmt.format(Words.ready, f.buyable) } } else {},
 		upgradesNew = f.buyable > 0,
 	}
 end

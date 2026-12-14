@@ -6,6 +6,7 @@
 --   押せないときの理由の1行（blockReason：D-264 ②）。
 
 local Words = require("../ui/Words")
+local Fmt = require("../ui/Fmt")
 
 export type Row = {
 	id: string,
@@ -106,9 +107,9 @@ function ExpandInfo.blockReason(row: Row, master: any): string?
 	if dungeonName then
 		return string.format(Words.reason.expandNeedClear, dungeonName)
 	elseif row.need and row.need.kind == "clears" then
-		return string.format(Words.reason.expandNeedClears, row.needLeft or 0) -- D-414
+		return Fmt.format(Words.reason.expandNeedClears, row.needLeft or 0) -- D-414
 	elseif row.need and row.need.kind == "rebirths" then
-		return string.format(Words.reason.expandNeedRebirths, row.needLeft or 0) -- D-414
+		return Fmt.format(Words.reason.expandNeedRebirths, row.needLeft or 0) -- D-414
 	elseif row.shortGold then
 		return Words.reason.notEnoughGold
 	end

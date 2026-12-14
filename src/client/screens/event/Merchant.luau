@@ -28,6 +28,7 @@ local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 -- 数量限定の品の絵が読めないときのアイコン（D-325）
@@ -274,7 +275,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			if it.supply and not it.bought and it.stock then
 				-- 残りの在庫（D-328）
-				txt(4, string.format(Words.inStock, it.stock), 21, C.ch28)
+				txt(4, Loc.fmt(Words.inStock, it.stock), 21, C.ch28)
 			end
 			local vals = if it.supply then {} else WarehouseCommon.values(it)
 			if vals[1] then

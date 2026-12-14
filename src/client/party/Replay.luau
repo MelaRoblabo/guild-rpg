@@ -6,6 +6,7 @@
 --   - イベントのフロア：イベントの種類と、フロアの前後の HP の差（罠・泉の増減：D-236 ③）。
 --   - 帰り道：残り時間と持ち帰る宝箱の数（D-236 ④）。
 --   メンバーは input.members の順（隊列順の詰め）。memberSlots[i] がその人の隊列番号（行動の slot・target と合わせる）。
+local Fmt = require("../ui/Fmt")
 
 local Replay = {}
 
@@ -169,19 +170,19 @@ function Replay.battleLines(
 		local who = names[indexOfSlot(memberSlots, a.slot) or 0] or "?"
 		if a.kind == "attack" then
 			if a.double or a.again then -- 2回攻撃（D-313）・連続行動（D-425）のもう1回
-				table.insert(out, string.format(w.again, who, a.amount))
+				table.insert(out, Fmt.format(w.again, who, a.amount))
 			elseif a.crit then
-				table.insert(out, string.format(w.crit, who, monsterName, a.amount))
+				table.insert(out, Fmt.format(w.crit, who, monsterName, a.amount))
 			else
-				table.insert(out, string.format(w.hits, who, monsterName, a.amount))
+				table.insert(out, Fmt.format(w.hits, who, monsterName, a.amount))
 			end
 		elseif a.kind == "heal" then
 			local to = names[indexOfSlot(memberSlots, a.target) or 0] or who
-			table.insert(out, string.format(w.heals, who, to, a.amount))
+			table.insert(out, Fmt.format(w.heals, who, to, a.amount))
 		end
 	end
 	if st.hit and st.hit.amount > 0 then
-		table.insert(out, string.format(w.monsterHits, monsterName, names[st.hit.index] or "?", st.hit.amount))
+		table.insert(out, Fmt.format(w.monsterHits, monsterName, names[st.hit.index] or "?", st.hit.amount))
 	end
 	return out
 end
@@ -197,7 +198,7 @@ function Replay.eventLines(st: State, names: { string }, w: LogWords): { string 
 	elseif e == "trap" then
 		for _, d in st.deltas do
 			if d.amount < 0 then
-				table.insert(out, string.format(w.trap, names[d.index] or "?", -d.amount))
+				table.insert(out, Fmt.format(w.trap, names[d.index] or "?", -d.amount))
 			end
 		end
 		if #out == 0 then
@@ -206,7 +207,7 @@ function Replay.eventLines(st: State, names: { string }, w: LogWords): { string 
 	elseif e == "fountain" then
 		for _, d in st.deltas do
 			if d.amount > 0 then
-				table.insert(out, string.format(w.fountain, names[d.index] or "?", d.amount))
+				table.insert(out, Fmt.format(w.fountain, names[d.index] or "?", d.amount))
 			end
 		end
 		if #out == 0 then

@@ -6,6 +6,7 @@ local Game = require("@game/ReplicatedStorage/Core/Game")
 local PartyStatus = require("./PartyStatus")
 local Session = require("../Session")
 local master = require("../Master")
+local Fmt = require("../ui/Fmt")
 
 local HubState = {}
 
@@ -140,11 +141,11 @@ function HubState.formatShort(n: number): string
 	if a < 10000 then
 		return HubState.formatNumber(n)
 	elseif a < 100000 then
-		return sign .. string.format("%.1fK", math.floor(a / 100) / 10)
+		return sign .. Fmt.key("UI.HubState.thousands", "{1}K", { string.format("%.1f", math.floor(a / 100) / 10) })
 	elseif a < 1000000 then
-		return sign .. string.format("%dK", math.floor(a / 1000))
+		return sign .. Fmt.key("UI.HubState.thousands", "{1}K", { string.format("%d", math.floor(a / 1000)) })
 	end
-	return sign .. string.format("%.1fM", math.floor(a / 100000) / 10)
+	return sign .. Fmt.key("UI.HubState.millions", "{1}M", { string.format("%.1f", math.floor(a / 100000) / 10) })
 end
 
 return HubState

@@ -24,6 +24,7 @@ local Session = require("../Session")
 local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
 local master = require("../Master")
+local Loc = require("../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -182,7 +183,7 @@ local function show(group: { any }, levelUps: number, onEnd: (() -> ())?)
 	end)
 	if daily then
 		-- 日替わり＝太陽
-		label(4, "☀ XP ×" .. mult, 23, C.inkLight)
+		label(4, Loc.key("UI.ReturnToast.dailyXp", "☀ XP ×{1}", { tostring(mult) }), 23, C.inkLight)
 	end
 	if levelUps > 0 then
 		label(5, "Lv▲ " .. levelUps, 23, C.upDark) -- レベルが上がった人数（D-246 ④）

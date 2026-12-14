@@ -30,6 +30,7 @@ local Tokens = require("../../ui/Tokens")
 local Track = require("../../Track")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -109,7 +110,7 @@ local function sheet(candidate: any, index: number): Sheet
 
 	-- 名前と性別
 	local name = Components.text({
-		text = candidate.name .. " " .. (if candidate.gender == "f" then "♀" else "♂"),
+		text = Loc.name(candidate.name) .. " " .. (if candidate.gender == "f" then "♀" else "♂"),
 		size = Tokens.text.body,
 		color = C.inkDark,
 		font = Tokens.font.bodyStrong,

@@ -10,6 +10,7 @@ local Components = require("./Components")
 local Create = require("./Create")
 local Portrait = require("./Portrait")
 local Tokens = require("./Tokens")
+local Loc = require("./Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -20,14 +21,24 @@ local PartyIcon = {}
 -- 動かす印（作り直しで消えたものは自然に外れる）
 local badges: { [TextLabel]: string } = setmetatable({}, { __mode = "k" }) :: any
 
--- パーティの名前（「リーダー名's Party」：D-271 ②）
+-- パーティの名前（「リーダー名's Party」：D-271 ②）。語順は言語ごとの型（D-437）
 function PartyIcon.name(view: any, partyIndex: number): string
 	local uid = view and Party.leader(view, partyIndex)
 	local adv = uid and view.adventurers[uid]
 	if adv then
-		return adv.name .. "'s Party"
+		return Loc.key("UI.PartyIcon.leaderParty", "{1}'s Party", { Loc.name(adv.name) })
 	end
-	return "Party " .. partyIndex
+	return Loc.key("UI.PartyIcon.partyN", "Party {1}", { tostring(partyIndex) })
+end
+
+-- 左の一覧に出す短い名前：リーダーの名前だけ（いなければ「Party 2」）
+function PartyIcon.leaderName(view: any, partyIndex: number): string
+	local uid = view and Party.leader(view, partyIndex)
+	local adv = uid and view.adventurers[uid]
+	if adv then
+		return Loc.name(adv.name)
+	end
+	return Loc.key("UI.PartyIcon.partyN", "Party {1}", { tostring(partyIndex) })
 end
 
 -- 丸いアイコンを作る。size は直径。戻り値の枠に Set で中身を入れる

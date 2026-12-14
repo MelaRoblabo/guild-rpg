@@ -9,6 +9,7 @@ local Nav = require("../../ui/Nav")
 local RebirthCommon = require("./RebirthCommon")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Loc = require("../../ui/Loc")
 
 local I = Components.icon
 
@@ -89,7 +90,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	if showingPrevious then
 		kind = "disabled"
 	elseif r.freeRerollsLeft > 0 then
-		costText = "Free ×" .. r.freeRerollsLeft
+		costText = Loc.key("UI.Common.freeRerolls", "Free ×{1}", { tostring(r.freeRerollsLeft) })
 	elseif tickets > 0 then
 		costText, costIcon = tostring(tickets), I.ticket
 	else

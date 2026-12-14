@@ -26,6 +26,7 @@ local Tokens = require("../ui/Tokens")
 local Guide = require("../hub/Guide")
 local Words = require("../ui/Words")
 local master = require("../Master")
+local Loc = require("../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -127,7 +128,7 @@ local function memberRow(
 	-- レベルが上がった直後の1回だけ、Lv を明るい数字の色と ▲ で光らせる（D-246 ④。数字は増減の瞬間だけ：D-218）
 	local lit = LevelUpMarks.lit(adv.uid, os.clock())
 	local lv = Components.text({
-		text = (if lit then "Lv▲ " else "Lv ") .. adv.level,
+		text = Loc.lv(adv.level, if lit then "up" else nil),
 		size = 21,
 		color = if lit then C.up else C.inkMid, -- 羊皮紙の上の ▲ の緑
 		font = Tokens.font.number,
@@ -326,7 +327,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if plaque then
 			for _, d in plaque:GetDescendants() do
 				if d:IsA("TextLabel") and d.Text ~= "" then
-					d.Text = PartyIcon.name(view, partyIndex)
+					Loc.set(d, PartyIcon.name(view, partyIndex))
 				end
 			end
 		end
@@ -543,7 +544,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					slots[i] = slot or i
 					mh[i] = if snaps[i] then snaps[i].maxHp else 1
 					local adv = view.adventurers[uid]
-					names[i] = if adv then adv.name else "?"
+					names[i] = if adv then Loc.name(adv.name) else "?"
 				end
 				info = { slots = slots, maxHp = mh, names = names, uids = table.clone(e.memberUids) }
 				infoOf[e.uid] = info

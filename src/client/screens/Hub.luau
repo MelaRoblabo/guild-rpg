@@ -46,6 +46,7 @@ local Session = require("../Session")
 local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
 local master = require("../Master")
+local Loc = require("../ui/Loc")
 
 local C = Tokens.color
 local I = Components.icon
@@ -1301,8 +1302,7 @@ local function refreshMoving(view: any)
 		local s = HubState.status(view, i)
 		local r = rowFor(i)
 		PartyIcon.set(r.icon, view, i, PartyIcon.stateOf(s))
-		local leaderName = PartyIcon.name(view, i)
-		r.name.Text = (string.gsub(leaderName, "'s Party$", ""))
+		Loc.set(r.name, PartyIcon.leaderName(view, i))
 		r.pinch.Visible = s.pinch
 		-- 自動再派遣の間は、状態の吹き出しの代わりに自動再派遣の印（D-433）
 		local repeating = party.autoRepeat ~= nil

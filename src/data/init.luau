@@ -34,5 +34,6 @@ return {
 	Analytics = require("@self/Analytics"), -- 計測の名前と段の表（D-387・D-390）
 	Music = require("@self/Music"), -- BGM（D-392）
 	Sounds = require("@self/Sounds"), -- 効果音（D-393）
+	LocAliases = require("@self/LocAliases"), -- ローカライズ表でまとめた Key の読み替え（D-437）
 	AnalyticsReport = require("@self/AnalyticsReport"), -- 毎週の報告の判定の表（ツール用。MA-3、D-388・D-390）
 }

@@ -45,6 +45,7 @@ local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
 local WarehouseCommon = require("./warehouse/WarehouseCommon")
 local master = require("../Master")
+local Loc = require("../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -220,7 +221,7 @@ local function traitText(trait: any): string?
 		then (1 - v) * 100
 		elseif trait.effect == "atkPctPhysical" or trait.effect == "atkPctMagic" then v * 100
 		else v
-	return string.format(fmt, string.format("%g", math.floor(shown * 100 + 0.5) / 100))
+	return Loc.fmt(fmt, string.format("%g", math.floor(shown * 100 + 0.5) / 100))
 end
 
 local function build(params: any?, api: Nav.Api): Nav.Built
@@ -442,7 +443,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			-- 段位（D-412）：このボスの段位
 			local rank = (raidInfo and raidInfo.rank) or view.raidRank or 1
-			label(rb, 3, string.format(Words.raidRank, rank), 23)
+			label(rb, 3, Loc.fmt(Words.raidRank, rank), 23)
 			local rj = row(hint, 2, 46)
 			heading(rj, Words.joined)
 			local n = 0

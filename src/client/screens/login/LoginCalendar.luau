@@ -30,6 +30,7 @@ local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local T = Tokens.text
@@ -390,7 +391,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	r2.LayoutOrder = 3
 	r2.Parent = footList
 	if left > 0 then
-		pill({ "@time", if left == 1 then W.oneDayLeft else string.format(W.daysLeft, left) }, "tag", C.inkLight, 38).Parent =
+		pill({ "@time", if left == 1 then W.oneDayLeft else Loc.fmt(W.daysLeft, left) }, "tag", C.inkLight, 38).Parent =
 			r2
 		label(W.joinsOnDay7, T.label, C.bronzeHi).Parent = r2
 	else
@@ -427,7 +428,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	})
 	local titleScale = new("UIScale", { Scale = 1.25, Parent = title })
 	-- 「Day N of 7」の札（D-395：質感の部品の丸札）
-	local dayChip = pill({ string.format(W.dayOf, today) }, "tag", C.inkLight, 44)
+	local dayChip = pill({ Loc.fmt(W.dayOf, today) }, "tag", C.inkLight, 44)
 	dayChip.Name = "DayOf"
 	dayChip.AnchorPoint = Vector2.new(0, 0.5)
 	dayChip.Position = UDim2.fromScale(0, 0.5)
@@ -589,7 +590,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	todayOuter.Position = UDim2.fromOffset(0, cardsTop + 40)
 	todayOuter.Size = UDim2.new(1, -(SIDE_W + GAP), 1, -cardsTop)
 	todayOuter.Parent = right
-	local tag = pill({ string.format(W.todayDay, today) }, "on", C.inkDark, 40)
+	local tag = pill({ Loc.fmt(W.todayDay, today) }, "on", C.inkDark, 40)
 	tag.Position = UDim2.fromOffset(14, 12)
 	tag.ZIndex = 5
 	tag.Parent = todayInner
@@ -702,7 +703,12 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 			local fc = face(uniqueImg, 72, C.ctaGoldLow)
 			fc.Position = UDim2.new(0.5, 0, 0, TMR_PIC_Y)
 			fc.Parent = tmrInner
-			label(string.format(W.joinsTomorrow, unique.nameEn or unique.name), T.label, C.numHi, Tokens.font.number).Parent =
+			label(
+				Loc.fmt(W.joinsTomorrow, Loc.name(unique.name or unique.nameEn)),
+				T.label,
+				C.numHi,
+				Tokens.font.number
+			).Parent =
 				well
 		else
 			local l = mainLine(today + 1)
@@ -1049,7 +1055,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 				local latest = Session.view
 				for _, e in (latest and latest.inbox or {}) :: { any } do
 					if e.uniqueId == unique.id or (e.rewards and e.rewards.uniqueId == unique.id) then
-						Motion.alert(string.format(Words.reason.rosterFullInbox, unique.nameEn or unique.name))
+						Motion.alert(Loc.fmt(Words.reason.rosterFullInbox, Loc.name(unique.name or unique.nameEn)))
 						task.wait(Motion.T.bubble)
 						break
 					end

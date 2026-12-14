@@ -36,6 +36,7 @@ local Tokens = require("../../ui/Tokens")
 local Track = require("../../Track")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -78,9 +79,9 @@ local function blockReason(view: any, adv: any): string?
 	local cap = Training.levelCap(adv, view, master)
 	if adv.level >= cap then
 		if adv.levelCap <= Training.facility(view, master).levelCap then
-			return string.format(Words.reason.trainCap, cap)
+			return Loc.fmt(Words.reason.trainCap, cap)
 		end
-		return string.format(Words.reason.trainMax, cap)
+		return Loc.fmt(Words.reason.trainMax, cap)
 	end
 	if view.gold < Training.sessionCost(adv.level, master.K) then
 		return Words.reason.notEnoughGold
@@ -385,7 +386,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				tag.LayoutOrder = 1
 				tag.Parent = rightSide
 			end
-			local lv = label("Lv " .. a.level, 26, if busyNow or atCap then C.ch45 else C.lvOrange, Tokens.font.number)
+			local lv = label(Loc.lv(a.level), 26, if busyNow or atCap then C.ch45 else C.lvOrange, Tokens.font.number)
 			lv.LayoutOrder = 2
 			lv.ZIndex = 8
 			lv.Parent = rightSide
@@ -534,7 +535,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				},
 				Parent = info,
 			})
-			local lvText = label("Lv " .. adv.level, 36, C.lvOrange, Tokens.font.number)
+			local lvText = label(Loc.lv(adv.level), 36, C.lvOrange, Tokens.font.number)
 			lvText.LayoutOrder = 1
 			lvText.ZIndex = 8
 			lvText.Parent = lvLine
@@ -557,16 +558,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			if not atCap then
 				leftText(
 					xpRow,
-					string.format(Words.xpOf, HubState.formatNumber(adv.exp), HubState.formatNumber(need)),
+					Loc.fmt(Words.xpOf, HubState.formatNumber(adv.exp), HubState.formatNumber(need)),
 					19,
 					C.bronzeHi
 				)
 			end
-			local each = label(
-				string.format(Words.xpEachGain, HubState.formatNumber(Training.gain(adv, view, master))),
-				19,
-				C.okGreen
-			)
+			local each =
+				label(Loc.fmt(Words.xpEachGain, HubState.formatNumber(Training.gain(adv, view, master))), 19, C.okGreen)
 			each.ZIndex = 8
 			each.Parent = xpRight
 			-- 能力：HP を横いっぱいの1段目、STR・MAG・AGI・DEX を2列×2段（5つを3列にすると穴が空いて崩れて見える）。
@@ -688,7 +686,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						return
 					end
 					if anim.gain > 0 then
-						Motion.floatText(fill, string.format(Words.xpGain, HubState.formatNumber(anim.gain)), C.okGreen)
+						Motion.floatText(fill, Loc.fmt(Words.xpGain, HubState.formatNumber(anim.gain)), C.okGreen)
 					end
 					if adv.level > anim.level then
 						grow(1, 0.2)
@@ -698,7 +696,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 								grow(ratio, 0.3)
 							end
 						end)
-						Motion.countUp(lvText, anim.level, adv.level, { prefix = "Lv ", float = false })
+						Motion.countUp(lvText, anim.level, adv.level, { prefix = Loc.lvPrefix(), float = false })
 						Motion.bump(lvText, 0.25)
 					else
 						grow(ratio, 0.3)

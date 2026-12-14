@@ -33,6 +33,7 @@ local StatHelp = require("../../ui/StatHelp")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -593,7 +594,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		word.Position = UDim2.new(0, 80, 0.5, 2)
 		word.Parent = btn
 		local count = Components.text({
-			text = string.format(Words.locketCount, potions),
+			text = Loc.fmt(Words.locketCount, potions),
 			size = 18,
 			color = C.inkWhite,
 			font = Tokens.font.bodyStrong,
@@ -852,7 +853,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local b = newFaceCard(132, 152, askLoops, false)
 		b.LayoutOrder = 3
 		b.Parent = row
-		local have = Components.chip(RebirthCommon.icon.keep, string.format(Words.locketCount, potions), C.ctaBlueLow)
+		local have = Components.chip(RebirthCommon.icon.keep, Loc.fmt(Words.locketCount, potions), C.ctaBlueLow)
 		have.Name = "Lockets"
 		have.LayoutOrder = 3
 		have.Parent = sc

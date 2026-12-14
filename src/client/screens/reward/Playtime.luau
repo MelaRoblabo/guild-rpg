@@ -33,6 +33,7 @@ local Words = require("../../ui/Words")
 local Screen = require("../Screen")
 local ChestCommon = require("../chest/ChestCommon")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local T = Tokens.text
@@ -268,7 +269,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		Parent = ribbon,
 	})
 	local maxChip =
-		pill({ "@time", string.format(W.dailyMax, PlaytimeFlow.stepLabel(capSeconds // 60)) }, "tag", C.inkLight, 44)
+		pill({ "@time", Loc.fmt(W.dailyMax, PlaytimeFlow.stepLabel(capSeconds // 60)) }, "tag", C.inkLight, 44)
 	maxChip.AnchorPoint = Vector2.new(0, 0.5)
 	maxChip.Position = UDim2.new(0, 380 + GAP, 0.5, 0)
 	maxChip.Parent = title
@@ -439,7 +440,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	local tag = pill({
 		if ready
 			then W.ready
-			elseif nextStep then string.format(W.next, PlaytimeFlow.stepLabel(nextStep.minutes))
+			elseif nextStep then Loc.fmt(W.next, PlaytimeFlow.stepLabel(nextStep.minutes))
 			else W.allDone,
 	}, if ready then "on" else "tab", if ready then C.inkDark else C.inkLight, 40)
 	tag.Position = UDim2.fromOffset(14, 12)
@@ -543,7 +544,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	local timerLabel: TextLabel? = nil
 	local resetAt = Calendar.nextDayStart(Session.now())
 	local nt = pill(
-		{ if nextStep then string.format(W.next, PlaytimeFlow.stepLabel(nextStep.minutes)) else W.allDone },
+		{ if nextStep then Loc.fmt(W.next, PlaytimeFlow.stepLabel(nextStep.minutes)) else W.allDone },
 		"tab",
 		C.inkLight,
 		40
@@ -860,7 +861,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 		onClick = claim,
 		reason = if ready
 			then nil
-			elseif nextStep then string.format(Words.reason.keepPlaying, PlaytimeFlow.stepLabel(nextStep.minutes))
+			elseif nextStep then Loc.fmt(Words.reason.keepPlaying, PlaytimeFlow.stepLabel(nextStep.minutes))
 			else W.allDone,
 	})
 	claimBtn.AnchorPoint = Vector2.new(1, 1)

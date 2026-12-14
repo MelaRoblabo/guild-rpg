@@ -203,6 +203,9 @@ end)
 
 -- M8 の画面 --------------------------------------------------------------------
 
+-- ローカライズ表を先に読む（画面を作る前に。組み立てる文字を Key で引く：D-437）
+require("./ui/Loc").init()
+
 local Nav = require("./ui/Nav")
 local Root = require("./ui/Root")
 require("./screens/Gallery")

@@ -36,6 +36,7 @@ local Upgrades = require("../../chest/Upgrades")
 local Words = require("../../ui/Words")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local T = Tokens.text
@@ -504,7 +505,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local keptN = #(r.equipmentUids or {})
 		local slow = keptN > 0 and not skip
 		if feedHead then
-			(feedHead :: TextLabel).Text = string.format(W.opening, k, total)
+			(feedHead :: TextLabel).Text = Loc.fmt(W.opening, k, total)
 		end
 		-- 一覧の段（D-363）：門を通ったが 3D の舞台へ行かない品が出た宝箱は、マスが光って開いてから中身に分かれる
 		if c and r.fxLevel == ChestFx.LIST and not skip then
@@ -837,7 +838,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local box, push = stackAt(y, 0)
 				placeEnchant(push, item)
 				local who = v.adventurers[item.equippedBy]
-				push(lineText(box, 0, string.format(W.equippedBy, if who then who.name else ""), C.okGreen, 21))
+				push(lineText(box, 0, Loc.fmt(W.equippedBy, if who then Loc.name(who.name) else ""), C.okGreen, 21))
 				return
 			end
 			-- 比べる棒は Equip のすぐ上に固定する（エンチャントの行が長くても切れない。入りきらないのは上の行のスクロールで見せる）
@@ -852,7 +853,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				reserve += COMPARE_H + 4
 				-- 「誰が強くなるか」の1行も棒のすぐ上に（棒と1組で読む）
 				local adv = v.adventurers[best.advUid]
-				local who = lineText(detail, 0, string.format(W.stronger, if adv then adv.name else ""), C.up, 21)
+				local who = lineText(detail, 0, Loc.fmt(W.stronger, if adv then Loc.name(adv.name) else ""), C.up, 21)
 				who.AnchorPoint = Vector2.new(0, 1)
 				who.Position = UDim2.new(0, 4, 1, -reserve)
 				reserve += STRONGER_H
@@ -896,7 +897,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			local box, push = stackAt(y, 74)
 			placeEnchant(push, e.item)
-			push(lineText(box, 0, string.format(W.sellsFor, HubState.formatNumber(e.price)), C.numHi, 21))
+			push(lineText(box, 0, Loc.fmt(W.sellsFor, HubState.formatNumber(e.price)), C.numHi, 21))
 			push(lineText(box, 0, W.autoSoldNote, C.inkMid, 17))
 			local keep = Components.button({
 				kind = "gold",
@@ -941,24 +942,19 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			lineText(detail, 0, "+" .. HubState.formatNumber(goldCash) .. " " .. W.gold, C.numHi, T.title)
 			local y = 56
 			if (batch.haulGold or 0) > 0 then
-				lineText(detail, y, string.format(W.partyGold, HubState.formatNumber(batch.haulGold or 0)), C.inkLight)
+				lineText(detail, y, Loc.fmt(W.partyGold, HubState.formatNumber(batch.haulGold or 0)), C.inkLight)
 				y += 30
 			end
 			local s = batch.summary
 			if s and s.goldFound > 0 then
-				lineText(
-					detail,
-					y,
-					string.format(Words.chestResult.found, HubState.formatNumber(s.goldFound)),
-					C.inkLight
-				)
+				lineText(detail, y, Loc.fmt(Words.chestResult.found, HubState.formatNumber(s.goldFound)), C.inkLight)
 				y += 30
 			end
 			if s and s.goldMaterials > 0 then
 				lineText(
 					detail,
 					y,
-					string.format(Words.chestResult.materials, HubState.formatNumber(s.goldMaterials)),
+					Loc.fmt(Words.chestResult.materials, HubState.formatNumber(s.goldMaterials)),
 					C.inkLight
 				)
 			end

@@ -444,6 +444,7 @@ function NoraTalk.show(line: Line, key: string)
 	local textX = if compact then FACE + 18 else 26
 	textLabel.Position = UDim2.fromOffset(textX, if compact then 8 else 22)
 	textLabel.Size = UDim2.new(1, -(textX + 36), 1, if compact then -14 else -36)
+	textLabel.AutoLocalize = false -- 字幕は訳した文をそのまま出す（D-377 ④）
 	textLabel.Text = line.text
 	-- 入りきらないときだけ小さくする（長い言語。語は縮めない：D-264）
 	local size = if compact or (utf8.len(line.text) or 0) > 64 then 23 else 25

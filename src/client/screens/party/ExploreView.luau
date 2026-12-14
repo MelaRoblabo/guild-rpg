@@ -25,6 +25,7 @@ local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local T = Tokens.text
@@ -39,25 +40,43 @@ local ExploreView = {}
 local function tagged(text: string, color: Color3): string
 	return `<font color="#{color:ToHex()}"><b>{text}</b></font>`
 end
-local function colorNumber(template: string, color: Color3): string
-	return (string.gsub(template, "%%d", function()
-		return tagged("%d", color)
-	end))
+-- 型は今の言語のもの（{1}{2} 入り：D-437）。英語の型で %d だった番号に色を付ける
+local function colorNumber(path: string, color: Color3): string
+	local template, numbers = Loc.wordsTemplate("explore." .. path)
+	return (
+		string.gsub(template, "{(%d+)}", function(d: string)
+			return if numbers[tonumber(d) :: number] then tagged("{" .. d .. "}", color) else nil
+		end)
+	)
 end
-local LOG_W = table.clone(W) :: any
-LOG_W.hits = colorNumber(W.hits, C.numHi)
-LOG_W.again = colorNumber(W.again, C.numHi)
-do
-	-- 会心は数字に加えて「Critical!」の語も同じ色に（行全体の色はほかの行と同じ）
-	local crit = colorNumber(W.crit, C.numHi)
-	local a, b = string.find(crit, W.critical, 1, true)
-	if a and b then
-		crit = string.sub(crit, 1, a - 1) .. tagged(W.critical, C.numHi) .. string.sub(crit, b + 1)
+local LOG_W: any = nil
+local function logWords(): any
+	if LOG_W then
+		return LOG_W
 	end
-	LOG_W.crit = crit
+	local w = {} :: any
+	for k, v in W do
+		if type(v) == "string" then
+			w[k] = (Loc.wordsTemplate("explore." .. k))
+		end
+	end
+	w.hits = colorNumber("hits", C.numHi)
+	w.again = colorNumber("again", C.numHi)
+	do
+		-- 会心は数字に加えて「Critical!」の語も同じ色に（行全体の色はほかの行と同じ）
+		local crit = colorNumber("crit", C.numHi)
+		local critical = Loc.words("explore.critical")
+		local a, b = string.find(crit, critical, 1, true)
+		if a and b then
+			crit = string.sub(crit, 1, a - 1) .. tagged(critical, C.numHi) .. string.sub(crit, b + 1)
+		end
+		w.crit = crit
+	end
+	w.monsterHits = colorNumber("monsterHits", C.warnDark) -- 暗い地の上の赤（warn は明るい地用）
+	w.trap = colorNumber("trap", C.warnDark)
+	LOG_W = w
+	return w
 end
-LOG_W.monsterHits = colorNumber(W.monsterHits, C.warnDark) -- 暗い地の上の赤（warn は明るい地用）
-LOG_W.trap = colorNumber(W.trap, C.warnDark)
 
 -- RichText に入れる名前の記号を消す（名前に < > & があってもタグが壊れないように）
 local function plainName(s: string): string
@@ -623,6 +642,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		l.TextXAlignment = Enum.TextXAlignment.Left
 		l.TextTruncate = Enum.TextTruncate.AtEnd
 		l.RichText = true -- ダメージの数字だけ色を変える（LOG_W）
+		l.AutoLocalize = false -- 表から引いた文（D-437）
 		l.LayoutOrder = logOrder
 		l.TextTransparency = 1
 		l.Parent = logBox
@@ -726,7 +746,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				[CHILDREN] = { Components.corner(FACE / 2) },
 				Parent = face,
 			})
-			local nm = label(info.names[i] or "", T.caption, C.inkLight, Tokens.font.bodyStrong, true)
+			local nm = Loc.off(label(info.names[i] or "", T.caption, C.inkLight, Tokens.font.bodyStrong, true))
 			nm.AutomaticSize = Enum.AutomaticSize.None
 			nm.Size = UDim2.new(1, 0, 0, 22)
 			nm.Position = UDim2.fromOffset(0, FACE + 3)
@@ -1233,7 +1253,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				0.5,
 				{ ImageTransparency = 1, Size = UDim2.fromScale(0.6, 0.6), Position = UDim2.fromScale(0.2, 0.4) }
 			)
-			addLog(string.format(W.defeated, name), C.numHi)
+			addLog(Loc.fmt(W.defeated, name), C.numHi)
 		end)
 	end
 
@@ -1273,11 +1293,13 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 			floorMarks(if d then d.floors else st.floors, st.floor or 0, e.log)
 			if st.kind == "battle" then
 				local mon = if st.monsterId then master.monsters[st.monsterId] else nil
-				local name = if mon then (mon.nameEn or mon.name) else "?"
+				local name = if mon
+					then Loc.text("Monsters." .. tostring(st.monsterId) .. ".name", mon.nameEn or mon.name)
+					else "?"
 				prop.Visible = false
 				monHolder.Visible = true
 				monInfo.Visible = true
-				monName.Text = name
+				Loc.set(monName, name)
 				bossTag.Visible = st.floor ~= nil and st.floor == (if d then d.floors else st.floors)
 				monImg.Image = Art.monster(st.monsterId) or ""
 				monImg.ImageTransparency = 0
@@ -1296,7 +1318,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 					)
 				end
 				monFill.Size = UDim2.fromScale(st.monsterRatio or 1, 1)
-				addLog(string.format(W.appears, name), C.bronzeHi)
+				addLog(Loc.fmt(W.appears, name), C.bronzeHi)
 			else
 				monHolder.Visible = false
 				monInfo.Visible = false
@@ -1307,7 +1329,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 					else nil
 				prop.Visible = img ~= nil
 				local function writeLog()
-					for _, line in Replay.eventLines(st, plainNames(info.names), LOG_W) do
+					for _, line in Replay.eventLines(st, plainNames(info.names), logWords()) do
 						-- 罠の行は数字だけ赤（行全体は普通の色）。泉は今までどおり行を緑
 						addLog(line, if st.event == "fountain" then C.okGreen else nil)
 					end
@@ -1392,7 +1414,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 					playTurn(st, info)
 				end
 				for _, line in
-					Replay.battleLines(st, plainNames(info.names), info.slots, plainName(monName.Text), LOG_W) :: { string }
+					Replay.battleLines(st, plainNames(info.names), info.slots, plainName(monName.Text), logWords()) :: { string }
 				do
 					addLog(line)
 				end
@@ -1412,7 +1434,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 					end)
 				end
 				if wasUp and hp <= 0 then
-					addLog(string.format(W.down, info.names[i] or "?"), C.warnDark)
+					addLog(Loc.fmt(W.down, info.names[i] or "?"), C.warnDark)
 				end
 			end
 		end

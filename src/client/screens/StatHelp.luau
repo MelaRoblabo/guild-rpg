@@ -10,6 +10,7 @@ local Nav = require("../ui/Nav")
 local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
 local master = require("../Master")
+local Loc = require("../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -31,9 +32,9 @@ local function lineOf(key: string): string
 	if key == "dex" then
 		local K = master.K
 		local mult = string.format("%g", K.critMult)
-		return string.format(W.dex, math.floor(K.critCap * 100 + 0.5), mult)
+		return Loc.fmt(W.dex, math.floor(K.critCap * 100 + 0.5), mult)
 	elseif key == "agi" then
-		return string.format(W.agi, math.floor(master.K.extraActionCap * 100 + 0.5)) -- 連続行動（D-425）
+		return Loc.fmt(W.agi, math.floor(master.K.extraActionCap * 100 + 0.5)) -- 連続行動（D-425）
 	end
 	return (W :: any)[key]
 end

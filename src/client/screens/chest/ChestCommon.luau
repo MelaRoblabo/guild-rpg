@@ -10,7 +10,6 @@ local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Chest = require("@game/ReplicatedStorage/Core/Chest")
 local ChestFx = require("@game/ReplicatedStorage/Core/ChestFx")
-local EquipmentLook = require("@game/ReplicatedStorage/Core/EquipmentLook")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local Portrait = require("../../ui/Portrait")
@@ -20,6 +19,7 @@ local Tokens = require("../../ui/Tokens")
 local Upgrades = require("../../chest/Upgrades")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -119,9 +119,9 @@ function ChestCommon.rarityLabel(rank: number): string
 end
 
 -- 品の名前（修飾語＋装備名。グレードは別に出す）。修飾語は一番ランクの高いエンチャント（D-410）
+--   語順と語は今の言語の表から（品名の型 UI.Loc.itemNameWithEnchant：D-437）
 function ChestCommon.itemName(item: any): string
-	local mod = Inventory.topModifier(item, master)
-	return (if mod then mod.nameEn .. " " else "") .. EquipmentLook.nameEn(item, master) -- 段とレアリティの名前（D-254）
+	return Loc.itemName(item) -- 段とレアリティの名前（D-254）
 end
 
 -- 一番ランクの高いエンチャントの行（D-410）。なければ nil

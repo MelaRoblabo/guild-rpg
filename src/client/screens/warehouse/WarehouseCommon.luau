@@ -9,6 +9,7 @@ local Create = require("../../ui/Create")
 local Art = require("../../ui/Art")
 local Tokens = require("../../ui/Tokens")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -69,7 +70,7 @@ function WarehouseCommon.values(item: any): { { icon: string, text: string } }
 	end
 	if base.expPct then
 		local x = 1 + Formulas.equipExpPct(item, master)
-		table.insert(out, { icon = "", text = string.format("XP ×%.2f", x) })
+		table.insert(out, { icon = "", text = Loc.key("UI.Common.xpMult", "XP ×{1}", { string.format("%.2f", x) }) })
 	end
 	local sig = if item.signatureId then master.signatures[item.signatureId] else nil
 	if sig then

@@ -20,6 +20,7 @@ local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local I = AdvCommon.icon
@@ -204,7 +205,7 @@ local function card(view: any, adv: any, order: number, onClick: () -> ()): Text
 	end
 	-- 名前・性別・転生の★
 	local name = Components.text({
-		text = adv.name .. " " .. (if adv.gender == "f" then I.female else I.male),
+		text = Loc.name(adv.name) .. " " .. (if adv.gender == "f" then I.female else I.male),
 		size = 23,
 		color = C.inkLight,
 		font = Tokens.font.display,
@@ -251,7 +252,7 @@ local function card(view: any, adv: any, order: number, onClick: () -> ()): Text
 		Parent = b,
 	})
 	Components.backdrop(lv, "pill", { material = "tag" })
-	smallText("Lv " .. adv.level, 21, C.lvOrange, lv, 11).Size = UDim2.fromOffset(0, 34)
+	smallText(Loc.lv(adv.level), 21, C.lvOrange, lv, 11).Size = UDim2.fromOffset(0, 34)
 	b.Activated:Connect(onClick)
 	return b
 end

@@ -9,6 +9,7 @@
 --   chestRank(steps, from, to)：宝箱の絵のレアリティ。段の表（rarityWeights）で一番出やすいレアリティの、from〜to の中の最大（D-356）
 
 local LoginFlow = require("../login/LoginFlow")
+local Fmt = require("../ui/Fmt")
 
 local PlaytimeFlow = {}
 
@@ -46,19 +47,19 @@ end
 function PlaytimeFlow.short(seconds: number): string
 	local s = math.max(0, math.ceil(seconds))
 	if s >= 60 then
-		return string.format("%dm", math.ceil(s / 60))
+		return Fmt.key("UI.PlaytimeFlow.minutes", "{1}m", { tostring(math.ceil(s / 60)) })
 	end
-	return string.format("%ds", s)
+	return Fmt.key("UI.PlaytimeFlow.seconds", "{1}s", { tostring(s) })
 end
 
 function PlaytimeFlow.stepLabel(minutes: number): string
 	local h, m = minutes // 60, minutes % 60
 	if h == 0 then
-		return string.format("%dm", m)
+		return Fmt.key("UI.PlaytimeFlow.minutes", "{1}m", { tostring(m) })
 	elseif m == 0 then
-		return string.format("%dh", h)
+		return Fmt.key("UI.PlaytimeFlow.hours", "{1}h", { tostring(h) })
 	end
-	return string.format("%dh %dm", h, m)
+	return Fmt.key("UI.PlaytimeFlow.hoursMinutes", "{1}h {2}m", { tostring(h), tostring(m) })
 end
 
 function PlaytimeFlow.pictureKey(rewards: any): string

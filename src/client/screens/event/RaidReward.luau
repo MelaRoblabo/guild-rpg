@@ -18,6 +18,7 @@ local Root = require("../../ui/Root")
 local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local T = Tokens.text
@@ -73,7 +74,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	local pending = Session.view and Session.view.raidPending
 	if pending and pending.rank then
 		local tag = Components.text({
-			text = string.format(Words.raidRank, pending.rank),
+			text = Loc.fmt(Words.raidRank, pending.rank),
 			size = Tokens.text.body,
 			color = C.inkLight,
 			font = Tokens.font.number,

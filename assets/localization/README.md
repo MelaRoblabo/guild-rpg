@@ -26,11 +26,15 @@ D-436。Roblox の Localization Table に上げる CSV と、訳の方針。2026
 
 Creator Hub の Localization → Upload CSV か、Studio の Localization ツールで上げる。手で入れた訳はロックされ、自動翻訳に上書きされない。オランダ語は Roblox の自動翻訳の対象外なので、この表の訳だけが出る。
 
-## 今のまま効く所・効かない所（C案）
+## コードとのつながり（D-437）
 
-- **効く**：英語がそのまま一致する文字（ボタン・題・名前・説明）。AutoLocalize がオンの部品は CSV を上げるだけで訳が出る
-- **効かない**：つないで作る文字。品名（エンチャント＋装備名）、`Lv {1}`、`Free ×{1}`、名前の入った文（`{1} joins!`）など。Key で引く仕組み（`Translator:FormatByKey`）を足すまでは英語のまま出る
-- チュートリアルのセリフ（Tutorial.luau）は今も7言語の表から出していて、自動翻訳を切っている。増えた8言語（ar・hi・it・ko・nl・pl・th・vi）は、Tutorial.luau が表を読むようにするまで英語のまま出る
+- **AutoLocalize**：英語がそのまま一致する文字（ボタン・題・名前・説明）は、CSV を上げるだけで訳が出る
+- **Key で引く**：つないで作る文字（品名、`Lv {1}`、`Free ×{1}`、名前の入った文など）は `src/client/ui/Loc.luau` が `Translator:FormatByKey` で引く。その欄は AutoLocalize を切る
+  - Words の値の入る語は `UI.<Words の場所>`、画面のコードの型は `UI.<モジュール>.<名前>`、品名の型は `UI.Loc.itemNameWithEnchant`
+  - 冒険者の名前は `Names.<性別>.<名前>`・`Uniques.<id>.name` で、画面に出すときだけ置き換える
+  - まとめて消えた Key は `src/data/LocAliases.luau` で残した Key に読み替える。**表を作り直したら、key_aliases.json から LocAliases.luau も作り直す**
+  - コードで引く Key が表にあるかは `tests/LocText.spec.luau` で確かめる
+- チュートリアルのセリフは、Tutorial.luau に訳がある7言語はそれを、ない8言語（ar・hi・it・ko・nl・pl・th・vi）は表の `Tutorial.<行ID>` を出す。声は5言語のまま
 
 ## 訳さない語
 
@@ -46,9 +50,9 @@ STR・MAG・AGI・DEX・HP・ATK・DEF・MDEF・P.DEF・M.DEF・EXP・XP・Lv・
 
 ## 要確認（Q 候補）
 
-1. **Key で引く仕組み**：品名・数の入った文字・名前の入った文を訳すには、コードで `Translator:FormatByKey` を使い、その部品は AutoLocalize を切る必要がある。チュートリアル（増えた8言語）と、冒険者の名前の置き換えも同じ仕組みに乗せる
-2. **言語の数**：D-384 は7言語（en・es・pt・fr・de・id・ja）。この CSV は15言語。15言語にするなら D-384 の変更が要る（チュートリアルの声も含めて）
-3. **パーティ名**：`UI.PartyIcon.leaderParty`（`{1}'s Party`）を、Hub.luau:1305 で「's Party」の文字を探して消している。訳すとどの言語でも一致しなくなる
+1. ~~Key で引く仕組み~~ → D-437 で入れた
+2. ~~言語の数~~ → D-437 で画面の文は15言語（声は5言語のまま）
+3. ~~パーティ名~~ → D-437 でリーダー名を返す関数に替えた
 4. **英語が同じで日本語が違う**：装備の基本 Chainmail（チェインメイル）と見た目 Chainmail（鎖帷子）、Leather Armor（レザーアーマー／革の鎧）。1行にまとめ、見た目の名前を使った
 5. **D-434 の取り残し**：HireDesk.luau:272「Others are regular adventurers.」が adventurer のまま
 6. **使われていない語**：`Words.form`（Form）はどの画面からも使われていない

@@ -23,6 +23,7 @@ local Track = require("../../Track")
 local Words = require("../../ui/Words")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -126,9 +127,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						then { "Clear", if d then d.nameEn else r.needClear }
 						elseif r.need.kind == "rebirths" then {
 							"Rebirth",
-							string.format("%d more", r.needLeft or 0),
+							Loc.key("UI.Expand.nMore", "{1} more", { tostring(r.needLeft or 0) }),
 						}
-						else { "Clear", string.format("%d more", r.needLeft or 0) }
+						else { "Clear", Loc.key("UI.Expand.nMore", "{1} more", { tostring(r.needLeft or 0) }) }
 					local p = WarehouseCommon.pill("@locked", words, 21)
 					p.LayoutOrder = 5
 					p.Parent = b

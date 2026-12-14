@@ -27,6 +27,7 @@ local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local new = Create.new
@@ -219,13 +220,13 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 					1,
 					"@up",
 					nil,
-					string.format(Words.chanceEach, pct(visitor.chance))
+					Loc.fmt(Words.chanceEach, pct(visitor.chance))
 						.. " "
-						.. string.format(Words.usually, pct(K.specialVisitorChance))
+						.. Loc.fmt(Words.usually, pct(K.specialVisitorChance))
 				)
 			end
 			local days = math.max(1, math.ceil((visitor.nextWeekAt - now) / 86400))
-			labeled(row2, 2, "@time", nil, if days <= 1 then Words.oneDayLeft else string.format(Words.daysLeft, days))
+			labeled(row2, 2, "@time", nil, if days <= 1 then Words.oneDayLeft else Loc.fmt(Words.daysLeft, days))
 			-- Odds（確率の表）
 			local odds = Components.button({
 				kind = "brown",

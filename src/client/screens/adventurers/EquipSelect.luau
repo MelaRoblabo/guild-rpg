@@ -24,6 +24,7 @@ local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local I = AdvCommon.icon
@@ -55,9 +56,9 @@ local KEY_LABEL = {
 local function deltaText(c: EquipChoice.Candidate): (string, Color3)
 	if c.ratio then
 		if c.ratio >= 1 then
-			return string.format("XP ▲×%.2f", c.ratio), C.up
+			return Loc.key("UI.EquipSelect.xpUp", "XP ▲×{1}", { string.format("%.2f", c.ratio) }), C.up
 		end
-		return string.format("XP ▼×%.2f", c.ratio), C.warn
+		return Loc.key("UI.EquipSelect.xpDown", "XP ▼×{1}", { string.format("%.2f", c.ratio) }), C.warn
 	end
 	if c.delta > 0 then
 		return "▲" .. c.delta .. c.unit, C.up

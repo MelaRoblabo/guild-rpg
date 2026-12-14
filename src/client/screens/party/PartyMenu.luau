@@ -43,6 +43,7 @@ local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local I = AdvCommon.icon
@@ -731,8 +732,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Components.setParts(
 					lv,
 					if rebirths > 0
-						then { "Lv " .. adv.level, I.rebirth, string.format(Words.rebirthCount, rebirths) }
-						else { "Lv " .. adv.level }
+						then { Loc.lv(adv.level), I.rebirth, Loc.fmt(Words.rebirthCount, rebirths) }
+						else { Loc.lv(adv.level) }
 				)
 				lv.LayoutOrder = 3
 				lv.Parent = info
@@ -813,7 +814,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					Parent = hpTrack,
 				})
 				local hn = Components.text({
-					text = "HP " .. tostring(after.maxHp),
+					text = Loc.key("UI.PartyMenu.hpValue", "HP {1}", { tostring(after.maxHp) }),
 					size = 23,
 					color = C.inkWhite,
 					font = Tokens.font.number,
@@ -1047,7 +1048,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				if free
 					then {
 						if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
-						"Lv" .. o.adv.level,
+						Loc.lv(o.adv.level, "tight"),
 					}
 					else {} -- ほかのパーティの人はそのパーティのリーダーの顔（下。入れられない：D-288）
 			)

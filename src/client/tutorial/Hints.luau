@@ -152,6 +152,7 @@ local function showOne(h: any)
 	if faceImg and faceArt then
 		faceImg.Image = faceArt
 	end
+	textLabel.AutoLocalize = false -- 字幕は訳した文をそのまま出す（D-377 ④）
 	textLabel.Text = text
 	local size = 24
 	textLabel.TextSize = size

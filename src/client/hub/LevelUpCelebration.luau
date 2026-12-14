@@ -19,6 +19,7 @@ local Session = require("../Session")
 local Sfx = require("../audio/Sfx")
 local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
+local Loc = require("../ui/Loc")
 
 local C = Tokens.color
 local T = Tokens.text
@@ -155,7 +156,7 @@ local function show(ups: { Up }, done: () -> ())
 		end
 		local scale = new("UIScale", { Scale = 0, Parent = face })
 		local lv = Components.text({
-			text = "Lv " .. u.from,
+			text = Loc.lv(u.from),
 			size = T.label,
 			color = C.inkLight,
 			font = Tokens.font.number,
@@ -189,10 +190,10 @@ local function show(ups: { Up }, done: () -> ())
 			tween(s.scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 			burst(s.face, "sparkle", C.rewardGlow, 40, 180, 0.6)
 			burst(s.face, "ring", C.ctaGoldLow, 60, 150, 0.4)
-			Motion.countUp(s.lv, s.up.from, s.up.level, { prefix = "Lv ", float = false })
+			Motion.countUp(s.lv, s.up.from, s.up.level, { prefix = Loc.lvPrefix(), float = false })
 			task.delay(Motion.T.count, function()
 				if s.lv.Parent then
-					s.lv.Text = "Lv▲ " .. s.up.level
+					s.lv.Text = Loc.lv(s.up.level, "up")
 					s.lv.TextColor3 = C.okGreen
 				end
 			end)

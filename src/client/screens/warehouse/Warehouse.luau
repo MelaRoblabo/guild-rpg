@@ -33,6 +33,7 @@ local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local WarehouseCommon = require("./WarehouseCommon")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
 
 local C = Tokens.color
 local I = WarehouseCommon.icon
@@ -530,8 +531,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 							LayoutOrder = order + 1,
 							Parent = jobs,
 						})
-						WarehouseCommon.pill("", string.format(Words.gearJobs.more, #rest), 21, nil, "tag").Parent =
-							more
+						WarehouseCommon.pill("", Loc.fmt(Words.gearJobs.more, #rest), 21, nil, "tag").Parent = more
 						more.Activated:Connect(function()
 							Motion.reason(more, table.concat(rest, ", "))
 						end)
@@ -814,7 +814,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Components.setParts(lv, {
 					if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
 					if job then job.nameEn else "",
-					"Lv" .. c.adv.level,
+					Loc.lv(c.adv.level, "tight"),
 				})
 				lv.Position = UDim2.fromOffset(88, 44)
 				lv.ZIndex = 35
@@ -822,7 +822,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local txt, col
 				-- 暗いカードの上の色（upDark・warnDark：D-395）
 				if c.ratio then
-					txt = string.format("XP ×%.2f", c.ratio)
+					txt = Loc.key("UI.Common.xpMult", "XP ×{1}", { string.format("%.2f", c.ratio) })
 					col = if c.ratio >= 1 then C.upDark else C.warnDark
 				elseif c.delta > 0 then
 					txt, col = word .. "▲" .. c.delta .. unit, C.upDark
