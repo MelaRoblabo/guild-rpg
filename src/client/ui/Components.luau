@@ -658,7 +658,10 @@ function Components.fitWidth(parent: GuiObject, ignore: GuiObject?)
 		local k = parent.AbsoluteSize.Y / sy -- 画面の縮尺（UIScale）
 		local w = 0
 		for _, c in parent:GetChildren() do
-			if c:IsA("GuiObject") and c ~= ignore and c.Visible then
+			-- 親の幅に合わせて置く子（大きさか位置に割合がある：下地・誘導の輪と指など）は測らない。
+			-- 測ると、親が伸びる → 子も伸びる、を繰り返して画面の端まで広がる（Guild のボタンの誘導）
+			local follows = c:IsA("GuiObject") and (c.Size.X.Scale ~= 0 or c.Position.X.Scale ~= 0)
+			if c:IsA("GuiObject") and c ~= ignore and c.Visible and not follows then
 				local right = (c.AbsolutePosition.X + c.AbsoluteSize.X - parent.AbsolutePosition.X) / k
 				w = math.max(w, right - padL)
 			end
