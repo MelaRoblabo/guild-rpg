@@ -282,17 +282,23 @@ D-280 で廃止した（留守番の探索は経験値を得ない。セーブ�
 ## 15. クエストの量（D-153）
 
 ```
-量 = Quests の amountPerParty × 解放済みのパーティ数（expansions.partySlots。入れ替えたときの値で固定）   -- 引き直しなし
-入れ替え = dayIndex / weekIndex が変わった最初のオンラインの advance で、候補から daily は questDailyCount、weekly は questWeeklyCount 個を抽選
+量 = Quests の amount（固定）、なければ amountPerParty × 解放済みのパーティ数（expansions.partySlots。入れ替えたときの値で固定）   -- 引き直しなし
+     日数のお題（dailyBonusDays）は min(amount, その週の残りの日数（入れ替えた日を含む。月曜なら7）)（D-434 ②）
+入れ替え = dayIndex / weekIndex が変わった最初のオンラインの advance で、fixed のお題を全部入れ、残りを候補から抽選して
+           daily は questDailyCount、weekly は questWeeklyCount 個にする
+候補 = その期間の fixed でない行のうち、requires を入れ替えた時点で満たすもの（D-434 ①）
+       partyOpening：所属の人数 < min(partySlots × 4, rosterSize) ／ trainable：level < トレーニングの上限（§ トレーニング）の冒険者がいる ／
+       rebirthable：levelCap < levelCapMax の冒険者がいる
 抽選の乱数 = Rng.new(Rng.derive(Rng.derive(Rng.derive(calendarSeed, 日または週の番号), state.seed), 期間の番号))
              期間の番号：daily = 1、weekly = 2。rngCounter は進めない（同じ日・同じプレイヤーなら何度計算しても同じ）
-抽選の仕方 = 候補（Quests のその期間の行、データの順）から等確率で1つずつ、重複なしで引く
+抽選の仕方 = 候補（Quests のその期間の行、データの順）から等確率で1つずつ、重複なしで引く（fixed を先に並べ、そのあとに引いた順）
 数え方     = オンライン中のコマンド・オンラインの advance の結果で数える（留守番の探索・留守中の帰還は数えない：D-161）
              探索の回数：Dispatch・オンラインの自動再派遣・DispatchEvent の出発ごとに1（D-179）
              宝箱を開けた数：OpenChests で開けた個数　雇用：HireChoose ごとに1
              トレーニング：Train で行った回数（1コマンドの sessions のうち実際に行った回数：D-191）
              踏破：オンラインの advance で帰還した探索（offline でない）の result = clear ごとに1。レアダンジョンの踏破も数え、レイドは数えない（D-191）
              転生：RebirthChoose ごとに1
+             日数：その日のデイリーが全部 done になったときに1（1日に1回まで。D-434 ②）
 達成       = progress が target に届いたら done（受け取れる。progress は target を超えない）
              その期間のお題が全部 done になったら bonusDone（ボーナスを受け取れる）
 受け取り   = ClaimQuest でその行の rewards を、ClaimQuestBonus で questDailyBonus / questWeeklyBonus を、その場で渡す（受け取り箱を通さない：D-286）
@@ -300,7 +306,7 @@ D-280 で廃止した（留守番の探索は経験値を得ない。セーブ�
              受け取らないまま日・週が変わったら、その行・ボーナスの報酬は破棄する（受け取り箱へ入れない：D-356）
 ```
 
-量の式・候補は未決（M7b-6）。advance の中では帰還・自動再派遣を先に処理し、そのあとで日・週の切り替えを行う（05章 §3 の順）。
+量の狙い（D-434）：デイリーはライトがほぼ毎日全部済む量、ウィークリーは週の残りの日に毎日来れば全部済む量（ヘビーは考えない）。advance の中では帰還・自動再派遣を先に処理し、そのあとで日・週の切り替えを行う（05章 §3 の順）。
 
 ## 16. 日替わりの特性（D-156, D-173）
 

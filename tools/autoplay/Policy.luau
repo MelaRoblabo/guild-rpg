@@ -89,6 +89,7 @@ local behavior: { [string]: any } = {
 	merchantBudgetShare = 0.3,
 	bulkSell = true,
 	faceItemShare = 0,
+	chaseQuests = false, -- 出ているクエストの雇用・トレーニングを、要らなくてもこなす（D-434 の計測）
 }
 
 function Policy.configure(b: { [string]: any })
@@ -597,11 +598,10 @@ local function trainBehind(state: any, ctx: Ctx, stats: any)
 	end
 end
 
--- パーティに入っていない冒険者の系統ごとの数と、空き枠が求める系統
-local function hireIfNeeded(state: any, ctx: Ctx, stats: any)
+-- 1人雇う（足りない系統を優先。ユニークがいればユニーク）
+local function hireOne(state: any, ctx: Ctx, stats: any): boolean
 	local master = ctx.master
-	local need = state.expansions.partySlots * Party.SIZE
-	while rosterCount(state) < math.min(need, state.expansions.rosterSize) and state.gold >= master.K.hireCost do
+	do
 		-- 足りない系統を数える
 		local have = { warrior = 0, scout = 0, mage = 0, support = 0 }
 		for _, a in state.adventurers do
@@ -616,7 +616,7 @@ local function hireIfNeeded(state: any, ctx: Ctx, stats: any)
 			end
 		end
 		if not exec(state, { type = "HireStart" }, ctx).ok then
-			break
+			return false
 		end
 		local pick = 1
 		for i, c in state.hireSession.candidates do
@@ -650,6 +650,68 @@ local function hireIfNeeded(state: any, ctx: Ctx, stats: any)
 		end
 		exec(state, { type = "HireChoose", which = which }, ctx)
 		stats.hired += 1
+	end
+	return true
+end
+
+local function hireIfNeeded(state: any, ctx: Ctx, stats: any)
+	local master = ctx.master
+	local need = state.expansions.partySlots * Party.SIZE
+	while rosterCount(state) < math.min(need, state.expansions.rosterSize) and state.gold >= master.K.hireCost do
+		if not hireOne(state, ctx, stats) then
+			break
+		end
+	end
+end
+
+-- 出ているクエストの雇用・トレーニングをこなす（behavior.chaseQuests。人はお題を見て動く：D-434 の計測）
+--   雇用：枠に空きがあり、ゴールドが足りれば残りの人数を雇う。トレーニング：レベルの低い順に、残りの回数ぶん
+local function chaseQuests(state: any, ctx: Ctx, stats: any)
+	if not behavior.chaseQuests or state.quests == nil then
+		return
+	end
+	local master = ctx.master
+	for _, period in { "daily", "weekly" } do
+		for _, entry in state.quests[period].entries do
+			local row = master.quests[entry.questId]
+			local left = entry.target - entry.progress
+			if row and not entry.done and left > 0 then
+				if row.kind == "hires" then
+					for _ = 1, left do
+						if rosterCount(state) >= state.expansions.rosterSize or state.gold < master.K.hireCost then
+							break
+						end
+						if not hireOne(state, ctx, stats) then
+							break
+						end
+					end
+				elseif row.kind == "trainings" then
+					local list = {}
+					for uid, a in state.adventurers do
+						if
+							not Party.isAdventurerBusy(state, uid)
+							and not (state.rebirthSession and state.rebirthSession.adventurerUid == uid)
+							and a.level < Training.levelCap(a, state, master)
+						then
+							table.insert(list, uid)
+						end
+					end
+					table.sort(list, function(x, y)
+						return state.adventurers[x].level < state.adventurers[y].level
+					end)
+					for _, uid in list do
+						if left <= 0 then
+							break
+						end
+						local r = exec(state, { type = "Train", adventurerUid = uid, sessions = left }, ctx)
+						if r.ok then
+							left -= r.events[1].sessions
+							stats.trainedLevels += r.events[1].levelsGained
+						end
+					end
+				end
+			end
+		end
 	end
 end
 
@@ -802,6 +864,7 @@ function Policy.manage(state: any, ctx: Ctx, rng: Rng.Rng, stats: any)
 	hireIfNeeded(state, ctx, stats)
 	buyFromMerchant(state, ctx)
 	trainBehind(state, ctx, stats)
+	chaseQuests(state, ctx, stats)
 	arrangeParties(state, ctx)
 	equipBest(state, ctx)
 	dispatchIdle(state, ctx, rng, stats)

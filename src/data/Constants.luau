@@ -350,15 +350,16 @@ return {
 
 	-- クエスト（D-153。06章 §15）。お題の候補と報酬は src/data/Quests.luau
 	questDailyCount = 3,
-	questWeeklyCount = 4, -- 3〜5 のうち仮（M7b-6）
+	questWeeklyCount = 4, -- 3〜5 のうち仮（M7b-6）。D-434：日数のお題（fixed）を含めて4つ
 	-- 全部達成のボーナス（rewards の形は Quests と同じ）。量は M7b-6 で配分（D-160）に合わせた。ポーションは量を優先（D-201）
 	questDailyBonus = {
-		goldMult = 232, -- D-355：宝箱 150 個の分を足して 60 → 145。D-422：145 → 232
-		items = { itm_slot_ticket = 12 },
+		goldMult = 88, -- D-355：宝箱 150 個の分を足して 60 → 145。D-422：145 → 232。D-434 ⑤：232 → 88
+		items = { itm_slot_ticket = 6, itm_potion_appearance_change = 1 }, -- D-434：チケット 12 → 6・毎日の手鏡1
 	},
 	questWeeklyBonus = {
-		goldMult = 851, -- D-355：宝箱 700 個の分を足して 220 → 532。D-422：532 → 851
-		items = { itm_slot_ticket = 46, itm_potion_appearance_change = 1, itm_potion_appearance_keep = 1 }, -- 手鏡・ロケットは全部達成のボーナスで1個ずつ（D-329）
+		goldMult = 323, -- D-355：宝箱 700 個の分を足して 220 → 532。D-422：532 → 851。D-434 ⑤：851 → 323
+		-- D-434 ③：手鏡 1 → 3・ロケット 1 → 2（ロケットは一番欲しい道具。全部達成の目当てにする）
+		items = { itm_slot_ticket = 22, itm_potion_appearance_change = 3, itm_potion_appearance_keep = 2 }, -- チケット 46 → 22
 	},
 
 	-- プレイ時間（D-154。06章 §20）。段階と報酬は src/data/PlaytimeRewards.luau

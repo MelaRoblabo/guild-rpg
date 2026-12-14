@@ -226,14 +226,14 @@ return {
 			profiles = { "core", "heavy" },
 		},
 		{
+			-- D-434：クエストで手鏡・ロケットを目当てとして多めに出すことにしたので、2〜3割の目標（D-405 ⑥）は外し、並べるだけにする。
+			-- D-434 の時点：ライト 0.88・コア 0.80・ヘビー 0.41
 			id = "bal_face_supply",
-			decision = "D-405",
-			name = "2日目以降の手鏡・ロケットの入手 ÷ 転生の回数（2〜3割）",
+			decision = "D-405・D-434",
+			name = "2日目以降の手鏡・ロケットの入手 ÷ 転生の回数",
 			source = "autoplay",
 			metric = "faceItemsSupplyRatio",
-			judge = "near",
-			value = 0.25,
-			tolAbs = 0.05,
+			judge = "observe",
 			profiles = { "light", "core", "heavy" },
 		},
 		{
@@ -348,23 +348,23 @@ return {
 		},
 		{
 			id = "bal_mirrors_per_day",
-			decision = "D-329・D-330",
-			name = "変身の手鏡の1日あたりの数（初回踏破・プレイ時間30分・ウィークリー・レアダンジョン）",
+			decision = "D-329・D-330・D-434",
+			name = "変身の手鏡の1日あたりの数（初回踏破・プレイ時間30分・デイリーとウィークリーのクエスト）",
 			source = "autoplay",
 			metric = "mirrorsPerDay",
 			judge = "near",
-			value = 1.9, -- 仮。30日で初回踏破12・プレイ時間30・ウィークリー4・レアダンジョン約10
+			value = 3.6, -- 仮。D-434：クエストの手鏡（デイリーの全部達成1・ウィークリーのお題1ずつ・全部達成3）で 1.9 → 3.6
 			tol = 0.25, -- 仮
 			profiles = { "core" },
 		},
 		{
 			id = "bal_lockets_per_day",
-			decision = "D-329・D-330・D-421",
-			name = "形見のロケットの1日あたりの数（初回踏破・ウィークリー）",
+			decision = "D-329・D-330・D-421・D-434",
+			name = "形見のロケットの1日あたりの数（初回踏破・ウィークリーの日数のお題と全部達成）",
 			source = "autoplay",
 			metric = "locketsPerDay",
 			judge = "near",
-			value = 0.7, -- 仮。30日で初回踏破16・ウィークリー4・ログイン1（D-421：ダンジョンが16になった D-407 に合わせ 0.55 → 0.7）
+			value = 1.1, -- 仮。30日で初回踏破16・ウィークリー4・ログイン1（D-421：ダンジョンが16になった D-407 に合わせ 0.55 → 0.7）。D-434：ウィークリーで週3個にして 0.7 → 1.1
 			tol = 0.25, -- 仮
 			profiles = { "core" },
 		},

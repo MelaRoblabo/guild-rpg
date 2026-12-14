@@ -381,7 +381,7 @@ return function(t)
 			Game.advance(s, ctx(T0))
 		end
 		it(
-			"D-153 デイリー3つ・ウィークリーは questWeeklyCount 個。重複なし、量は amountPerParty × パーティ数",
+			"D-153 D-434 デイリー3つ・ウィークリーは questWeeklyCount 個。重複なし、量は amountPerParty × パーティ数か amount",
 			function()
 				local s = newState()
 				s.expansions.partySlots = 3
@@ -397,7 +397,14 @@ return function(t)
 						expect(row.period).toBe(period)
 						expect(seen[e.questId]).toBe(nil)
 						seen[e.questId] = true
-						expect(e.target).toBe(row.amountPerParty * 3)
+						if row.kind == "dailyBonusDays" then
+							-- 木曜（T0）は週の残りが4日（D-434 ②）
+							expect(e.target).toBe(math.min(row.amount, 4))
+						elseif row.amount then
+							expect(e.target).toBe(row.amount)
+						else
+							expect(e.target).toBe(row.amountPerParty * 3)
+						end
 						expect(e.progress).toBe(0)
 						expect(e.done).toBe(false)
 					end
@@ -548,6 +555,141 @@ return function(t)
 				local done = r.events[1].sessions
 				expect(done < 50).toBeTruthy()
 				expect(s.quests.daily.entries[1].progress).toBe(4 + done)
+			end
+		)
+		it(
+			"D-434 ① 雇用・トレーニング・転生のお題は、引いた時点で達成できる見込みがあるときだけ候補",
+			function()
+				local function kindsOf(s: any, period: any): { [string]: boolean }
+					local out = {}
+					for day = 1, 60 do
+						for _, e in Quest.draw(s, period, 1000 + day, master) do
+							out[master.quests[e.questId].kind] = true
+						end
+					end
+					return out
+				end
+				local s = newState()
+				today(s)
+				-- パーティに空きがあり・上げられる・転生できる：どれも引かれうる
+				s.expansions.rosterSize = 99
+				s.expansions.partySlots = 6
+				expect(kindsOf(s, "daily").hires).toBe(true)
+				expect(kindsOf(s, "daily").trainings).toBe(true)
+				expect(kindsOf(s, "weekly").rebirths).toBe(true)
+				-- 所属枠がいっぱいなら雇用は出ない
+				local n = 0
+				for _ in s.adventurers do
+					n += 1
+				end
+				s.expansions.rosterSize = n
+				expect(kindsOf(s, "daily").hires).toBe(nil)
+				-- 枠に空きがあっても、パーティを埋める人数がそろっていれば出ない（控えを増やすだけの雇用は求めない）
+				s.expansions.rosterSize = 99
+				s.expansions.partySlots = math.floor(n / 4)
+				expect(kindsOf(s, "daily").hires).toBe(nil)
+				-- 全員がトレーニングの上限なら出ない。全員が最後の転生を終えていれば転生は出ない
+				for _, adv in s.adventurers do
+					adv.levelCap = K.levelCapMax
+					adv.level = K.levelCapMax
+				end
+				expect(kindsOf(s, "daily").trainings).toBe(nil)
+				expect(kindsOf(s, "weekly").rebirths).toBe(nil)
+				-- 数は減らない（ほかの候補で埋める）
+				expect(#Quest.draw(s, "daily", 1, master)).toBe(K.questDailyCount)
+				expect(#Quest.draw(s, "weekly", 1, master)).toBe(K.questWeeklyCount)
+			end
+		)
+		it(
+			"D-434 ② ウィークリーに日数のお題を毎回入れる。量は週の残りの日数まで",
+			function()
+				local s = newState()
+				s.expansions.partySlots = 4
+				local row = master.quests.qst_weekly_daily_days
+				expect(row.fixed).toBe(true)
+				-- 2026-01-05 は月曜（残り7日）、2026-01-08 は木曜（残り4日）、2026-01-10 は土曜（残り2日）
+				for _, c in { { T0 + 4 * DAY, math.min(row.amount, 7) }, { T0 + 7 * DAY, 4 }, { T0 + 9 * DAY, 2 } } do
+					local day = Calendar.dayIndex(c[1])
+					local entries = Quest.draw(s, "weekly", Calendar.weekIndex(c[1]), master, day)
+					local found = nil
+					for _, e in entries do
+						if e.questId == "qst_weekly_daily_days" then
+							found = e
+						end
+					end
+					expect(found ~= nil).toBeTruthy()
+					expect((found :: any).target).toBe(c[2])
+					expect(#entries).toBe(K.questWeeklyCount)
+				end
+				expect(Calendar.daysLeftInWeek(Calendar.dayIndex(T0 + 4 * DAY))).toBe(7)
+				expect(Calendar.daysLeftInWeek(Calendar.dayIndex(T0 + 10 * DAY))).toBe(1) -- 日曜
+			end
+		)
+		it("D-434 データから消えたお題が残るセーブは、その期間を引き直す", function()
+			local s = newState()
+			today(s)
+			s.quests.weekly.entries = { { questId = "qst_weekly_gone", target = 3, progress = 1, done = false } }
+			local daily = Fixtures.clone(s.quests.daily)
+			Game.advance(s, ctx(T0 + 3600))
+			expect(#s.quests.weekly.entries).toBe(K.questWeeklyCount)
+			for _, e in s.quests.weekly.entries do
+				expect(master.quests[e.questId] ~= nil).toBeTruthy()
+			end
+			expect(s.quests.daily).toEqual(daily) -- 消えたお題のない期間はそのまま
+		end)
+		it(
+			"D-434 ② デイリーを全部達成したら、日数のお題が1つ進む（同じ日は1回）",
+			function()
+				local s = newState()
+				today(s)
+				s.quests.daily.entries = {
+					{ questId = "qst_daily_expeditions", target = 1, progress = 0, done = false },
+				}
+				s.quests.weekly.entries = {
+					{ questId = "qst_weekly_daily_days", target = 5, progress = 0, done = false },
+				}
+				exec(s, { type = "Dispatch", partyIndex = 1, dungeonId = "dng_graveyard" })
+				expect(s.quests.daily.bonusDone).toBe(true)
+				expect(s.quests.weekly.entries[1].progress).toBe(1)
+				-- 同じ日にもう一度出発しても増えない
+				local e = Game.query.expeditionOf(s, 1)
+				Game.advance(s, ctx(e.returnAt))
+				exec(s, { type = "Dispatch", partyIndex = 1, dungeonId = "dng_graveyard" }, e.returnAt)
+				expect(s.quests.weekly.entries[1].progress).toBe(1)
+			end
+		)
+		it(
+			"D-434 雇用のお題はパーティ数によらず amount。amount と amountPerParty は1つだけ（検証）",
+			function()
+				local s = newState()
+				today(s)
+				s.expansions.partySlots = 5
+				s.expansions.rosterSize = 99
+				local row = master.quests.qst_daily_hires
+				expect(row.amount ~= nil).toBeTruthy()
+				for day = 1, 60 do
+					for _, e in Quest.draw(s, "daily", 2000 + day, master) do
+						if e.questId == "qst_daily_hires" then
+							expect(e.target).toBe(row.amount)
+						end
+					end
+				end
+				local e1 = errorsOf(function(d)
+					d.Quests[1].amount = 3
+				end)
+				expect(string.find(e1, "Quests[1]", 1, true) ~= nil).toBeTruthy()
+				local e2 = errorsOf(function(d)
+					for _, q in d.Quests do
+						if q.kind == "dailyBonusDays" then
+							q.period = "daily"
+						end
+					end
+				end)
+				expect(string.find(e2, "日数のお題", 1, true) ~= nil).toBeTruthy()
+				local e3 = errorsOf(function(d)
+					d.Quests[1].requires = "nope"
+				end)
+				expect(string.find(e3, "Quests[1].requires", 1, true) ~= nil).toBeTruthy()
 			end
 		)
 		it(

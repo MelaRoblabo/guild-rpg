@@ -80,10 +80,23 @@ local function rewardList(rewards: any, base: any): { Reward }
 	for id in rewards.items or {} do
 		table.insert(ids, id)
 	end
-	table.sort(ids)
+	-- チケット以外の道具（手鏡・ロケット）は先頭に置いて目当てにする（D-434 ③）。ロケットを手鏡より前に
+	table.sort(ids, function(x, y)
+		local tx = (master.items[x] and master.items[x].kind) == "ticket"
+		local ty = (master.items[y] and master.items[y].kind) == "ticket"
+		if tx ~= ty then
+			return ty
+		end
+		return x > y
+	end)
+	local lead = 0
 	for _, id in ids do
 		local def = master.items[id]
-		table.insert(out, {
+		local isTicket = def and def.kind == "ticket"
+		if not isTicket then
+			lead += 1
+		end
+		table.insert(out, if isTicket then #out + 1 else lead, {
 			image = Art.item(id),
 			glyph = if def and def.kind == "ticket" then Components.icon.ticket else "◈",
 			n = rewards.items[id],

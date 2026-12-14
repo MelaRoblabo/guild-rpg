@@ -1999,7 +1999,9 @@ local QUEST_KINDS = {
 	trainings = true,
 	clears = true,
 	rebirths = true,
+	dailyBonusDays = true, -- D-434 ②
 }
+local QUEST_REQUIRES = { partyOpening = true, trainable = true, rebirthable = true } -- D-434 ①
 
 -- クエスト・ログインボーナス・プレイ時間（D-153, D-154, D-155）
 local function validateRewardSources(c: Checker, d: any)
@@ -2012,6 +2014,7 @@ local function validateRewardSources(c: Checker, d: any)
 	if c:array("Quests", rows) then
 		c:uniqueIds("Quests", rows, "qst_")
 		local counts = { daily = 0, weekly = 0 }
+		local fixedCounts = { daily = 0, weekly = 0 }
 		for i, q in rows do
 			local p = `Quests[{i}]`
 			oneOf(c, p .. ".period", q.period, { daily = true, weekly = true })
@@ -2019,10 +2022,29 @@ local function validateRewardSources(c: Checker, d: any)
 			if q.kind == "rebirths" and q.period ~= "weekly" then
 				c:error(p .. ".kind", "転生のお題はウィークリーだけ（D-153）")
 			end
-			c:integer(p .. ".amountPerParty", q.amountPerParty, 1)
+			if q.kind == "dailyBonusDays" and q.period ~= "weekly" then
+				c:error(p .. ".kind", "日数のお題はウィークリーだけ（D-434）")
+			end
+			-- 量は amount（固定）か amountPerParty のどちらか1つ（D-434）
+			if (q.amount == nil) == (q.amountPerParty == nil) then
+				c:error(p, "amount と amountPerParty のどちらか1つを置く（D-434）")
+			elseif q.amount ~= nil then
+				c:integer(p .. ".amount", q.amount, 1)
+			else
+				c:integer(p .. ".amountPerParty", q.amountPerParty, 1)
+			end
+			if q.requires ~= nil then
+				oneOf(c, p .. ".requires", q.requires, QUEST_REQUIRES)
+			end
+			if q.fixed ~= nil and type(q.fixed) ~= "boolean" then
+				c:error(p .. ".fixed", "true / false")
+			end
 			validateRewards(c, p .. ".rewards", q.rewards, d)
 			if counts[q.period] then
 				counts[q.period] += 1
+				if q.fixed then
+					fixedCounts[q.period] += 1
+				end
 			end
 		end
 		if type(K.questDailyCount) == "number" and counts.daily < K.questDailyCount then
@@ -2032,6 +2054,15 @@ local function validateRewardSources(c: Checker, d: any)
 			c:error(
 				"Quests",
 				`ウィークリーの候補が questWeeklyCount（{K.questWeeklyCount}）より少ない`
+			)
+		end
+		if type(K.questDailyCount) == "number" and fixedCounts.daily > K.questDailyCount then
+			c:error("Quests", "毎回入れるデイリー（fixed）が questDailyCount より多い（D-434）")
+		end
+		if type(K.questWeeklyCount) == "number" and fixedCounts.weekly > K.questWeeklyCount then
+			c:error(
+				"Quests",
+				"毎回入れるウィークリー（fixed）が questWeeklyCount より多い（D-434）"
 			)
 		end
 	end

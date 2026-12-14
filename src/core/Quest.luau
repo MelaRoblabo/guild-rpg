@@ -10,7 +10,9 @@
 
 local Calendar = require("./Calendar")
 local Inbox = require("./Inbox")
+local Party = require("./Party")
 local Rng = require("./Rng")
+local Training = require("./Training")
 
 local Quest = {}
 
@@ -30,27 +32,72 @@ function Quest.newState(): any
 	}
 end
 
+-- 引いた時点で達成できる見込みがあるか（D-434 ①：requires のあるお題だけ）
+--   partyOpening：パーティに空きがあり、所属枠にも空きがある（雇用。控えを増やすだけの雇用は求めない）／ trainable：トレーニングで上げられる冒険者がいる／
+--   rebirthable：まだ転生で上限を伸ばせる冒険者がいる
+local function eligible(state: any, requires: string?, master: any): boolean
+	if requires == nil then
+		return true
+	end
+	local advs = state.adventurers
+	if advs == nil then
+		return false
+	end
+	if requires == "partyOpening" then
+		local n = 0
+		for _ in advs do
+			n += 1
+		end
+		return n < math.min(state.expansions.partySlots * Party.SIZE, state.expansions.rosterSize)
+	end
+	for _, adv in advs do
+		if requires == "trainable" and adv.level < Training.levelCap(adv, state, master) then
+			return true
+		elseif requires == "rebirthable" and adv.levelCap < master.K.levelCapMax then
+			return true
+		end
+	end
+	return false
+end
+
+-- お題の量（06章 §15）：amount（固定）か amountPerParty × 解放済みのパーティ数。
+-- 日数のお題（dailyBonusDays）は、その週の残りの日数（今日を含む）より多くしない（D-434 ②：週の途中で始めた人）
+local function targetOf(state: any, q: any, today: number?): number
+	local n = q.amount or (q.amountPerParty * state.expansions.partySlots)
+	if q.kind == "dailyBonusDays" and today then
+		n = math.min(n, Calendar.daysLeftInWeek(today))
+	end
+	return n
+end
+
 -- その期間のお題を抽選する（06章 §15）
 --   rng = Rng.new(Rng.derive(Rng.derive(Rng.derive(calendarSeed, 日または週の番号), state.seed), 期間の番号))
---   候補（Quests のその期間の行、データの順）から重複なしで questDailyCount / questWeeklyCount 個
---   量 = amountPerParty × 解放済みのパーティ数（expansions.partySlots）
-function Quest.draw(state: any, period: Period, periodIndex: number, master: any): { any }
+--   fixed のお題は必ず入れ、残りを候補（Quests のその期間の行、データの順。requires を満たすものだけ）から
+--   重複なしで、合わせて questDailyCount / questWeeklyCount 個まで
+--   today：今日の日の番号（日数のお題の量に使う。省くと量を縮めない）
+function Quest.draw(state: any, period: Period, periodIndex: number, master: any, today: number?): { any }
 	local K = master.K
 	local rng =
 		Rng.new(Rng.derive(Rng.derive(Rng.derive(K.calendarSeed, periodIndex), state.seed), PERIOD_STREAM[period]))
+	local entries = {}
 	local candidates = {}
 	for _, q in master.questList do
 		if q.period == period then
-			table.insert(candidates, q)
+			if q.fixed then
+				table.insert(
+					entries,
+					{ questId = q.id, target = targetOf(state, q, today), progress = 0, done = false }
+				)
+			elseif eligible(state, q.requires, master) then
+				table.insert(candidates, q)
+			end
 		end
 	end
 	local count = if period == "daily" then K.questDailyCount else K.questWeeklyCount
-	local parties = state.expansions.partySlots
-	local entries = {}
-	for _ = 1, math.min(count, #candidates) do
+	while #entries < count and #candidates > 0 do
 		local q = rng:pickWeighted(candidates, uniform)
 		table.remove(candidates, table.find(candidates, q) :: number)
-		table.insert(entries, { questId = q.id, target = q.amountPerParty * parties, progress = 0, done = false })
+		table.insert(entries, { questId = q.id, target = targetOf(state, q, today), progress = 0, done = false })
 	end
 	return entries
 end
@@ -62,13 +109,28 @@ function Quest.refresh(state: any, now: number, master: any, _takeRng: (() -> Rn
 	local q = state.quests
 	local changed = false
 	local day = Calendar.dayIndex(now)
+	-- データから消えたお題が残っていたら、その期間を引き直す（D-434：候補を入れ替えた。残すと全部達成できない）
+	local function stale(book: any): boolean
+		for _, e in book.entries do
+			if master.quests[e.questId] == nil then
+				return true
+			end
+		end
+		return false
+	end
+	if stale(q.daily) then
+		q.daily.dayIndex = -1
+	end
+	if stale(q.weekly) then
+		q.weekly.weekIndex = -1
+	end
 	if q.daily.dayIndex ~= day then
-		q.daily = { dayIndex = day, entries = Quest.draw(state, "daily", day, master), bonusDone = false }
+		q.daily = { dayIndex = day, entries = Quest.draw(state, "daily", day, master, day), bonusDone = false }
 		changed = true
 	end
 	local week = Calendar.weekIndex(now)
 	if q.weekly.weekIndex ~= week then
-		q.weekly = { weekIndex = week, entries = Quest.draw(state, "weekly", week, master), bonusDone = false }
+		q.weekly = { weekIndex = week, entries = Quest.draw(state, "weekly", week, master, day), bonusDone = false }
 		changed = true
 	end
 	return changed
@@ -83,7 +145,7 @@ function Quest.count(
 	n: number,
 	at: number,
 	master: any,
-	_takeRng: () -> Rng.Rng,
+	takeRng: () -> Rng.Rng,
 	events: { any }
 )
 	if n <= 0 or state.quests == nil then
@@ -116,6 +178,10 @@ function Quest.count(
 			if all then
 				book.bonusDone = true
 				table.insert(events, { type = "QuestBonus", at = at, period = period })
+				if period == "daily" then
+					-- デイリーを全部達成した日を、ウィークリーの日数のお題で数える（D-434 ②）
+					Quest.count(state, "dailyBonusDays", 1, at, master, takeRng, events)
+				end
 			end
 		end
 	end
