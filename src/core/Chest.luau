@@ -50,45 +50,15 @@ local function rollAffixes(rarity: number, rng: Rng.Rng, master: any): (number, 
 	return grade, if #ids > 0 then ids else nil
 end
 
--- 種類の寄せ（D-409 ③）：基本ごとの重み ＝ chestBaseWeightFloor ＋ chestBaseWeightPerAdventurer × その基本を付けられる所属の人数
-function Chest.baseWeights(state: any, master: any): { [string]: number }
-	local K = master.K
-	local out = {}
-	for _, b in master.raw.EquipmentBases do
-		local n = 0
-		for _, adv in state.adventurers do
-			if Inventory.canEquip(adv.jobId, b.id, master) then
-				n += 1
-			end
-		end
-		out[b.id] = K.chestBaseWeightFloor + K.chestBaseWeightPerAdventurer * n
-	end
-	return out
-end
-
--- 1個の装備を抽選する（倉庫には入れない）。baseWeights（Chest.baseWeights）を省くと基本は等確率（旅の商人など）
-function Chest.rollEquipment(
-	rank: number,
-	dungeon: any,
-	rng: Rng.Rng,
-	master: any,
-	baseWeights: { [string]: number }?
-): any
+-- 1個の装備を抽選する（倉庫には入れない）。基本は、そのレアリティで出る基本から等確率（D-439。宝箱・旅の商人とも）
+function Chest.rollEquipment(rank: number, dungeon: any, rng: Rng.Rng, master: any): any
 	local candidates = {}
 	for _, b in master.raw.EquipmentBases do
 		if b.minRarity <= rank then
 			table.insert(candidates, b)
 		end
 	end
-	local base
-	if baseWeights then
-		local w = baseWeights
-		base = rng:pickWeighted(candidates, function(e: any): number
-			return w[e.id] or 0
-		end)
-	else
-		base = rng:pickWeighted(candidates, uniform)
-	end
+	local base = rng:pickWeighted(candidates, uniform)
 	local grade, modifierIds = rollAffixes(rank, rng, master)
 	return {
 		baseId = base.id,
@@ -112,7 +82,6 @@ end
 
 export type RollOptions = {
 	maxRank: number?, -- 1段上げられる上限（その山の表の一番上。省くと上げない）
-	baseWeights: { [string]: number }?, -- 種類の寄せ（D-409 ③）
 	signatures: { any }?, -- そのダンジョンの特産品（D-411）。普通の山の箱だけ。省くと出ない
 }
 
@@ -131,7 +100,7 @@ function Chest.rollContents(rank: number, dungeon: any, rng: Rng.Rng, master: an
 		if rank < maxRank and upChance > 0 and rng:chance(upChance) then
 			rarity = rank + 1
 		end
-		local item = Chest.rollEquipment(rarity, dungeon, rng, master, o.baseWeights)
+		local item = Chest.rollEquipment(rarity, dungeon, rng, master)
 		-- 特産品（D-411）：1個ごとに signatureChance で、ふつうの品の代わりに特産品（基本だけ替える。レアリティ・グレード・エンチャントはそのまま）
 		local sigs = o.signatures
 		if sigs and #sigs > 0 and K.signatureChance > 0 and rng:chance(K.signatureChance) then
@@ -380,7 +349,6 @@ function Chest.open(state: any, chest: any, rng: Rng.Rng, master: any, baselines
 	local base = baselines or ChestFx.context(state, source, master).baselines
 	local contents = Chest.rollContents(chest.rank, dungeon, rng, master, {
 		maxRank = math.max(chest.rank, Chest.topRank(source.rarityWeights)),
-		baseWeights = Chest.baseWeights(state, master),
 		signatures = if Chest.isSpecialPile(chest.pileKey) then nil else master.signaturesByDungeon[dungeon.id],
 	})
 	local loot = state.loot

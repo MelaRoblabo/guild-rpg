@@ -194,9 +194,6 @@ return {
 		{ id = "mid", tier = 2, weight = 0.30 },
 		{ id = "high", tier = 3, weight = 0.10 },
 	},
-	-- 種類の寄せ（D-409 ③）：基本ごとの重み ＝ chestBaseWeightFloor ＋ chestBaseWeightPerAdventurer × その基本を付けられる所属の冒険者の人数
-	chestBaseWeightFloor = 1,
-	chestBaseWeightPerAdventurer = 1,
 	-- 天井（D-409 ②）：今より強くなる品（開封の演出の門：ChestFx.passes）が lootPityChests 箱続けて出なければ、
 	-- 次の箱の装備を1つ、パーティの誰かが付けられる種類に寄せ、門を通るまでグレード・エンチャントを引き直す（最大 lootPityRerolls 回）。仮
 	lootPityChests = 30,

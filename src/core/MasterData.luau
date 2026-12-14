@@ -270,15 +270,7 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:number(p .. ".healCoef", k.healCoef, 0)
 	c:probability(p .. ".luckyChancePerHolder", k.luckyChancePerHolder)
 	c:probability(p .. ".luckyChanceCap", k.luckyChanceCap)
-	-- 種類の寄せと天井（D-409）
-	c:number(p .. ".chestBaseWeightFloor", k.chestBaseWeightFloor, 0)
-	c:number(p .. ".chestBaseWeightPerAdventurer", k.chestBaseWeightPerAdventurer, 0)
-	if (k.chestBaseWeightFloor or 0) <= 0 then
-		c:error(
-			p .. ".chestBaseWeightFloor",
-			"0 より大きくする（付けられる人がいない種類も出るように）"
-		)
-	end
+	-- 天井（D-409 ②）
 	c:integer(p .. ".lootPityChests", k.lootPityChests, 1)
 	c:integer(p .. ".lootPityRerolls", k.lootPityRerolls, 1)
 	c:number(p .. ".raidRankHpMult", k.raidRankHpMult, 1) -- D-412

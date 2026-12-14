@@ -92,40 +92,60 @@ return function(t)
 		end)
 	end)
 
-	describe("種類の寄せ（D-409 ③）", function()
-		it("D-409 基本の重みは「付けられる所属の人数 × 係数 ＋ 下駄」", function()
-			local s = newState() -- 戦士・盗賊・魔法使い・僧侶 各1人
-			local w = Chest.baseWeights(s, master)
-			-- 指輪は全員が付けられる。剣は戦士だけ
-			expect(w.eq_sub_ring_power).toBe(K.chestBaseWeightFloor + K.chestBaseWeightPerAdventurer * 4)
-			expect(w.eq_wpn_sword).toBe(K.chestBaseWeightFloor + K.chestBaseWeightPerAdventurer * 1)
-			-- 戦士を1人増やすと剣の重みが増える
-			local uid = s.parties[1].slots[1]
-			local copy = table.clone(s.adventurers[uid])
-			copy.uid = "adv_copy"
-			copy.jobId = "job_warrior"
-			s.adventurers.adv_copy = copy
-			expect(Chest.baseWeights(s, master).eq_wpn_sword).toBe(
-				K.chestBaseWeightFloor + K.chestBaseWeightPerAdventurer * 2
-			)
-		end)
-		it("D-409 統計: 基本は重みどおりに出る", function()
-			local d = master.dungeons.dng_graveyard
-			local w = {}
-			for _, b in master.raw.EquipmentBases do
-				w[b.id] = 0
-			end
-			w.eq_wpn_sword, w.eq_wpn_dagger = 3, 1
-			local rng = Rng.new(5)
-			local n, swords = 8000, 0
-			for _ = 1, n do
-				local e = Chest.rollEquipment(1, d, rng, master, w)
-				expect(e.baseId == "eq_wpn_sword" or e.baseId == "eq_wpn_dagger").toBeTruthy()
-				if e.baseId == "eq_wpn_sword" then
-					swords += 1
+	describe("基本は等確率（D-439。D-409 ③の種類の寄せをやめた）", function()
+		it(
+			"D-439 統計: 宝箱の基本は13種から等確率で、部位の割合は種類の数どおり",
+			function()
+				local d = master.dungeons.dng_graveyard
+				local rng = Rng.new(5)
+				local counts, n = {}, 0
+				for _ = 1, 6000 do
+					for _, e in Chest.rollContents(1, d, rng, master).equipment do
+						counts[e.baseId] = (counts[e.baseId] or 0) + 1
+						n += 1
+					end
+				end
+				local bases = master.raw.EquipmentBases
+				for _, b in bases do
+					expect((counts[b.id] or 0) / n).toBeCloseTo(1 / #bases, 0.01)
 				end
 			end
-			expect(swords / n).toBeCloseTo(0.75, 0.015)
+		)
+		it("D-439 所属の職業の人数で基本の出方が変わらない", function()
+			local function share(s: any): number
+				local rng = Rng.new(11)
+				local acc, n = 0, 0
+				for _ = 1, 1500 do
+					s.loot.dry = 0 -- 天井（D-409 ②）は別に確かめる。ここでは寄せが入らないようにする
+					local source = Chest.pileSource("dng_graveyard", s, master)
+					local base = ChestFx.context(s, source, master).baselines
+					local r = Chest.open(s, { pileKey = "dng_graveyard", rank = 1 }, rng, master, base)
+					for _, uid in r.equipmentUids do
+						if master.equipmentBases[s.equipment[uid].baseId].kind == "accessory" then
+							acc += 1
+						end
+						n += 1
+						s.equipment[uid] = nil
+					end
+				end
+				return acc / n
+			end
+			local s1 = newState() -- 戦士・盗賊・魔法使い・僧侶 各1人
+			strongGear(s1)
+			local s2 = newState()
+			strongGear(s2)
+			-- 戦士を8人足しても、剣や指輪の出方は変わらない（同じシードなら同じ結果）
+			local any = s2.adventurers[s2.parties[1].slots[1]]
+			for i = 1, 8 do
+				local copy = table.clone(any)
+				copy.uid = "adv_copy" .. i
+				copy.jobId = "job_warrior"
+				copy.equipment = {}
+				s2.adventurers[copy.uid] = copy
+			end
+			local a, b = share(s1), share(s2)
+			expect(a).toBeCloseTo(4 / #master.raw.EquipmentBases, 0.02)
+			expect(b).toBeCloseTo(a, 0.02)
 		end)
 	end)
 
