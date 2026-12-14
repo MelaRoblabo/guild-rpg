@@ -1,0 +1,160 @@
+{
+ "EquipmentLooks.eq_wpn_oak_staff.name": [
+  "EquipmentBases.eq_wpn_staff.name"
+ ],
+ "EquipmentLooks.eq_arm_chainmail.name": [
+  "EquipmentBases.eq_arm_chainmail.name"
+ ],
+ "EquipmentLooks.eq_arm_leather_armor.name": [
+  "EquipmentBases.eq_arm_leather.name"
+ ],
+ "EquipmentLooks.eq_sub_buckler.name": [
+  "EquipmentBases.eq_sub_buckler.name"
+ ],
+ "EquipmentLooks.eq_sub_ring_power.name": [
+  "EquipmentBases.eq_sub_ring_power.name"
+ ],
+ "EquipmentLooks.eq_sub_ring_wisdom.name": [
+  "EquipmentBases.eq_sub_ring_wisdom.name"
+ ],
+ "EquipmentLooks.eq_sub_ring_wind.name": [
+  "EquipmentBases.eq_sub_ring_wind.name"
+ ],
+ "EquipmentLooks.eq_sub_amulet_learning.name": [
+  "EquipmentBases.eq_sub_amulet_learning.name"
+ ],
+ "Items.itm_potion_job_warrior.use": [
+  "Items.itm_potion_job_thief.use",
+  "Items.itm_potion_job_mage.use",
+  "Items.itm_potion_job_priest.use",
+  "Items.itm_potion_job_knight.use",
+  "Items.itm_potion_job_ninja.use",
+  "Items.itm_potion_job_sage.use",
+  "Items.itm_potion_job_bishop.use"
+ ],
+ "Signatures.sig_relic_hunter_buckler.desc": [
+  "Signatures.sig_warden_ring.desc",
+  "Signatures.sig_gatekeeper_ring.desc"
+ ],
+ "Signatures.sig_sealing_staff.desc": [
+  "Signatures.sig_chained_vestment.desc",
+  "Signatures.sig_colossus_chainmail.desc"
+ ],
+ "Signatures.sig_mistrunner_leather.desc": [
+  "Signatures.sig_sky_feather_amulet.desc"
+ ],
+ "Signatures.sig_colossus_ward.desc": [
+  "Signatures.sig_dragonhide_leather.desc",
+  "Signatures.sig_abyssal_robe.desc",
+  "Signatures.sig_stormward_vestment.desc"
+ ],
+ "Quests.qst_daily_expeditions.name": [
+  "Quests.qst_weekly_expeditions.name"
+ ],
+ "Quests.qst_daily_chests.name": [
+  "Quests.qst_weekly_chests.name"
+ ],
+ "Quests.qst_daily_clears.name": [
+  "Quests.qst_weekly_clears.name"
+ ],
+ "Items.itm_potion_appearance_keep.use": [
+  "Quests.qst_weekly_rebirths.name",
+  "UI.Common.rebirth"
+ ],
+ "Expansions.exp_warehouse.name": [
+  "UI.chestOpen.warehouse",
+  "UI.warehouse"
+ ],
+ "UI.chestOpen.autoSold": [
+  "UI.chestResult.soldNote"
+ ],
+ "UI.explore.hits": [
+  "UI.explore.monsterHits"
+ ],
+ "UI.chestOpen.gold": [
+  "UI.gold",
+  "UI.login.gold"
+ ],
+ "UI.daysLeft": [
+  "UI.login.daysLeft"
+ ],
+ "UI.login.oneDayLeft": [
+  "UI.oneDayLeft"
+ ],
+ "UI.claim": [
+  "UI.raidEnd.claim"
+ ],
+ "UI.clear": [
+  "UI.raidEnd.defeated"
+ ],
+ "UI.raidBoss": [
+  "UI.raidEnd.title"
+ ],
+ "Tutorial.tut_ui_skip": [
+  "UI.skip"
+ ],
+ "UI.armor": [
+  "UI.slot.armor",
+  "UI.ChestOpening.slotArmor"
+ ],
+ "UI.items": [
+  "UI.slot.items"
+ ],
+ "UI.accessories": [
+  "UI.slot.sub"
+ ],
+ "UI.chestOpen.tapHint": [
+  "UI.tapForDetails"
+ ],
+ "UI.editParty": [
+  "UI.title.editParty"
+ ],
+ "Expansions.exp_training.name": [
+  "UI.trainingGrounds"
+ ],
+ "UI.slot.weapon": [
+  "UI.weapons"
+ ],
+ "UI.training": [
+  "UI.ExpandInfo.training"
+ ],
+ "Jobs.job_knight.name": [
+  "UI.Hint.raceKnight"
+ ],
+ "UI.maxLv": [
+  "UI.Common.maxLv"
+ ],
+ "Jobs.job_warrior.name": [
+  "UI.AdvCommon.lineWarrior"
+ ],
+ "Jobs.job_mage.name": [
+  "UI.AdvCommon.lineMage"
+ ],
+ "UI.dismiss": [
+  "UI.AdvDetail.dismissButton"
+ ],
+ "UI.sell": [
+  "UI.Common.sell"
+ ],
+ "UI.cancel": [
+  "UI.Common.cancel"
+ ],
+ "UI.reroll": [
+  "UI.Common.reroll"
+ ],
+ "UI.login.button": [
+  "UI.ChestCommon.sourceLogin"
+ ],
+ "UI.playtime.title": [
+  "UI.ChestCommon.sourcePlaytime"
+ ],
+ "UI.weekly": [
+  "UI.Quests.weekly"
+ ],
+ "UI.login.unique": [
+  "UI.HirePostings.unique"
+ ],
+ "UI.back": [
+  "UI.TutorialFlow.back"
+ ]
+}
