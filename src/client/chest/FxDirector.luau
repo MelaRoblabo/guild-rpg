@@ -31,6 +31,7 @@ local Tokens = require("../ui/Tokens")
 local Upgrades = require("./Upgrades")
 local Words = require("../ui/Words")
 local master = require("../Master")
+local Fmt = require("../ui/Fmt")
 
 local C = Tokens.color
 local new = Create.new
@@ -462,6 +463,7 @@ local function makeCard(st: Stage, item: any?, rank: number): BasePart
 		Material = Enum.Material.SmoothPlastic,
 	})
 	local gui = Instance.new("SurfaceGui")
+	gui.AutoLocalize = false -- Roblox の自動翻訳は使わない（D-438）
 	gui.Face = Enum.NormalId.Front
 	gui.CanvasSize = Vector2.new(320, 420)
 	gui.LightInfluence = 0
@@ -508,6 +510,7 @@ local function makeCard(st: Stage, item: any?, rank: number): BasePart
 	Components.stroke(ChestCommon.rarityColor(rank), 12).Parent = face
 	-- 裏面（回るときに見える）
 	local back = Instance.new("SurfaceGui")
+	back.AutoLocalize = false -- Roblox の自動翻訳は使わない（D-438）
 	back.Face = Enum.NormalId.Back
 	back.CanvasSize = Vector2.new(320, 420)
 	back.LightInfluence = 0
@@ -568,6 +571,7 @@ end
 
 local function makeLabel(card: BasePart): TextLabel
 	local b = Instance.new("BillboardGui")
+	b.AutoLocalize = false -- Roblox の自動翻訳は使わない（D-438）
 	b.Name = "Label"
 	b.Size = UDim2.fromOffset(460, 80)
 	b.StudsOffsetWorldSpace = Vector3.new(0, 3.1, 0)
@@ -898,6 +902,7 @@ E.cutIn = function(p)
 		Material = Enum.Material.Neon,
 	})
 	local gui = Instance.new("SurfaceGui")
+	gui.AutoLocalize = false -- Roblox の自動翻訳は使わない（D-438）
 	gui.Face = Enum.NormalId.Back
 	gui.CanvasSize = Vector2.new(300, 380)
 	gui.LightInfluence = 0
@@ -1209,7 +1214,7 @@ E.enchant = function(p)
 		local t = if label then label:FindFirstChildOfClass("TextLabel") else nil
 		local mod = ChestCommon.topModifier(item) -- 複数あれば一番ランクの高いもの（D-410）
 		if t and mod then
-			t.Text = mod.descEn
+			t.Text = Fmt.src(mod.descEn)
 			t.TextColor3 = bright
 			t.TextSize = 72
 			tween(t, 0.3, { TextSize = 52 }, Enum.EasingStyle.Back)

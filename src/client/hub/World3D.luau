@@ -45,6 +45,7 @@ local BattleSounds = require("./BattleSounds")
 local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
 local master = require("../Master")
+local Fmt = require("../ui/Fmt")
 
 local new = Create.new
 local CHILDREN = Create.Children
@@ -1006,7 +1007,7 @@ function updateAim()
 	if t then
 		light.Adornee = lightTarget(t)
 		light.Enabled = true
-		label.Text = targetName(t)
+		label.Text = Fmt.src(targetName(t)) -- 決まった語・ダンジョン名は表から（D-438）
 		label.Visible = true
 	else
 		light.Enabled = false

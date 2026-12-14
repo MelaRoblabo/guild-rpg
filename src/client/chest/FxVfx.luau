@@ -149,6 +149,7 @@ function FxVfx.glow(
 	end
 	local o = opts or {}
 	local b = Instance.new("BillboardGui")
+	b.AutoLocalize = false -- Roblox の自動翻訳は使わない（D-438）
 	b.Name = "Glow_" .. tex
 	b.Adornee = adornee
 	b.Size = UDim2.fromScale(size, size)
@@ -698,6 +699,7 @@ function FxVfx.powerOff(): () -> ()
 	local Players = game:GetService("Players")
 	local pg = (Players.LocalPlayer :: Player):WaitForChild("PlayerGui")
 	local gui = Instance.new("ScreenGui")
+	gui.AutoLocalize = false -- Roblox の自動翻訳は使わない（D-438）
 	gui.Name = "FxPowerOff"
 	gui.IgnoreGuiInset = true
 	gui.ScreenInsets = Enum.ScreenInsets.None -- 黒は端末の欠けの所まで覆う

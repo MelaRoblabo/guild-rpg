@@ -46,6 +46,7 @@ local Words = require("../ui/Words")
 local WarehouseCommon = require("./warehouse/WarehouseCommon")
 local master = require("../Master")
 local Loc = require("../ui/Loc")
+local Fmt = require("../ui/Fmt")
 
 local C = Tokens.color
 local new = Create.new
@@ -336,7 +337,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				elseif raidSlot then Words.raidBoss
 				elseif merchantSlot then Words.merchant
 				elseif mode == "locked" then { roman(d), d.nameEn, "@locked" }
-				else roman(d) .. "  " .. d.nameEn,
+				else roman(d) .. "  " .. Fmt.src(d.nameEn),
 		})
 		panel.Name = "Panel"
 		panel.Parent = body
@@ -466,7 +467,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local secs = if cur and cur.placeId
 				then math.floor(Game.query.merchantTravelSeconds(cur.placeId, master) + 0.5)
 				else 0
-			label(rt, 2, string.format("%s %d:%02d", Words.oneWay, secs // 60, secs % 60), 23)
+			label(rt, 2, string.format("%s %d:%02d", Fmt.src(Words.oneWay), secs // 60, secs % 60), 23)
 			local rg = row(hint, 2, 46)
 			label(rg, 1, "@merchant", 25)
 			for i, it in (merchantQuery and merchantQuery.items) or {} do
@@ -888,7 +889,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					local left = math.max(0, math.ceil(cur.closesIn or 0))
 					local lbl = labels[2]
 					if lbl then
-						lbl.Text = string.format("%s %d:%02d", Words.leavesIn, left // 60, left % 60)
+						lbl.Text = string.format("%s %d:%02d", Loc.src(Words.leavesIn), left // 60, left % 60)
 						lbl.TextColor3 = if left <= master.K.mapEventEndingSeconds then C.warn else C.inkLight
 					end
 				end

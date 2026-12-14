@@ -130,6 +130,56 @@ return function(t)
 		end)
 	end)
 
+	describe("D-438 Roblox の自動翻訳を使わない", function()
+		-- Instance.new で直接作る GUI の入口（ScreenGui・SurfaceGui・BillboardGui）と文字の部品は、次の行で AutoLocalize を切る
+		local function scan(dir: string, bad: { string })
+			for _, name in fs.readDir(dir) do
+				local path = dir .. "/" .. name
+				if fs.isDir(path) then
+					scan(path, bad)
+				elseif string.sub(name, -5) == ".luau" then
+					local lines = string.split(fs.readFile(path), "\n")
+					for i, line in lines do
+						local var = string.match(line, '^%s*l?o?c?a?l?%s*([%w_]+)[^=]*= Instance%.new%("([%a]+)"%)%s*$')
+						local cls = string.match(line, 'Instance%.new%("([%a]+)"%)')
+						local watched = cls == "ScreenGui"
+							or cls == "SurfaceGui"
+							or cls == "BillboardGui"
+							or cls == "TextLabel"
+							or cls == "TextButton"
+							or cls == "TextBox"
+						if watched then
+							local nextLine = lines[i + 1] or ""
+							if var == nil or not string.find(nextLine, var .. ".AutoLocalize = false", 1, true) then
+								table.insert(bad, `{path}:{i}`)
+							end
+						end
+					end
+				end
+			end
+		end
+		it(
+			"D-438 Instance.new で作る GUI の入口と文字の部品は、作った直後に AutoLocalize を切る",
+			function()
+				local bad = {}
+				scan("src/client", bad)
+				scan("src/first", bad)
+				if #bad > 0 then
+					error("AutoLocalize を切っていない: " .. table.concat(bad, ", "))
+				end
+			end
+		)
+		it("D-438 Create.new は GUI の部品の AutoLocalize を切り、文字は表から引く", function()
+			local src = fs.readFile("src/client/ui/Create.luau")
+			expect(string.find(src, "AutoLocalize = false", 1, true) ~= nil).toBe(true)
+			expect(string.find(src, "Fmt.src(v)", 1, true) ~= nil).toBe(true)
+		end)
+		it("D-438 読み込み画面（ゲーム名）は訳さない", function()
+			local src = fs.readFile("src/first/init.client.luau")
+			expect(string.find(src, "AutoLocalize = false", 1, true) ~= nil).toBe(true)
+		end)
+	end)
+
 	describe("D-436 A案 名前を表の Key にする", function()
 		local keys = LocText.nameKeys(Data.Names, Data.Uniques)
 		it("D-436 ランダムな名前は Names.<性別>.<英語の名前>", function()

@@ -20,6 +20,7 @@ local Upgrades = require("../../chest/Upgrades")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
 local Loc = require("../../ui/Loc")
+local Fmt = require("../../ui/Fmt")
 
 local C = Tokens.color
 local new = Create.new
@@ -115,7 +116,7 @@ end
 -- 形＋レアリティの名前（「◆ Epic」。形だけでは格が分からなかった：D-288。ChestResults の札と同じ並び）
 function ChestCommon.rarityLabel(rank: number): string
 	local rr = master.raw.Rarities[rank]
-	return ChestCommon.rarityShape(rank) .. (if rr then " " .. rr.nameEn else "")
+	return ChestCommon.rarityShape(rank) .. (if rr then " " .. Loc.src(rr.nameEn) else "") -- D-438
 end
 
 -- 品の名前（修飾語＋装備名。グレードは別に出す）。修飾語は一番ランクの高いエンチャント（D-410）
@@ -209,7 +210,7 @@ function ChestCommon.enchantText(item: any): string?
 	if #parts == 0 then
 		return head
 	end
-	local text = Words.enchant .. ": " .. table.concat(parts, ", ")
+	local text = Fmt.src(Words.enchant) .. ": " .. table.concat(parts, ", ")
 	return if head then head .. " · " .. text else text
 end
 

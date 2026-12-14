@@ -6,6 +6,7 @@
 local Create = require("./Create")
 local Input = require("./Input")
 local Tokens = require("./Tokens")
+local Fmt = require("./Fmt")
 
 local C = Tokens.color
 local new = Create.new
@@ -192,7 +193,8 @@ function Components.setText(label: any, s: string) -- TextLabel か TextButton
 		if art then
 			art:Destroy()
 		end
-		label.Text = s
+		label.AutoLocalize = false
+		label.Text = Fmt.src(s) -- 決まった語は表から（D-438）
 		return
 	end
 	local img = iconImage(key)
@@ -244,8 +246,9 @@ function Components.setParts(target: any, parts: { string }) -- TextLabel か Te
 	if not hasArt then
 		local t = {}
 		for _, s in parts do
-			table.insert(t, Components.plain(s))
+			table.insert(t, Fmt.src(Components.plain(s))) -- 決まった語は表から（D-438）
 		end
+		target.AutoLocalize = false
 		target.Text = table.concat(t, " ")
 		return
 	end

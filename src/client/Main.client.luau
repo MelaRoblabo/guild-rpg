@@ -40,6 +40,7 @@ local Session = require("./Session")
 -- デバッグ画面 ----------------------------------------------------------------
 
 local gui = Instance.new("ScreenGui")
+gui.AutoLocalize = false -- Roblox の自動翻訳は使わない（D-438）
 gui.Name = "DebugScreen"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
@@ -59,6 +60,7 @@ local function textBox(name: string, parent: Instance, pos: UDim2, size: UDim2):
 	frame.CanvasSize = UDim2.new()
 	frame.Parent = parent
 	local label = Instance.new("TextLabel")
+	label.AutoLocalize = false -- Roblox の自動翻訳は使わない（D-438）
 	label.Size = UDim2.new(1, -12, 0, 0)
 	label.Position = UDim2.fromOffset(6, 4)
 	label.AutomaticSize = Enum.AutomaticSize.Y
@@ -78,6 +80,7 @@ local stateLabel = textBox("State", gui, UDim2.fromScale(0, 0), UDim2.new(0.6, 0
 local logLabel = textBox("Log", gui, UDim2.fromScale(0.6, 0), UDim2.new(0.4, 0, 1, -40))
 
 local input = Instance.new("TextBox")
+input.AutoLocalize = false -- Roblox の自動翻訳は使わない（D-438）
 input.Name = "Input"
 input.Position = UDim2.new(0, 0, 1, -40)
 input.Size = UDim2.new(1, 0, 0, 40)

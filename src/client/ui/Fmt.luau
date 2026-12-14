@@ -20,7 +20,7 @@ Fmt.name = function(name: string): string
 	return name
 end
 
--- 英語の Source で引く（Loc.src）
+-- 英語の Source で引く（Loc.src）。画面の決まった語はすべてここを通す（D-438：Roblox の自動翻訳は使わない）
 Fmt.src = function(text: string): string
 	return text
 end

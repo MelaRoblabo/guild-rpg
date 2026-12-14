@@ -124,7 +124,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					-- 解放の条件（D-414）：初回踏破はダンジョンの名前、累計はあと何回
 					local d = if r.needClear then master.dungeons[r.needClear] else nil
 					local words = if r.needClear
-						then { "Clear", if d then d.nameEn else r.needClear }
+						then { "Clear", if d then Loc.src(d.nameEn) else r.needClear }
 						elseif r.need.kind == "rebirths" then {
 							"Rebirth",
 							Loc.key("UI.Expand.nMore", "{1} more", { tostring(r.needLeft or 0) }),

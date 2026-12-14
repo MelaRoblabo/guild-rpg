@@ -566,9 +566,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			clockLine.Text = if e
 					and e.merchant
 					and Session.now() < (e.arriveAt or 0)
-				then Words.arrivesIn .. " " .. clock(e.arriveAt - Session.now())
-				elseif e and e.merchant and st and st.phase ~= "inbound" then Words.shopping
-				else "Back in " .. HubState.clock(s.remaining or 0)
+				then Loc.src(Words.arrivesIn) .. " " .. clock(e.arriveAt - Session.now())
+				elseif e and e.merchant and st and st.phase ~= "inbound" then Loc.src(Words.shopping)
+				else Loc.key("UI.PartyPanel.backIn", "Back in {1}", { HubState.clock(s.remaining or 0) })
 		end
 		-- ダンジョンの中（フロア）だけ探索の面（商人はマップ上のまま）
 		local inDungeon = e ~= nil and st ~= nil and st.phase == "floor" and not e.merchant

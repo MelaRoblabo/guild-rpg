@@ -29,6 +29,7 @@ local Words = require("../../ui/Words")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
 local Loc = require("../../ui/Loc")
+local Fmt = require("../../ui/Fmt")
 
 local C = Tokens.color
 -- 数量限定の品の絵が読めないときのアイコン（D-325）
@@ -363,7 +364,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			leave.Parent = foot
 		else
 			-- 向かっている：着くまでの時計（D-274）
-			local timer = WarehouseCommon.pill("@time", Words.arrivesIn .. " " .. clock(here.arriveIn or 0), 30)
+			local timer =
+				WarehouseCommon.pill("@time", Fmt.src(Words.arrivesIn) .. " " .. clock(here.arriveIn or 0), 30)
 			timer.AnchorPoint = Vector2.new(0, 0.5)
 			timer.Position = UDim2.fromScale(0, 0.5)
 			timer.Parent = foot

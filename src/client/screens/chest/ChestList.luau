@@ -23,6 +23,8 @@ local Guide = require("../../hub/Guide")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
+local Fmt = require("../../ui/Fmt")
 
 local C = Tokens.color
 local I = ChestCommon.icon
@@ -106,7 +108,7 @@ local function pileRow(
 		kind = if enabled then "brown" else "disabled",
 		width = OPEN_W,
 		height = 66,
-		label = Words.open .. " ×" .. n, -- ボタンは語と数だけ（D-245）
+		label = Fmt.src(Words.open) .. " ×" .. n, -- ボタンは語と数だけ（D-245）
 		name = "Open",
 		onClick = onOpen,
 	})
@@ -136,7 +138,7 @@ local function pileRow(
 	if info.special then
 		Components.setParts(name, { info.icon, word })
 	else
-		name.Text = word
+		name.Text = Loc.src(word) -- D-438
 	end
 	name.Parent = row
 	return row

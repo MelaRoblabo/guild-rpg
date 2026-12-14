@@ -105,7 +105,7 @@ function ExpandInfo.blockReason(row: Row, master: any): string?
 	local d = if row.needClear then master.dungeons[row.needClear] else nil
 	local dungeonName = if d then d.nameEn else row.needClear
 	if dungeonName then
-		return string.format(Words.reason.expandNeedClear, dungeonName)
+		return Fmt.format(Words.reason.expandNeedClear, Fmt.src(dungeonName))
 	elseif row.need and row.need.kind == "clears" then
 		return Fmt.format(Words.reason.expandNeedClears, row.needLeft or 0) -- D-414
 	elseif row.need and row.need.kind == "rebirths" then

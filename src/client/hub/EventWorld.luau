@@ -32,6 +32,7 @@ local Sfx = require("../audio/Sfx")
 local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
 local master = require("../Master")
+local Fmt = require("../ui/Fmt")
 
 local C = Tokens.color
 local new = Create.new
@@ -474,7 +475,7 @@ local function setChip(chip: Frame, icon: string, text: string, color: Color3?)
 		Components.setText(labels[1], icon)
 	end
 	if labels[2] then
-		labels[2].Text = text
+		labels[2].Text = Fmt.src(text) -- 決まった語は表から（D-438）
 		labels[2].TextColor3 = color or C.inkLight
 	end
 end
@@ -689,7 +690,7 @@ local function endingTick(e: Entry, left: number)
 end
 
 local function timerText(left: number): (string, Color3?)
-	return Words.leavesIn .. " " .. clock(left), if left <= ENDING_SECONDS then C.warn else nil
+	return Fmt.src(Words.leavesIn) .. " " .. clock(left), if left <= ENDING_SECONDS then C.warn else nil
 end
 
 -- 0.1 秒ごと：出ている商人・レイドボス・水晶の祠をそろえ、頭上の札を更新する
@@ -742,7 +743,7 @@ function EventWorld.refresh(view: any)
 				icon.Visible = true
 				PartyIcon.set(icon, view, p.partyIndex, if p.phase == "coming" then "moving" else "shopping")
 				if p.phase == "coming" then
-					setChip(chip, "@time", Words.arrivesIn .. " " .. clock(p.arriveIn or 0))
+					setChip(chip, "@time", Fmt.src(Words.arrivesIn) .. " " .. clock(p.arriveIn or 0))
 				else
 					setChip(chip, "@merchant", Words.shopping, C.okGreen)
 				end
@@ -761,12 +762,12 @@ function EventWorld.refresh(view: any)
 			elseif #p.coming > 0 then
 				icon.Visible = true
 				PartyIcon.set(icon, view, p.coming[1], "moving")
-				setChip(chip, "@time", Words.arrivesIn .. " " .. clock(p.arriveIn or 0))
+				setChip(chip, "@time", Fmt.src(Words.arrivesIn) .. " " .. clock(p.arriveIn or 0))
 			else
 				-- 着いて戦っている（D-423）：水晶の祠の中にいるときと同じ形（パーティの顔＋Back in）
 				icon.Visible = true
 				PartyIcon.set(icon, view, p.fighting[1], "exploring")
-				setChip(chip, "@time", Words.backIn .. " " .. clock(p.backIn or 0))
+				setChip(chip, "@time", Fmt.src(Words.backIn) .. " " .. clock(p.backIn or 0))
 			end
 		end
 	end
@@ -809,7 +810,7 @@ function EventWorld.refresh(view: any)
 				local text, color = timerText(cur.closesIn or 0)
 				setChip(chip, "@time", text, color)
 			else
-				setChip(chip, "@time", Words.backIn .. " " .. clock(r.backIn))
+				setChip(chip, "@time", Fmt.src(Words.backIn) .. " " .. clock(r.backIn))
 			end
 		end
 	end

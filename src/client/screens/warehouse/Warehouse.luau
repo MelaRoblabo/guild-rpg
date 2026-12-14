@@ -34,6 +34,7 @@ local Words = require("../../ui/Words")
 local WarehouseCommon = require("./WarehouseCommon")
 local master = require("../../Master")
 local Loc = require("../../ui/Loc")
+local Fmt = require("../../ui/Fmt")
 
 local C = Tokens.color
 local I = WarehouseCommon.icon
@@ -747,7 +748,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				render()
 			end)
 			local title = Components.text({
-				text = Words.equip .. " · " .. WarehouseCommon.fullName(item),
+				text = Fmt.src(Words.equip) .. " · " .. WarehouseCommon.fullName(item),
 				size = 25,
 				color = C.inkDark,
 				font = Tokens.font.display,

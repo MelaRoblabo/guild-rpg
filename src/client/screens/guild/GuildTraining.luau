@@ -37,6 +37,7 @@ local Track = require("../../Track")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
 local Loc = require("../../ui/Loc")
+local Fmt = require("../../ui/Fmt")
 
 local C = Tokens.color
 local new = Create.new
@@ -437,7 +438,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				.. "  ·  "
 				.. HubState.formatNumber(fac.expPerSession)
 				.. " "
-				.. Words.xpEach,
+				.. Fmt.src(Words.xpEach),
 		})
 		facValues.AnchorPoint = Vector2.new(0, 0)
 		facValues.Position = UDim2.new(0, 0, 0.5, 4)

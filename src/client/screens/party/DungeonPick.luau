@@ -33,6 +33,8 @@ local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
+local Loc = require("../../ui/Loc")
+local Fmt = require("../../ui/Fmt")
 
 local C = Tokens.color
 local new = Create.new
@@ -273,7 +275,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			name.TextTruncate = Enum.TextTruncate.AtEnd
 			name.Parent = r
 			-- 締め切りまで（下の時計の処理で毎秒書き換える）
-			local timePill = WarehouseCommon.pill("@time", Words.leavesIn .. " " .. clock(ev.closesIn), 21)
+			local timePill = WarehouseCommon.pill("@time", Fmt.src(Words.leavesIn) .. " " .. clock(ev.closesIn), 21)
 			timePill.Name = "EventTimer"
 			timePill.AnchorPoint = Vector2.new(0, 1)
 			timePill.Position = UDim2.new(0, TEXT_X, 1, -12)
@@ -366,7 +368,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			artRim(art)
 			-- 名前（ローマ数字＋英語の名前）
 			local name = Components.text({
-				text = (ROMAN[d.tier] or tostring(d.tier)) .. "  " .. d.nameEn,
+				text = (ROMAN[d.tier] or tostring(d.tier)) .. "  " .. Fmt.src(d.nameEn),
 				size = Tokens.text.label,
 				color = C.inkLight, -- 暗い木のカードの上（D-395）
 				font = Tokens.font.display,
@@ -407,7 +409,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				color = C.bronzeHi, -- 脇役の語（暗い木の上）
 				font = Tokens.font.bodyStrong,
 			})
-			Components.setParts(timeText, { "@time", Words.oneWay .. " " .. clock(travel) })
+			Components.setParts(timeText, { "@time", Fmt.src(Words.oneWay) .. " " .. clock(travel) })
 			timeText.Name = "Travel"
 			timeText.LayoutOrder = 2
 			timeText.Parent = info
@@ -481,8 +483,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local pill = body:FindFirstChild("EventTimer", true)
 			if ev and pill then
 				for _, c in pill:GetDescendants() do
-					if c:IsA("TextLabel") and string.sub(c.Text, 1, #Words.leavesIn) == Words.leavesIn then
-						c.Text = Words.leavesIn .. " " .. clock(ev.closesIn)
+					local leaves = Loc.src(Words.leavesIn) -- 画面の語は訳してある（D-438）
+					if c:IsA("TextLabel") and string.sub(c.Text, 1, #leaves) == leaves then
+						c.Text = leaves .. " " .. clock(ev.closesIn)
 						c.TextColor3 = if ev.closesIn <= master.K.mapEventEndingSeconds then C.warn else C.inkLight
 					end
 				end

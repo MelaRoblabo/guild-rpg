@@ -1243,7 +1243,7 @@ local function refreshPlaytime(view: any)
 			playText = word
 		end
 		if word then
-			word.Text = text
+			word.Text = Loc.src(text) -- D-438
 			word.TextColor3 = if claimable then C.inkDark else C.inkLight
 		end
 		chip.BackgroundColor3 = if claimable then C.ctaGoldLow else C.ch10

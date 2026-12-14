@@ -37,6 +37,7 @@ local Words = require("../../ui/Words")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
 local Loc = require("../../ui/Loc")
+local Fmt = require("../../ui/Fmt")
 
 local C = Tokens.color
 local T = Tokens.text
@@ -149,14 +150,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		chip.Parent = tray
 		local label: TextLabel? = nil
 		for _, d in chip:GetDescendants() do
-			if d:IsA("TextLabel") and d.Text == text then
+			if d:IsA("TextLabel") and (d.Text == text or d.Text == Loc.src(text)) then
 				label = d
 			end
 		end
 		return chip, label :: TextLabel
 	end
 	local function whText(n: number): string
-		return string.format("%s %d / %d", W.warehouse, n, cap)
+		return string.format("%s %d / %d", Loc.src(W.warehouse), n, cap)
 	end
 	local whChip, whLabel = trayChip(1, I.warehouse, whText(whBefore), C.bronzeHi)
 	local goldChip, goldLabel = trayChip(2, I.gold, HubState.formatNumber(goldBefore), C.coinGold)
@@ -939,7 +940,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				end)
 			end
 		elseif cell.kind == "gold" then
-			lineText(detail, 0, "+" .. HubState.formatNumber(goldCash) .. " " .. W.gold, C.numHi, T.title)
+			lineText(detail, 0, "+" .. HubState.formatNumber(goldCash) .. " " .. Fmt.src(W.gold), C.numHi, T.title)
 			local y = 56
 			if (batch.haulGold or 0) > 0 then
 				lineText(detail, y, Loc.fmt(W.partyGold, HubState.formatNumber(batch.haulGold or 0)), C.inkLight)
@@ -975,7 +976,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				lineText(detail, CARD_H + 4, def.descEn, C.inkLight)
 			end
 			if def and def.useEn then
-				lineText(detail, CARD_H + 90, Words.itemInfo.useAt .. ": " .. def.useEn, C.inkMid, 17)
+				lineText(detail, CARD_H + 90, Fmt.src(Words.itemInfo.useAt) .. ": " .. Fmt.src(def.useEn), C.inkMid, 17)
 			end
 		elseif cell.kind == "full" then
 			lineText(detail, 0, W.warehouseFull, C.warn, T.label)

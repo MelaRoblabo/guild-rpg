@@ -18,6 +18,7 @@ local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
+local Fmt = require("../../ui/Fmt")
 
 local C = Tokens.color
 local new = Create.new
@@ -175,7 +176,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		Components.backdrop(stripOuter, "pill", { material = "on" })
 		for i, t in
 			{
-				{ "◆ " .. Words.giftNew, C.inkMid, Tokens.font.bodyStrong },
+				{ "◆ " .. Fmt.src(Words.giftNew), C.inkMid, Tokens.font.bodyStrong },
 				{ if gift then gift.nameEn else r.giftId, C.inkDark, Tokens.font.display },
 				{ if gift and gift.descEn then gift.descEn else "", C.inkDark, Tokens.font.number },
 			}

@@ -34,6 +34,7 @@ local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
 local Loc = require("../../ui/Loc")
+local Fmt = require("../../ui/Fmt")
 
 local C = Tokens.color
 local new = Create.new
@@ -751,7 +752,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		end
 		local free = Components.chip("✔", {
-			string.format("%s %d/%d", Words.weekly, done, #weekly.entries),
+			string.format("%s %d/%d", Fmt.src(Words.weekly), done, #weekly.entries),
 			"▶",
 			RebirthCommon.icon.keep,
 		}, C.bronzeHi)

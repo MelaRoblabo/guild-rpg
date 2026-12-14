@@ -25,6 +25,7 @@ local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
 local master = require("../Master")
 local Loc = require("../ui/Loc")
+local Fmt = require("../ui/Fmt")
 
 local C = Tokens.color
 local new = Create.new
@@ -210,7 +211,7 @@ local function show(group: { any }, levelUps: number, onEnd: (() -> ())?)
 	Components.backdrop(go, "pill", { material = "tab", height = 66 })
 	new("TextLabel", {
 		Name = "Label",
-		Text = "▶ " .. Words.goAgain, -- 同じ所へもう一度（↺ は Roblox の書体で出ない）。語を添える（D-245）
+		Text = "▶ " .. Fmt.src(Words.goAgain), -- 同じ所へもう一度（↺ は Roblox の書体で出ない）。語を添える（D-245）
 		TextSize = 21,
 		FontFace = Tokens.font.display,
 		TextColor3 = C.inkLight,

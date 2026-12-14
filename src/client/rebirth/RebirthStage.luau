@@ -98,6 +98,7 @@ local function makeCard(folder: Folder, origin: CFrame, appearanceId: string): B
 	})
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local gui = Instance.new("SurfaceGui")
+		gui.AutoLocalize = false -- Roblox の自動翻訳は使わない（D-438）
 		gui.Face = face
 		gui.CanvasSize = Vector2.new(340, 380)
 		gui.LightInfluence = 0

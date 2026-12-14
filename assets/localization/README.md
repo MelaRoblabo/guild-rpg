@@ -28,7 +28,7 @@ Creator Hub の Localization → Upload CSV か、Studio の Localization ツー
 
 ## コードとのつながり（D-437）
 
-- **AutoLocalize**：英語がそのまま一致する文字（ボタン・題・名前・説明）は、CSV を上げるだけで訳が出る
+- **Roblox の自動翻訳（AutoLocalize）は使わない**（D-438）。画面の入口で切り、英語がそのまま一致する文字（ボタン・題・名前・説明）は `Loc.src`（表の Source から引く。表の訳だけで機械翻訳なし）で出す。表にない文字は英語のまま
 - **Key で引く**：つないで作る文字（品名、`Lv {1}`、`Free ×{1}`、名前の入った文など）は `src/client/ui/Loc.luau` が `Translator:FormatByKey` で引く。その欄は AutoLocalize を切る
   - Words の値の入る語は `UI.<Words の場所>`、画面のコードの型は `UI.<モジュール>.<名前>`、品名の型は `UI.Loc.itemNameWithEnchant`
   - 冒険者の名前は `Names.<性別>.<名前>`・`Uniques.<id>.name` で、画面に出すときだけ置き換える

@@ -1017,7 +1017,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 					res.Visible = true
 					Motion.bump(res)
 					if isUnique then
-						resN.Text = W.joined
+						resN.Text = Loc.src(W.joined)
 					else
 						Motion.countUp(resN, 0, amount, {
 							prefix = "+",

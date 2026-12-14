@@ -117,6 +117,7 @@ end
 
 local gui: ScreenGui = new("ScreenGui", {
 	Name = "LoadingScreen",
+	AutoLocalize = false, -- ゲーム名と NOW LOADING は訳さない（D-438）
 	IgnoreGuiInset = true,
 	ResetOnSpawn = false,
 	DisplayOrder = 10000,

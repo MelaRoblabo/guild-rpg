@@ -47,7 +47,7 @@ function HallInfo.status(f: Facts): any
 	local hire = {
 		{
 			icon = "@roster",
-			text = Words.members .. " " .. f.members .. " / " .. f.rosterSize,
+			text = Fmt.src(Words.members) .. " " .. f.members .. " / " .. f.rosterSize,
 			warn = f.members >= f.rosterSize,
 		},
 	}
