@@ -17,6 +17,9 @@
     "ReplicatedFirst": {
       "Loading": { "$path": "src/first" }
     },
+    "StarterGui": {
+      "$properties": { "ScreenOrientation": "LandscapeSensor" }
+    },
     "ServerScriptService": {
       "Server": { "$path": "src/server" }
     },

@@ -21,6 +21,8 @@ local Plan = require("@self/LoadingPlan")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
+-- 画面は横向き専用（D-353）。場所の設定（StarterGui）でも横にしてあるが、念のため最初に決める
+playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 
 -- 画面の動きの値（ゲームの数値ではない）
 local BG = Color3.fromHex("#120d08") -- 背景（Guild UI の bg000 より少し暖かく）
