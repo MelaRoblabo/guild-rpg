@@ -17,6 +17,7 @@ local HubState = require("./HubState")
 local LevelUpMarks = require("./LevelUpMarks")
 local Motion = require("../ui/Motion")
 local Nav = require("../ui/Nav")
+local RewardBurst = require("../ui/RewardBurst")
 local PartyIcon = require("../ui/PartyIcon")
 local Root = require("../ui/Root")
 local Session = require("../Session")
@@ -33,6 +34,7 @@ local SHOW_SECONDS = master.K.returnToastSeconds
 
 local ReturnToast = {}
 
+local flyToChests: (n: number) -> ()
 local current: Frame? = nil
 local token = 0
 
@@ -268,9 +270,46 @@ function ReturnToast.playLogin(groups: { { any } }, done: () -> ())
 			done()
 			return
 		end
+		-- 何も持ち帰らなかった帰還（少しだけ離れて戻った直後の留守番：D-433）は出さない
+		local got = 0
+		for _, e in g do
+			got += (e.chests or 0) + (e.gold or 0) + (e.itemsSoldGold or 0)
+		end
+		if got <= 0 then
+			nextOne()
+			return
+		end
 		show(g, 0, nextOne)
 	end
 	nextOne()
+end
+
+-- 宝箱のアイコンをギルドから右下の Chests のボタンへ飛ばし、着いたら数え上げる（D-433・D-269 の飛ばす部品）。
+-- 画面を重ねている間・ギルドが画面にないときは飛ばさない（数はそのまま増える）
+local MAX_FLY = 5 -- 一度に飛ばすアイコンの数の上限（見た目の値）
+flyToChests = function(n: number)
+	local target = RewardBurst.hubTarget("ChestButton")()
+	local from = HubState.guildPoint and HubState.guildPoint()
+	if target == nil or from == nil or Nav.depth() > 0 then
+		return
+	end
+	HubState.holdBack("chests", n) -- 持っている数（この帰還の分も入る）から引いて見せ、着いたら数え上がる
+	local flies = math.min(n, MAX_FLY)
+	for k = 1, flies do
+		Motion.fly({
+			from = from,
+			to = target,
+			icon = "@chest",
+			size = 48,
+			endSize = 34,
+			delay = (k - 1) * 0.12,
+			onArrive = if k == flies
+				then function()
+					HubState.release("chests")
+				end
+				else nil,
+		})
+	end
 end
 
 function ReturnToast.mount()
@@ -280,10 +319,21 @@ function ReturnToast.mount()
 		if reason == "load" then
 			return -- ログインの帰還はまとめの画面のあとでトーストにする（S-01・D-281）
 		end
+		local toPile = 0
 		for _, e in events do
 			if e.type == "LevelUp" and e.uid then
 				LevelUpMarks.note(e.uid)
+			elseif e.type == "ExpeditionReturned" and not e.offline and (e.chests or 0) > 0 then
+				-- 自動再派遣のパーティの宝箱は帰るたびに Chests へ入る（D-433）。ギルドから Chests のボタンへ飛ばして見せる
+				local view = Session.view
+				local party = view and view.parties[e.partyIndex]
+				if party and party.autoRepeat then
+					toPile += e.chests
+				end
 			end
+		end
+		if toPile > 0 then
+			flyToChests(toPile)
 		end
 	end)
 end

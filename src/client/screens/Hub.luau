@@ -66,6 +66,9 @@ local rows: {
 		ring: UIStroke,
 		haul: TextButton,
 		hp: Frame,
+		repeatMark: Frame,
+		repeatIcon: GuiObject,
+		stateBadge: TextLabel?,
 	},
 } =
 	{}
@@ -445,6 +448,8 @@ local function buildList(parent: Frame)
 	task.defer(fit)
 end
 
+local REPEAT_SPIN = 60 -- 自動再派遣の印の矢印が回る速さ（度／秒。見た目の値）
+
 local function rowFor(partyIndex: number)
 	local r = rows[partyIndex]
 	if r then
@@ -580,7 +585,37 @@ local function rowFor(partyIndex: number)
 		[CHILDREN] = { Components.corner(4) },
 		Parent = hpTrack,
 	})
-	r = { button = button, icon = icon, name = name, pinch = pinch, ring = ring, haul = haul, hp = hpFill }
+	-- 自動再派遣の印（D-433）：顔の左上の状態の吹き出し（Zzz・歩く人など）と入れ替えて、ゆっくり回る緑の矢印。
+	-- 語は付けない（物そのものの状態の印）。名前にかからないよう、吹き出しと同じ所・同じ形
+	local bh = if stateBadge then stateBadge.Size.Y.Offset else 23
+	local repeatMark: Frame = new("Frame", {
+		Name = "AutoRepeat",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = if stateBadge then stateBadge.Position else UDim2.fromOffset(bh * 0.15, bh * 0.15),
+		Size = if stateBadge then stateBadge.Size else UDim2.fromOffset(bh * 1.5, bh),
+		BackgroundColor3 = C.ch10,
+		Visible = false,
+		ZIndex = 40,
+		[CHILDREN] = { Components.corner(bh / 2), Components.stroke(C.okGreen, 2) },
+		Parent = icon,
+	})
+	local repeatIcon = Components.text({ text = "@auto_redispatch", size = math.floor(bh * 0.7), color = C.okGreen })
+	repeatIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	repeatIcon.Position = UDim2.fromScale(0.5, 0.5)
+	repeatIcon.ZIndex = 41
+	repeatIcon.Parent = repeatMark
+	r = {
+		button = button,
+		icon = icon,
+		name = name,
+		pinch = pinch,
+		ring = ring,
+		haul = haul,
+		hp = hpFill,
+		repeatMark = repeatMark,
+		repeatIcon = repeatIcon,
+		stateBadge = stateBadge,
+	}
 	rows[partyIndex] = r
 	return r
 end
@@ -1269,6 +1304,12 @@ local function refreshMoving(view: any)
 		local leaderName = PartyIcon.name(view, i)
 		r.name.Text = (string.gsub(leaderName, "'s Party$", ""))
 		r.pinch.Visible = s.pinch
+		-- 自動再派遣の間は、状態の吹き出しの代わりに自動再派遣の印（D-433）
+		local repeating = party.autoRepeat ~= nil
+		r.repeatMark.Visible = repeating
+		if repeating and r.stateBadge then
+			r.stateBadge.Visible = false
+		end
 		-- HP の棒（D-307）。減ったときは少しずつ縮める。色はパーティの面のメンバーの HP と同じ（ピンチなら赤）
 		local ratio = math.clamp(s.hpRatio or 1, 0, 1)
 		if r.hp:GetAttribute("Ratio") ~= ratio then
@@ -1308,6 +1349,9 @@ hopHaul = function(t: number)
 			end
 			pic.Position = UDim2.new(0.5, 0, 0.5, y)
 			pic.Rotation = rot
+		end
+		if r.repeatMark.Visible and not Motion.reduced() then
+			r.repeatIcon.Rotation = (t * REPEAT_SPIN) % 360
 		end
 	end
 end

@@ -368,9 +368,12 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 	end
 	-- 宝箱はギルドの宝箱置き場へ（倉庫とは別、上限なし：D-084）。普通の探索の山の鍵は dungeonId（D-166）
 	-- レアダンジョンは special:rare:<相当するダンジョン>（D-171, D-185）
-	-- オンライン中の帰還の宝箱はパーティが持ち、吹き出しから開ける（右下の Chests には入れない：D-302）
+	-- オンライン中の帰還の宝箱はパーティが持ち、吹き出しから開ける（右下の Chests には入れない：D-302）。
+	-- ただし自動再派遣のパーティは帰るたびに Chests へ入れる（持たせたままだと、受け取るたびに自動再派遣を外す必要があった：D-433）
 	local pileKey = e.chestPile or e.dungeonId
-	if not online then
+	local party = state.parties[e.partyIndex]
+	local toPile = not online or (party ~= nil and party.autoRepeat ~= nil)
+	if toPile then
 		for _, c in r.chests do
 			Chest.add(state, pileKey, c.rank, 1)
 		end
@@ -406,7 +409,7 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		Requirement.bump(state, "clears") -- 踏破の回数の累計（D-414。拡張の条件）
 	end
 
-	if online then
+	if online and not toPile then
 		addHaul(state, e, r.gold + itemsSoldGold, r.chests, pileKey)
 	end
 	state.expeditions[e.uid] = nil
@@ -454,7 +457,7 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 			if dropRng:chance(rm.chance) and got < rm.dailyCap then
 				rec.counts[rm.itemId] = got + 1
 				Inventory.gainItem(state, rm.itemId, 1, master)
-				if online then
+				if online and not toPile then
 					addHaulItems(state, e, { [rm.itemId] = 1 }) -- 帰還の獲得の画面に出す
 				end
 				table.insert(
@@ -470,7 +473,7 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		for itemId, n in fcItems do -- 乱数を使わないので順は問わない
 			Inventory.gainItem(state, itemId, n, master)
 		end
-		if online then
+		if online and not toPile then
 			addHaulItems(state, e, fcItems) -- 帰還の獲得の画面に出す
 		end
 		table.insert(events, { type = "FirstClear", at = e.returnAt, dungeonId = e.dungeonId, items = fcItems })
@@ -628,7 +631,49 @@ local function advanceOnline(state: any, ctx: Ctx, events: { any })
 	Friend.advance(state, t0, ctx.now, ctx.friendCount or 0, master, events)
 end
 
--- 留守番（ctx.online == false。ログイン時の留守の計算：05章 §3、06章 §13・§14、D-161, D-172）
+-- 留守番の行き先（D-433）：どのパーティも、最後に探索したダンジョンに自動再派遣を付けていた前提で留守番の探索を続ける。
+-- 自動再派遣を付けていればその行き先、なければ最後の行き先（lastDungeonId）。一度も出ていない・空のパーティ・
+-- 解放していない行き先・チュートリアル中（留守番は教えない：D-372 ④）は出さない（nil）
+local function offlineDest(state: any, party: any, master: any): string?
+	if party == nil or Party.isEmpty(party) or Tutorial.active(state) then
+		return nil
+	end
+	local id = if party.autoRepeat then party.autoRepeat.dungeonId else party.lastDungeonId
+	if id == nil or not state.unlockedDungeons[id] or master.dungeons[id] == nil or Tutorial.isCave(id, master) then
+		return nil
+	end
+	return id
+end
+
+-- 留守番の探索に出す（出せたら true）。6時間の枠を越える探索は出さず、乱数も使わなかったことにする
+local function offlineDispatch(
+	state: any,
+	partyIndex: number,
+	dungeonId: string,
+	departAt: number,
+	finish: number,
+	master: any,
+	events: { any }
+): boolean
+	local counter = state.rngCounter
+	local plan = planExpedition(state, partyIndex, dungeonId, departAt, master, true)
+	if plan.returnAt > finish then
+		state.rngCounter = counter
+		return false
+	end
+	local e2 = commitExpedition(state, plan)
+	table.insert(events, {
+		type = "AutoDispatched",
+		at = departAt,
+		partyIndex = partyIndex,
+		dungeonId = e2.dungeonId,
+		returnAt = e2.returnAt,
+		offline = true,
+	})
+	return true
+end
+
+-- 留守番（ctx.online == false。ログイン時の留守の計算：05章 §3、06章 §13・§14、D-161, D-172, D-433）
 local function advanceOffline(state: any, ctx: Ctx, events: { any })
 	local master = ctx.master
 	local K = master.K
@@ -645,31 +690,37 @@ local function advanceOffline(state: any, ctx: Ctx, events: { any })
 		end
 	end
 
+	-- ログアウトのときギルドで待っていたパーティも、留守の始まりに最後の行き先へ留守番に出る（D-433）。番号の順
+	local busy: { [number]: boolean } = {}
+	for _, e in state.expeditions do
+		busy[e.partyIndex] = true
+	end
+	local idle = {}
+	for _, party in state.parties do
+		if not busy[party.index] then
+			table.insert(idle, party)
+		end
+	end
+	table.sort(idle, function(x, y)
+		return x.index < y.index
+	end)
+	for _, party in idle do
+		local dest = offlineDest(state, party, master)
+		if dest and start < ctx.now then
+			offlineDispatch(state, party.index, dest, start, finish, master, events)
+		end
+	end
+
 	while true do
 		local nextE = nextReturn(state, ctx.now)
 		if nextE == nil then
 			break
 		end
 		collect(state, nextE, master, events)
-		-- 自動再派遣のパーティは留守番の探索を続ける。倉庫がいっぱいでも止めない（D-172）
-		local party = state.parties[nextE.partyIndex]
-		if party and party.autoRepeat and state.unlockedDungeons[party.autoRepeat.dungeonId] then
-			local counter = state.rngCounter
-			local plan =
-				planExpedition(state, nextE.partyIndex, party.autoRepeat.dungeonId, nextE.returnAt, master, true)
-			if plan.returnAt <= finish then
-				local e2 = commitExpedition(state, plan)
-				table.insert(events, {
-					type = "AutoDispatched",
-					at = nextE.returnAt,
-					partyIndex = nextE.partyIndex,
-					dungeonId = e2.dungeonId,
-					returnAt = e2.returnAt,
-					offline = true,
-				})
-			else
-				state.rngCounter = counter -- 出さなかった探索の乱数は使わなかったことにする
-			end
+		-- 留守番の探索を続ける（自動再派遣の有無によらない：D-433）。倉庫がいっぱいでも止めない（D-172）
+		local dest = offlineDest(state, state.parties[nextE.partyIndex], master)
+		if dest then
+			offlineDispatch(state, nextE.partyIndex, dest, nextE.returnAt, finish, master, events)
 		end
 	end
 

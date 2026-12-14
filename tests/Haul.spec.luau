@@ -68,24 +68,25 @@ return function(t)
 				expect(pileTotal(s)).toBe(p0) -- 右下の Chests には入らない
 			end
 		)
-		it("D-302 自動再派遣の間は宝箱を積み続け、山には入れない", function()
-			local s = newState()
-			Game.execute(s, { type = "SetAutoRepeat", partyIndex = 1, dungeonId = first.id }, ctx(T0))
-			Game.execute(s, { type = "Dispatch", partyIndex = 1, dungeonId = first.id }, ctx(T0))
-			local p0 = pileTotal(s)
-			local chests = 0
-			for _ = 1, 3 do
-				for _, e in Game.advance(s, ctx(returnAt(s))) do
-					if e.type == "ExpeditionReturned" then
-						chests += e.chests
+		it(
+			"D-433 自動再派遣のパーティは帰るたびに宝箱を山（Chests）へ入れ、パーティには持たせない",
+			function()
+				local s = newState()
+				Game.execute(s, { type = "SetAutoRepeat", partyIndex = 1, dungeonId = first.id }, ctx(T0))
+				Game.execute(s, { type = "Dispatch", partyIndex = 1, dungeonId = first.id }, ctx(T0))
+				local p0 = pileTotal(s)
+				local chests = 0
+				for _ = 1, 3 do
+					for _, e in Game.advance(s, ctx(returnAt(s))) do
+						if e.type == "ExpeditionReturned" then
+							chests += e.chests
+						end
 					end
 				end
+				expect(s.parties[1].haul).toBe(nil)
+				expect(pileTotal(s)).toBe(p0 + chests)
 			end
-			local h = s.parties[1].haul
-			expect(h.runs).toBe(3)
-			expect(haulTotal(h)).toBe(chests)
-			expect(pileTotal(s)).toBe(p0)
-		end)
+		)
 		it(
 			"D-302 ClaimHaul でパーティの宝箱を山へ移して記録を消す。なければ HAUL_EMPTY",
 			function()

@@ -52,7 +52,7 @@ return {
 	{
 		id = "exp_warehouse",
 		name = "倉庫",
-		nameEn = "Warehouse",
+		nameEn = "Inventory",
 		kind = "warehouseSize",
 		steps = {
 			{ value = 400, gold = 10000, requires = { kind = "cleared", dungeonId = "dng_ruins" } }, -- D-091：解錠技術の廃止分を上乗せ

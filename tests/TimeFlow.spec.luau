@@ -376,18 +376,63 @@ return function(t)
 			expect(stopped).toBe(false)
 			expect(s.parties[1].autoRepeat ~= nil).toBeTruthy()
 		end)
-		it("D-161 自動再派遣でないパーティは、出ていた探索が帰るだけ", function()
-			local s = newState()
-			exec(s, { type = "Dispatch", partyIndex = 1, dungeonId = "dng_graveyard" })
-			s.lastSavedAt = T0
-			local events = Game.advance(s, ctx(T0 + 3600, false))
-			local returns, dispatched = 0, 0
-			for _, e in events do
-				returns += if e.type == "ExpeditionReturned" then 1 else 0
-				dispatched += if e.type == "AutoDispatched" then 1 else 0
+		it(
+			"D-433 自動再派遣でないパーティも、最後の行き先に自動再派遣を付けていた前提で留守番の探索を続ける",
+			function()
+				local s = newState()
+				exec(s, { type = "Dispatch", partyIndex = 1, dungeonId = "dng_graveyard" })
+				s.lastSavedAt = T0
+				local events = Game.advance(s, ctx(T0 + 10 * 3600, false))
+				local returns, dispatched = 0, 0
+				for _, e in events do
+					returns += if e.type == "ExpeditionReturned" then 1 else 0
+					if e.type == "AutoDispatched" then
+						dispatched += 1
+						expect(e.offline).toBe(true)
+						expect(e.dungeonId).toBe("dng_graveyard")
+						expect(e.returnAt <= T0 + K.offlineMaxSeconds).toBeTruthy()
+					end
+				end
+				expect(dispatched >= 1).toBeTruthy()
+				expect(returns).toBe(dispatched + 1)
+				expect(onlyExpedition(s)).toBe(nil) -- 全員ギルドで待機
+				expect(s.parties[1].autoRepeat).toBe(nil) -- 自動再派遣の設定は変えない
 			end
-			expect(returns).toBe(1)
-			expect(dispatched).toBe(0)
+		)
+		it(
+			"D-433 ログアウトのときギルドで待っていたパーティも、留守の始まりに最後の行き先へ留守番に出る",
+			function()
+				local s = newState()
+				exec(s, { type = "Dispatch", partyIndex = 1, dungeonId = "dng_graveyard" })
+				local first = onlyExpedition(s)
+				Game.advance(s, ctx(first.returnAt)) -- オンラインで帰ってギルドで待機
+				expect(onlyExpedition(s)).toBe(nil)
+				local logout = first.returnAt + 60
+				s.lastSavedAt = logout
+				local events = Game.advance(s, ctx(logout + 3 * 3600, false))
+				local firstDispatch = nil
+				local chests = 0
+				for _, e in events do
+					if e.type == "AutoDispatched" and firstDispatch == nil then
+						firstDispatch = e
+					elseif e.type == "ExpeditionReturned" then
+						chests += e.chests
+					end
+				end
+				expect(firstDispatch ~= nil).toBe(true)
+				expect(firstDispatch.at).toBe(logout)
+				expect(firstDispatch.offline).toBe(true)
+				expect(chests >= 1).toBeTruthy()
+			end
+		)
+		it("D-433 一度も出ていないパーティは留守番に出ない", function()
+			local s = newState()
+			s.lastSavedAt = T0
+			local events = Game.advance(s, ctx(T0 + 3 * 3600, false))
+			for _, e in events do
+				expect(e.type == "AutoDispatched").toBe(false)
+			end
+			expect(onlyExpedition(s)).toBe(nil)
 		end)
 		it("D-161 留守の始まりは lastSavedAt（6時間の枠もそこから数える）", function()
 			local s = loggedOutWithRepeat()
