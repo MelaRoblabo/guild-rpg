@@ -134,8 +134,9 @@ function Chest.rollContents(rank: number, dungeon: any, rng: Rng.Rng, master: an
 end
 
 -- 天井（D-409 ②）で寄せる品を作る（倉庫には入れない）。
---   全パーティの人 × 付けられる基本（このレアリティで出るもの）の組から1つ選び、開封の演出の門（ChestFx.passes）を
---   通るまでグレード・エンチャントを引き直す（最大 lootPityRerolls 回）。通らなければ価値点が一番高いもの。組がなければ nil
+--   全パーティの誰かが付けられる基本（このレアリティで出るもの）から等確率で1つ選び（D-440。同じ基本は1回だけ数える）、
+--   開封の演出の門（ChestFx.passes）を通るまでグレード・エンチャントを引き直す（最大 lootPityRerolls 回）。
+--   通らなければ価値点が一番高いもの。付けられる基本がなければ nil
 function Chest.pityItem(
 	state: any,
 	rarity: number,
@@ -144,13 +145,14 @@ function Chest.pityItem(
 	rng: Rng.Rng,
 	master: any
 ): any?
-	local cands = {}
+	local cands, seen = {}, {}
 	for _, p in state.parties do
 		for _, uid in p.slots do
 			local adv = if uid ~= Party.EMPTY then state.adventurers[uid] else nil
 			if adv then
 				for _, b in master.raw.EquipmentBases do
-					if b.minRarity <= rarity and Inventory.canEquip(adv.jobId, b.id, master) then
+					if not seen[b.id] and b.minRarity <= rarity and Inventory.canEquip(adv.jobId, b.id, master) then
+						seen[b.id] = true
 						table.insert(cands, b)
 					end
 				end

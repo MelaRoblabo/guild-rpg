@@ -1,8 +1,9 @@
 --!strict
--- 宝箱を少なく・重く（D-408）と、宝箱のレア度の考え方（D-409）：箱の格・種類の寄せ・天井
+-- 宝箱を少なく・重く（D-408）と、宝箱のレア度の考え方（D-409）：箱の格・天井。基本は等確率（D-439・D-440）
 local Chest = require("../src/core/Chest")
 local ChestFx = require("../src/core/ChestFx")
 local Game = require("../src/core/Game")
+local Inventory = require("../src/core/Inventory")
 local Migration = require("../src/core/Migration")
 local Rng = require("../src/core/Rng")
 local Fixtures = require("./helpers/Fixtures")
@@ -147,6 +148,58 @@ return function(t)
 			expect(a).toBeCloseTo(4 / #master.raw.EquipmentBases, 0.02)
 			expect(b).toBeCloseTo(a, 0.02)
 		end)
+	end)
+
+	describe("天井の基本は等確率（D-440）", function()
+		local function pityShares(s: any): ({ [string]: number }, number)
+			local rng = Rng.new(21)
+			local source = Chest.pileSource("dng_graveyard", s, master)
+			local base = ChestFx.context(s, source, master).baselines
+			local counts, n = {}, 0
+			for _ = 1, 6500 do
+				local e = Chest.pityItem(s, 1, master.dungeons.dng_graveyard, base, rng, master)
+				counts[e.baseId] = (counts[e.baseId] or 0) + 1
+				n += 1
+			end
+			return counts, n
+		end
+		it(
+			"D-440 統計: パーティの誰かが付けられる基本から等確率（人数で重ならない）",
+			function()
+				local s = newState() -- 戦士・盗賊・魔法使い・僧侶 各1人：13種すべてが候補
+				strongGear(s)
+				local counts, n = pityShares(s)
+				local bases = master.raw.EquipmentBases
+				for _, b in bases do
+					expect((counts[b.id] or 0) / n).toBeCloseTo(1 / #bases, 0.012)
+				end
+			end
+		)
+		it(
+			"D-440 統計: パーティが戦士だけなら、戦士の付けられる基本だけから等確率",
+			function()
+				local s = newState()
+				strongGear(s)
+				for _, uid in s.parties[1].slots do
+					local adv = s.adventurers[uid]
+					if adv then
+						adv.jobId = "job_warrior"
+					end
+				end
+				local counts, n = pityShares(s)
+				local allowed = 0
+				for _, b in master.raw.EquipmentBases do
+					if Inventory.canEquip("job_warrior", b.id, master) then
+						allowed += 1
+					else
+						expect(counts[b.id]).toBe(nil)
+					end
+				end
+				for _, c in counts do
+					expect(c / n).toBeCloseTo(1 / allowed, 0.015)
+				end
+			end
+		)
 	end)
 
 	describe("天井（D-409 ②）", function()
