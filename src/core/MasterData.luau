@@ -1457,6 +1457,11 @@ local function validateHiringData(c: Checker, d: any)
 		if type(d.Tutorial) == "table" and type(d.Tutorial.dungeon) == "table" then
 			bgIds[d.Tutorial.dungeon.id] = true -- 見捨てられた洞窟（D-373）も背景を持つ
 		end
+		if type(d.GreatDungeons) == "table" then
+			for id in idsOf(d.GreatDungeons) do
+				bgIds[id] = true -- 大型ダンジョン（D-441）も自分の背景を持てる（ないときは解放元の背景）
+			end
+		end
 		keyed("backgrounds", bgIds)
 		keyed("items", idsOf(d.Items))
 		keyed("equipment", idsOf(d.EquipmentLooks))

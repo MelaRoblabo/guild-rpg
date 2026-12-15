@@ -301,6 +301,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		World3D.focusEvent(eventKind, eventSlot)
 	else
 		World3D.focusDungeon(dungeonId)
+		World3D.setSelectedDungeon(dungeonId) -- 大型ダンジョンは選んでいる間大きく（D-441）
 	end
 
 	render = function()
@@ -947,6 +948,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		destroy = function()
 			alive = false
 			conn.disconnect()
+			World3D.clearSelectedDungeon(dungeonId)
 		end,
 	}
 end

@@ -274,6 +274,86 @@ local function makeGate(src: BasePart, parent: Instance, side: number, guildPos:
 	return shell
 end
 
+-- 大型ダンジョンの物の見せ方（D-441）：ふだんはほかのダンジョンとほぼ同じ大きさ。
+-- 面で選んでいる間と、パーティが中を探索している間は大きくする。いつもうっすら光の粒と明かり（ほかのダンジョンと分ける）
+local GREAT_BIG = 1.6 -- 大きくしたときの倍率（見た目の調整用。ゲームの数値ではない）
+local GREAT_EASE = 5 -- 大きさが目標へ近づく速さ（1秒あたり）
+local GREAT_COLOR: { [string]: Color3 } = {
+	gdg_azure_tomb = Color3.fromRGB(120, 175, 255),
+	gdg_cursed_world_tree = Color3.fromRGB(190, 110, 255),
+	gdg_fallen_angel_tower = Color3.fromRGB(255, 215, 130),
+	gdg_rift_of_time = Color3.fromRGB(255, 90, 40),
+}
+type GreatLook = { model: Model, scale: number }
+local greatLooks: { [string]: GreatLook } = {}
+local selectedDungeon: string? = nil
+
+-- 面で選んでいるダンジョン（DungeonPanel が開くとき id）。閉じるときは clearSelectedDungeon（別の面に替わっていたら消さない）
+function World3D.setSelectedDungeon(id: string)
+	selectedDungeon = id
+end
+
+function World3D.clearSelectedDungeon(id: string)
+	if selectedDungeon == id then
+		selectedDungeon = nil
+	end
+end
+
+local function setupGreat(id: string, obj: BasePart)
+	local model = obj:FindFirstChildWhichIsA("Model")
+	if model == nil then
+		return
+	end
+	-- 足もとを中心に大きくする（地図に沈まない）
+	local cf, size = model:GetBoundingBox()
+	model.WorldPivot = CFrame.new(cf.Position.X, cf.Position.Y - size.Y / 2, cf.Position.Z)
+	greatLooks[id] = { model = model, scale = 1 }
+	local color = GREAT_COLOR[id] or Color3.fromRGB(200, 200, 255)
+	new("ParticleEmitter", {
+		Name = "GreatMotes",
+		Color = ColorSequence.new(color),
+		LightEmission = 1,
+		Rate = 5,
+		Lifetime = NumberRange.new(2, 3.5),
+		Speed = NumberRange.new(0.3, 0.9),
+		SpreadAngle = Vector2.new(25, 25),
+		EmissionDirection = Enum.NormalId.Top,
+		Shape = Enum.ParticleEmitterShape.Box,
+		ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0) }),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.2, 0.35),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Parent = obj,
+	})
+	new("PointLight", { Name = "GreatGlow", Color = color, Brightness = 1.2, Range = 9, Parent = obj })
+end
+
+-- 毎フレーム：選んでいる・探索中の大型ダンジョンを大きく、ほかは元の大きさへ
+local function stepGreat(dt: number)
+	if next(greatLooks) == nil then
+		return
+	end
+	local inside: { [string]: boolean } = {}
+	for _, st in lastStatus do
+		if st and st.dungeonId and st.state == "exploring" then
+			inside[st.dungeonId] = true
+		end
+	end
+	for id, look in greatLooks do
+		local target = if selectedDungeon == id or inside[id] then GREAT_BIG else 1
+		if math.abs(look.scale - target) > 0.001 then
+			look.scale += (target - look.scale) * math.min(1, dt * GREAT_EASE)
+			if math.abs(look.scale - target) < 0.005 then
+				look.scale = target
+			end
+			look.model:ScaleTo(look.scale)
+		end
+	end
+end
+
 -- 模型の Part の角を、基準点からの水平の距離で測る（足もとの半径）
 local function footRadiusOf(model: Model): number
 	local pivot = model:GetPivot().Position
@@ -476,6 +556,7 @@ function World3D.mount(h: Handlers)
 			if obj then
 				dungeonObjs[d.id] = obj
 				hideShell(obj)
+				setupGreat(d.id, obj)
 				obj.Parent = nil -- 解放するまで出さない（refresh で出す）
 				hidden[obj] = true
 			end
@@ -1693,6 +1774,7 @@ function World3D.step()
 	local dt = math.min(clock - (lastStepAt or clock), 0.1)
 	lastStepAt = clock
 	stepHops(clock)
+	stepGreat(dt)
 	local blockers: { Blocker }? = nil -- 模型の足もとの範囲（このフレームで一度だけ集める）
 	local camping: { [number]: boolean } = {}
 	table.clear(wildCarts)

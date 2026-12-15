@@ -72,6 +72,11 @@ return {
 		dng_demon_gate = "rbxassetid://104702951721651",
 		dng_sky_throne = "rbxassetid://119623597906581",
 		dng_tutorial_cave = "rbxassetid://130405270737437", -- 見捨てられた洞窟（チュートリアル：D-373）
+		-- 大型ダンジョン（D-441。2026-12-15）。時空の歪みは地獄のような景色
+		gdg_azure_tomb = "rbxassetid://135774094621656",
+		gdg_cursed_world_tree = "rbxassetid://85779328839061",
+		gdg_fallen_angel_tower = "rbxassetid://129631470679681",
+		gdg_rift_of_time = "rbxassetid://71308512278030",
 	},
 	-- 宝箱（レアリティの rank の順。open は開いた箱：D-253。ファイル名は Q-032 と一緒に決める）
 	chests = {
