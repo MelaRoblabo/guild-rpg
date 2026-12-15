@@ -28,6 +28,7 @@ return {
 		["Demonslayer"] = true,
 		["Double"] = true,
 		["Dragonslayer"] = true,
+		["Drain 15% of damage as HP"] = true,
 		["Drakehunter"] = true,
 		["Exorcist"] = true,
 		["Gale"] = true,

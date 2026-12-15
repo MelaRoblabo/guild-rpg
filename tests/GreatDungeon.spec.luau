@@ -284,7 +284,7 @@ return function(t)
 			end
 			expect(snapWith("rel_mace_of_judgment", "job_priest").healRate > K.personalBonusCap).toBe(true)
 			expect(snapWith("rel_lucifers_dagger", "job_thief").doubleHit).toBe(1)
-			expect(snapWith("rel_world_tree_staff", "job_mage").lifesteal).toBe(0.15)
+			expect(snapWith("rel_yggdrasil", "job_mage").lifesteal).toBe(0.15)
 		end)
 
 		it(

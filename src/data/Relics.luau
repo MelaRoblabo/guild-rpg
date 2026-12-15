@@ -23,9 +23,9 @@ return {
 		descEn = "Healing +60%",
 	},
 	{
-		id = "rel_world_tree_staff",
-		name = "世界樹の杖",
-		nameEn = "World Tree Staff",
+		id = "rel_yggdrasil",
+		name = "ユグドラシル", -- 普通の杖「世界樹の杖」と分けるため 2026-12-15 に改名
+		nameEn = "Yggdrasil",
 		dungeonId = "gdg_cursed_world_tree",
 		baseId = "eq_wpn_staff",
 		rarity = 7,
