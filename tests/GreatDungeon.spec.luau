@@ -51,8 +51,8 @@ return function(t)
 		end
 		return out
 	end
-	local function dispatch(s: any, m: any, now: number): any
-		local r = Game.execute(s, { type = "Dispatch", partyIndex = 1, dungeonId = GID }, ctx(now, m))
+	local function dispatch(s: any, m: any, now: number, dungeonId: string?): any
+		local r = Game.execute(s, { type = "Dispatch", partyIndex = 1, dungeonId = dungeonId or GID }, ctx(now, m))
 		expect(r.ok).toBe(true)
 		return Game.query.expeditionOf(s, 1)
 	end
@@ -243,6 +243,56 @@ return function(t)
 			local ev2 = runAll(back + 1)
 			expect(#eventsOf(ev2, "RelicObtained")).toBe(0)
 		end)
+
+		it(
+			"D-446 呪われた世界樹は最後の層まで走破するたびに、レア職の指南書を1冊必ず持ち帰る（撤退では出ない）",
+			function()
+				local m = weak
+				local TREE = "gdg_cursed_world_tree"
+				local rare = {
+					itm_potion_job_bishop = true,
+					itm_potion_job_sage = true,
+					itm_potion_job_ninja = true,
+					itm_potion_job_knight = true,
+				}
+				local function manualsOf(e: any): number
+					local n = 0
+					for id, k in e.log.rewards.items do
+						if string.sub(id, 1, 15) == "itm_potion_job_" then
+							expect(rare[id]).toBe(true)
+							n += k
+						end
+					end
+					return n
+				end
+				local s = newState(m)
+				local now = T0
+				for _ = 1, 3 do
+					local e = dispatch(s, m, now, TREE)
+					local guard = 0
+					while e.great.phase ~= "returning" do
+						guard += 1
+						assert(guard < 50, "層が進まない")
+						Game.advance(s, ctx(e.great.layerEndAt, m))
+						if e.great.phase == "camp" then
+							Game.execute(s, { type = "GreatDeeper", partyIndex = 1 }, ctx(e.great.layerEndAt, m))
+							e = Game.query.expeditionOf(s, 1)
+						end
+					end
+					expect(e.great.outcome).toBe("clear")
+					expect(manualsOf(e)).toBe(1)
+					Game.advance(s, ctx(e.returnAt, m))
+					now = e.returnAt + 1
+				end
+				-- 1層目で撤退したら出ない
+				local e = dispatch(s, m, now, TREE)
+				Game.advance(s, ctx(e.great.layerEndAt, m))
+				expect(e.great.phase).toBe("camp")
+				Game.execute(s, { type = "GreatReturn", partyIndex = 1 }, ctx(e.great.layerEndAt, m))
+				e = Game.query.expeditionOf(s, 1)
+				expect(manualsOf(e)).toBe(0)
+			end
+		)
 
 		it("D-441 ⑦ 1つの大型に1パーティまで。D-443 ③ 大型は自動再派遣できない", function()
 			local m = weak

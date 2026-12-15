@@ -6,6 +6,8 @@
 --     midBosses               ：層の最後の中ボス（最後の層の最後は bosses）
 --     layerChestRarityWeights ：層ごとの宝箱のレアリティの重み（深い層ほど良い：D-441 ④）。chestRarityWeights は1層目と同じ
 --     unlockAfterClear        ：このダンジョンを初回踏破すると解放（ユーザーの指示）
+--     jobPotionTargets        ：宝箱（レア以上）からまれに出る職業の指南書の職業（D-446。書かなければ出ない）
+--     clearJobManuals         ：最後の層まで走破するたびに、この中から1冊を必ず袋に入れる（D-446）
 -- 数値（層の数・敵の強さ・重み）はすべて仮。シミュレーションで合わせる（docs/reports/GreatDungeon_design.md §7）
 -- 敵は今あるモンスターを仮に使う（大型ダンジョンの専用の敵は要確認）
 
@@ -40,7 +42,16 @@ return {
 		battleReward = { exp = 1100, gold = 70 },
 		rewardGoldBase = 460,
 		sellableItems = { { id = "itm_tide_pearl", weight = 1 } },
-		jobPotionTargets = { "job_priest", "job_bishop" },
+		jobPotionTargets = {
+			"job_warrior",
+			"job_thief",
+			"job_mage",
+			"job_priest",
+			"job_knight",
+			"job_ninja",
+			"job_sage",
+			"job_bishop",
+		}, -- D-446：8職すべてからランダム
 		unlockAfterClear = "dng_sunken_temple",
 	},
 	{
@@ -73,7 +84,7 @@ return {
 		battleReward = { exp = 1300, gold = 310 },
 		rewardGoldBase = 2050,
 		sellableItems = { { id = "itm_steel_cog", weight = 1 } },
-		jobPotionTargets = { "job_mage", "job_sage" },
+		clearJobManuals = { "job_bishop", "job_sage", "job_ninja", "job_knight" }, -- D-446：走破するたびにレア職のどれか1冊
 		unlockAfterClear = "dng_iron_fortress",
 	},
 	{
@@ -108,7 +119,7 @@ return {
 		battleReward = { exp = 2300, gold = 1350 },
 		rewardGoldBase = 9000,
 		sellableItems = { { id = "itm_sky_feather", weight = 1 } },
-		jobPotionTargets = { "job_thief", "job_ninja" },
+		-- 指南書は出さない（新しいジョブをジョブチェンジの設計で決めてから足す：D-446）
 		unlockAfterClear = "dng_deep_iron_fortress",
 	},
 	{
@@ -145,7 +156,7 @@ return {
 		battleReward = { exp = 2300, gold = 4100 },
 		rewardGoldBase = 27500,
 		sellableItems = { { id = "itm_sky_feather", weight = 1 } },
-		jobPotionTargets = { "job_warrior", "job_knight" },
+		-- 指南書は出さない（新しいジョブをジョブチェンジの設計で決めてから足す：D-446）
 		unlockAfterClear = "dng_deep_sky_throne",
 	},
 }

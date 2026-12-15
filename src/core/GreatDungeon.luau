@@ -18,6 +18,11 @@
 -- 状態は持たない（関数の集合）。乱数の種は Game から受け取る
 
 local Expedition = require("./Expedition")
+local JobChange = require("./JobChange")
+local Rng = require("./Rng")
+
+-- 走破ごとの指南書（D-446）の乱数：探索の seed から Rng.derive(seed, この番号) で作る別の流れ
+local CLEAR_MANUAL_STREAM = 2
 
 local GreatDungeon = {}
 
@@ -127,12 +132,21 @@ function GreatDungeon.depart(e: any, snaps: { any }, seed: number, at: number, m
 end
 
 -- 帰り道に入る（D-442）。lost なら袋を失う。帰りのログは帰り道だけ（再生の位置が帰り道になるように departAt をずらす）
-function GreatDungeon.startReturn(e: any, at: number, outcome: string, _master: any)
+function GreatDungeon.startReturn(e: any, at: number, outcome: string, master: any)
 	local g = e.great
 	local lost = outcome == "wipe" or outcome == "trap"
 	local bag = if lost then newBag() else g.bag
 	local travel = g.travelSeconds
 	local clear = outcome == "clear"
+	-- 最後の層まで走破するたびに、指南書を1冊必ず袋に入れる（D-446。呪われた世界樹）
+	local dungeon = master.dungeons[e.dungeonId]
+	local manuals = dungeon and dungeon.clearJobManuals
+	if clear and manuals and #manuals > 0 then
+		local rng = Rng.new(Rng.derive(e.seed, CLEAR_MANUAL_STREAM))
+		local jobId = manuals[rng:int(1, #manuals)]
+		local itemId = JobChange.potionId(jobId)
+		bag.items[itemId] = (bag.items[itemId] or 0) + 1
+	end
 	local layerLog = e.log
 	e.log = {
 		engineVersion = Expedition.ENGINE_VERSION,

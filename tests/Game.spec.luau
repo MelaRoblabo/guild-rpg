@@ -217,10 +217,10 @@ return function(t)
 	end)
 
 	describe("宝箱（D-015）", function()
-		local function withChests(rank: number, n: number)
+		local function withChests(rank: number, n: number, pileKey: string?)
 			local s = newState()
 			for _ = 1, n do
-				Chest.add(s, "dng_castle", rank, 1)
+				Chest.add(s, pileKey or "dng_castle", rank, 1)
 			end
 			-- 初めて開ける宝箱の確定の装備（D-246 ①）は FirstChest.spec で見る。ここは普通の宝箱の決まりだけを見る
 			s.stats.firstChestOpenedAt = T0
@@ -254,18 +254,21 @@ return function(t)
 				"WAREHOUSE_FULL"
 			)
 		end)
-		it("D-058 統計: レア以上の箱からポーションがおよそ5%で出る", function()
-			local s = withChests(3, 2000)
-			s.expansions.warehouseSize = 100000
-			Game.execute(s, { type = "OpenChests", pileKey = "dng_castle", count = 100000 }, ctx(T0))
-			local potions = 0
-			for id, n in s.items do
-				if string.find(id, "potion") then
-					potions += n
+		it(
+			"D-058 D-446 統計: 大型ダンジョンのレア以上の箱から指南書が potionChanceRarePlus で出る",
+			function()
+				local s = withChests(3, 2000, "gdg_azure_tomb")
+				s.expansions.warehouseSize = 100000
+				Game.execute(s, { type = "OpenChests", pileKey = "gdg_azure_tomb", count = 100000 }, ctx(T0))
+				local potions = 0
+				for id, n in s.items do
+					if string.find(id, "potion") then
+						potions += n
+					end
 				end
+				expect(potions / 2000).toBeCloseTo(master.K.potionChanceRarePlus, 0.015)
 			end
-			expect(potions / 2000).toBeCloseTo(master.K.potionChanceRarePlus, 0.015)
-		end)
+		)
 	end)
 
 	describe("自動再派遣（01章）", function()

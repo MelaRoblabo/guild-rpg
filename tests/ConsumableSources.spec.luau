@@ -192,7 +192,7 @@ return function(t)
 			end
 		)
 		it("D-329 D-330 宝箱から手鏡・ロケットは出ない（指南書だけ）", function()
-			local d = master.dungeonList[#master.dungeonList]
+			local d = master.dungeons.gdg_azure_tomb -- 指南書がまれに出るのは蒼き大墳墓（D-446）
 			local rng = Rng.new(7)
 			local manuals = 0
 			for _ = 1, 20000 do
@@ -206,6 +206,41 @@ return function(t)
 			end
 			expect(manuals > 0).toBe(true)
 		end)
+		it(
+			"D-446 職業の指南書は大型ダンジョンの宝箱だけから出る（通常のダンジョンの箱からは出ない）",
+			function()
+				local rng = Rng.new(11)
+				for _, d in master.dungeonList do
+					for _ = 1, 3000 do
+						local c = Chest.rollContents(master.rarityCount, d, rng, master)
+						for itemId in c.items do
+							expect(string.sub(itemId, 1, 15) == "itm_potion_job_").toBe(false)
+						end
+					end
+				end
+				-- 蒼き大墳墓の宝箱は8職すべてからランダム。ほかの大型の箱からは出ない
+				-- （世界樹は走破ごとの1冊、塔と時空の歪みは新しいジョブを決めてから足す）
+				local tomb = master.dungeons.gdg_azure_tomb
+				local seen: { [string]: boolean } = {}
+				for _ = 1, 40000 do
+					local c = Chest.rollContents(master.rarityCount, tomb, rng, master)
+					for itemId in c.items do
+						seen[itemId] = true
+					end
+				end
+				for _, j in master.raw.Jobs do
+					expect(seen["itm_potion_job_" .. string.gsub(j.id, "^job_", "")]).toBe(true)
+				end
+				for _, id in { "gdg_cursed_world_tree", "gdg_fallen_angel_tower", "gdg_rift_of_time" } do
+					for _ = 1, 3000 do
+						local c = Chest.rollContents(master.rarityCount, master.dungeons[id], rng, master)
+						for itemId in c.items do
+							expect(string.sub(itemId, 1, 15) == "itm_potion_job_").toBe(false)
+						end
+					end
+				end
+			end
+		)
 		it(
 			"D-329 D-413 レアダンジョンからの帰還で手鏡・ロケット。1日それぞれ dailyCap 個まで",
 			function()

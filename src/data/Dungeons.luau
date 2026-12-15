@@ -27,7 +27,6 @@ return {
 		battleReward = { exp = 227, gold = 15 },
 		rewardGoldBase = 100,
 		sellableItems = { { id = "itm_bone_fragment", weight = 1 } },
-		jobPotionTargets = { "job_priest", "job_bishop" },
 	},
 	{
 		id = "dng_ruins",
@@ -51,7 +50,6 @@ return {
 		battleReward = { exp = 620, gold = 22 },
 		rewardGoldBase = 150,
 		sellableItems = { { id = "itm_old_gear", weight = 1 } },
-		jobPotionTargets = { "job_thief", "job_ninja" },
 		unlockAfterClear = "dng_graveyard",
 		unlockGold = 1000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -76,7 +74,6 @@ return {
 		battleReward = { exp = 888, gold = 32 },
 		rewardGoldBase = 210,
 		sellableItems = { { id = "itm_magic_shard", weight = 1 } },
-		jobPotionTargets = { "job_mage", "job_sage" },
 		unlockAfterClear = "dng_ruins",
 		unlockGold = 3000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -101,7 +98,6 @@ return {
 		battleReward = { exp = 996, gold = 46 },
 		rewardGoldBase = 310,
 		sellableItems = { { id = "itm_knight_crest", weight = 1 } },
-		jobPotionTargets = { "job_warrior", "job_knight" },
 		unlockAfterClear = "dng_tower",
 		unlockGold = 8000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -126,7 +122,6 @@ return {
 		battleReward = { exp = 1071, gold = 66 },
 		rewardGoldBase = 440,
 		sellableItems = { { id = "itm_tide_pearl", weight = 1 } },
-		jobPotionTargets = { "job_mage", "job_sage" },
 		unlockAfterClear = "dng_castle",
 		unlockGold = 20000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -151,7 +146,6 @@ return {
 		battleReward = { exp = 1174, gold = 96 },
 		rewardGoldBase = 640,
 		sellableItems = { { id = "itm_amber_sap", weight = 1 } },
-		jobPotionTargets = { "job_thief", "job_ninja" },
 		unlockAfterClear = "dng_sunken_temple",
 		unlockGold = 50000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -177,7 +171,6 @@ return {
 		battleReward = { exp = 1397, gold = 139 },
 		rewardGoldBase = 930,
 		sellableItems = { { id = "itm_labyrinth_coin", weight = 1 } },
-		jobPotionTargets = { "job_warrior", "job_knight" },
 		unlockAfterClear = "dng_mist_forest",
 		unlockGold = 120000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -202,7 +195,6 @@ return {
 		battleReward = { exp = 1176, gold = 202 },
 		rewardGoldBase = 1350,
 		sellableItems = { { id = "itm_holy_relic", weight = 1 } },
-		jobPotionTargets = { "job_priest", "job_bishop" },
 		unlockAfterClear = "dng_labyrinth",
 		unlockGold = 300000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -227,7 +219,6 @@ return {
 		battleReward = { exp = 1249, gold = 293 },
 		rewardGoldBase = 1950,
 		sellableItems = { { id = "itm_steel_cog", weight = 1 } },
-		jobPotionTargets = { "job_warrior", "job_knight" },
 		unlockAfterClear = "dng_abbey",
 		unlockGold = 700000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -252,7 +243,6 @@ return {
 		battleReward = { exp = 1515, gold = 425 },
 		rewardGoldBase = 2830,
 		sellableItems = { { id = "itm_dragon_scale", weight = 1 } },
-		jobPotionTargets = { "job_mage", "job_sage" },
 		unlockAfterClear = "dng_iron_fortress",
 		unlockGold = 1500000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -278,7 +268,6 @@ return {
 		battleReward = { exp = 2180, gold = 616 },
 		rewardGoldBase = 4110,
 		sellableItems = { { id = "itm_demon_horn", weight = 1 } },
-		jobPotionTargets = { "job_thief", "job_ninja" },
 		unlockAfterClear = "dng_dragon_nest",
 		unlockGold = 3000000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -304,7 +293,6 @@ return {
 		battleReward = { exp = 2247, gold = 894 },
 		rewardGoldBase = 5960,
 		sellableItems = { { id = "itm_sky_feather", weight = 1 } },
-		jobPotionTargets = { "job_priest", "job_bishop" },
 		unlockAfterClear = "dng_demon_gate",
 		unlockGold = 6000000, -- 踏破の前にゴールドで解放する金額（仮。D-279）
 	},
@@ -329,7 +317,6 @@ return {
 		battleReward = { exp = 2247, gold = 1296 },
 		rewardGoldBase = 8640,
 		sellableItems = { { id = "itm_steel_cog", weight = 1 } },
-		jobPotionTargets = { "job_warrior", "job_knight" },
 		unlockAfterClear = "dng_sky_throne",
 		deepOf = "dng_iron_fortress", -- 深層の元のダンジョン（D-407。背景・地図の場所）
 	},
@@ -354,7 +341,6 @@ return {
 		battleReward = { exp = 2247, gold = 1879 },
 		rewardGoldBase = 12530,
 		sellableItems = { { id = "itm_dragon_scale", weight = 1 } },
-		jobPotionTargets = { "job_mage", "job_sage" },
 		unlockAfterClear = "dng_deep_iron_fortress",
 		deepOf = "dng_dragon_nest", -- 深層の元のダンジョン（D-407。背景・地図の場所）
 	},
@@ -380,7 +366,6 @@ return {
 		battleReward = { exp = 2247, gold = 2724 },
 		rewardGoldBase = 18170,
 		sellableItems = { { id = "itm_demon_horn", weight = 1 } },
-		jobPotionTargets = { "job_thief", "job_ninja" },
 		unlockAfterClear = "dng_deep_dragon_nest",
 		deepOf = "dng_demon_gate", -- 深層の元のダンジョン（D-407。背景・地図の場所）
 	},
@@ -406,7 +391,6 @@ return {
 		battleReward = { exp = 2247, gold = 3950 },
 		rewardGoldBase = 26350,
 		sellableItems = { { id = "itm_sky_feather", weight = 1 } },
-		jobPotionTargets = { "job_priest", "job_bishop" },
 		unlockAfterClear = "dng_deep_demon_gate",
 		deepOf = "dng_sky_throne", -- 深層の元のダンジョン（D-407。背景・地図の場所）
 	},

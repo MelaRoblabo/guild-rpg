@@ -923,10 +923,11 @@ local function validateContent(c: Checker, d: any)
 				0
 			)
 			weightedRefs(c, p .. ".sellableItems", g.sellableItems, itemIds)
-			if c:array(p .. ".jobPotionTargets", g.jobPotionTargets) then
-				for k, j in g.jobPotionTargets do
-					c:ref(`{p}.jobPotionTargets[{k}]`, j, jobIds)
-				end
+			if g.jobPotionTargets ~= nil then
+				c:error(
+					p .. ".jobPotionTargets",
+					"職業の指南書は大型ダンジョンの宝箱だけから出る（D-446）"
+				)
 			end
 			if g.modifierPool ~= nil then
 				c:error(
@@ -1844,6 +1845,7 @@ local function validateGreatDungeons(c: Checker, d: any)
 	c:uniqueIds("GreatDungeons", rows, "gdg_")
 	local monsterIds = idSet(d.Monsters)
 	local normalIds = idSet(d.Dungeons)
+	local jobIdsGreat = idSet(d.Jobs)
 	local nRarity = if type(d.Rarities) == "table" then #d.Rarities else 0
 	for i, g in rows do
 		local p = `GreatDungeons[{i}]`
@@ -1866,6 +1868,14 @@ local function validateGreatDungeons(c: Checker, d: any)
 			end
 		end
 		c:ref(p .. ".unlockAfterClear", g.unlockAfterClear, normalIds)
+		-- 職業の指南書は大型ダンジョンだけから出る（D-446）。宝箱のまれなおまけ（jobPotionTargets）と、走破ごとの1冊（clearJobManuals）。どちらも書かなくてよい
+		for _, key in { "jobPotionTargets", "clearJobManuals" } do
+			if g[key] ~= nil and c:array(p .. "." .. key, g[key]) then
+				for k, j in g[key] do
+					c:ref(`{p}.{key}[{k}]`, j, jobIdsGreat)
+				end
+			end
+		end
 		if c:array(p .. ".layerChestRarityWeights", g.layerChestRarityWeights) then
 			local layers = math.ceil((g.floors or 0) / math.max(g.layerFloors or 1, 1))
 			if #g.layerChestRarityWeights ~= layers then
