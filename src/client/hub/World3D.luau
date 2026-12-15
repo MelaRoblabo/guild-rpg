@@ -284,7 +284,7 @@ local GREAT_COLOR: { [string]: Color3 } = {
 	gdg_fallen_angel_tower = Color3.fromRGB(255, 215, 130),
 	gdg_rift_of_time = Color3.fromRGB(255, 90, 40),
 }
-type GreatLook = { model: Model, scale: number }
+type GreatLook = { model: Model, base: number, scale: number } -- base は置いたときの模型の倍率（取り込んだ模型は 1 とは限らない）
 local greatLooks: { [string]: GreatLook } = {}
 local selectedDungeon: string? = nil
 
@@ -307,7 +307,7 @@ local function setupGreat(id: string, obj: BasePart)
 	-- 足もとを中心に大きくする（地図に沈まない）
 	local cf, size = model:GetBoundingBox()
 	model.WorldPivot = CFrame.new(cf.Position.X, cf.Position.Y - size.Y / 2, cf.Position.Z)
-	greatLooks[id] = { model = model, scale = 1 }
+	greatLooks[id] = { model = model, base = model:GetScale(), scale = 1 }
 	local color = GREAT_COLOR[id] or Color3.fromRGB(200, 200, 255)
 	new("ParticleEmitter", {
 		Name = "GreatMotes",
@@ -349,7 +349,7 @@ local function stepGreat(dt: number)
 			if math.abs(look.scale - target) < 0.005 then
 				look.scale = target
 			end
-			look.model:ScaleTo(look.scale)
+			look.model:ScaleTo(look.base * look.scale)
 		end
 	end
 end
