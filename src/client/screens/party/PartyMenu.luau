@@ -71,6 +71,7 @@ local function snapAfter(view: any, adv: any, slot: number, plan: { any }): any
 				itemLevel = e.itemLevel,
 				modifierIds = e.modifierIds,
 				signatureId = e.signatureId,
+				relicId = e.relicId, -- レリック（D-444）
 			}
 		end
 	end

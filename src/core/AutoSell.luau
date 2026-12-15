@@ -25,6 +25,10 @@ function AutoSell.wants(state: any, item: any, auto: Settings, master: any): boo
 	if item.signatureId then
 		return false
 	end
+	-- レリック（D-444）も売らない（1つしか手に入らない）
+	if item.relicId then
+		return false
+	end
 	-- エンチャントが複数あれば一番上のランクで見る（D-410）
 	if auto.keepModified and Inventory.enchantTier(item, master) >= master.K.autoSellKeepEnchantMinTier then
 		return false

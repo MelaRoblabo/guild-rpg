@@ -27,6 +27,7 @@ local Guide = require("../hub/Guide")
 local Words = require("../ui/Words")
 local master = require("../Master")
 local Loc = require("../ui/Loc")
+local Fmt = require("../ui/Fmt")
 
 local C = Tokens.color
 local new = Create.new
@@ -366,6 +367,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					then Words.merchant -- 商人へ（D-274）
 					elseif s.raid then Words.raidBoss -- レイドボスへ（D-275）
 					elseif s.rareSlot then Words.rareDungeon -- レアダンジョン（D-307）
+					elseif d and s.great then Fmt.src(d.nameEn) .. "  ·  " .. Loc.fmt(
+						Words.great.layer,
+						s.great.layer,
+						s.great.layers
+					) -- 大型ダンジョンの今の層（D-441）
 					elseif d then d.nameEn
 					else s.dungeonId,
 				size = 23,
@@ -489,7 +495,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			go.Parent = actions
 			Guide.mark(go, Guide.is("go") and canGo, 18) -- 初回の誘導：Go（一覧の窓でも金の Go を光らせる）
 		else
-			-- 自動再派遣のスイッチ（D-125・D-214 ⑥）。オン／オフが形で分かるスイッチの形と「Auto Repeat」（D-269 ②）
+			-- 自動再派遣のスイッチ（D-125・D-214 ⑥）。オン／オフが形で分かるスイッチの形と「Auto Repeat」（D-269 ②）。
+			-- 大型ダンジョンは自動再派遣にできない（D-441 ⑦）ので出さない
 			local on = party.autoRepeat ~= nil
 			local toggle = Components.switchButton({
 				on = on,
@@ -507,6 +514,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			})
 			toggle.LayoutOrder = 2
 			toggle.Parent = actions
+			toggle.Visible = s.great == nil
 			-- 冒険中は編成できない。灰色の Edit Party を押すと理由を出す（D-265 ②）
 			local menu = Components.button({
 				kind = "disabled",
@@ -568,6 +576,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					and Session.now() < (e.arriveAt or 0)
 				then Loc.src(Words.arrivesIn) .. " " .. clock(e.arriveAt - Session.now())
 				elseif e and e.merchant and st and st.phase ~= "inbound" then Loc.src(Words.shopping)
+				elseif s.greatCamp then Loc.src(Words.great.autoReturnIn) .. " " .. HubState.clock(s.campLeft or 0)
+				elseif
+					s.great and s.remaining == nil
+				then "" -- 層の中：帰る時刻はまだ決まっていない（D-441）
 				else Loc.key("UI.PartyPanel.backIn", "Back in {1}", { HubState.clock(s.remaining or 0) })
 		end
 		-- ダンジョンの中（フロア）だけ探索の面（商人はマップ上のまま）

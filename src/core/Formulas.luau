@@ -77,6 +77,12 @@ function Formulas.equipMult(rarity: number, grade: number, itemLevel: number, K:
 	return K.equipRarityMult[rarity] * (1 + K.equipGradeCoef * grade) * K.equipTierMult ^ (itemLevel - 1)
 end
 
+-- レリック（D-444 ③）の武器の攻撃力の倍率。レリックでなければ 1
+function Formulas.relicAtkMult(inst: any, master: any): number
+	local relic = if inst.relicId and master.relics then master.relics[inst.relicId] else nil
+	return if relic then relic.atkMult or 1 else 1
+end
+
 -- 06章 §17：一括売却で比べる値（D-167, D-175）。武器＝攻撃力補正、防具＝物理防御＋魔法防御（§2 の性能値）
 -- 補助（盾・アクセサリー）は対象外なので nil
 function Formulas.bulkSellValue(inst: any, master: any): number?
@@ -86,7 +92,7 @@ function Formulas.bulkSellValue(inst: any, master: any): number?
 	end
 	local mult = Formulas.equipMult(inst.rarity, inst.grade, inst.itemLevel or 1, master.K)
 	if base.slot == "weapon" then
-		return math.floor((base.atk or 0) * mult)
+		return math.floor((base.atk or 0) * mult * Formulas.relicAtkMult(inst, master))
 	elseif base.slot == "armor" then
 		return math.floor((base.pdef or 0) * mult) + math.floor((base.mdef or 0) * mult)
 	end

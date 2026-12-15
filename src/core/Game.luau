@@ -544,6 +544,7 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 					itemLevel = relic.itemLevel,
 					relicId = relic.id,
 				})
+				item.locked = true -- 手に入れた時点で保護する（売らない・解体しない。外すのはプレイヤー：D-444）
 				table.insert(events, {
 					type = "RelicObtained",
 					at = e.returnAt,
@@ -2473,6 +2474,12 @@ function Game.query.forecast(
 		local _, row = Tutorial.nextAttempt(state, master)
 		return Forecast.run(snaps, dungeonId, master, { bossMult = row.bossMult })
 	end
+	if GreatDungeon.isGreat(dungeonId, master) then
+		-- 大型ダンジョン（D-441）：出発前は1層目、キャンプでは次の層を、持ち越した HP で計算する。日替わりは当てない
+		local e = Game.query.expeditionOf(state, partyIndex)
+		local g = if e and e.dungeonId == dungeonId then e.great else nil
+		return Forecast.run(snaps, dungeonId, master, { layer = GreatDungeon.forecastLayer(g) })
+	end
 	return Forecast.run(snaps, dungeonId, master, {
 		dailyTraitId = if rare then nil else DailyTrait.traitIdFor(dungeonId, now, master),
 		chestMult = if rare then master.K.rareDungeonChestMult else nil,
@@ -2514,10 +2521,12 @@ end
 
 function Game.query.chestsByDungeon(state: any, master: any): { any }
 	local out = {}
-	for _, d in master.dungeonList do
-		local n = Chest.pileTotal(state, d.id)
-		if n > 0 then
-			table.insert(out, { dungeonId = d.id, count = n })
+	for _, list in { master.dungeonList, master.greatDungeonList } do -- 大型ダンジョンの山も（D-441）
+		for _, d in list do
+			local n = Chest.pileTotal(state, d.id)
+			if n > 0 then
+				table.insert(out, { dungeonId = d.id, count = n })
+			end
 		end
 	end
 	return out
@@ -2527,10 +2536,12 @@ end
 -- 普通の山はダンジョンの順、続けて特別な宝箱の山を鍵の順に並べる
 function Game.query.chestsByPile(state: any, master: any): { any }
 	local out = {}
-	for _, d in master.dungeonList do
-		local n = Chest.pileTotal(state, d.id)
-		if n > 0 then
-			table.insert(out, { pileKey = d.id, count = n })
+	for _, list in { master.dungeonList, master.greatDungeonList } do -- 大型ダンジョンの山は通常の後ろ（D-441）
+		for _, d in list do
+			local n = Chest.pileTotal(state, d.id)
+			if n > 0 then
+				table.insert(out, { pileKey = d.id, count = n })
+			end
 		end
 	end
 	local others = {}

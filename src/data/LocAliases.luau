@@ -63,6 +63,7 @@ return {
 	["UI.tapForDetails"] = "UI.chestOpen.tapHint",
 	["UI.title.editParty"] = "UI.editParty",
 	["UI.trainingGrounds"] = "Expansions.exp_training.name",
+	["Relics.rel_world_tree_staff.name"] = "EquipmentLooks.eq_wpn_world_tree_staff.name", -- 英語が普通の杖の見た目と同じ（D-444）
 	["UI.warehouse"] = "Expansions.exp_warehouse.name",
 	["UI.weapons"] = "UI.slot.weapon",
 }

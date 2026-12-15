@@ -189,6 +189,13 @@ local function show(group: { any }, levelUps: number, onEnd: (() -> ())?)
 	if levelUps > 0 then
 		label(5, "Lv▲ " .. levelUps, 23, C.upDark) -- レベルが上がった人数（D-246 ④）
 	end
+	-- 大型ダンジョンで全滅して背負い袋を失った（D-442）
+	for _, e in group do
+		if e.great and e.great.lost then
+			label(6, Fmt.src(Words.great.lost), 23, C.warnDark)
+			break
+		end
+	end
 	tap.Activated:Connect(function()
 		HubState.selected = parties[1]
 		HubState.following = true
@@ -207,6 +214,14 @@ local function show(group: { any }, levelUps: number, onEnd: (() -> ())?)
 		[CHILDREN] = { Components.corner(33), Components.stroke(C.secondaryRim, 3) },
 		Parent = toast,
 	})
+	-- 大型ダンジョンからの帰還（D-441）は送り直さない（ダンジョンの面から出し直す）。全部そうなら出さない
+	local repeatable = false
+	for _, e in group do
+		if e.great == nil then
+			repeatable = true
+		end
+	end
+	go.Visible = repeatable
 	-- 押せる茶の丸札の部品（D-395）。語は子の文字に置く（下地の部品より上に出すため）
 	Components.backdrop(go, "pill", { material = "tab", height = 66 })
 	new("TextLabel", {
@@ -229,6 +244,7 @@ local function show(group: { any }, levelUps: number, onEnd: (() -> ())?)
 				if
 					sent[e.partyIndex] == nil
 					and e.eventSlot == nil
+					and e.great == nil
 					and master.dungeons[e.dungeonId] ~= nil
 					and HubState.status(view, e.partyIndex).state == "waiting"
 				then

@@ -41,6 +41,14 @@ function ForecastTag.grade(view: any, partyIndex: number, dungeonId: string, rar
 	local traitId = if rare then nil else DailyTrait.traitIdFor(dungeonId, now, master)
 	local ok, encoded = pcall(HttpService.JSONEncode, HttpService, snaps)
 	local sig = (if ok then encoded else tostring(now)) .. "|" .. tostring(traitId)
+	-- 大型ダンジョンのキャンプでは次の層で計算する（層と持ち越した HP が変われば計算し直す：D-441）
+	local e = Game.query.expeditionOf(view, partyIndex)
+	if e and e.great then
+		sig ..= "|" .. tostring(e.great.phase) .. ":" .. tostring(e.great.layer) .. ":" .. table.concat(
+			e.great.hp or {},
+			","
+		)
+	end
 	local key = partyIndex .. "|" .. dungeonId .. "|" .. tostring(rare == true)
 	local hit = cache[key]
 	if hit and hit.sig == sig then

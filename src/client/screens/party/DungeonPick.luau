@@ -15,6 +15,7 @@ local AutoEquip = require("@game/ReplicatedStorage/Core/AutoEquip")
 local ExclusiveGift = require("@game/ReplicatedStorage/Core/ExclusiveGift")
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Game = require("@game/ReplicatedStorage/Core/Game")
+local GreatDungeon = require("@game/ReplicatedStorage/Core/GreatDungeon")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Art = require("../../ui/Art")
 local Components = require("../../ui/Components")
@@ -126,9 +127,12 @@ local function openDungeons(view: any): { any }
 		return { master.dungeons[master.tutorial.dungeon.id] }
 	end
 	local out = {}
-	for _, d in master.dungeonList do
-		if view.unlockedDungeons and view.unlockedDungeons[d.id] then
-			table.insert(out, d)
+	-- 普通のダンジョンのあとに大型ダンジョン（D-441）
+	for _, list in { master.dungeonList, master.greatDungeonList } do
+		for _, d in list do
+			if view.unlockedDungeons and view.unlockedDungeons[d.id] then
+				table.insert(out, d)
+			end
 		end
 	end
 	return out
@@ -181,6 +185,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		for _, d in list do
 			grades[d.id] = ForecastTag.grade(view, partyIndex, d.id)
 			table.insert(gradeKey, tostring(grades[d.id]))
+			if d.layerFloors and GreatDungeon.runIn(view, d.id) then
+				table.insert(gradeKey, "occupied") -- 大型ダンジョンが空いたら作り直す
+			end
 		end
 		local key = table.concat(ids, ",")
 			.. "|"
@@ -359,8 +366,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				[CHILDREN] = { Components.corner(6) },
 				Parent = r,
 			})
+			local number = if d.layerFloors then "" else (ROMAN[d.tier] or tostring(d.tier)) -- 大型ダンジョンは番号なし
 			if Art.put(art, Art.background(d.id), { scaleType = Enum.ScaleType.Crop }) == nil then
-				local t = Components.text({ text = ROMAN[d.tier] or tostring(d.tier), size = 30, color = C.ch45 })
+				local t = Components.text({ text = number, size = 30, color = C.ch45 })
 				t.AnchorPoint = Vector2.new(0.5, 0.5)
 				t.Position = UDim2.fromScale(0.5, 0.5)
 				t.Parent = art
@@ -368,7 +376,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			artRim(art)
 			-- 名前（ローマ数字＋英語の名前）
 			local name = Components.text({
-				text = (ROMAN[d.tier] or tostring(d.tier)) .. "  " .. Fmt.src(d.nameEn),
+				text = if d.layerFloors then Fmt.src(d.nameEn) else number .. "  " .. Fmt.src(d.nameEn),
 				size = Tokens.text.label,
 				color = C.inkLight, -- 暗い木のカードの上（D-395）
 				font = Tokens.font.display,
@@ -424,17 +432,19 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					Parent = art,
 				})
 			end
-			-- ▶ Go
+			-- ▶ Go。大型ダンジョンにほかのパーティが入っていたら押せない（1つに1パーティまで：D-441 ⑦）
+			local occupied = d.layerFloors ~= nil and GreatDungeon.runIn(view, d.id) ~= nil
 			local go = Components.button({
-				kind = if isMain then "gold" else "brown",
+				kind = if occupied then "disabled" elseif isMain then "gold" else "brown",
 				width = 100,
 				height = 66,
 				icon = "▶",
 				label = Words.go,
 				name = "Go",
 				glyph = if isMain then "A" else nil,
+				reason = if occupied then Words.great.occupied else nil,
 				onClick = function()
-					if busy then
+					if busy or occupied then
 						return
 					end
 					busy = true
@@ -449,6 +459,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						api.home()
 					elseif res and res.error == "NEED_MORE_MEMBERS" then
 						Motion.alert(TutorialFlow.needFourText()) -- 2回目は4人から（D-375 ③）
+					elseif res and res.error == "GREAT_OCCUPIED" then
+						Motion.alert(Words.great.occupied)
+						lastKey = ""
+						render()
 					else
 						lastKey = ""
 						render()

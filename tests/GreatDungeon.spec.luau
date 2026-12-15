@@ -7,6 +7,10 @@ local GreatDungeon = require("../src/core/GreatDungeon")
 local Party = require("../src/core/Party")
 local Protocol = require("../src/core/Protocol")
 local Fixtures = require("./helpers/Fixtures")
+local Inventory = require("../src/core/Inventory")
+local PartyStatus = require("../src/client/hub/PartyStatus")
+local Replay = require("../src/client/party/Replay")
+local Stock = require("../src/client/warehouse/Stock")
 
 local T0 = 1767225600 -- 2026-01-01 00:00 UTC
 local GID = "gdg_azure_tomb"
@@ -234,6 +238,7 @@ return function(t)
 			expect(#got).toBe(1)
 			expect(got[1].relicId).toBe("rel_mace_of_judgment")
 			expect(s.equipment[got[1].uid].relicId).toBe("rel_mace_of_judgment")
+			expect(s.equipment[got[1].uid].locked).toBe(true)
 			expect(s.clearedDungeons[GID]).toBe(true)
 			local ev2 = runAll(back + 1)
 			expect(#eventsOf(ev2, "RelicObtained")).toBe(0)
@@ -280,6 +285,127 @@ return function(t)
 			expect(snapWith("rel_mace_of_judgment", "job_priest").healRate > K.personalBonusCap).toBe(true)
 			expect(snapWith("rel_lucifers_dagger", "job_thief").doubleHit).toBe(1)
 			expect(snapWith("rel_world_tree_staff", "job_mage").lifesteal).toBe(0.15)
+		end)
+
+		it(
+			"D-441 ④ 層の中もキャンプの間も、再生は行き先にいる（帰り道にならない）",
+			function()
+				local m = weak
+				local s = newState(m)
+				local e = dispatch(s, m, T0)
+				Game.advance(s, ctx(e.great.layerEndAt, m))
+				local now = e.great.layerEndAt + 600
+				expect(Expedition.progressAt(e.log, now).phase).toBe("floor")
+				local r = Game.execute(s, { type = "GreatDeeper", partyIndex = 1 }, ctx(now, m))
+				expect(r.ok).toBe(true)
+				e = Game.query.expeditionOf(s, 1)
+				expect(Expedition.progressAt(e.log, now).phase).toBe("floor")
+				expect(Expedition.progressAt(e.log, now).floorIndex).toBe(1)
+				expect(#e.log.hpStart).toBe(#e.memberUids)
+				Game.advance(s, ctx(e.great.layerEndAt + 1200, m))
+				expect(Expedition.progressAt(e.log, e.great.layerEndAt + 1200).phase).toBe("floor")
+			end
+		)
+
+		it(
+			"D-441 大型ダンジョンの宝箱の山も宝箱の一覧に出る。D-444 レリックは保護されて自動・一括では売れない",
+			function()
+				local m = weak
+				local s = newState(m)
+				s.chests[GID] = { [1] = 2 }
+				local found = false
+				for _, row in Game.query.chestsByPile(s, m) do
+					found = found or row.pileKey == GID
+				end
+				expect(found).toBe(true)
+				local AutoSell = require("../src/core/AutoSell")
+				local item = Inventory.newEquipment(
+					s,
+					{ baseId = "eq_wpn_mace", rarity = 1, grade = 0, itemLevel = 1, relicId = "rel_mace_of_judgment" }
+				)
+				local auto = { enabled = true, maxRarity = 8, keepModified = false, sellWeaker = true }
+				expect(AutoSell.wants(s, item, auto, m)).toBe(false)
+				expect(Inventory.isWeakForBulkSell(s, item, m)).toBe(false)
+			end
+		)
+
+		it(
+			"D-441 ④ 画面の状態：層の中は帰る時刻なし、キャンプは Go Deeper を待つ（自動撤退までの秒）",
+			function()
+				local m = weak
+				local s = newState(m)
+				local e = dispatch(s, m, T0)
+				local mid = T0 + e.log.travelSeconds + 1
+				local st = PartyStatus.compute(e, mid, Expedition.progressAt, {}, nil)
+				expect(st.state).toBe("exploring")
+				expect(st.remaining).toBe(nil)
+				expect(st.great.layer).toBe(1)
+				Game.advance(s, ctx(e.great.layerEndAt, m))
+				e = Game.query.expeditionOf(s, 1)
+				local now = e.great.campUntil - 100
+				local camp = PartyStatus.compute(e, now, Expedition.progressAt, {}, nil)
+				expect(camp.state).toBe("exploring")
+				expect(camp.greatCamp).toBe(true)
+				expect(camp.campLeft).toBe(100)
+			end
+		)
+
+		it("D-441 ⑤ 2層目の再生は持ち越した HP から始まる", function()
+			local m = weak
+			local s = newState(m)
+			local e = dispatch(s, m, T0)
+			Game.advance(s, ctx(e.great.layerEndAt, m))
+			e = Game.query.expeditionOf(s, 1)
+			e.great.hp[1] = 1 -- 持ち越した HP を目に見える値に
+			local now = e.great.layerEndAt + 5
+			Game.execute(s, { type = "GreatDeeper", partyIndex = 1 }, ctx(now, m))
+			e = Game.query.expeditionOf(s, 1)
+			local maxHp = {}
+			for i in e.memberUids do
+				maxHp[i] = 99999
+			end
+			local slots = {}
+			for i in e.memberUids do
+				slots[i] = i
+			end
+			local st = Replay.at(e.log, slots, maxHp, now, m.K)
+			expect(st.hp[1] < 99999).toBe(true)
+		end)
+
+		it("D-352 D-441 大型ダンジョンの目安は層で出す（キャンプでは次の層）", function()
+			local m = weak
+			local s = newState(m)
+			local r = Game.query.forecast(s, 1, GID, m, T0)
+			expect(r ~= nil).toBe(true)
+			expect((r :: any).grade).toBe("safe")
+			local e = dispatch(s, m, T0)
+			Game.advance(s, ctx(e.great.layerEndAt, m))
+			local r2 = Game.query.forecast(s, 1, GID, m, e.great.layerEndAt + 1)
+			expect((r2 :: any).grade).toBe("safe")
+			local layer = GreatDungeon.forecastLayer(Game.query.expeditionOf(s, 1).great)
+			expect(layer.index).toBe(2)
+			expect(layer.withTravel).toBe(false)
+			expect(GreatDungeon.topRankOfLayer(m.dungeons[GID], 2) ~= nil).toBe(true)
+		end)
+
+		it("D-444 レリックは倉庫の一括売却に入らない", function()
+			local m = weak
+			local s = newState(m)
+			local uid = Inventory.newEquipment(
+				s,
+				{ baseId = "eq_wpn_mace", rarity = 1, grade = 0, itemLevel = 1, relicId = "rel_mace_of_judgment" }
+			).uid
+			local on = function()
+				return true
+			end
+			local uids = Stock.bulkPlan(
+				s,
+				"weapon",
+				{ rarityOn = on, enchantOn = on, plus = true },
+				m,
+				{ value = Formulas.bulkSellValue, price = Inventory.equipmentSellPrice }
+			)
+			expect(table.find(uids, uid)).toBe(nil)
 		end)
 
 		it("D-087 クライアントに送る袋の宝箱はランクを隠して数だけ", function()

@@ -233,7 +233,7 @@ end
 
 -- 装備名だけ（修飾語なし）
 function Loc.gearName(item: any): string
-	local look = if item.signatureId then nil else EquipmentLook.of(item, master)
+	local look = if item.signatureId or item.relicId then nil else EquipmentLook.of(item, master)
 	return Loc.text(LocText.itemKey(item, look, master), EquipmentLook.nameEn(item, master))
 end
 
@@ -255,6 +255,16 @@ end
 -- 特産品の固有の効果の1行
 function Loc.signatureDesc(sig: any): string
 	return Loc.text(LocText.signatureDescKey(sig), sig.descEn or "")
+end
+
+-- レリックの固有の効果の1行（D-444）
+function Loc.relicDesc(relic: any): string
+	return Loc.text(LocText.relicDescKey(relic), relic.descEn or "")
+end
+
+-- レリックの名前（D-444。品がなくても引く：ダンジョンの面の初回走破の札・手に入れた演出）
+function Loc.relicName(relic: any): string
+	return Loc.text("Relics." .. relic.id .. ".name", relic.nameEn or "")
 end
 
 -- 品の名前（修飾語＋装備名。語順は言語ごとの型 UI.Loc.itemNameWithEnchant）。修飾語は一番ランクの高いエンチャント（D-410）

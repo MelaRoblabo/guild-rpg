@@ -25,14 +25,19 @@ export type Status = {
 	rareSlot: number?, -- レアダンジョンへの派遣ならその時間帯（D-304。行き先はダンジョンでなく水晶の祠の場所）
 	hpRatio: number?, -- メンバーの HP の合計 ÷ 最大 HP の合計（D-307：パーティ一覧の棒。まだ戦っていなければ 1、待機中は nil）
 	camping: boolean?, -- 行き・帰りの途中でキャンプしている（D-344。馬車は道の真ん中で止まる）
+	-- 大型ダンジョン（D-441）：層・層の数・キャンプで待っているか・自動で撤退するまでの秒
+	great: { layer: number, layers: number, phase: string }?,
+	greatCamp: boolean?,
+	campLeft: number?,
 }
 
 export type Progress = { phase: string, ratio: number, floorIndex: number?, camping: boolean? }
 
 -- 今の時点のメンバーの HP（終わったフロアのうち最後の hpAfter。まだ戦っていなければ nil＝満タン）
+-- 大型ダンジョンの2層目から・帰り道は、層の始まりの HP（log.hpStart）から（D-441 ⑤）
 function PartyStatus.hpAt(log: any, now: number): { number }?
 	local t = now - log.departAt
-	local hp = nil
+	local hp = log.hpStart
 	for _, f in log.floors or {} do
 		if f.startOffset + f.duration <= t then
 			hp = f.hpAfter
@@ -69,6 +74,18 @@ function PartyStatus.compute(
 		inBattle = false,
 	}
 	s.merchant = expedition.merchant == true
+	local g = expedition.great
+	if g then
+		s.great = { layer = g.layer, layers = g.layers, phase = g.phase }
+		if g.phase == "layer" or g.phase == "camp" then
+			-- 層の中・キャンプの間は帰る時刻が決まっていない（returnAt は層の終わり・キャンプの上限：D-441）
+			s.remaining = nil
+		end
+		if g.phase == "camp" and g.campUntil and now < g.campUntil then
+			s.greatCamp = true
+			s.campLeft = math.max(0, g.campUntil - now)
+		end
+	end
 	s.raid = expedition.raidDamage ~= nil
 	-- レアダンジョン（宝箱の山が special:rare: で始まる：Chest.RARE_PREFIX）
 	local pile = expedition.chestPile

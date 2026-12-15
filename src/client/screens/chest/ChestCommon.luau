@@ -206,7 +206,8 @@ function ChestCommon.enchantText(item: any): string?
 	end
 	-- 特産品の固有の効果（D-411）は前に置く（エンチャントの外）
 	local sig = if item and item.signatureId then master.signatures[item.signatureId] else nil
-	local head = if sig then Loc.signatureDesc(sig) else nil
+	local relic = if item and item.relicId then master.relics[item.relicId] else nil
+	local head = if sig then Loc.signatureDesc(sig) elseif relic and relic.descEn then Loc.relicDesc(relic) else nil
 	if #parts == 0 then
 		return head
 	end

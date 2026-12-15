@@ -90,6 +90,9 @@ function LocText.itemKey(item: any, look: any?, master: any): string
 	if item.signatureId and master.signatures and master.signatures[item.signatureId] then
 		return "Signatures." .. item.signatureId .. ".name"
 	end
+	if item.relicId and master.relics and master.relics[item.relicId] then
+		return "Relics." .. item.relicId .. ".name" -- レリック（D-444）
+	end
 	if look then
 		return "EquipmentLooks." .. look.id .. ".name"
 	end
@@ -109,6 +112,11 @@ end
 -- 特産品の固有の効果の1行の表の Key（D-411 の descEn）
 function LocText.signatureDescKey(sig: any): string
 	return "Signatures." .. sig.id .. ".desc"
+end
+
+-- レリックの効果の1行（D-444）
+function LocText.relicDescKey(relic: any): string
+	return "Relics." .. relic.id .. ".desc"
 end
 
 -- 品名の型（修飾語＋装備名）の Key と英語の型（{1}＝修飾語、{2}＝装備名）

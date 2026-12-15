@@ -135,7 +135,8 @@ end
 -- 全員の今の装備より比べる値が低い。修飾語つきも弱ければ売る（D-207）。
 -- 保護中・装備中・商人で買ったもの・補助は売らない
 function Inventory.isWeakForBulkSell(state: any, item: any, master: any): boolean
-	if item.locked or item.equippedBy ~= nil or item.fromMerchant then
+	-- レリック（D-444）は一括売却しない（1つしか手に入らない）
+	if item.locked or item.equippedBy ~= nil or item.fromMerchant or item.relicId then
 		return false
 	end
 	local value = Formulas.bulkSellValue(item, master)

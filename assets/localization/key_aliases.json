@@ -156,5 +156,8 @@
  ],
  "UI.back": [
   "UI.TutorialFlow.back"
+ ],
+ "EquipmentLooks.eq_wpn_world_tree_staff.name": [
+  "Relics.rel_world_tree_staff.name"
  ]
 }

@@ -52,7 +52,12 @@ function Art.background(dungeonId: string?): string?
 	end
 	-- 深層（D-407）は元のダンジョンの背景（色替えの絵ができるまで）
 	local d = master.dungeons[dungeonId]
-	return images.backgrounds[dungeonId] or (if d and d.deepOf then images.backgrounds[d.deepOf] else nil)
+	if images.backgrounds[dungeonId] then
+		return images.backgrounds[dungeonId]
+	end
+	-- 大型ダンジョン（D-441）は、専用の絵ができるまで解放の条件のダンジョンの絵（仮）
+	local from = if d and d.deepOf then d.deepOf elseif d and d.layerFloors then d.unlockAfterClear else nil
+	return if from then Art.background(from) else nil
 end
 
 -- レアダンジョンの中の背景（D-304）

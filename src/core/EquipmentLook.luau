@@ -53,6 +53,11 @@ function EquipmentLook.nameEn(item: any, master: any): string
 	if sig then
 		return sig.nameEn
 	end
+	-- レリック（D-444）はレリックの名前
+	local relic = if item.relicId and master.relics then master.relics[item.relicId] else nil
+	if relic then
+		return relic.nameEn
+	end
 	local look = EquipmentLook.of(item, master)
 	if look then
 		return look.nameEn

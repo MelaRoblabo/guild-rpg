@@ -155,6 +155,7 @@ function EquipChoice.compare(state: any, adv: any, slot: string, itemUid: string
 			itemLevel = e.itemLevel,
 			modifierIds = e.modifierIds,
 			signatureId = e.signatureId,
+			relicId = e.relicId, -- レリックの倍率・効果も比べる値に入れる（D-444）
 		}
 	else
 		eq[slot] = nil

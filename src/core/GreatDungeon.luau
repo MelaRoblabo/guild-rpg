@@ -86,14 +86,25 @@ local function runLayer(e: any, seed: number, at: number, master: any)
 			withTravel = g.layer == 1,
 		},
 	}, master)
-	e.log = log
-	e.seed = seed
 	g.phase = "layer"
 	g.layerEndAt = at + log.travelSeconds + log.replaySeconds
 	g.campUntil = nil
 	if g.layer == 1 then
 		g.travelSeconds = log.travelSeconds
+	else
+		-- 2層目から：画面の再生（progressAt）が「行き先にいる」と読むよう、行きの移動を済ませた形に直す。
+		-- departAt を片道ぶん前にずらし、フロアの経過秒も同じだけ足す（時刻そのものは変わらない）
+		local travel = g.travelSeconds
+		log.departAt = at - travel
+		log.travelSeconds = travel
+		for _, f in log.floors do
+			f.startOffset += travel
+		end
+		log.totalSeconds = travel * 2 + log.replaySeconds
 	end
+	log.hpStart = if g.layer > 1 then table.clone(g.hp) else nil -- 層の始まりの HP（再生の元の HP）
+	e.log = log
+	e.seed = seed
 	e.returnAt = g.layerEndAt -- 帰還の時刻ではない（帰り道に入るまで nextReturn は大型を見ない）
 end
 
@@ -135,6 +146,7 @@ function GreatDungeon.startReturn(e: any, at: number, outcome: string, _master: 
 		replaySeconds = 0,
 		totalSeconds = travel * 2,
 		floors = {},
+		hpStart = if g.hp then table.clone(g.hp) else nil, -- 帰り道の HP（画面の棒：D-441 ⑤）
 		rewards = {
 			exp = bag.exp,
 			gold = bag.gold,
@@ -182,6 +194,9 @@ function GreatDungeon.finishLayer(e: any, master: any, autoReturn: boolean?): st
 	g.phase = "camp"
 	g.campUntil = at + master.K.greatCampMaxSeconds
 	e.returnAt = g.campUntil
+	-- キャンプの間も再生は「行き先にいる」まま（旅の商人と同じ形：D-274）。待つ上限まで再生の秒を伸ばす
+	log.replaySeconds += master.K.greatCampMaxSeconds
+	log.totalSeconds += master.K.greatCampMaxSeconds
 	return "camp"
 end
 
@@ -204,6 +219,29 @@ function GreatDungeon.nextTickAt(e: any): number?
 		return g.campUntil
 	end
 	return nil
+end
+
+-- 目安（D-352）に渡す層：出発前は1層目、キャンプでは次の層（HP と戦闘の回数を持ち越す）
+function GreatDungeon.forecastLayer(g: any?): any
+	if g == nil or g.phase ~= "camp" then
+		return { index = 1, battleIndex = 0, withTravel = true }
+	end
+	return { index = g.layer + 1, startHp = g.hp, battleIndex = g.battleIndex, withTravel = false }
+end
+
+-- 次の層で出る宝箱の一番上の格（キャンプの画面で深く潜る理由を見せる。D-087 で袋の格は隠す）
+function GreatDungeon.topRankOfLayer(dungeon: any, layerIndex: number): number?
+	local w = dungeon.layerChestRarityWeights and dungeon.layerChestRarityWeights[layerIndex]
+	if w == nil then
+		return nil
+	end
+	local top = nil
+	for rank, v in w do
+		if v > 0 and (top == nil or rank > top) then
+			top = rank
+		end
+	end
+	return top
 end
 
 return GreatDungeon

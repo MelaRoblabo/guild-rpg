@@ -25,6 +25,7 @@ local AutoEquip = require("@game/ReplicatedStorage/Core/AutoEquip")
 local ExclusiveGift = require("@game/ReplicatedStorage/Core/ExclusiveGift")
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Game = require("@game/ReplicatedStorage/Core/Game")
+local GreatDungeon = require("@game/ReplicatedStorage/Core/GreatDungeon")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Art = require("../ui/Art")
 local ChestCommon = require("./chest/ChestCommon")
@@ -72,7 +73,18 @@ local deps = {
 }
 
 local function roman(d: any): string
+	if d.layerFloors then
+		return "" -- 大型ダンジョン（D-441）に番号はない（tier は普通のダンジョンの番号と重なる）
+	end
 	return ROMAN[d.tier] or tostring(d.tier)
+end
+
+-- 面の題の名前（大型ダンジョンは番号なし）
+local function titleOf(d: any): string
+	if d.layerFloors then
+		return Fmt.src(d.nameEn)
+	end
+	return roman(d) .. "  " .. Fmt.src(d.nameEn)
 end
 
 local function row(parent: GuiObject, order: number, height: number): Frame
@@ -172,7 +184,7 @@ local function onArt(art: Frame, g: GuiObject)
 end
 
 -- 絵の左上の報酬の札（D-331 ③④）：見出し（First clear／May drop）の下に、アイテム名×数を1行ずつ
-local function rewardTag(title: string, items: { [string]: number }): Frame
+local function rewardTag(title: string, items: { [string]: number }, lines: { string }?): Frame
 	local tag: Frame = new("Frame", {
 		Name = "RewardTag",
 		Size = UDim2.fromOffset(0, 0),
@@ -206,6 +218,12 @@ local function rewardTag(title: string, items: { [string]: number }): Frame
 			font = Tokens.font.number,
 		})
 		line.LayoutOrder = 1 + i
+		line.Parent = tag
+	end
+	-- 品の表にない行（大型ダンジョンのレリックの名前：D-444）
+	for i, text in lines or {} do
+		local line = Components.text({ text = text, size = 21, color = C.reward, font = Tokens.font.number })
+		line.LayoutOrder = 100 + i
 		line.Parent = tag
 	end
 	return tag
@@ -317,6 +335,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		end
 		local mode = if not unlocked then "locked" elseif fromParty then "party" else "map"
+		-- 大型ダンジョンにほかのパーティが入っている（1つに1パーティまで：D-441 ⑦）
+		local occupied = d.layerFloors ~= nil and eventSlot == nil and GreatDungeon.runIn(view, dungeonId) ~= nil
 
 		local panelH = Tokens.spacing.panelPadPlaque
 			+ ART_H
@@ -336,8 +356,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				then Words.rareDungeon
 				elseif raidSlot then Words.raidBoss
 				elseif merchantSlot then Words.merchant
+				elseif mode == "locked" and d.layerFloors then { d.nameEn, "@locked" }
 				elseif mode == "locked" then { roman(d), d.nameEn, "@locked" }
-				else roman(d) .. "  " .. Fmt.src(d.nameEn),
+				else titleOf(d),
 		})
 		panel.Name = "Panel"
 		panel.Parent = body
@@ -402,11 +423,26 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		elseif view0 and not eventSlot then
 			local fc = Game.query.firstClearReward(view0, dungeonId, master)
-			if fc and fc.items then
-				local tag = rewardTag(Words.firstClear, fc.items)
+			-- 大型ダンジョンは初回走破でレリックも（D-444）
+			local relic = if fc then master.relicsByDungeon[dungeonId] else nil
+			if fc and (fc.items or relic) then
+				local tag = rewardTag(
+					Words.firstClear,
+					fc.items or {},
+					if relic then { Fmt.src(Words.great.relic) .. ": " .. Loc.relicName(relic) } else nil
+				)
 				tag.Position = UDim2.fromOffset(8, 8)
 				onArt(art, tag)
 			end
+		end
+		-- 右上：大型ダンジョンの層の数（D-441）
+		if d.layerFloors and not eventSlot then
+			local layers = GreatDungeon.layerCount(d)
+			local chip = Components.chip("@special", Loc.fmt(Words.great.layers, layers), C.bronzeHi)
+			chip.Name = "Layers"
+			chip.AnchorPoint = Vector2.new(1, 0)
+			chip.Position = UDim2.new(1, -8, 0, 8)
+			onArt(art, chip)
 		end
 
 		-- 攻略ヒント（D-048。初めての人に読める2行だけ：D-250 ③）
@@ -534,14 +570,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			tp.LayoutOrder = 5
 			tp.Parent = est
 			local go = Components.button({
-				kind = "gold",
+				kind = if occupied then "disabled" else "gold",
 				width = 240,
 				icon = "▶",
 				label = Words.go,
 				name = "Go",
 				glyph = "A",
+				reason = if occupied then Words.great.occupied else nil,
 				onClick = function()
-					if busy then
+					if busy or occupied then
 						return
 					end
 					busy = true
@@ -556,6 +593,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						end)
 					elseif r and r.error == "ADVENTURER_IN_REBIRTH" then
 						Motion.alert(Words.reason.inRebirth) -- 黙って何も起きないのを防ぐ
+					elseif r and r.error == "GREAT_OCCUPIED" then
+						Motion.alert(Words.great.occupied) -- 1つの大型ダンジョンに1パーティまで（D-441 ⑦）
+						render()
 					else
 						render()
 					end
@@ -576,7 +616,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					table.insert(waiting, { index = party.index, members = members })
 				end
 			end
-			local anyWaiting = #waiting > 0
+			local anyWaiting = #waiting > 0 and not occupied
 			local go = Components.button({
 				kind = if anyWaiting then "gold" else "disabled",
 				width = 240,
@@ -584,7 +624,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = Words.go,
 				name = "Go",
 				glyph = "A",
-				reason = Words.reason.allOut, -- 待機中のパーティがいない（D-272 ②）
+				reason = if occupied then Words.great.occupied else Words.reason.allOut, -- 待機中のパーティがいない（D-272 ②）
 				blocked = { reason = "busy", target = "dispatch" }, -- 計測（D-390）
 				onClick = function()
 					if anyWaiting then
@@ -696,6 +736,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						)
 						busy = false
 						choosing = false
+						if r and r.error == "GREAT_OCCUPIED" then
+							Motion.alert(Words.great.occupied) -- 1つの大型ダンジョンに1パーティまで（D-441 ⑦）
+						end
 						if r and r.ok then
 							HubState.selected = w.index
 							api.close()

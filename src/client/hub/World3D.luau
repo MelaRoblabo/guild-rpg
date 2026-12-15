@@ -225,6 +225,55 @@ local function hideShell(obj: BasePart)
 	end
 end
 
+-- 大型ダンジョンの門（D-441）：地図に専用の物（MAP Object/Great01〜）がないとき、解放の条件のダンジョンの隣に
+-- 石の門を組んで置く（仮の模型）。外側は透明な箱（ほかのダンジョンの物と同じ形：触ると箱まで上る）
+local GATE_SIZE = Vector3.new(3.2, 4, 1.2) -- 幅・高さ・奥行き（スタッド。地図の上でダンジョンの模型より小さく）
+local GATE_STONE = Color3.fromRGB(58, 54, 66)
+local GATE_GLOW = Color3.fromRGB(150, 110, 255)
+local function makeGate(src: BasePart, parent: Instance, side: number, guildPos: Vector3?): BasePart
+	local center = src.Position
+	local away = if guildPos then Vector3.new(center.X - guildPos.X, 0, center.Z - guildPos.Z) else Vector3.new(1, 0, 0)
+	if away.Magnitude < 0.01 then
+		away = Vector3.new(1, 0, 0)
+	end
+	-- ギルドから見て外側へ、左右に振って隣に置く（同じダンジョンの隣に2つ置くときは反対の側）
+	local dir = CFrame.Angles(0, math.rad(55 * side), 0):VectorToWorldSpace(away.Unit)
+	local reach = math.max(src.Size.X, src.Size.Z) / 2 + GATE_SIZE.X
+	local ground = center.Y - src.Size.Y / 2
+	local pos = Vector3.new(center.X, ground + GATE_SIZE.Y / 2, center.Z) + dir * reach
+	local cf = CFrame.lookAt(pos, Vector3.new(center.X, pos.Y, center.Z) + dir * (reach * 2)) -- 門の正面を外へ
+	local shell = new("Part", {
+		Name = "GreatGate",
+		Anchored = true,
+		CanCollide = false,
+		CastShadow = false,
+		Transparency = 1,
+		Size = GATE_SIZE,
+		CFrame = cf,
+	}) :: Part
+	local model = new("Model", { Name = "Gate", Parent = shell }) :: Model
+	local function stone(name: string, size: Vector3, offset: Vector3, color: Color3, material: Enum.Material)
+		new("Part", {
+			Name = name,
+			Anchored = true,
+			CanCollide = false,
+			Size = size,
+			CFrame = cf * CFrame.new(offset),
+			Color = color,
+			Material = material,
+			Parent = model,
+		})
+	end
+	local w, h, d = GATE_SIZE.X, GATE_SIZE.Y, GATE_SIZE.Z
+	local p, l = w * 0.22, h * 0.16 -- 柱の太さ・上の石の厚さ
+	stone("PillarL", Vector3.new(p, h - l, d), Vector3.new(-(w - p) / 2, -l / 2, 0), GATE_STONE, Enum.Material.Slate)
+	stone("PillarR", Vector3.new(p, h - l, d), Vector3.new((w - p) / 2, -l / 2, 0), GATE_STONE, Enum.Material.Slate)
+	stone("Lintel", Vector3.new(w * 1.1, l, d * 1.15), Vector3.new(0, (h - l) / 2, 0), GATE_STONE, Enum.Material.Slate)
+	stone("Portal", Vector3.new(w - 2 * p, h - l, d * 0.2), Vector3.new(0, -l / 2, 0), GATE_GLOW, Enum.Material.Neon)
+	shell.Parent = parent
+	return shell
+end
+
 -- 模型の Part の角を、基準点からの水平の距離で測る（足もとの半径）
 local function footRadiusOf(model: Model): number
 	local pivot = model:GetPivot().Position
@@ -413,6 +462,23 @@ function World3D.mount(h: Handlers)
 		end
 		if guildObj then
 			hideShell(guildObj :: BasePart)
+		end
+		-- 大型ダンジョン（D-441）：専用の物（Great01〜）がなければ、解放の条件のダンジョンの隣に仮の門
+		local used: { [BasePart]: number } = {}
+		for i, d in master.greatDungeonList do
+			local obj = f:FindFirstChild(string.format("Great%02d", i)) :: BasePart?
+			local src = dungeonObjs[d.unlockAfterClear] or deepObject(d.unlockAfterClear)
+			if obj == nil and src then
+				used[src] = (used[src] or 0) + 1
+				local side = if used[src] % 2 == 1 then 1 else -1
+				obj = makeGate(src, f, side, if guildObj then (guildObj :: BasePart).Position else nil)
+			end
+			if obj then
+				dungeonObjs[d.id] = obj
+				hideShell(obj)
+				obj.Parent = nil -- 解放するまで出さない（refresh で出す）
+				hidden[obj] = true
+			end
 		end
 		local cave = f:FindFirstChild("TutorialCave") :: BasePart?
 		if cave then
@@ -1096,6 +1162,20 @@ function World3D.refresh(view: any)
 					hl:Destroy()
 				end
 				highlights[obj] = nil
+			end
+		end
+	end
+	-- 大型ダンジョンの門（D-441）：解放したら出す（次の候補の黒い影は出さない。普通のダンジョンの並びの外）
+	for _, d in master.greatDungeonList do
+		local obj = dungeonObjs[d.id]
+		if obj then
+			local show = nowUnlocked[d.id] == true and not pendingReveal[d.id] and not tutorialHidden
+			if show and hidden[obj] then
+				obj.Parent = folder
+				hidden[obj] = nil
+			elseif not show and not hidden[obj] then
+				obj.Parent = nil
+				hidden[obj] = true
 			end
 		end
 	end

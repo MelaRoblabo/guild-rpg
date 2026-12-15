@@ -54,7 +54,7 @@ function Replay.at(log: any, memberSlots: { number }, maxHp: { number }, now: nu
 		floors = #log.floors,
 		actions = {},
 		deltas = {},
-		hp = table.clone(maxHp),
+		hp = table.clone(log.hpStart or maxHp), -- 大型ダンジョンの2層目から・帰り道は持ち越した HP（D-441 ⑤）
 		chests = 0,
 		remaining = math.max(0, log.departAt + log.totalSeconds - now),
 	}
@@ -72,7 +72,7 @@ function Replay.at(log: any, memberSlots: { number }, maxHp: { number }, now: nu
 	s.phase = "floor"
 	for i, f in log.floors do
 		if t < f.startOffset + f.duration then
-			local prev = if i > 1 then log.floors[i - 1].hpAfter else maxHp
+			local prev = if i > 1 then log.floors[i - 1].hpAfter else (log.hpStart or maxHp)
 			s.floorIndex = i
 			s.kind = f.kind
 			s.floor = f.floor

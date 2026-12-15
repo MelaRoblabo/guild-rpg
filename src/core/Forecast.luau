@@ -24,6 +24,7 @@ export type Options = {
 	dailyTraitId: string?, -- 出発時刻の日の日替わりの特性（本番と同じ：D-156）
 	chestMult: number?, -- レアダンジョンの宝箱の倍率（本番と同じ乱数の使い方にするため：D-152）
 	bossMult: number?, -- チュートリアルの洞窟のその回のボスの倍率（目安と結果を合わせる：D-374 ③）
+	layer: any?, -- 大型ダンジョンの層（Expedition.LayerInput。D-441）。その層を抜けられるかで判定する
 }
 
 -- 回数から段を決める
@@ -56,6 +57,7 @@ function Forecast.run(members: { Formulas.MemberSnapshot }, dungeonId: string, m
 			dailyTraitId = o.dailyTraitId,
 			chestMult = o.chestMult,
 			bossMult = o.bossMult,
+			layer = o.layer, -- 大型ダンジョンの層（D-441）。その層を抜けたら clear
 		}, master)
 		if log.result == "clear" then
 			clears += 1

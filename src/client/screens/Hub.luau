@@ -101,7 +101,7 @@ local hopHaul: (t: number) -> () -- 吹き出しの宝箱を跳ねさせる（�
 
 -- マップの横に出す面（パーティの面・ダンジョンの面・行き先の一覧）だけを上から閉じる。
 -- 別の物を選んだとき、前の面（古い行き先の一覧など）を下に残さないため。ログインの流れ（カレンダーなど）は閉じない
-local MAP_PANELS = { PartyPanel = true, DungeonPanel = true, DungeonPick = true }
+local MAP_PANELS = { PartyPanel = true, DungeonPanel = true, DungeonPick = true, GreatCamp = true }
 local function closeMapPanels()
 	while true do
 		local id = Nav.topId()
@@ -126,6 +126,12 @@ local function openParty(partyIndex: number)
 	PickMode.stop() -- 行き先を選ぶのをやめる
 	-- 前に選んだパーティの面・行き先の一覧（DungeonPick）を下に残さない（古い一覧が残っていた）
 	closeMapPanels()
+	-- 大型ダンジョンのキャンプで待っているなら、キャンプの面（Go Deeper／Return：D-441 ④）
+	local st = view and HubState.status(view, partyIndex)
+	if st and st.greatCamp then
+		Nav.open("GreatCamp", { partyIndex = partyIndex })
+		return
+	end
 	Nav.open("PartyPanel", { partyIndex = partyIndex })
 end
 
@@ -339,6 +345,45 @@ local function mount3D()
 		task.defer(focusNext)
 	end)
 	Intro.whenDone(focusNext)
+
+	-- 大型ダンジョンのパーティが層を抜けてキャンプに着いた（D-441 ④）：地図を見ている（面がない）か、
+	-- そのパーティの面を見ているなら、キャンプの面を開く。ほかの面を見ている間は開かない（一覧・馬車の焚き火の印から開ける）
+	-- レリックを手に入れた（D-444）：面がなく、読み込みの流れが終わってから1つずつ見せる（留守の間の分も）
+	local relicQueue: { string } = {}
+	local function showRelic()
+		if #relicQueue == 0 or Nav.depth() > 0 or not Intro.isDone() then
+			return
+		end
+		Nav.open("RelicGet", { uid = table.remove(relicQueue, 1) })
+	end
+	Nav.changed:connect(function()
+		task.defer(showRelic)
+	end)
+	Intro.whenDone(showRelic)
+	Session.events:connect(function(reason: string, events: { any })
+		for _, ev in events do
+			if ev.type == "RelicObtained" and ev.uid then
+				table.insert(relicQueue, ev.uid)
+				task.defer(showRelic)
+			end
+		end
+		if reason == "load" then
+			return
+		end
+		for _, ev in events do
+			if ev.type == "GreatCamp" then
+				-- 出来事は要約が変わる前に届く。要約が変わってから開く（開いた面がキャンプを見つけられるように）
+				task.defer(function()
+					local top = Nav.topId()
+					if top == nil or (top == "PartyPanel" and HubState.selected == ev.partyIndex) then
+						HubState.selected = ev.partyIndex
+						closeMapPanels()
+						Nav.open("GreatCamp", { partyIndex = ev.partyIndex })
+					end
+				end)
+			end
+		end
+	end)
 
 	-- キーボードでカメラを動かすのは、マップを見ているときだけ（面がない・パーティやダンジョンの面だけ）
 	MapCamera.keysAllowed = function(): boolean
@@ -1414,6 +1459,7 @@ require("./chest/ChestOpening")
 require("./chest/ChestReveal")
 require("./chest/ChestEquip")
 require("./reward/RewardGet")
+require("./reward/RelicGet")
 require("./reward/Playtime")
 require("./reward/Post")
 require("./event/RaidReward")
@@ -1437,6 +1483,7 @@ require("./guild/Settings")
 require("./guild/Shop")
 require("./event/Quests")
 require("./event/Merchant")
+require("./event/GreatCamp")
 require("./login/CutIn")
 require("./login/LoginCalendar")
 

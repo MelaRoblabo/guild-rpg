@@ -382,4 +382,26 @@ Words.forecast = {
 	hopeless = "Hopeless", -- 最初の敵にも勝てない
 }
 
+-- 大型ダンジョン（D-441〜D-444）：キャンプの画面・地図の札・帰還
+Words.great = {
+	greatDungeon = "Great Dungeon", -- 地図の門の札・ダンジョンの面の題の上
+	camp = "Camp", -- キャンプの画面の題
+	layer = "Layer %d / %d", -- 今の層
+	layers = "%d Layers", -- ダンジョンの面：層の数
+	goDeeper = "Go Deeper", -- 次の層へ（金）
+	goBack = "Return", -- 撤退（茶）
+	bag = "Bag", -- 背負い袋
+	nextLayer = "Next layer", -- 次の層の見込みの行
+	finalLayer = "Final layer", -- 次が最後の層
+	chestsUpTo = "Chests up to %s", -- 次の層の宝箱の一番上の格
+	autoReturnIn = "Auto return in", -- 自動で撤退するまで（D-443）
+	wipeWarning = "If all fall, the bag is lost", -- 全滅で袋を失う（D-442）
+	lost = "LOST", -- 全滅して袋を失ったハンコ
+	relic = "Relic", -- レリック（D-444）
+	firstClearRelic = "First clear: %s", -- ダンジョンの面：初回走破で手に入るレリック
+	relicObtained = "Relic Obtained!", -- レリックの演出の題
+	occupied = "Another party is inside", -- 1つの大型に1パーティまで（D-441 ⑦）
+	camping = "At camp", -- パーティの状態
+}
+
 return Words

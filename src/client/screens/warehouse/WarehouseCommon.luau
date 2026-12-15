@@ -49,7 +49,11 @@ function WarehouseCommon.values(item: any): { { icon: string, text: string } }
 	local mult = Formulas.equipMult(item.rarity, item.grade, item.itemLevel or 1, master.K)
 	local out = {}
 	if base.atk then
-		table.insert(out, { icon = "@attack", text = tostring(math.floor(base.atk * mult)) })
+		-- レリックは攻撃力の倍率も掛ける（D-444 ③。冒険者の実効値と同じ）
+		table.insert(
+			out,
+			{ icon = "@attack", text = tostring(math.floor(base.atk * mult * Formulas.relicAtkMult(item, master))) }
+		)
 	end
 	-- 物理防御と魔法防御は足さずに別の札にする（合計の行の pdef・mdef とそろえる）
 	if base.pdef then
@@ -76,6 +80,11 @@ function WarehouseCommon.values(item: any): { { icon: string, text: string } }
 	if sig then
 		-- 特産品の固有の効果（D-411）。エンチャントの前に1行
 		table.insert(out, { icon = WarehouseCommon.icon.modifier, text = Loc.signatureDesc(sig) })
+	end
+	local relic = if item.relicId then master.relics[item.relicId] else nil
+	if relic and relic.descEn then
+		-- レリックの固有の効果（D-444）
+		table.insert(out, { icon = WarehouseCommon.icon.modifier, text = Loc.relicDesc(relic) })
 	end
 	for _, id in Inventory.modifierIds(item) do
 		local mod = master.modifiers[id]

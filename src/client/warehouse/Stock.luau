@@ -90,13 +90,14 @@ export type BulkFilter = {
 	plus: boolean, -- プラス（+1 以上）も売るか
 }
 
--- 一括売却の対象（今の枠、入切に合う品。保護中・装備中を除く）と合計額（D-303）
+-- 一括売却の対象（今の枠、入切に合う品。保護中・装備中・レリックを除く）と合計額（D-303）
 function Stock.bulkPlan(state: any, slot: string, filter: BulkFilter, master: any, deps: Deps): ({ string }, number)
 	local out, total = {}, 0
 	for uid, item in state.equipment do
 		if
 			item.equippedBy == nil
 			and not item.locked
+			and item.relicId == nil -- レリックは一括売却に入れない（D-444）
 			and (enchantTier(item, master) == 0 or filter.enchantOn(enchantTier(item, master)))
 			and (filter.plus or (item.grade or 0) == 0)
 			and filter.rarityOn(item.rarity)

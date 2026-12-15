@@ -175,6 +175,15 @@ return function(t)
 				expect(keys[LocText.resolveKey(LocText.signatureDescKey(sig), Data.LocAliases)]).toBe(true)
 			end
 		end)
+		it("D-444 大型ダンジョンの名前とレリックの名前・効果の行は表にある", function()
+			for _, d in Data.GreatDungeons do
+				expect(keys["Dungeons." .. d.id .. ".name"]).toBe(true)
+			end
+			for _, r in Data.Relics do
+				expect(keys[LocText.resolveKey("Relics." .. r.id .. ".name", Data.LocAliases)]).toBe(true)
+				expect(keys[LocText.resolveKey(LocText.relicDescKey(r), Data.LocAliases)]).toBe(true)
+			end
+		end)
 		it("D-437 モンスター・チュートリアルの行は表にある", function()
 			for _, m in Data.Monsters do
 				expect(keys["Monsters." .. m.id .. ".name"]).toBe(true)

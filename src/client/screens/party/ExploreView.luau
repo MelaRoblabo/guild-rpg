@@ -1290,7 +1290,14 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 			lastFloor = st.floorIndex
 			lastTurnKey = ""
 			defeated = false
-			floorMarks(if d then d.floors else st.floors, st.floor or 0, e.log)
+			-- 大型ダンジョン（D-441）は今の層のフロアだけ（層の最後が中ボス・最後のボス）
+			local from = e.log.floorFrom
+			if d and d.layerFloors and from then
+				local count = math.min(d.layerFloors, d.floors - from + 1)
+				floorMarks(count, (st.floor or from - 1) - from + 1, e.log)
+			else
+				floorMarks(if d then d.floors else st.floors, st.floor or 0, e.log)
+			end
 			if st.kind == "battle" then
 				local mon = if st.monsterId then master.monsters[st.monsterId] else nil
 				local name = if mon
@@ -1300,7 +1307,13 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				monHolder.Visible = true
 				monInfo.Visible = true
 				Loc.set(monName, name)
-				bossTag.Visible = st.floor ~= nil and st.floor == (if d then d.floors else st.floors)
+				local bossFloor = if d
+						and d.layerFloors
+						and e.log.floorFrom
+					then math.min(e.log.floorFrom + d.layerFloors - 1, d.floors)
+					elseif d then d.floors
+					else st.floors
+				bossTag.Visible = st.floor ~= nil and st.floor == bossFloor
 				monImg.Image = Art.monster(st.monsterId) or ""
 				monImg.ImageTransparency = 0
 				monImg.Size = UDim2.fromScale(1, 1)
