@@ -20,6 +20,8 @@ return {
 	Names = require("@self/Names"),
 	Uniques = require("@self/Uniques"),
 	Signatures = require("@self/Signatures"), -- 特産品（D-411）
+	GreatDungeons = require("@self/GreatDungeons"), -- 大型ダンジョン（D-441）。Dungeons の一覧には入れない
+	Relics = require("@self/Relics"), -- レリック（D-444）
 	Expansions = require("@self/Expansions"),
 	DailyTraits = require("@self/DailyTraits"),
 	SpecialChests = require("@self/SpecialChests"),

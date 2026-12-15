@@ -1,0 +1,298 @@
+--!strict
+-- 大型ダンジョン（D-441〜D-444）：層・キャンプ・背負い袋・全滅・自動撤退・留守番・レリック
+local Expedition = require("../src/core/Expedition")
+local Formulas = require("../src/core/Formulas")
+local Game = require("../src/core/Game")
+local GreatDungeon = require("../src/core/GreatDungeon")
+local Party = require("../src/core/Party")
+local Protocol = require("../src/core/Protocol")
+local Fixtures = require("./helpers/Fixtures")
+
+local T0 = 1767225600 -- 2026-01-01 00:00 UTC
+local GID = "gdg_azure_tomb"
+
+return function(t)
+	local describe, it, expect = t.describe, t.it, t.expect
+
+	-- 敵の強さを変えた本番データ（scale：基準値に掛ける倍率）
+	local function masterWith(scale: number)
+		return Fixtures.master(function(d)
+			for _, g in d.GreatDungeons do
+				for k, v in g.base do
+					g.base[k] = math.max(1, v * scale)
+				end
+				g.trapLevel = 0
+			end
+		end)
+	end
+	local weak = masterWith(0.0001)
+	local strong = masterWith(1000)
+
+	local function ctx(now: number, m: any, online: boolean?)
+		return { now = now, master = m, online = if online == nil then true else online }
+	end
+	local function newState(m: any)
+		local s = Game.newState(m, 7, T0)
+		for _, g in m.greatDungeonList do
+			s.unlockedDungeons[g.id] = true
+		end
+		return s
+	end
+	local function eventsOf(list: { any }, ty: string): { any }
+		local out = {}
+		for _, e in list do
+			if e.type == ty then
+				table.insert(out, e)
+			end
+		end
+		return out
+	end
+	local function dispatch(s: any, m: any, now: number): any
+		local r = Game.execute(s, { type = "Dispatch", partyIndex = 1, dungeonId = GID }, ctx(now, m))
+		expect(r.ok).toBe(true)
+		return Game.query.expeditionOf(s, 1)
+	end
+
+	describe("GreatDungeon", function()
+		it(
+			"D-441 ③ 1層は戦闘・イベント・戦闘・イベント・中ボス。最後の層の最後は大ボス",
+			function()
+				local m = weak
+				local d = m.dungeons[GID]
+				local snaps = Party.snapshots(newState(m), 1, m)
+				local log = Expedition.simulate({
+					seed = 1,
+					departAt = T0,
+					dungeonId = GID,
+					members = snaps,
+					layer = { index = 2, battleIndex = 3, withTravel = false },
+				}, m)
+				expect(#log.floors).toBe(5)
+				expect(log.floors[1].floor).toBe(6)
+				local kinds = {}
+				for _, f in log.floors do
+					table.insert(kinds, f.kind)
+				end
+				expect(table.concat(kinds, ",")).toBe("battle,event,battle,event,battle")
+				expect(log.floors[5].monsterId).toBe(d.midBosses[1].id)
+				expect(log.travelSeconds).toBe(0)
+				expect(log.battleIndexEnd).toBe(6)
+				local last = Expedition.simulate({
+					seed = 1,
+					departAt = T0,
+					dungeonId = GID,
+					members = snaps,
+					layer = { index = 4, battleIndex = 9, withTravel = false },
+				}, m)
+				expect(last.floors[5].floor).toBe(20)
+				expect(last.floors[5].monsterId).toBe(d.bosses[1].id)
+			end
+		)
+
+		it("D-441 ⑤ HP は前の層の終わりのまま（キャンプで回復しない）", function()
+			local m = weak
+			local snaps = Party.snapshots(newState(m), 1, m)
+			local log = Expedition.simulate({
+				seed = 1,
+				departAt = T0,
+				dungeonId = GID,
+				members = snaps,
+				layer = { index = 2, startHp = { 3, 3, 3, 3 }, battleIndex = 3, withTravel = false },
+			}, m)
+			for _, hp in log.floors[1].hpAfter do
+				expect(hp <= 3).toBe(true)
+			end
+		end)
+
+		it(
+			"D-441 ④ 層を抜けるとキャンプで止まり、Go Deeper で次の層、Return で撤退して袋を持ち帰る",
+			function()
+				local m = weak
+				local s = newState(m)
+				local e = dispatch(s, m, T0)
+				expect(e.great.layer).toBe(1)
+				expect(e.great.layers).toBe(4)
+				local ev = Game.advance(s, ctx(e.great.layerEndAt, m))
+				expect(#eventsOf(ev, "GreatCamp")).toBe(1)
+				expect(e.great.phase).toBe("camp")
+				expect(GreatDungeon.isCamping(e, e.great.layerEndAt)).toBe(true)
+				-- キャンプ中は帰らない
+				Game.advance(s, ctx(e.great.layerEndAt + 60, m))
+				expect(Game.query.expeditionOf(s, 1)).toBe(e)
+				local now = e.great.layerEndAt + 60
+				local r = Game.execute(s, { type = "GreatDeeper", partyIndex = 1 }, ctx(now, m))
+				expect(r.ok).toBe(true)
+				e = Game.query.expeditionOf(s, 1) -- Game.execute は状態を作り直すので引き直す
+				expect(e.great.layer).toBe(2)
+				Game.advance(s, ctx(e.great.layerEndAt, m))
+				expect(e.great.phase).toBe("camp")
+				local bagGold = e.great.bag.gold
+				local bagChests = #e.great.bag.chests
+				expect(bagChests > 0).toBe(true)
+				local gold0 = s.gold
+				now = e.great.layerEndAt + 1
+				r = Game.execute(s, { type = "GreatReturn", partyIndex = 1 }, ctx(now, m))
+				expect(r.ok).toBe(true)
+				e = Game.query.expeditionOf(s, 1)
+				expect(e.great.phase).toBe("returning")
+				local ev2 = Game.advance(s, ctx(e.returnAt, m))
+				local ret = eventsOf(ev2, "ExpeditionReturned")[1]
+				expect(ret ~= nil).toBe(true)
+				expect(ret.great.outcome).toBe("return")
+				expect(ret.chests).toBe(bagChests)
+				expect(s.gold - gold0 >= bagGold).toBe(true)
+				expect(Game.query.expeditionOf(s, 1)).toBe(nil)
+			end
+		)
+
+		it("D-442 ③ 全滅したら袋の中身を全部失う", function()
+			local m = strong
+			local s = newState(m)
+			local e = dispatch(s, m, T0)
+			local ev = Game.advance(s, ctx(e.great.layerEndAt, m))
+			local back = eventsOf(ev, "GreatReturning")[1]
+			expect(back.outcome).toBe("wipe")
+			local gold0 = s.gold
+			local ev2 = Game.advance(s, ctx(e.returnAt, m))
+			local ret = eventsOf(ev2, "ExpeditionReturned")[1]
+			expect(ret.chests).toBe(0)
+			expect(ret.gold).toBe(0)
+			expect(ret.great.lost).toBe(true)
+			expect(s.gold).toBe(gold0)
+		end)
+
+		it("D-443 ① キャンプで30分応えないと自動で撤退する", function()
+			local m = weak
+			local s = newState(m)
+			local e = dispatch(s, m, T0)
+			Game.advance(s, ctx(e.great.layerEndAt, m))
+			local ev = Game.advance(s, ctx(e.great.campUntil, m))
+			expect(eventsOf(ev, "GreatReturning")[1].outcome).toBe("camp_timeout")
+			expect(e.great.phase).toBe("returning")
+		end)
+
+		it(
+			"D-443 ② ログアウトしたらキャンプのパーティはその時刻に撤退し、留守番で大型へは出ない",
+			function()
+				local m = weak
+				local s = newState(m)
+				local e = dispatch(s, m, T0)
+				Game.advance(s, ctx(e.great.layerEndAt, m))
+				local logout = e.great.layerEndAt + 10
+				s.lastSavedAt = logout
+				s.lastAdvancedAt = logout
+				local ev = Game.advance(s, ctx(logout + 3600, m, false))
+				local back = eventsOf(ev, "GreatReturning")[1]
+				expect(back.outcome).toBe("logout")
+				expect(back.at).toBe(logout)
+				expect(#eventsOf(ev, "ExpeditionReturned") >= 1).toBe(true)
+				for _, d in eventsOf(ev, "AutoDispatched") do
+					expect(GreatDungeon.isGreat(d.dungeonId, m)).toBe(false)
+				end
+			end
+		)
+
+		it("D-443 ② 留守中に層を抜けたら、キャンプで待たずに撤退する", function()
+			local m = weak
+			local s = newState(m)
+			local e = dispatch(s, m, T0)
+			s.lastSavedAt = T0 + 1
+			s.lastAdvancedAt = T0 + 1
+			local ev = Game.advance(s, ctx(e.great.layerEndAt + 5, m, false))
+			expect(#eventsOf(ev, "GreatCamp")).toBe(0)
+			expect(eventsOf(ev, "GreatReturning")[1].outcome).toBe("logout")
+		end)
+
+		it("D-444 最後の層を初めて走破するとレリックが手に入り、2回目は出ない", function()
+			local m = weak
+			local s = newState(m)
+			local function runAll(now: number): { any }
+				local e = dispatch(s, m, now)
+				local all = {}
+				local guard = 0
+				while e.great.phase ~= "returning" do
+					guard += 1
+					assert(guard < 50, "層が進まない")
+					local ev = Game.advance(s, ctx(e.great.layerEndAt, m))
+					for _, x in ev do
+						table.insert(all, x)
+					end
+					if e.great.phase == "camp" then
+						local r = Game.execute(s, { type = "GreatDeeper", partyIndex = 1 }, ctx(e.great.layerEndAt, m))
+						expect(r.ok).toBe(true)
+						e = Game.query.expeditionOf(s, 1)
+					end
+				end
+				expect(e.great.outcome).toBe("clear")
+				for _, x in Game.advance(s, ctx(e.returnAt, m)) do
+					table.insert(all, x)
+				end
+				return all, e.returnAt
+			end
+			local ev1, back = runAll(T0)
+			local got = eventsOf(ev1, "RelicObtained")
+			expect(#got).toBe(1)
+			expect(got[1].relicId).toBe("rel_mace_of_judgment")
+			expect(s.equipment[got[1].uid].relicId).toBe("rel_mace_of_judgment")
+			expect(s.clearedDungeons[GID]).toBe(true)
+			local ev2 = runAll(back + 1)
+			expect(#eventsOf(ev2, "RelicObtained")).toBe(0)
+		end)
+
+		it("D-441 ⑦ 1つの大型に1パーティまで。D-443 ③ 大型は自動再派遣できない", function()
+			local m = weak
+			local s = newState(m)
+			local p1 = s.parties[1]
+			s.parties[2] = { index = 2, slots = Party.newSlots(), autoRepeat = nil }
+			s.parties[2].slots[1] = p1.slots[4]
+			p1.slots[4] = Party.EMPTY
+			dispatch(s, m, T0)
+			local r = Game.execute(s, { type = "Dispatch", partyIndex = 2, dungeonId = GID }, ctx(T0, m))
+			expect(r.ok).toBe(false)
+			expect(r.error).toBe("GREAT_OCCUPIED")
+			local r2 = Game.execute(s, { type = "SetAutoRepeat", partyIndex = 2, dungeonId = GID }, ctx(T0, m))
+			expect(r2.error).toBe("GREAT_NO_REPEAT")
+		end)
+
+		it("D-444 レリックの回復は個体補正の上限の外、必ず2回攻撃、防御の割合", function()
+			local m = weak
+			local K = m.K
+			local function snapWith(relicId: string, jobId: string)
+				local relic = m.relics[relicId]
+				return Formulas.memberSnapshot({
+					uid = "a",
+					slot = 1,
+					jobId = jobId,
+					level = 1,
+					baseStats = { str = 10, mag = 10, agi = 10, dex = 10, hp = 100 },
+					giftIds = {},
+					equipment = {
+						weapon = {
+							baseId = relic.baseId,
+							rarity = relic.rarity,
+							grade = relic.grade,
+							itemLevel = relic.itemLevel,
+							relicId = relicId,
+						},
+					},
+				}, m)
+			end
+			expect(snapWith("rel_mace_of_judgment", "job_priest").healRate > K.personalBonusCap).toBe(true)
+			expect(snapWith("rel_lucifers_dagger", "job_thief").doubleHit).toBe(1)
+			expect(snapWith("rel_world_tree_staff", "job_mage").lifesteal).toBe(0.15)
+		end)
+
+		it("D-087 クライアントに送る袋の宝箱はランクを隠して数だけ", function()
+			local m = weak
+			local s = newState(m)
+			local e = dispatch(s, m, T0)
+			Game.advance(s, ctx(e.great.layerEndAt, m))
+			local v = Protocol.view(s, m)
+			local ve = v.expeditions[e.uid]
+			expect(ve.great.bag.chests).toBe(nil)
+			expect(ve.great.bag.chestCount).toBe(#e.great.bag.chests)
+			expect(ve.great.snaps).toBe(nil)
+			expect(e.great.snaps ~= nil).toBe(true) -- 状態はそのまま
+		end)
+	end)
+end

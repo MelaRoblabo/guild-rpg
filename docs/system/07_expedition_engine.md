@@ -119,6 +119,16 @@ FloorLog = {
 - **レイドボス**：パーティのダメージは出発時に計算して `Expedition.raidDamage` に保存し、ボスとの戦闘を流し終わった時刻（`Raid.hitAt`＝到着 + `log.replaySeconds`。D-423）に合計へ入れる。結果は出発時に決まる（D-152）。ダメージの式は M7b-6 で決める（D-179）。探索エンジンは使わず、到着時刻 `arriveAt`（出発 + `raidTravelSeconds`）と帰還時刻（戦闘の後 + `raidTravelSeconds`）を持つ。ログは `result = "raid"` で、見せるためのボスのフロアを1つ持つ（D-423。`Raid.battleLog`：ダメージを攻撃力の割合でメンバーに分け `raidBattleTurns` ターンに等分。画面のボスの HP は出発時の残りで、削りきったらそのターンで倒れる。ボスは毎ターン1人を最大 HP × `raidBossHitRate` だけ殴るが戦闘不能にはしない。乱数は使わない。モンスターは `raidBossMonsterId`）。バトル画面は通常のダンジョンと同じ（フロアの道のりはボス1つ、背景はレイドの絵、Auto Repeat は出さない）。ダメージを入れる処理は advance の最初（オンライン・留守の計算とも。結果は出発時に決まっているため）、帰還では報酬を入れない（`RaidReturned`）。
 - 攻撃力・移動時間・経験値・所要秒の倍率は乱数を使わない。宝箱の数を増やす効果（`chestMult`・`rareDungeonChestMult`・専用ギフト）は端数を確率で切り上げる（宝箱1個あたり (倍率 − 1) の確率で +1：D-173）ので乱数の消費順が変わる。入れるときは `engineVersion` を上げ、§3 に順番を書き足す。
 
+## 4c. 大型ダンジョン（D-441〜D-444、src/core/GreatDungeon.luau）
+
+- **層**：`GreatDungeons` の行は `layerFloors`（5）を持つ。`simulate` に `input.layer = { index, startHp, battleIndex, withTravel }` を渡すと、その層のフロア（`(index−1)×layerFloors+1` から `index×layerFloors`）だけを計算する。戦闘とイベントは層の頭から数えて交互（戦闘・イベント・戦闘・イベント・中ボス）。層の最後は `midBosses`、最後の層の最後は `bosses`。
+- **持ち越し**：`startHp`（メンバー順。2層目から）で HP を前の層の終わりのままにし、`battleIndex` で D-003 の強さを層をまたいで数える。ログに `hpEnd`・`battleIndexEnd` を返す。行きの移動は1層目だけ（`withTravel`）。層の宝箱の格は `layerChestRarityWeights[index]`。層を抜けたら（中ボスに勝ったら）確定の宝箱を1個（D-019 と同じ `secureChest`）。乱数の消費順は普通のダンジョンと同じなので `engineVersion` は変えない。
+- **状態**：探索 `e.great = { layer, layers, phase, layerEndAt, campUntil, bag, hp, battleIndex, snaps, travelSeconds, outcome }`。`phase` は `layer`（層の中）→ `camp`（キャンプで待つ）→ `returning`（帰り道）。メンバーの実効値 `snaps` は出発時のものを層をまたいで使う。層に入った時点でその層の結果を確定する（D-026 を1層ずつ）。
+- **時間の流れ（Game の greatTick。advance の最初）**：`layerEndAt` に層を抜けたら、勝てば袋に足して `camp`（`campUntil = layerEndAt + greatCampMaxSeconds`）、最後の層なら走破で帰り道。全滅（戦闘・罠）は袋を失って帰り道、30ターンの打ち切りは袋を持って帰り道（D-442）。`campUntil` を過ぎたら自動で撤退（D-443 ①）。
+- **帰り道**：`GreatDungeon.startReturn` が帰りだけのログ（`departAt = 帰り始め − 片道`、`replaySeconds = 0`、`rewards = 袋`、`great = { layer, layers, outcome, lost }`）に差し替え、`returnAt = 帰り始め + 片道`。帰還は普通の探索と同じ `collect` で入れる。走破（`result = "clear"`）の初回は初回踏破と同じ扱い（手鏡・ロケット）に加えてレリックを倉庫へ入れる（D-444。`state.relicsOwned` に記録し2回目は出さない）。
+- **留守番（D-443）**：留守の計算では、キャンプのパーティはログアウトの時刻（`campUntil` が先ならそれ）で撤退する。層の途中のパーティは層を最後まで計算し、生き残ればキャンプで待たずに撤退（`outcome = "logout"`）、全滅なら袋を失う。大型ダンジョンは `lastDungeonId` に書かず、自動再派遣にもできない（`GREAT_NO_REPEAT`）ので、留守番では通常のダンジョンへ出る。途中ログイン（D-186）は当てはめない。
+- **クライアントへ**：`Protocol.view` は袋の宝箱をランクを隠して数（`bag.chestCount`）にし、`snaps` は送らない（D-087）。
+
 ## 5. 再生位置の計算（Expedition.progressAt）
 
 ```

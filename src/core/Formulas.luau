@@ -58,6 +58,7 @@ export type EquipmentInstance = {
 	modifierIds: { string }?, -- エンチャント（D-410：レアリティで数が変わる）
 	modifierValue: number?,
 	signatureId: string?, -- 特産品（D-411）
+	relicId: string?, -- レリック（D-444）
 }
 
 -- メンバーの定義（M2 では Adventurer から作る）
@@ -141,6 +142,7 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 	local rates = { str = 0, mag = 0, agi = 0, dex = 0, hp = 0 }
 	local tagRates: { [string]: number } = {}
 	local healRate = 0
+	local relicHeal = 0 -- レリックの回復（D-444）。個体補正の上限の外
 	local defRates = { pdef = 0, mdef = 0 }
 	local lifesteal, doubleHit, critMultAdd, aggro, thorns, undying = 0, 0, 0, 1, 0, false
 	local weaponAtk, pdef, mdef = 0, 0, 0
@@ -158,8 +160,10 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 			for k, v in Formulas.equipStatPct(inst, master) do
 				equipRates[k] += v
 			end
+			local relic = if inst.relicId then master.relics[inst.relicId] else nil
 			if slot == "weapon" then
-				weaponAtk += math.floor((base.atk or 0) * mult)
+				-- レリックは武器の攻撃力に atkMult を掛ける（D-444 ③）
+				weaponAtk += math.floor((base.atk or 0) * mult * (if relic then relic.atkMult or 1 else 1))
 			end
 			pdef += math.floor((base.pdef or 0) * mult)
 			mdef += math.floor((base.mdef or 0) * mult)
@@ -194,6 +198,20 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 					thorns += value
 				elseif e.kind == "undying" then
 					undying = true
+				end
+			end
+			-- レリックの固有の効果（D-444）。エンチャントの型で、回復は個体補正の上限の外（relicHeal に分けて足す）
+			if relic then
+				for _, e in relic.effects do
+					if e.kind == "healPct" then
+						relicHeal += e.value
+					elseif e.kind == "lifesteal" then
+						lifesteal += e.value
+					elseif e.kind == "doubleHit" then
+						doubleHit += e.value
+					elseif e.kind == "defPct" then
+						defRates[e.def] += e.value
+					end
 				end
 			end
 			-- 特産品の固有の効果（D-411）。種族への特効はエンチャントと同じ枠（個体補正の上限まで）
@@ -264,7 +282,7 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 	for k, v in tagRates do
 		tagRates[k] = math.min(v, cap)
 	end
-	healRate = math.min(healRate, cap)
+	healRate = math.min(healRate, cap) + relicHeal -- レリックの回復は上限の外（D-444）
 
 	local eff = {}
 	for _, k in Types.STAT_KEYS do

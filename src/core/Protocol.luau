@@ -106,6 +106,8 @@ Protocol.CLIENT_COMMANDS = {
 	DispatchEvent = { partyIndex = int(1, 20), eventSlot = int(0, 2 ^ 40) }, -- D-152
 	BuyFromMerchant = { eventSlot = int(0, 2 ^ 40), itemIndex = int(1, 20) }, -- D-152, D-179
 	LeaveMerchant = { partyIndex = int(1, 20) }, -- D-274。商人のところから帰る
+	GreatDeeper = { partyIndex = int(1, 20) }, -- D-441。大型ダンジョンのキャンプから次の層へ
+	GreatReturn = { partyIndex = int(1, 20) }, -- D-441。大型ダンジョンのキャンプから撤退
 	MarkNotifyPrompt = { stage = enum({ "firstReturn", "loginDay2" }) }, -- D-196。通知の許可の画面を出した記録
 	SetGuideStep = { step = int(1, 99) }, -- D-244 ①。初回の誘導の済んだ段の数
 	TutorialStep = { chapter = int(0, 99) }, -- D-372。画面で済んだチュートリアルの章
@@ -330,6 +332,16 @@ function Protocol.view(state: any, master: any): any
 	for _, e in v.expeditions or {} do
 		e.seed = nil
 		e.log = Protocol.redactLog(e.log)
+		-- 大型ダンジョン（D-441）：袋の宝箱はランクを隠して数だけ（D-087）。メンバーの実効値（snaps）は送らない
+		if e.great then
+			local g = deepCopy(e.great)
+			g.snaps = nil
+			if g.bag then
+				g.bag.chestCount = #(g.bag.chests or {})
+				g.bag.chests = nil
+			end
+			e.great = g
+		end
 	end
 	return v
 end

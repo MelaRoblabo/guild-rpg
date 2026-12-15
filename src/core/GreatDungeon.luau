@@ -1,0 +1,209 @@
+--!strict
+-- 大型ダンジョン（D-441〜D-444、07章 §4c）
+--   5フロアを1層とし、層を抜けるたびにキャンプで止まる。Go Deeper で次の層、Return で撤退。
+--   結果は1層ずつ、層に入った時点で確定する（D-026）。HP と戦闘の回数は次の層へ持ち越す。
+--   層の中で得た物は背負い袋にため、撤退なら全部持ち帰り、全滅なら全部失う（D-442）。
+--   探索 e に e.great を持たせる。e.log は今の層のログ（帰り道に入ったら帰りのログ）。
+--     e.great = {
+--       layer, layers,          -- 今の層の番号・層の数
+--       phase,                  -- "layer"（層の中）／"camp"（キャンプで待つ）／"returning"（帰り道）
+--       layerEndAt,             -- 今の層を抜ける（または全滅する）時刻
+--       campUntil,              -- キャンプで待つ上限の時刻（D-443）
+--       bag,                    -- 背負い袋 { exp, gold, chests, items, materialSell }
+--       hp, battleIndex,        -- 次の層へ持ち越す HP（メンバー順）と戦闘の回数
+--       snaps,                  -- 出発時のメンバーの実効値（層をまたいで同じものを使う）
+--       travelSeconds,          -- 片道の秒（帰り道に使う）
+--       outcome,                -- 帰り道の理由：clear / return / timeout / wipe / trap / camp_timeout / logout
+--     }
+-- 状態は持たない（関数の集合）。乱数の種は Game から受け取る
+
+local Expedition = require("./Expedition")
+
+local GreatDungeon = {}
+
+-- 大型ダンジョンか（1層のフロア数 layerFloors を持つ）
+function GreatDungeon.isGreat(dungeonId: string?, master: any): boolean
+	local d = if dungeonId then master.dungeons[dungeonId] else nil
+	return d ~= nil and d.layerFloors ~= nil
+end
+
+function GreatDungeon.layerCount(dungeon: any): number
+	return math.ceil(dungeon.floors / dungeon.layerFloors)
+end
+
+-- 大型ダンジョンの探索か
+function GreatDungeon.of(e: any): any?
+	return if e then e.great else nil
+end
+
+-- キャンプで待っているか（Go Deeper・Return を受け付ける）
+function GreatDungeon.isCamping(e: any, now: number): boolean
+	local g = e and e.great
+	return g ~= nil and g.phase == "camp" and now < g.campUntil
+end
+
+-- その大型ダンジョンに出ているパーティの探索（1つの大型に1パーティまで：D-441 ⑦）
+function GreatDungeon.runIn(state: any, dungeonId: string): any?
+	for _, e in state.expeditions do
+		if e.great and e.dungeonId == dungeonId then
+			return e
+		end
+	end
+	return nil
+end
+
+local function newBag(): any
+	return { exp = {}, gold = 0, chests = {}, items = {}, materialSell = 0 }
+end
+
+-- 層のログの報酬を袋に足す
+local function addToBag(bag: any, r: any)
+	bag.gold += r.gold
+	for uid, v in r.exp do
+		bag.exp[uid] = (bag.exp[uid] or 0) + v
+	end
+	for id, v in r.items do
+		bag.items[id] = (bag.items[id] or 0) + v
+	end
+	for _, c in r.chests do
+		table.insert(bag.chests, { rank = c.rank })
+	end
+	bag.materialSell = math.max(bag.materialSell or 0, r.materialSell or 0)
+end
+
+-- 層を1つ計算して e.log・e.great を進める（層に入った時点で確定：D-441 ⑥）
+local function runLayer(e: any, seed: number, at: number, master: any)
+	local g = e.great
+	local log = Expedition.simulate({
+		seed = seed,
+		departAt = at,
+		dungeonId = e.dungeonId,
+		members = g.snaps,
+		layer = {
+			index = g.layer,
+			startHp = if g.layer > 1 then g.hp else nil,
+			battleIndex = g.battleIndex,
+			withTravel = g.layer == 1,
+		},
+	}, master)
+	e.log = log
+	e.seed = seed
+	g.phase = "layer"
+	g.layerEndAt = at + log.travelSeconds + log.replaySeconds
+	g.campUntil = nil
+	if g.layer == 1 then
+		g.travelSeconds = log.travelSeconds
+	end
+	e.returnAt = g.layerEndAt -- 帰還の時刻ではない（帰り道に入るまで nextReturn は大型を見ない）
+end
+
+-- 出発（1層目）。e は Game が作った探索の器（uid・partyIndex・memberUids など）
+function GreatDungeon.depart(e: any, snaps: { any }, seed: number, at: number, master: any)
+	local dungeon = master.dungeons[e.dungeonId]
+	e.great = {
+		layer = 1,
+		layers = GreatDungeon.layerCount(dungeon),
+		phase = "layer",
+		layerEndAt = at,
+		bag = newBag(),
+		hp = {},
+		battleIndex = 0,
+		snaps = snaps,
+		travelSeconds = 0,
+	}
+	e.departAt = at
+	runLayer(e, seed, at, master)
+end
+
+-- 帰り道に入る（D-442）。lost なら袋を失う。帰りのログは帰り道だけ（再生の位置が帰り道になるように departAt をずらす）
+function GreatDungeon.startReturn(e: any, at: number, outcome: string, _master: any)
+	local g = e.great
+	local lost = outcome == "wipe" or outcome == "trap"
+	local bag = if lost then newBag() else g.bag
+	local travel = g.travelSeconds
+	local clear = outcome == "clear"
+	local layerLog = e.log
+	e.log = {
+		engineVersion = Expedition.ENGINE_VERSION,
+		seed = e.seed,
+		dungeonId = e.dungeonId,
+		departAt = at - travel,
+		result = if clear then "clear" else "retreat",
+		retreatReason = if clear then nil else outcome,
+		reachedFloor = if layerLog then layerLog.reachedFloor else 0,
+		travelSeconds = travel,
+		replaySeconds = 0,
+		totalSeconds = travel * 2,
+		floors = {},
+		rewards = {
+			exp = bag.exp,
+			gold = bag.gold,
+			chests = bag.chests,
+			items = bag.items,
+			floorsCleared = if layerLog then layerLog.rewards.floorsCleared else 0,
+			materialSell = if bag.materialSell > 0 then bag.materialSell else nil,
+		},
+		great = { layer = g.layer, layers = g.layers, outcome = outcome, lost = lost or nil },
+	}
+	g.phase = "returning"
+	g.outcome = outcome
+	g.returnStartAt = at
+	g.campUntil = nil
+	e.returnAt = at + travel
+end
+
+-- 層を抜けた（または全滅した）ときの処理。戻り値は次にすること：
+--   "camp"（キャンプで待つ）／"return"（帰り道に入った）
+--   autoReturn なら、生き残ってもキャンプで待たずに撤退する（ログアウト中：D-443 ②）
+function GreatDungeon.finishLayer(e: any, master: any, autoReturn: boolean?): string
+	local g = e.great
+	local log = e.log
+	local at = g.layerEndAt
+	g.hp = log.hpEnd
+	g.battleIndex = log.battleIndexEnd
+	if log.result ~= "clear" then
+		local reason = log.retreatReason or "wipe"
+		if reason == "timeout" then
+			-- 30ターンの打ち切りは撤退（袋は持ち帰る：D-442 ②）。その層で得た物も入れる
+			addToBag(g.bag, log.rewards)
+		end
+		GreatDungeon.startReturn(e, at, reason, master)
+		return "return"
+	end
+	addToBag(g.bag, log.rewards)
+	if g.layer >= g.layers then
+		GreatDungeon.startReturn(e, at, "clear", master)
+		return "return"
+	end
+	if autoReturn then
+		GreatDungeon.startReturn(e, at, "logout", master)
+		return "return"
+	end
+	g.phase = "camp"
+	g.campUntil = at + master.K.greatCampMaxSeconds
+	e.returnAt = g.campUntil
+	return "camp"
+end
+
+-- キャンプから次の層へ（Go Deeper）
+function GreatDungeon.goDeeper(e: any, seed: number, at: number, master: any)
+	local g = e.great
+	g.layer += 1
+	runLayer(e, seed, at, master)
+end
+
+-- 層の中でまだ帰り道に入っていない大型の探索の、次に処理する時刻（層の終わり・キャンプの上限）。なければ nil
+function GreatDungeon.nextTickAt(e: any): number?
+	local g = e.great
+	if g == nil then
+		return nil
+	end
+	if g.phase == "layer" then
+		return g.layerEndAt
+	elseif g.phase == "camp" then
+		return g.campUntil
+	end
+	return nil
+end
+
+return GreatDungeon

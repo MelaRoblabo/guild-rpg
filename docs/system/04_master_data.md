@@ -28,6 +28,8 @@
 | `Names.luau` | 名前リスト | — |
 | `Uniques.luau` | ユニークキャラ | `uni_` |
 | `Signatures.luau` | 特産品（D-411。ダンジョンごとの名前つきの装備） | `sig_` |
+| `GreatDungeons.luau` | 大型ダンジョン（D-441。層・キャンプ。Dungeons の一覧には入れない） | `gdg_` |
+| `Relics.luau` | レリック（D-444。大型ダンジョンの初回走破で必ず手に入る専用の武器） | `rel_` |
 | （`GuildLevels.luau`） | ギルドレベル（D-325 で廃止） | — |
 | `Expansions.luau` | 拡張 | `exp_` |
 | `StarterSet.luau` | 初期状態（Q-020） | — |
@@ -241,6 +243,11 @@
 
 - 候補の行と効果量は未決（M7b-6）。どの日にどのダンジョン・特性が当たるかは 06章 §16。
 - 日ごとの特性なので「ダンジョン補正はない」（D-038・D-047）の例外。効果は個体補正・経験値補正の上限の外で掛ける（D-173）。
+
+## 7c. 大型ダンジョン（GreatDungeons.luau、D-441）とレリック（Relics.luau、D-444）
+
+- **GreatDungeons**：Dungeons と同じ項目に、`layerFloors`（1層のフロア数。奇数）・`midBosses`（層の最後の中ボス）・`layerChestRarityWeights`（層ごとの宝箱の重み。層の数と同じ数）・`unlockAfterClear`（初回踏破で解放する通常のダンジョン）を足す。`floors` は `layerFloors` で割り切れる数。ID の表（`master.dungeons`）には入れ、深さの順の一覧（`dungeonList`）には入れない（`master.greatDungeonList`）。calibrate が作る Dungeons.luau とは別に手で持つ。数値は仮。
+- **Relics**：`dungeonId`（大型ダンジョン）・`baseId`（元の武器）・`rarity`・`grade`・`itemLevel`・`atkMult`（武器の攻撃力の倍率）・`effects`（`healPct`・`lifesteal`・`doubleHit`・`defPct`。個体補正の上限の外）・`descEn`。装備の個体は `relicId` を持つ。
 
 ## 7b. 特産品（Signatures.luau、D-411）
 

@@ -99,6 +99,7 @@ function Party.memberDef(state: any, adv: any, slot: number): Formulas.MemberDef
 				modifierIds = e.modifierIds,
 				modifierValue = e.modifierValue,
 				signatureId = e.signatureId,
+				relicId = e.relicId,
 			}
 		end
 	end

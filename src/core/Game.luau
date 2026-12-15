@@ -16,6 +16,7 @@ local Expedition = require("./Expedition")
 local Forecast = require("./Forecast")
 local Formulas = require("./Formulas")
 local Friend = require("./Friend")
+local GreatDungeon = require("./GreatDungeon")
 local Growth = require("./Growth")
 local Appearance = require("./Appearance")
 local Hiring = require("./Hiring")
@@ -234,7 +235,8 @@ local function commitExpedition(state: any, e: any): any
 	state.expeditions[e.uid] = e
 	bump(state, "expeditions")
 	-- 最後の行き先（「同じ所へ再出発」の行き先：D-228）。マップイベントへの派遣は書かない
-	if e.eventSlot == nil and e.raidDamage == nil and not Expedition.isTutorial(e) then
+	-- 大型ダンジョンも書かない（留守番の行き先にしない：D-443 ③）
+	if e.eventSlot == nil and e.raidDamage == nil and e.great == nil and not Expedition.isTutorial(e) then
 		local party = state.parties[e.partyIndex]
 		if party then
 			party.lastDungeonId = e.dungeonId
@@ -252,6 +254,27 @@ end
 -- 派遣（D-026）。departAt を指定できる（自動再派遣は帰還時刻から出発する）。派遣費は廃止（D-163）
 local function dispatch(state: any, partyIndex: number, dungeonId: string, departAt: number, master: any): any
 	return commitExpedition(state, planExpedition(state, partyIndex, dungeonId, departAt, master, false))
+end
+
+-- 大型ダンジョンへ出発する（D-441）。1層目を計算し、層を抜けるとキャンプで止まる
+local function dispatchGreat(state: any, partyIndex: number, dungeonId: string, departAt: number, master: any): any
+	local _, seed = takeRng(state)
+	local snaps = Party.snapshots(state, partyIndex, master)
+	local memberUids = {}
+	for _, s in snaps do
+		table.insert(memberUids, s.uid)
+	end
+	local e = {
+		uid = "",
+		partyIndex = partyIndex,
+		dungeonId = dungeonId,
+		seed = seed,
+		departAt = departAt,
+		returnAt = departAt,
+		memberUids = memberUids,
+	}
+	GreatDungeon.depart(e, snaps, seed, departAt, master)
+	return commitExpedition(state, e)
 end
 
 -- 自動再派遣できない理由（できるなら nil）。派遣費の不足による停止は D-163 で削除
@@ -437,6 +460,7 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		eventSlot = e.eventSlot, -- レアダンジョンからの帰還（D-152）
 		pileKey = if e.chestPile then e.chestPile else nil,
 		tutorial = e.tutorial, -- チュートリアルの冒険の回（D-372）
+		great = log.great, -- 大型ダンジョンの帰還（層・理由・袋を失ったか：D-442）
 	})
 	for _, lu in levelUps do
 		-- from は上がる前のレベル（帰還のレベルアップの演出で数え上げる：D-337）
@@ -499,10 +523,34 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 				end
 			end
 		end
-		for _, d in master.dungeonList do
-			if d.unlockAfterClear == e.dungeonId and not state.unlockedDungeons[d.id] then
-				state.unlockedDungeons[d.id] = true
-				table.insert(events, { type = "DungeonUnlocked", at = e.returnAt, dungeonId = d.id })
+		for _, list in { master.dungeonList, master.greatDungeonList } do
+			for _, d in list do
+				if d.unlockAfterClear == e.dungeonId and not state.unlockedDungeons[d.id] then
+					state.unlockedDungeons[d.id] = true
+					table.insert(events, { type = "DungeonUnlocked", at = e.returnAt, dungeonId = d.id })
+				end
+			end
+		end
+		-- 大型ダンジョンの初回走破のレリック（D-444）：袋とは別に直接倉庫へ入れる
+		local relic = master.relicsByDungeon[e.dungeonId]
+		if relic then
+			state.relicsOwned = state.relicsOwned or {}
+			if not state.relicsOwned[relic.id] then
+				state.relicsOwned[relic.id] = true
+				local item = Inventory.newEquipment(state, {
+					baseId = relic.baseId,
+					rarity = relic.rarity,
+					grade = relic.grade,
+					itemLevel = relic.itemLevel,
+					relicId = relic.id,
+				})
+				table.insert(events, {
+					type = "RelicObtained",
+					at = e.returnAt,
+					dungeonId = e.dungeonId,
+					relicId = relic.id,
+					uid = item.uid,
+				})
 			end
 		end
 	end
@@ -514,7 +562,8 @@ end
 local function nextReturn(state: any, now: number): any?
 	local nextE = nil
 	for _, e in state.expeditions do
-		if e.returnAt <= now then
+		-- 大型ダンジョンは帰り道に入ってから（層の中・キャンプは greatTick で進める：D-441）
+		if e.returnAt <= now and (e.great == nil or e.great.phase == "returning") then
 			if
 				nextE == nil
 				or e.returnAt < nextE.returnAt
@@ -569,6 +618,70 @@ local function raidArrivals(state: any, now: number, master: any, events: { any 
 	end
 end
 
+-- 大型ダンジョンを now まで進める（D-441〜D-443）。層を抜けたらキャンプ、全滅・走破・打ち切りなら帰り道、
+-- キャンプの上限を過ぎたら自動で撤退。logoutAt があれば留守番：キャンプのパーティはその時刻に撤退し、
+-- 層の途中のパーティは層を最後まで計算して、生き残ればキャンプで待たずに撤退する（D-443 ②）
+local function greatTick(state: any, now: number, master: any, events: { any }, logoutAt: number?)
+	while true do
+		local nextE, nextAt = nil, math.huge
+		for _, e in state.expeditions do
+			local at = GreatDungeon.nextTickAt(e)
+			if e.great and e.great.phase == "camp" and logoutAt then
+				at = math.min(at or math.huge, math.max(logoutAt, e.great.layerEndAt))
+			end
+			if at and at <= now then
+				if
+					at < nextAt
+					or (at == nextAt and nextE and tonumber(string.sub(e.uid, 4)) < tonumber(string.sub(nextE.uid, 4)))
+				then
+					nextE, nextAt = e, at
+				end
+			end
+		end
+		if nextE == nil then
+			return
+		end
+		local g = nextE.great
+		if g.phase == "layer" then
+			local next = GreatDungeon.finishLayer(nextE, master, logoutAt ~= nil)
+			if next == "camp" then
+				table.insert(events, {
+					type = "GreatCamp",
+					at = g.layerEndAt,
+					partyIndex = nextE.partyIndex,
+					dungeonId = nextE.dungeonId,
+					layer = g.layer,
+					layers = g.layers,
+					campUntil = g.campUntil,
+				})
+			else
+				table.insert(events, {
+					type = "GreatReturning",
+					at = g.returnStartAt,
+					partyIndex = nextE.partyIndex,
+					dungeonId = nextE.dungeonId,
+					layer = g.layer,
+					outcome = g.outcome,
+					returnAt = nextE.returnAt,
+				})
+			end
+		else
+			-- キャンプ：上限を過ぎた（camp_timeout）か、ログアウトした（logout）
+			local reason = if nextAt >= g.campUntil then "camp_timeout" else "logout"
+			GreatDungeon.startReturn(nextE, nextAt, reason, master)
+			table.insert(events, {
+				type = "GreatReturning",
+				at = nextAt,
+				partyIndex = nextE.partyIndex,
+				dungeonId = nextE.dungeonId,
+				layer = g.layer,
+				outcome = reason,
+				returnAt = nextE.returnAt,
+			})
+		end
+	end
+end
+
 -- 留守の始まり（06章 §13、D-193）＝ max(lastSavedAt, lastAdvancedAt)。lastSavedAt はサーバーが保存のときに書く（M7b-5）。
 -- オンラインで進めた時間を留守として重ねて数えないよう、最後の advance の時刻より前にはしない。
 -- サーバーが落ちて失われた進み具合（最後の定期保存から落ちるまで）は、次のログインで留守として計算される（D-193）
@@ -583,6 +696,7 @@ local function advanceOnline(state: any, ctx: Ctx, events: { any })
 	local t0 = state.lastAdvancedAt
 	local take = rngTaker(state)
 	raidArrivals(state, ctx.now, master, events, true)
+	greatTick(state, ctx.now, master, events)
 	while true do
 		local nextE = nextReturn(state, ctx.now)
 		if nextE == nil then
@@ -689,6 +803,8 @@ local function advanceOffline(state: any, ctx: Ctx, events: { any })
 			Merchant.leave(e, start, K)
 		end
 	end
+	-- 大型ダンジョン（D-443 ②）：キャンプのパーティはログアウトの時刻に撤退、層の途中は層の終わりに撤退
+	greatTick(state, ctx.now, master, events, start)
 
 	-- ログアウトのときギルドで待っていたパーティも、留守の始まりに最後の行き先へ留守番に出る（D-433）。番号の順
 	local busy: { [number]: boolean } = {}
@@ -880,9 +996,15 @@ handlers.Dispatch = function(state, cmd, ctx)
 	if tutorialErr then
 		return fail(tutorialErr)
 	end
+	local great = GreatDungeon.isGreat(cmd.dungeonId, ctx.master)
+	if great and GreatDungeon.runIn(state, cmd.dungeonId) then
+		return fail("GREAT_OCCUPIED") -- 1つの大型に1パーティまで（D-441 ⑦）
+	end
 	local pre: { any } = {}
 	haulToInbox(state, cmd.partyIndex, ctx.now, ctx.master, pre) -- 開けないまま出たら受け取り箱へ（D-302）
-	local e = dispatch(state, cmd.partyIndex, cmd.dungeonId, ctx.now, ctx.master)
+	local e = if great
+		then dispatchGreat(state, cmd.partyIndex, cmd.dungeonId, ctx.now, ctx.master)
+		else dispatch(state, cmd.partyIndex, cmd.dungeonId, ctx.now, ctx.master)
 	local events: { any } = {
 		{
 			type = "Dispatched",
@@ -917,6 +1039,9 @@ handlers.SetAutoRepeat = function(state, cmd, ctx)
 		end
 		if not state.unlockedDungeons[cmd.dungeonId] then
 			return fail("DUNGEON_LOCKED") -- 洞窟は解放の表に入らない（D-373）
+		end
+		if GreatDungeon.isGreat(cmd.dungeonId, ctx.master) then
+			return fail("GREAT_NO_REPEAT") -- 大型ダンジョンは自動再派遣しない（D-443 ③）
 		end
 		p.autoRepeat = { dungeonId = cmd.dungeonId }
 	end
@@ -2032,6 +2157,59 @@ handlers.BuyFromMerchant = function(state, cmd, ctx)
 end
 
 -- 商人のところから帰る（D-274）。帰り始めたら、もう買えない（商人も去る）
+-- 大型ダンジョンのキャンプで次の層へ（Go Deeper：D-441 ④）。層は入った時点で確定する
+handlers.GreatDeeper = function(state, cmd, ctx)
+	local e = Game.query.expeditionOf(state, cmd.partyIndex)
+	if e == nil or e.great == nil then
+		return fail("GREAT_NO_PARTY")
+	end
+	if not GreatDungeon.isCamping(e, ctx.now) then
+		return fail("GREAT_NOT_CAMPING")
+	end
+	local _, seed = takeRng(state)
+	GreatDungeon.goDeeper(e, seed, ctx.now, ctx.master)
+	local g = e.great
+	return {
+		ok = true,
+		events = {
+			{
+				type = "GreatDeeper",
+				at = ctx.now,
+				partyIndex = cmd.partyIndex,
+				dungeonId = e.dungeonId,
+				layer = g.layer,
+				layerEndAt = g.layerEndAt,
+			},
+		},
+	}
+end
+
+-- 大型ダンジョンのキャンプから撤退（Return：D-441 ④・D-442 ②）。袋の中身を全部持ち帰る
+handlers.GreatReturn = function(state, cmd, ctx)
+	local e = Game.query.expeditionOf(state, cmd.partyIndex)
+	if e == nil or e.great == nil then
+		return fail("GREAT_NO_PARTY")
+	end
+	if not GreatDungeon.isCamping(e, ctx.now) then
+		return fail("GREAT_NOT_CAMPING")
+	end
+	GreatDungeon.startReturn(e, ctx.now, "return", ctx.master)
+	return {
+		ok = true,
+		events = {
+			{
+				type = "GreatReturning",
+				at = ctx.now,
+				partyIndex = cmd.partyIndex,
+				dungeonId = e.dungeonId,
+				layer = e.great.layer,
+				outcome = "return",
+				returnAt = e.returnAt,
+			},
+		},
+	}
+end
+
 handlers.LeaveMerchant = function(state, cmd, ctx)
 	local master = ctx.master
 	local e = Game.query.expeditionOf(state, cmd.partyIndex)

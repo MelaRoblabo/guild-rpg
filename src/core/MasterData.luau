@@ -530,6 +530,7 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 		end
 	end
 	c:integer(p .. ".merchantStayMaxSeconds", k.merchantStayMaxSeconds, 1) -- D-274
+	c:integer(p .. ".greatCampMaxSeconds", k.greatCampMaxSeconds, 1) -- D-443
 
 	c:integer(p .. ".questDailyCount", k.questDailyCount, 1)
 	c:integer(p .. ".questWeeklyCount", k.questWeeklyCount, 1)
@@ -1828,6 +1829,80 @@ local function validateSignatures(c: Checker, d: any)
 	end
 end
 
+-- 大型ダンジョン（D-441）とレリック（D-444）
+local RELIC_KINDS = { healPct = true, lifesteal = true, doubleHit = true, defPct = true }
+local function validateGreatDungeons(c: Checker, d: any)
+	local rows = d.GreatDungeons
+	if not c:array("GreatDungeons", rows) then
+		return
+	end
+	c:uniqueIds("GreatDungeons", rows, "gdg_")
+	local monsterIds = idSet(d.Monsters)
+	local normalIds = idSet(d.Dungeons)
+	local nRarity = if type(d.Rarities) == "table" then #d.Rarities else 0
+	for i, g in rows do
+		local p = `GreatDungeons[{i}]`
+		c:string(p .. ".name", g.name)
+		c:string(p .. ".nameEn", g.nameEn)
+		c:integer(p .. ".tier", g.tier, 1)
+		c:integer(p .. ".layerFloors", g.layerFloors, 1)
+		c:integer(p .. ".floors", g.floors, 1)
+		if type(g.floors) == "number" and type(g.layerFloors) == "number" and g.floors % g.layerFloors ~= 0 then
+			c:error(p .. ".floors", "layerFloors で割り切れる数（D-441 ③）")
+		end
+		if type(g.layerFloors) == "number" and g.layerFloors % 2 == 0 then
+			c:error(p .. ".layerFloors", "奇数（戦闘で始まり中ボスで終わる：D-441 ③）")
+		end
+		for _, key in { "monsters", "midBosses", "bosses" } do
+			if c:array(p .. "." .. key, g[key]) then
+				for j, m in g[key] do
+					c:ref(`{p}.{key}[{j}].id`, m.id, monsterIds)
+				end
+			end
+		end
+		c:ref(p .. ".unlockAfterClear", g.unlockAfterClear, normalIds)
+		if c:array(p .. ".layerChestRarityWeights", g.layerChestRarityWeights) then
+			local layers = math.ceil((g.floors or 0) / math.max(g.layerFloors or 1, 1))
+			if #g.layerChestRarityWeights ~= layers then
+				c:error(p .. ".layerChestRarityWeights", `層の数（{layers}）と同じ数の並び（D-441）`)
+			end
+			for j, w in g.layerChestRarityWeights do
+				if type(w) ~= "table" or #w > nRarity then
+					c:error(`{p}.layerChestRarityWeights[{j}]`, "レアリティの数までの重みの並び")
+				end
+			end
+		end
+	end
+	local rel = d.Relics
+	if not c:array("Relics", rel) then
+		return
+	end
+	c:uniqueIds("Relics", rel, "rel_")
+	local greatIds = idSet(rows)
+	local baseIds = idSet(d.EquipmentBases)
+	for i, r in rel do
+		local p = `Relics[{i}]`
+		c:string(p .. ".name", r.name)
+		c:string(p .. ".nameEn", r.nameEn)
+		c:string(p .. ".descEn", r.descEn)
+		c:ref(p .. ".dungeonId", r.dungeonId, greatIds)
+		c:ref(p .. ".baseId", r.baseId, baseIds)
+		c:integer(p .. ".rarity", r.rarity, 1, nRarity)
+		c:integer(p .. ".grade", r.grade, 0)
+		c:integer(p .. ".itemLevel", r.itemLevel, 1)
+		c:number(p .. ".atkMult", r.atkMult, 0)
+		if c:array(p .. ".effects", r.effects) then
+			for j, e in r.effects do
+				if type(e) ~= "table" or not RELIC_KINDS[e.kind] then
+					c:error(`{p}.effects[{j}].kind`, "healPct / lifesteal / doubleHit / defPct のどれか（D-444）")
+				else
+					c:number(`{p}.effects[{j}].value`, e.value, 0)
+				end
+			end
+		end
+	end
+end
+
 local function validateSpecialChests(c: Checker, d: any)
 	local rows = d.SpecialChests
 	if not c:array("SpecialChests", rows) then
@@ -2794,6 +2869,7 @@ function MasterData.validate(data: any): { Issue }
 	validateDailyTraits(c, data)
 	validateSpecialChests(c, data)
 	validateSignatures(c, data)
+	validateGreatDungeons(c, data)
 	validateChestFxScripts(c, data)
 	validateRewardSources(c, data)
 	validateMapEvents(c, data)
@@ -2870,6 +2946,15 @@ function MasterData.load(data: any): any
 	dungeonsById[cave.id] = cave
 	local withCave = table.clone(data.Dungeons)
 	table.insert(withCave, cave)
+	-- 大型ダンジョン（D-441）も ID の表に入れ、一覧（dungeonList）には入れない
+	for _, gd in data.GreatDungeons or {} do
+		dungeonsById[gd.id] = gd
+		table.insert(withCave, gd)
+	end
+	local relicsByDungeon = {}
+	for _, r in data.Relics or {} do
+		relicsByDungeon[r.dungeonId] = r
+	end
 	for _, dg in withCave do
 		local t = {}
 		for rank, w in dg.chestRarityWeights do
@@ -2953,6 +3038,9 @@ function MasterData.load(data: any): any
 		appearances = byId(data.Appearances),
 		uniques = byId(data.Uniques),
 		signatures = byId(data.Signatures), -- 特産品（D-411）
+		greatDungeonList = data.GreatDungeons or {}, -- 大型ダンジョン（D-441）。dungeonList とは別
+		relics = byId(data.Relics or {}), -- レリック（D-444）
+		relicsByDungeon = relicsByDungeon, -- [大型ダンジョンの ID] = レリック
 		signaturesByDungeon = signaturesByDungeon, -- [dungeonId] = 特産品の行の一覧（データの順）
 		expansions = byId(data.Expansions),
 		dailyTraits = byId(data.DailyTraits),

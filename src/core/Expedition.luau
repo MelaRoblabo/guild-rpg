@@ -28,6 +28,16 @@ export type Input = {
 	chestMult: number?, -- 宝箱の数の倍率。レアダンジョンは rareDungeonChestMult（D-152）。端数は確率で切り上げ（D-173）
 	bossMult: number?, -- ボスの HP・攻撃力の倍率。チュートリアルの洞窟の回ごとの強さだけ（D-374）
 	travelDistance: number?, -- 片道の距離をダンジョンの distance の代わりに使う。レアダンジョンは水晶の祠の場所の距離で、キャンプしない（D-399）
+	-- 大型ダンジョンの1層（D-441）。どれも nil なら今までどおり全フロアを1回で計算する
+	layer: LayerInput?,
+}
+
+-- 大型ダンジョンの1層の計算（D-441・07章 §4c）。結果は層ごとに確定し、HP と戦闘の回数を次の層へ持ち越す
+export type LayerInput = {
+	index: number, -- 何層目か（1〜）
+	startHp: { number }?, -- メンバー順の出発時の HP（1層目は nil＝満タン。D-441 ⑤）
+	battleIndex: number, -- これまでの戦闘の回数（D-003 の強さを層をまたいで数える）
+	withTravel: boolean, -- 行きの移動を入れるか（1層目だけ）
 }
 
 export type FloorLog = {
@@ -80,6 +90,11 @@ export type Log = {
 	chestMult: number?,
 	timeMult: number?,
 	rewards: Events.Rewards,
+	-- 大型ダンジョンの1層（D-441）
+	layerIndex: number?,
+	floorFrom: number?, -- この層の最初のフロア（ダンジョン全体の番号）
+	hpEnd: { number }?, -- 層の終わりのメンバー順の HP（次の層へ持ち越す）
+	battleIndexEnd: number?, -- 層の終わりまでの戦闘の回数
 }
 
 local function weightOf(e: any): number
@@ -107,6 +122,25 @@ function Expedition.simulate(input: Input, master: any): Log
 	end
 	assert(#input.members > 0, "メンバーがいない")
 
+	local layer = input.layer
+	local layerFloors = dungeon.layerFloors -- 大型ダンジョンの1層のフロア数（D-441）
+	if layer then
+		assert(layerFloors, `大型ダンジョンでない: {input.dungeonId}`)
+		-- 層ごとの宝箱の格（深い層ほど良い：D-441・06章 §28）
+		local weights = dungeon.layerChestRarityWeights and dungeon.layerChestRarityWeights[layer.index]
+		if weights then
+			dungeon = table.clone(dungeon)
+			dungeon.chestRarityWeights = weights
+			local t = {}
+			for rank, w in weights do
+				if w > 0 then
+					table.insert(t, { rank = rank, weight = w })
+				end
+			end
+			dungeon.chestRarityTable = t
+		end
+	end
+
 	local rng = Rng.new(input.seed)
 	-- 日替わりの特性（D-156, D-173）：攻撃力は出発時の実効値に掛けて固定する（個体補正の上限の外）
 	local trait = if input.dailyTraitId then master.dailyTraits[input.dailyTraitId] else nil
@@ -119,6 +153,12 @@ function Expedition.simulate(input: Input, master: any): Log
 			s.atk = atk
 		end
 		table.insert(members, { slot = s.slot, snap = s, hp = s.maxHp }) -- 満タンで出発（D-011）
+	end
+	if layer and layer.startHp then
+		-- 大型ダンジョンの2層目から：HP は前の層の終わりのまま（キャンプで回復しない：D-441 ⑤）
+		for i, m in members do
+			m.hp = math.clamp(layer.startHp[i] or m.snap.maxHp, 0, m.snap.maxHp)
+		end
 	end
 
 	local travelMult = if trait and trait.effect == "travelMult" then trait.value else 1
@@ -134,14 +174,22 @@ function Expedition.simulate(input: Input, master: any): Log
 	for _, snap in input.members do
 		rewards.materialSell = math.max(rewards.materialSell or 0, snap.materialSell or 0)
 	end
+	if layer and not layer.withTravel then
+		travel, travelGiftId = 0, nil -- 2層目からはキャンプから続けて入る
+	end
 	local floors: { FloorLog } = {}
 	local offset = travel
-	local battleIndex = 0
+	local battleIndex = if layer then layer.battleIndex else 0
+	local floorFrom, floorTo = 1, dungeon.floors
+	if layer then
+		floorFrom = (layer.index - 1) * layerFloors + 1
+		floorTo = math.min(layer.index * layerFloors, dungeon.floors)
+	end
 	local result: "clear" | "retreat" = "clear"
 	local retreatReason: string? = nil
 	local reached = 0
 
-	for floor = 1, dungeon.floors do
+	for floor = floorFrom, floorTo do
 		reached = floor
 		local triggers = {}
 		-- このフロアの報酬の差分を取るための、フロア前の値（D-186）
@@ -153,10 +201,15 @@ function Expedition.simulate(input: Input, master: any): Log
 		}
 		local entry: FloorLog
 
-		if floor % 2 == 1 then
-			-- 戦闘フロア（D-001）
+		if (floor - floorFrom) % 2 == 0 then
+			-- 戦闘フロア（D-001。大型ダンジョンは層の頭から数える：D-441 ③）
 			battleIndex += 1
-			local list = if floor == dungeon.floors then dungeon.bosses else dungeon.monsters
+			-- 大型ダンジョンは層の最後のフロアが中ボス、最後の層の最後が大ボス（D-441 ③）
+			local isBoss = floor == dungeon.floors or (layer ~= nil and floor == floorTo)
+			local list = if floor == dungeon.floors
+				then dungeon.bosses
+				elseif isBoss then dungeon.midBosses or dungeon.bosses
+				else dungeon.monsters
 			local monsterId = rng:pickWeighted(list, weightOf).id
 			local def = master.monsters[monsterId]
 			local stats = Formulas.monsterStats(dungeon, battleIndex, K)
@@ -174,7 +227,7 @@ function Expedition.simulate(input: Input, master: any): Log
 				atk = stats.atk,
 				pdef = stats.pdef,
 				mdef = stats.mdef,
-				boss = floor == dungeon.floors,
+				boss = isBoss,
 				refAgi = dungeon.refAgi, -- 連続行動（D-425）
 			}
 			local combat = Combat.run(members, monster, rng, K)
@@ -270,7 +323,7 @@ function Expedition.simulate(input: Input, master: any): Log
 
 	local clearChestRanks = nil
 	if result == "clear" then
-		rewards.floorsCleared = dungeon.floors
+		rewards.floorsCleared = floorTo
 		-- 踏破報酬の確定宝箱（D-019）
 		clearChestRanks = Events.secureChest({
 			members = members,
@@ -283,6 +336,7 @@ function Expedition.simulate(input: Input, master: any): Log
 	else
 		rewards.floorsCleared = reached - 1
 	end
+	local hpEnd = hpSnapshot(members)
 	-- 宝箱の数を増やす効果（D-173）：元の宝箱1個ごとに、整数部ぶん増やし、端数は確率で +1
 	-- どの効果も「探索で得た元の宝箱」（base）に掛ける。増えた宝箱は rewards.chests の後ろに足す
 	local base = table.clone(rewards.chests)
@@ -370,6 +424,10 @@ function Expedition.simulate(input: Input, master: any): Log
 		chestMult = if chestMult and chestMult > 1 then chestMult else nil,
 		timeMult = if timeMult ~= 1 then timeMult else nil,
 		rewards = rewards,
+		layerIndex = if layer then layer.index else nil,
+		floorFrom = if layer then floorFrom else nil,
+		hpEnd = if layer then hpEnd else nil,
+		battleIndexEnd = if layer then battleIndex else nil,
 	}
 end
 

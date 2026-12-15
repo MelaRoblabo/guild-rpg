@@ -1,0 +1,67 @@
+--!strict
+-- レリック（D-444）：大型ダンジョンの最後の層を初めて走破すると必ず手に入る専用の武器。2回目からは出ない
+--   dungeonId         ：走破すると手に入る大型ダンジョン
+--   baseId            ：元にする基本の武器（系統の装備の種類はここで決まる）
+--   rarity・grade・itemLevel：品の強さ。解放の条件のダンジョンで出る最高のレアリティより上（D-444 ③）
+--   atkMult           ：武器の攻撃力に掛ける倍率（「高い攻撃力」）
+--   effects           ：固有の効果（ふつうのエンチャントの型。個体補正の上限 personalBonusCap の外で足す）
+--   descEn            ：画面に出す効果の1行。名前（nameEn）は品の名前の代わりに出す
+-- 値はすべて仮（シミュレーションで決める）。レラスクリースは造語の固有名で、どの言語でも訳さない
+
+return {
+	{
+		id = "rel_mace_of_judgment",
+		name = "断罪のメイス",
+		nameEn = "Mace of Judgment",
+		dungeonId = "gdg_azure_tomb",
+		baseId = "eq_wpn_mace",
+		rarity = 6,
+		grade = 3,
+		itemLevel = 6,
+		atkMult = 1.2,
+		effects = { { kind = "healPct", value = 0.6 } },
+		descEn = "Healing +60%",
+	},
+	{
+		id = "rel_world_tree_staff",
+		name = "世界樹の杖",
+		nameEn = "World Tree Staff",
+		dungeonId = "gdg_cursed_world_tree",
+		baseId = "eq_wpn_staff",
+		rarity = 7,
+		grade = 3,
+		itemLevel = 10,
+		atkMult = 1.2,
+		effects = { { kind = "lifesteal", value = 0.15 } },
+		descEn = "Drain 15% of damage as HP",
+	},
+	{
+		id = "rel_lucifers_dagger",
+		name = "ルシファーの短剣",
+		nameEn = "Lucifer's Dagger",
+		dungeonId = "gdg_fallen_angel_tower",
+		baseId = "eq_wpn_dagger",
+		rarity = 8,
+		grade = 3,
+		itemLevel = 14,
+		atkMult = 1.0,
+		effects = { { kind = "doubleHit", value = 1 } },
+		descEn = "Always strikes twice",
+	},
+	{
+		id = "rel_lerascris",
+		name = "レラスクリース",
+		nameEn = "Lerascris",
+		dungeonId = "gdg_rift_of_time",
+		baseId = "eq_wpn_sword",
+		rarity = 8,
+		grade = 3,
+		itemLevel = 17,
+		atkMult = 1.3,
+		effects = {
+			{ kind = "defPct", def = "pdef", value = 0.3 },
+			{ kind = "defPct", def = "mdef", value = 0.3 },
+		},
+		descEn = "P.DEF +30%, M.DEF +30%",
+	},
+}
