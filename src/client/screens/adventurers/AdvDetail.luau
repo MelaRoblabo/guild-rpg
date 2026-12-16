@@ -701,10 +701,25 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 		-- 重ねる面
 		if overlay == "job" then
-			local sc = sheet(body, "JobSheet", UDim2.fromOffset(680, 380), function()
+			local sheetContent = sheet(body, "JobSheet", UDim2.fromOffset(680, 380), function()
 				overlay = nil
 				render()
 			end)
+			-- 指南書が多いと行が面からはみ出すので、面の中でスクロールする（4行で面がいっぱい）
+			local sc: ScrollingFrame = new("ScrollingFrame", {
+				Name = "List",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ScrollBarThickness = 6,
+				ScrollBarImageColor3 = C.bronze,
+				CanvasSize = UDim2.new(),
+				AutomaticCanvasSize = Enum.AutomaticSize.Y,
+				ScrollingDirection = Enum.ScrollingDirection.Y,
+				ZIndex = 33,
+				[CHILDREN] = { Components.padding(0, 10, 0, 0) },
+				Parent = sheetContent,
+			})
 			vlist(sc, 8)
 			local n = 0
 			for _, row in master.raw.Items do
