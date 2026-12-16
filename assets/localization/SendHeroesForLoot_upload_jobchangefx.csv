@@ -1,0 +1,3 @@
+Key,Source,Context,Example,ar,de,es,fr,hi,id,it,ja,ko,nl,pl,pt,th,vi
+UI.jobChangeDone,Job Change!,,UI text (jobChangeDone). Title of the result screen after an adventurer changes job,تغيير المهنة!,Jobwechsel!,¡Cambio de clase!,Changement de classe !,पेशा बदला!,Ganti Pekerjaan!,Cambio classe!,転職！,전직!,Klasse gewisseld!,Zmiana klasy!,Troca de classe!,เปลี่ยนอาชีพ!,Chuyển nghề!
+UI.abilityNew,New Ability,,UI text (abilityNew). Label on the band showing the special ability gained by an advanced job,قدرة جديدة,Neue Fähigkeit,Nueva habilidad,Nouvelle capacité,नई क्षमता,Kemampuan Baru,Nuova abilità,新しい特技,새 특기,Nieuw vermogen,Nowa zdolność,Nova habilidade,ความสามารถใหม่,Kỹ năng mới
