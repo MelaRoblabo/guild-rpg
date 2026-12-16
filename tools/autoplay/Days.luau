@@ -14,8 +14,10 @@ local fs = require("@lune/fs")
 
 local Formulas = require("../../src/core/Formulas")
 local Game = require("../../src/core/Game")
+local Growth = require("../../src/core/Growth")
 local MapEvent = require("../../src/core/MapEvent")
 local Party = require("../../src/core/Party")
+local Rebirth = require("../../src/core/Rebirth")
 local Rng = require("../../src/core/Rng")
 local Ledger = require("./Ledger")
 local Policy = require("./Policy")
@@ -26,10 +28,11 @@ local Days = {}
 local T0 = 1767225600 -- 2026-01-01 00:00 UTC（ツールの起点。ゲームの数値ではない）
 local DAY = 86400
 
--- 最大の育成（D-199）：パーティ枠を最後まで拡張し、パーティに入っている全員が最後の転生（上限レベル levelCapMax）で
---   上限レベルに届いた状態
+-- 最大の育成（D-199 → D-451）：パーティ枠を最後まで拡張し、パーティに入っている全員が今の職の上限レベルに届き、
+--   転生ではもう上限が伸びない状態（指南書なしで届く天井。基本職なら転生6回の Lv80）
+-- 完全な育成（D-451）：パーティ枠を最後まで拡張し、パーティに入っている全員が上位ジョブ（または固有職）で Lv100（levelCapMax）
 local MAX_GROWTH_TEXT =
-	"パーティ枠を最後まで拡張し、パーティに入っている全員が最後の転生（上限レベル levelCapMax）で上限レベルに届いた状態（D-199）"
+	"パーティ枠を最後まで拡張し、パーティに入っている全員が今の職の上限レベルに届き、転生ではもう伸びない状態（D-199・D-451）"
 
 local function maxPartySlots(master: any): number
 	local e = master.expansions.exp_party
@@ -56,9 +59,27 @@ local function maxGrowthReached(state: any, master: any): boolean
 	if #members < state.expansions.partySlots * Party.SIZE then
 		return false
 	end
+	for _, a in members do
+		local why = Rebirth.canRebirth(a, master)
+		if why ~= "MAX_REBIRTH" and why ~= "JOB_LEVEL_CAP" then
+			return false
+		end
+	end
+	return true
+end
+
+-- 完全な育成（D-451）：全員が Lv100 まで上がる職（上位ジョブ・固有職）で Lv100
+local function fullGrowthReached(state: any, master: any): boolean
+	if state.expansions.partySlots < maxPartySlots(master) then
+		return false
+	end
+	local members = partyMembers(state)
+	if #members < state.expansions.partySlots * Party.SIZE then
+		return false
+	end
 	local capMax = master.K.levelCapMax
 	for _, a in members do
-		if a.levelCap < capMax or a.level < capMax then
+		if a.level < capMax or Growth.jobLevelCap(a, master) < capMax then
 			return false
 		end
 	end
@@ -241,6 +262,12 @@ function Days.run(opts: any, master: any): any
 		end
 		if maxGrowthReached(state, master) then
 			mark("最大の育成", t)
+		end
+		if not milestones["完全な育成"] and fullGrowthReached(state, master) then
+			mark("完全な育成", t)
+			if trace then
+				trace({ type = "FullGrowth", at = t }, true)
+			end
 		end
 	end
 
@@ -524,6 +551,7 @@ function Days.report(r: any, opts: any, elapsed: number): (string, string)
 		"パーティ枠が最大",
 		"パーティの全員が最後の転生に到達",
 		"最大の育成",
+		"完全な育成",
 	}
 	for _, k in keys do
 		local t = r.milestones[k]

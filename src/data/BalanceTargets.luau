@@ -43,14 +43,24 @@ return {
 			profiles = { "light", "core", "heavy" },
 		},
 		{
+			-- D-451：最大の育成は「指南書なしで届く天井」になった（基本職は Lv80）。6〜7割の目安は完全な育成に移したので、並べるだけ
 			id = "bal_max_growth_share",
-			decision = "D-199・D-405",
-			name = "最大の育成の日 ÷ やることがなくなる日（期間の 6〜7割の目安）",
+			decision = "D-199・D-405・D-451",
+			name = "最大の育成（指南書なしの天井）の日 ÷ やることがなくなる日",
 			source = "autoplay",
 			metric = "maxGrowthShareOfDone",
-			judge = "near",
-			value = 0.65,
-			tolAbs = 0.05,
+			judge = "observe",
+			profiles = { "light", "core", "heavy" },
+		},
+		{
+			-- D-451：期間の 6〜7割の目安（D-405 ②）は完全な育成（全員が上位ジョブ Lv100）で測る。
+			-- 自動プレイのボットが大型ダンジョンに入って指南書を集めるまでは届かないので、それまでは並べるだけ
+			id = "bal_full_growth_share",
+			decision = "D-405・D-451",
+			name = "完全な育成（全員が上位ジョブ Lv100）の日 ÷ やることがなくなる日（6〜7割の目安。ボットが大型に入るまで並べるだけ）",
+			source = "autoplay",
+			metric = "fullGrowthShareOfDone",
+			judge = "observe",
 			profiles = { "light", "core", "heavy" },
 		},
 		{
