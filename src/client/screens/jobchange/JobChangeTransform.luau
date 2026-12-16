@@ -1,6 +1,6 @@
 --!strict
 -- ジョブチェンジの演出（D-453）。転生の 3D の舞台（RebirthStage）を、顔の替わらない「光だけ」の短い流れで再生する。
---   - 光の色は新しい職の系統の色（JobChangeCommon.LINE_COLORS）。光が弾ける瞬間に新しい職の名前をハンコで押す。
+--   - 光の色は新しい職の系統の色（JobChangeCommon.LINE_COLORS）。光が弾ける瞬間に新しい職の名前をハンコで押し、ジングルを鳴らす。
 --   - 3D の地図がなければ 2D の仮の動き（肖像が光って職名のハンコ）。
 --   - 触ると速まる。右上の × は出さず、途中で抜けられない。終わったら結果の1枚（JobChangeResult）へ。
 --   params：{ uid, fromJobId, toJobId, fromCap, toCap }
@@ -16,6 +16,7 @@ local Portrait = require("../../ui/Portrait")
 local RebirthStage = require("../../rebirth/RebirthStage")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Sfx = require("../../audio/Sfx")
 local Components = require("../../ui/Components")
 local master = require("../../Master")
 
@@ -106,6 +107,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	-- 光が弾ける瞬間：新しい職の名前のハンコ
 	local function onReveal()
 		if alive then
+			Sfx.play("job_change") -- 転職のジングル（D-453）
 			Motion.stamp(frame, Loc.jobName(job), colors.tint, STAMP_SIZE)
 		end
 	end

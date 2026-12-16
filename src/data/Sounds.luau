@@ -507,6 +507,15 @@ return {
 		-- 5. 転生（まだ選んでいない音は asset なし）
 		rebirth_charge_loop = { same = "fx_chance_loop", volume = 1, gap = 0.1, jitter = 0 }, -- 転生の溜め（ループ）
 		rebirth_high = { same = "fx_reveal_rank_5", volume = 1, gap = 0.1, jitter = 0 }, -- 上限の9割を超えた特別な演出
+		-- ジョブチェンジの演出：職名のハンコが押される瞬間（D-453。ElevenLabs で作り、ユーザーが6案から選んだ）
+		job_change = {
+			asset = "rbxassetid://104482595012649",
+			by = "group 377268203",
+			file = "assets/se/job_change.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		},
 		rebirth_done = {
 			asset = "rbxassetid://85588310220110",
 			by = "group 377268203",
