@@ -132,7 +132,7 @@ return {
 		distance = 5.6,
 		refAgi = 406,
 		terrainTags = { "outdoor" },
-		base = { hp = 26500, atk = 380, pdef = 430, mdef = 430 }, -- 仮：天空の玉座・深層の 0.9 倍
+		base = { hp = 19875, atk = 285, pdef = 322, mdef = 322 }, -- D-447：前の値（天空の玉座・深層の 0.9 倍）の 0.75 倍。育ち切ったパーティで1回3〜5割の走破（tools/sim/great.luau）
 		monsters = {
 			{ id = "mon_sky_sentinel", weight = 3 },
 			{ id = "mon_storm_spirit", weight = 3 },
