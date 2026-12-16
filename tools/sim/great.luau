@@ -79,6 +79,7 @@ local function measure(snaps: { any }, dungeon: any, runs: number, seed: number)
 	local chance = if dungeon.jobPotionTargets then dungeon.jobPotionChance else 0
 	for _ = 1, runs do
 		local hp, battleIndex = nil, 0
+		local reviveUsed = false
 		local chests = 0
 		local secs, travel = 0, 0
 		local cleared = true
@@ -88,7 +89,13 @@ local function measure(snaps: { any }, dungeon: any, runs: number, seed: number)
 				departAt = 0,
 				dungeonId = dungeon.id,
 				members = snaps,
-				layer = { index = i, startHp = hp, battleIndex = battleIndex, withTravel = i == 1 },
+				layer = {
+					index = i,
+					startHp = hp,
+					battleIndex = battleIndex,
+					withTravel = i == 1,
+					reviveUsed = reviveUsed,
+				},
 			}, master)
 			local st = layers[i]
 			st.entered += 1
@@ -109,6 +116,7 @@ local function measure(snaps: { any }, dungeon: any, runs: number, seed: number)
 				end
 			end
 			hp, battleIndex = log.hpEnd, log.battleIndexEnd
+			reviveUsed = reviveUsed or log.reviveUsedEnd == true
 		end
 		if cleared then
 			fullClears += 1
