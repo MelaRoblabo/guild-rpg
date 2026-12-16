@@ -347,8 +347,7 @@ local function rebirthCapped(state: any, ctx: Ctx, stats: any)
 	local capped = {}
 	for uid, a in state.adventurers do
 		if
-			a.level >= a.levelCap
-			and a.levelCap < ctx.master.K.levelCapMax
+			Rebirth.canRebirth(a, ctx.master) == nil -- 上限に届いていて、転生で上限が伸びる（職の上限：D-450）
 			and not Party.isAdventurerBusy(state, uid)
 		then
 			table.insert(capped, uid)

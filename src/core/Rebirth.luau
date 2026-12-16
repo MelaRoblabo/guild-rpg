@@ -3,6 +3,7 @@
 -- 抽選と適用の計算のみ。コマンドの検証は Game が行う。
 
 local Formulas = require("./Formulas")
+local Growth = require("./Growth")
 local Rng = require("./Rng")
 local Types = require("./Types")
 
@@ -77,12 +78,17 @@ function Rebirth.bonusMax(base: Types.StatBlock, master: any): Types.StatBlock
 end
 
 -- 転生できるか（上限レベルに達していて、まだ上限を伸ばせる）
+-- D-450：職の上限レベルに届いていると、転生しても上限が伸びないので、転職するまで転生できない（JOB_LEVEL_CAP）
 function Rebirth.canRebirth(adv: any, master: any): string?
 	if adv.level < adv.levelCap then
 		return "LEVEL_NOT_AT_CAP"
 	end
-	if adv.levelCap >= master.K.levelCapMax then
+	local rebirthCap = Growth.rebirthLevelCap(adv.rebirthCount, master.K)
+	if adv.levelCap >= master.K.levelCapMax or rebirthCap >= master.K.levelCapMax then
 		return "MAX_REBIRTH"
+	end
+	if Growth.jobLevelCap(adv, master) <= rebirthCap then
+		return "JOB_LEVEL_CAP"
 	end
 	return nil
 end
@@ -118,7 +124,7 @@ function Rebirth.apply(adv: any, session: any, bonus: Types.StatBlock, rng: Rng.
 	adv.rebirthCount += 1
 	adv.level = 1
 	adv.exp = 0
-	adv.levelCap = math.min(adv.levelCap + K.levelCapPerRebirth, K.levelCapMax)
+	Growth.syncLevelCap(adv, master) -- 転生の上限と職の上限の小さい方（D-071・D-450）
 	local giftId = if session.giftRolled then session.giftId else Rebirth.rollGift(adv, adv.rebirthCount, rng, master)
 	if giftId and not table.find(adv.giftIds, giftId) and #adv.giftIds < K.giftMax then
 		table.insert(adv.giftIds, giftId)

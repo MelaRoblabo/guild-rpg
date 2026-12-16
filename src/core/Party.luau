@@ -110,7 +110,6 @@ function Party.memberDef(state: any, adv: any, slot: number): Formulas.MemberDef
 		baseStats = adv.baseStats,
 		giftIds = adv.giftIds,
 		equipment = equipment :: any,
-		mastered = adv.mastered, -- 習得した職（D-449）
 	}
 end
 

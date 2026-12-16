@@ -1,7 +1,7 @@
 --!strict
 -- 転職（ゲーム仕様書03章 §4、D-045, D-052, D-449、企画書§16.7 仮採用）
--- D-449：最大の育成（levelCapMax）に届いた冒険者の転職は育て直し（Lv1 に戻り、能力値はそのまま）。
---        上位ジョブ（isUpper）は requiresMastery の職を習得していないとなれない
+-- D-450：転職してもレベルはそのまま。上限レベルだけが新しい職の上限に変わる（D-449 の育て直しはやめた）
+-- D-449：上位ジョブ（isUpper）は requiresMastery の職を習得（その職の上限レベルに到達）していないとなれない
 
 local Inventory = require("./Inventory")
 
@@ -34,11 +34,6 @@ function JobChange.check(adv: any, jobId: string, master: any): string?
 		end
 	end
 	return nil
-end
-
--- 転職すると育て直しになるか（D-449：最大の育成＝levelCapMax に届いている）
-function JobChange.isRegrow(adv: any, master: any): boolean
-	return adv.level >= master.K.levelCapMax
 end
 
 -- 新しい職業で装備できなくなる装備の枠

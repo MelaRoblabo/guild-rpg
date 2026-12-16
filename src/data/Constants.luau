@@ -72,7 +72,8 @@ return {
 	levelCapInitial = 20, -- D-071
 	levelCapPerRebirth = 10,
 	levelCapMax = 100,
-	masteryStatPct = 0.10, -- D-449：職を習得（その職で Lv100）すると、その職の masteryStats に足す割合（仮。個体補正の上限の外）
+	-- D-450：職ごとの上限レベル。実際の上限は転生の上限（D-071）と小さい方。転職できないユニーク（固有職）は levelCapMax
+	jobLevelCap = { base = 80, rare = 90, upper = 100 },
 	rebirthExpBonusPerCount = 0.5, -- 仮
 
 	-- 転生（D-024, Q-009）

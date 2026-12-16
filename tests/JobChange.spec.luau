@@ -1,12 +1,13 @@
 --!strict
--- ジョブチェンジ・上位ジョブ（D-449）：育て直し・習得・上位ジョブの条件・特殊能力
+-- ジョブチェンジ・上位ジョブ（D-449・D-450）：職ごとの上限レベル・習得・上位ジョブの条件・特殊能力
 local Combat = require("../src/core/Combat")
 local Expedition = require("../src/core/Expedition")
 local Formulas = require("../src/core/Formulas")
 local Game = require("../src/core/Game")
+local GreatDungeon = require("../src/core/GreatDungeon")
 local Growth = require("../src/core/Growth")
 local Migration = require("../src/core/Migration")
-local Party = require("../src/core/Party")
+local Rebirth = require("../src/core/Rebirth")
 local Rng = require("../src/core/Rng")
 local Fixtures = require("./helpers/Fixtures")
 
@@ -21,99 +22,137 @@ return function(t)
 	local function exec(s: any, cmd: any): any
 		return Game.execute(s, cmd, { now = T0, master = master, online = true })
 	end
-	-- 1人目（戦士）を最大の育成（転生8回・Lv100）にする
-	local function maxed(): (any, string, any)
+	-- 1人目（戦士）を、職と転生回数を決めて上限レベルまで上げる
+	local function at(jobId: string, rebirthCount: number, level: number?): (any, string, any)
 		local s = Game.newState(master, 1, T0)
 		local uid = s.parties[1].slots[1]
 		local adv = s.adventurers[uid]
-		adv.rebirthCount = 8
-		adv.levelCap = K.levelCapMax
-		adv.level = K.levelCapMax - 1
-		adv.exp = 10 ^ 12
-		Growth.levelUpTo(adv, adv.levelCap, Rng.new(1), master)
+		adv.jobId = jobId
+		adv.rebirthCount = rebirthCount
+		Growth.syncLevelCap(adv, master)
+		adv.level = level or adv.levelCap
+		Growth.markMastery(adv, master)
 		return s, uid, adv
 	end
 
-	describe("育て直しと習得（D-449）", function()
+	describe("職ごとの上限レベル（D-450）", function()
 		it(
-			"D-449 Lv100 に届いたら今の職を習得する（最大の育成に届いたときの職も習得）",
+			"D-450 上限レベルは転生の上限と職の上限の小さい方（基本職80・レア職90・上位ジョブ100）",
 			function()
-				local _, _, adv = maxed()
-				expect(adv.level).toBe(K.levelCapMax)
-				expect(adv.mastered.job_warrior).toBe(true)
+				expect(K.jobLevelCap).toEqual({ base = 80, rare = 90, upper = 100 })
+				for jobId, cap in { job_warrior = 80, job_knight = 90, job_guardian = 100 } do
+					local _, _, adv = at(jobId, 8)
+					expect(adv.levelCap).toBe(cap)
+					local _, _, early = at(jobId, 2)
+					expect(early.levelCap).toBe(K.levelCapInitial + 2 * K.levelCapPerRebirth)
+				end
 			end
 		)
 		it(
-			"D-449 最大の育成のあとの転職は Lv1 からの育て直し。能力値と習得はそのまま",
+			"D-450 転職してもレベルは戻らず、上限レベルだけが新しい職の上限になる",
 			function()
-				local s, uid, adv = maxed()
+				local s, uid, adv = at("job_warrior", 8)
 				local stats = table.clone(adv.baseStats)
+				expect(adv.level).toBe(80)
 				s.items.itm_potion_job_knight = 1
 				local r = exec(s, { type = "ChangeJob", adventurerUid = uid, jobId = "job_knight" })
 				expect(r.ok).toBe(true)
-				expect(r.events[1].regrow).toBe(true)
+				expect(r.events[1].regrow).toBe(nil)
 				adv = s.adventurers[uid]
-				expect(adv.level).toBe(1)
-				expect(adv.exp).toBe(0)
+				expect(adv.level).toBe(80)
+				expect(adv.levelCap).toBe(90)
 				expect(adv.baseStats).toEqual(stats)
-				expect(adv.mastered.job_warrior).toBe(true)
-				expect(adv.mastered.job_knight).toBe(nil)
-				-- また Lv100 まで育つと、その職も習得し、能力値は上に積まれる
+				-- レア職の上限まで育つ
 				adv.exp = 10 ^ 12
 				Growth.levelUpTo(adv, adv.levelCap, Rng.new(2), master)
-				expect(adv.level).toBe(K.levelCapMax)
+				expect(adv.level).toBe(90)
 				expect(adv.mastered.job_knight).toBe(true)
-				expect(adv.baseStats.str > stats.str).toBe(true)
 			end
 		)
-		it("D-449 最大の育成の前の転職はレベルが戻らない（今のまま）", function()
-			local s = Game.newState(master, 1, T0)
-			local uid = s.parties[1].slots[1]
-			local level = s.adventurers[uid].level
+		it(
+			"D-450 上限の低い職へ転職しても、レベルは下げない（それ以上は育たない）",
+			function()
+				local s, uid, adv = at("job_knight", 8)
+				expect(adv.level).toBe(90)
+				s.items.itm_potion_job_warrior = 1
+				expect(exec(s, { type = "ChangeJob", adventurerUid = uid, jobId = "job_warrior" }).ok).toBe(true)
+				adv = s.adventurers[uid]
+				expect(adv.level).toBe(90)
+				expect(adv.levelCap).toBe(80)
+				expect(#Growth.addExp(adv, 10 ^ 9, Rng.new(1), master)).toBe(0)
+			end
+		)
+		it(
+			"D-450 職の上限レベルに届いたら習得（記録だけ）。届く前は習得しない",
+			function()
+				local _, _, adv = at("job_warrior", 8, 79)
+				expect(adv.mastered).toBe(nil)
+				adv.exp = 10 ^ 12
+				Growth.levelUpTo(adv, adv.levelCap, Rng.new(1), master)
+				expect(adv.level).toBe(80)
+				expect(adv.mastered.job_warrior).toBe(true)
+			end
+		)
+		it("D-450 職の上限レベルに届いていると、転職するまで転生できない", function()
+			-- 転生6回（上限80）で戦士 Lv80：転生しても上限が伸びない
+			local s, uid, adv = at("job_warrior", 6)
+			expect(adv.level).toBe(80)
+			expect(Rebirth.canRebirth(adv, master)).toBe("JOB_LEVEL_CAP")
+			-- 転生5回（上限70）なら、転生で上限が80に伸びるのでできる
+			local _, _, early = at("job_warrior", 5)
+			expect(Rebirth.canRebirth(early, master)).toBe(nil)
+			-- ナイトに転職すると転生できる。転生後の上限は90
 			s.items.itm_potion_job_knight = 1
-			local r = exec(s, { type = "ChangeJob", adventurerUid = uid, jobId = "job_knight" })
-			expect(r.events[1].regrow).toBe(nil)
-			expect(s.adventurers[uid].level).toBe(level)
+			expect(exec(s, { type = "ChangeJob", adventurerUid = uid, jobId = "job_knight" }).ok).toBe(true)
+			adv = s.adventurers[uid]
+			expect(adv.levelCap).toBe(80)
+			expect(Rebirth.canRebirth(adv, master)).toBe(nil)
+			adv.rebirthCount += 1
+			Growth.syncLevelCap(adv, master)
+			expect(adv.levelCap).toBe(90)
+		end)
+		it("D-450 転職できないユニーク（固有職）は上限 Lv100", function()
+			local uniqueId = nil
+			for id, u in master.uniques do
+				if u.jobChange == "none" then
+					uniqueId = id
+					break
+				end
+			end
+			assert(uniqueId, "転職できないユニークがいない")
+			local adv = { uniqueId = uniqueId, jobId = master.uniques[uniqueId].jobId, rebirthCount = 8 }
+			expect(Growth.jobLevelCap(adv, master)).toBe(K.levelCapMax)
+			Growth.syncLevelCap(adv, master)
+			expect((adv :: any).levelCap).toBe(K.levelCapMax)
 		end)
 		it(
-			"D-449 習得した職の得意な能力値（成長の上位2項目）に masteryStatPct が乗る",
+			"D-450 Migration v26：上限レベルを職の上限にそろえ、届いている職は習得。レベルは下げない",
 			function()
-				local s, uid, adv = maxed()
-				local def = Party.memberDef(s, adv, 1)
-				def.equipment = {} :: any -- 装備とギフトの分を除いて、習得の分だけを見る
-				def.giftIds = {}
-				local with = Formulas.memberSnapshot(def, master)
-				def.mastered = nil
-				local without = Formulas.memberSnapshot(def, master)
-				-- 戦士の習得は STR と HP
-				expect(with.maxHp).toBe(math.floor(adv.baseStats.hp * (1 + K.masteryStatPct)))
-				expect(without.maxHp).toBe(adv.baseStats.hp)
-				expect(with.atk > without.atk).toBe(true)
-				expect(with.agi).toBe(without.agi)
-				local _ = uid
+				local s = Game.newState(master, 1, T0)
+				local uid = s.parties[1].slots[1]
+				local adv = s.adventurers[uid]
+				adv.rebirthCount, adv.levelCap, adv.level = 8, K.levelCapMax, K.levelCapMax
+				s.version = 25
+				Migration.migrate(s, master)
+				expect(s.version).toBe(26)
+				expect(adv.level).toBe(K.levelCapMax)
+				expect(adv.levelCap).toBe(80)
+				expect(adv.mastered.job_warrior).toBe(true)
+				expect(s.adventurers[s.parties[1].slots[2]].mastered).toBe(nil)
 			end
 		)
-		it("D-449 Migration v26：Lv100 の冒険者は今の職を習得したことにする", function()
-			local s = Game.newState(master, 1, T0)
-			local uid = s.parties[1].slots[1]
-			s.adventurers[uid].level = K.levelCapMax
-			s.adventurers[uid].mastered = nil
-			s.version = 25
-			Migration.migrate(s, master)
-			expect(s.version).toBe(26)
-			expect(s.adventurers[uid].mastered.job_warrior).toBe(true)
-			expect(s.adventurers[s.parties[1].slots[2]].mastered).toBe(nil)
-		end)
 	end)
 
 	describe("上位ジョブ（D-449）", function()
 		it("D-449 上位ジョブは同じ系統のレア職を習得していないとなれない", function()
-			local s, uid, adv = maxed()
+			local s, uid, adv = at("job_knight", 8, 89)
 			s.items.itm_potion_job_guardian = 1
 			expect(exec(s, { type = "ChangeJob", adventurerUid = uid, jobId = "job_guardian" }).error).toBe(
 				"JOB_NOT_MASTERED"
 			)
-			adv.mastered.job_knight = true
+			adv.exp = 10 ^ 12
+			Growth.levelUpTo(adv, adv.levelCap, Rng.new(1), master) -- ナイトの上限 Lv90 で習得
+			expect(adv.mastered.job_knight).toBe(true)
 			local r = exec(s, { type = "ChangeJob", adventurerUid = uid, jobId = "job_guardian" })
 			expect(r.ok).toBe(true)
 			expect(s.adventurers[uid].jobId).toBe("job_guardian")
@@ -211,7 +250,7 @@ return function(t)
 			end
 		)
 		it(
-			"D-449 起こす：戦闘に勝ったあと、戦闘不能の仲間を1人 hpRate で起こす（探索1回に1度）",
+			"D-449 起こす：戦闘に勝ったあと、戦闘不能の仲間を1人 hpRate で起こす（探索1回に1度。大型も挑戦1回に1度）",
 			function()
 				local a = abilityOf("job_saint")
 				local saint = Fixtures.snap({ uid = "s", slot = 1, atk = 10 ^ 7, maxHp = 1000, ability = a })
@@ -233,6 +272,22 @@ return function(t)
 					end
 				end
 				expect(revives).toBe(1)
+				expect(log.reviveUsedEnd).toBe(true)
+				-- 大型ダンジョンでは挑戦1回に1度：前の層で使っていたら、この層では起こさない
+				local used = Expedition.simulate({
+					seed = 3,
+					departAt = 0,
+					dungeonId = "gdg_azure_tomb",
+					members = { saint, fallen },
+					layer = { index = 2, startHp = { 1000, 0 }, battleIndex = 2, withTravel = false, reviveUsed = true },
+				}, master)
+				for _, f in used.floors do
+					expect(f.revive).toBe(nil)
+				end
+				expect(used.reviveUsedEnd).toBe(true) -- 使った印はそのまま次の層へ
+				-- 次の層へ持ち越す（目安の層にも渡す）
+				local g = { phase = "camp", layer = 2, hp = { 1000, 0 }, battleIndex = 4, reviveUsed = true }
+				expect(GreatDungeon.forecastLayer(g).reviveUsed).toBe(true)
 				-- 聖者がいなければ起きない
 				local plain = Fixtures.snap({ uid = "s", slot = 1, atk = 10 ^ 7, maxHp = 1000 })
 				local log2 = Expedition.simulate({

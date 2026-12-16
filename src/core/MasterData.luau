@@ -310,7 +310,21 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:integer(p .. ".levelCapInitial", k.levelCapInitial, 1)
 	c:integer(p .. ".levelCapPerRebirth", k.levelCapPerRebirth, 0)
 	c:integer(p .. ".levelCapMax", k.levelCapMax, 1)
-	c:number(p .. ".masteryStatPct", k.masteryStatPct, 0, 1) -- D-449
+	-- D-450：職ごとの上限レベル（基本職 ≤ レア職 ≤ 上位ジョブ ≤ levelCapMax）
+	if type(k.jobLevelCap) ~= "table" then
+		c:error(p .. ".jobLevelCap", "表が必要")
+	else
+		local prev = 1
+		for _, tier in { "base", "rare", "upper" } do
+			local v = k.jobLevelCap[tier]
+			if c:integer(`{p}.jobLevelCap.{tier}`, v, 1) then
+				if v < prev or (type(k.levelCapMax) == "number" and v > k.levelCapMax) then
+					c:error(`{p}.jobLevelCap.{tier}`, "base ≤ rare ≤ upper ≤ levelCapMax が必要")
+				end
+				prev = v
+			end
+		end
+	end
 	if
 		type(k.levelCapInitial) == "number"
 		and type(k.levelCapMax) == "number"
@@ -611,14 +625,6 @@ local function validateContent(c: Checker, d: any)
 			end
 			c:number(p .. ".expMult", j.expMult, 0.1, 10) -- 必要経験値の職業の倍率（D-406）
 			c:array(p .. ".equipKinds", j.equipKinds)
-			-- 習得の能力値（D-449）：能力値の名前を1つ以上
-			if c:array(p .. ".masteryStats", j.masteryStats) then
-				for k, s in j.masteryStats do
-					if table.find(Types.STAT_KEYS, s) == nil then
-						c:error(`{p}.masteryStats[{k}]`, `能力値の名前でない：{s}`)
-					end
-				end
-			end
 			-- 上位ジョブ（D-449）：習得が要る職と特殊能力
 			if j.isUpper then
 				local req = nil

@@ -5,7 +5,7 @@
 -- growth: レベルアップ1回あたりの基準値（±growthVariance の振れ幅を乗せる）
 -- レア職の成長値は仮（D-044）
 -- hireEquipment: 雇ったとき（HireChoose）に付けて来る装備。コモン+0・アイテムレベル1（D-266。最初の4人と同じ品）
--- masteryStats: その職で Lv100 に届く（習得）と、転職してもずっと +masteryStatPct される能力値（D-449）
+-- 上限レベル（D-450）：職の段（基本職・レア職 isRare・上位ジョブ isUpper）で Constants.jobLevelCap から決まる
 -- 上位ジョブ（D-449）：isUpper = true。requiresMastery の職を習得していないとなれない。伸び方は同じ系統のレア職と同じ。
 --   ability：特殊能力（数値は仮。試算で合わせる）
 --     cover         ：仲間が倒れるほどの攻撃を代わりに受け、damageMult 倍にする（戦闘1回に1度）
@@ -26,7 +26,6 @@ return {
 		heals = false,
 		outfitClass = "phy",
 		growth = { str = 4, mag = 0, agi = 1, dex = 0, hp = 5 },
-		masteryStats = { "str", "hp" }, -- 習得で +masteryStatPct する能力値（D-449：成長の上位2項目）
 		equipKinds = { "sword", "heavy_armor", "shield", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_sword", armor = "eq_arm_chainmail", sub = "eq_sub_buckler" }, -- 雇ったときに付けて来るコモンの装備（D-266）
 	},
@@ -42,7 +41,6 @@ return {
 		heals = false,
 		outfitClass = "phy",
 		growth = { str = 2, mag = 0, agi = 3, dex = 4, hp = 3 },
-		masteryStats = { "dex", "agi" }, -- 習得で +masteryStatPct する能力値（D-449：成長の上位2項目）
 		equipKinds = { "dagger", "light_armor", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_dagger", armor = "eq_arm_leather", sub = "eq_sub_ring_wind" }, -- 雇ったときに付けて来るコモンの装備（D-266）
 	},
@@ -58,7 +56,6 @@ return {
 		heals = false,
 		outfitClass = "mag",
 		growth = { str = 0, mag = 5, agi = 2, dex = 1, hp = 2 },
-		masteryStats = { "mag", "agi" }, -- 習得で +masteryStatPct する能力値（D-449：成長の上位2項目）
 		equipKinds = { "staff", "robe", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_staff", armor = "eq_arm_robe", sub = "eq_sub_ring_wisdom" }, -- 雇ったときに付けて来るコモンの装備（D-266）
 	},
@@ -74,7 +71,6 @@ return {
 		heals = true,
 		outfitClass = "mag",
 		growth = { str = 1, mag = 4, agi = 1, dex = 1, hp = 3 },
-		masteryStats = { "mag", "hp" }, -- 習得で +masteryStatPct する能力値（D-449：成長の上位2項目）
 		equipKinds = { "mace", "vestment", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_mace", armor = "eq_arm_vestment", sub = "eq_sub_ring_wisdom" }, -- 雇ったときに付けて来るコモンの装備（D-266）
 	},
@@ -90,7 +86,6 @@ return {
 		heals = false,
 		outfitClass = "phy",
 		growth = { str = 5, mag = 0, agi = 1, dex = 0, hp = 6 },
-		masteryStats = { "hp", "str" }, -- 習得で +masteryStatPct する能力値（D-449：成長の上位2項目）
 		equipKinds = { "sword", "heavy_armor", "shield", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_sword", armor = "eq_arm_chainmail", sub = "eq_sub_buckler" }, -- 雇ったときに付けて来るコモンの装備（D-266）
 	},
@@ -106,7 +101,6 @@ return {
 		heals = false,
 		outfitClass = "phy",
 		growth = { str = 2, mag = 0, agi = 4, dex = 5, hp = 3 },
-		masteryStats = { "dex", "agi" }, -- 習得で +masteryStatPct する能力値（D-449：成長の上位2項目）
 		equipKinds = { "dagger", "light_armor", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_dagger", armor = "eq_arm_leather", sub = "eq_sub_ring_wind" }, -- 雇ったときに付けて来るコモンの装備（D-266）
 	},
@@ -122,7 +116,6 @@ return {
 		heals = false,
 		outfitClass = "mag",
 		growth = { str = 0, mag = 6, agi = 2, dex = 2, hp = 2 },
-		masteryStats = { "mag", "dex" }, -- 習得で +masteryStatPct する能力値（D-449：成長の上位2項目）
 		equipKinds = { "staff", "robe", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_staff", armor = "eq_arm_robe", sub = "eq_sub_ring_wisdom" }, -- 雇ったときに付けて来るコモンの装備（D-266）
 	},
@@ -138,7 +131,6 @@ return {
 		heals = true,
 		outfitClass = "mag",
 		growth = { str = 1, mag = 5, agi = 1, dex = 1, hp = 4 },
-		masteryStats = { "mag", "hp" }, -- 習得で +masteryStatPct する能力値（D-449：成長の上位2項目）
 		equipKinds = { "mace", "vestment", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_mace", armor = "eq_arm_vestment", sub = "eq_sub_ring_wisdom" }, -- 雇ったときに付けて来るコモンの装備（D-266）
 	},
@@ -157,7 +149,6 @@ return {
 		heals = false,
 		outfitClass = "phy",
 		growth = { str = 5, mag = 0, agi = 1, dex = 0, hp = 6 }, -- ナイトと同じ
-		masteryStats = { "hp", "str" },
 		ability = { kind = "cover", damageMult = 0.5 }, -- かばう（仮）
 		equipKinds = { "sword", "heavy_armor", "shield", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_sword", armor = "eq_arm_chainmail", sub = "eq_sub_buckler" },
@@ -176,7 +167,6 @@ return {
 		heals = false,
 		outfitClass = "phy",
 		growth = { str = 2, mag = 0, agi = 4, dex = 5, hp = 3 }, -- 忍者と同じ
-		masteryStats = { "dex", "agi" },
 		ability = { kind = "assassinate", chance = 0.08 }, -- 一撃（仮）
 		equipKinds = { "dagger", "light_armor", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_dagger", armor = "eq_arm_leather", sub = "eq_sub_ring_wind" },
@@ -195,7 +185,6 @@ return {
 		heals = false,
 		outfitClass = "mag",
 		growth = { str = 0, mag = 6, agi = 2, dex = 2, hp = 2 }, -- 賢者と同じ
-		masteryStats = { "mag", "dex" },
 		ability = { kind = "openingStrike", mult = 2, bossMult = 2.5 }, -- 大詠唱（仮）
 		equipKinds = { "staff", "robe", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_staff", armor = "eq_arm_robe", sub = "eq_sub_ring_wisdom" },
@@ -214,8 +203,7 @@ return {
 		heals = true,
 		outfitClass = "mag",
 		growth = { str = 1, mag = 5, agi = 1, dex = 1, hp = 4 }, -- 司祭と同じ
-		masteryStats = { "mag", "hp" },
-		ability = { kind = "revive", hpRate = 0.3 }, -- 起こす（仮）
+		ability = { kind = "revive", hpRate = 0.3 }, -- 起こす（仮。大型は挑戦1回に1度）
 		equipKinds = { "mace", "vestment", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_mace", armor = "eq_arm_vestment", sub = "eq_sub_ring_wisdom" },
 	},

@@ -1655,14 +1655,11 @@ handlers.ChangeJob = function(state, cmd, ctx)
 	end
 	state.items[potion] -= 1
 	local from = adv.jobId
-	-- 育て直し（D-449）：最大の育成に届いていたら Lv1 に戻す。能力値（baseStats）と習得はそのまま
-	local regrow = JobChange.isRegrow(adv, master)
-	Growth.markMastery(adv, master) -- 念のため（最大の育成に届いた職は習得：D-449 Q1）
-	if regrow then
-		adv.level = 1
-		adv.exp = 0
-	end
+	Growth.markMastery(adv, master) -- 念のため（職の上限に届いていれば習得：D-450）
 	adv.jobId = cmd.jobId -- 見た目は維持（D-052）。以降の成長は新しい職業（D-045）
+	-- D-450：レベルはそのまま。上限レベルだけ新しい職の上限に変える（上限を超えていても下げない）
+	Growth.syncLevelCap(adv, master)
+	Growth.markMastery(adv, master)
 	bump(state, "jobChanges")
 	return {
 		ok = true,
@@ -1674,7 +1671,6 @@ handlers.ChangeJob = function(state, cmd, ctx)
 				from = from,
 				to = cmd.jobId,
 				unequipped = slots,
-				regrow = regrow or nil,
 			},
 		},
 	}

@@ -89,6 +89,7 @@ local function runLayer(e: any, seed: number, at: number, master: any)
 			startHp = if g.layer > 1 then g.hp else nil,
 			battleIndex = g.battleIndex,
 			withTravel = g.layer == 1,
+			reviveUsed = g.reviveUsed, -- 起こすは挑戦1回に1度（D-449）
 		},
 	}, master)
 	g.phase = "layer"
@@ -210,6 +211,7 @@ function GreatDungeon.finishLayer(e: any, master: any, autoReturn: boolean?, sta
 	local at = g.layerEndAt
 	g.hp = log.hpEnd
 	g.battleIndex = log.battleIndexEnd
+	g.reviveUsed = log.reviveUsedEnd or g.reviveUsed
 	if log.result ~= "clear" then
 		local reason = log.retreatReason or "wipe"
 		if reason == "timeout" then
@@ -263,7 +265,13 @@ function GreatDungeon.forecastLayer(g: any?): any
 	if g == nil or g.phase ~= "camp" then
 		return { index = 1, battleIndex = 0, withTravel = true }
 	end
-	return { index = g.layer + 1, startHp = g.hp, battleIndex = g.battleIndex, withTravel = false }
+	return {
+		index = g.layer + 1,
+		startHp = g.hp,
+		battleIndex = g.battleIndex,
+		withTravel = false,
+		reviveUsed = g.reviveUsed,
+	}
 end
 
 -- 次の層で出る宝箱の一番上の格（キャンプの画面で深く潜る理由を見せる。D-087 で袋の格は隠す）

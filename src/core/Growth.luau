@@ -2,7 +2,8 @@
 -- 経験値とレベルアップ（ゲーム仕様書07章 §1、docs/system/06_formulas.md §8）
 -- D-039 / D-043：成長は職業の基準値 ± growthVariance（最低0）
 -- D-045：転職後は新しい職業の成長を使う（常に現在の jobId を見る）
--- D-449：Lv が levelCapMax に届いたら、その職を習得する（adv.mastered[jobId] = true）
+-- D-450：上限レベルは転生の上限（D-071）と職の上限（基本職80・レア職90・上位ジョブ100）の小さい方（adv.levelCap に持つ）
+--        職の上限に届いたら、その職を習得する（adv.mastered[jobId] = true。上位ジョブの条件：D-449）
 
 local Formulas = require("./Formulas")
 local Rng = require("./Rng")
@@ -82,9 +83,32 @@ function Growth.levelUpTo(adv: any, capLevel: number, rng: Rng.Rng, master: any)
 	return levels
 end
 
--- 習得（D-449）：今の職で levelCapMax に届いていれば、その職を習得したと記録する。新しく習得したら true
+-- 職の上限レベル（D-450）：基本職・レア職・上位ジョブで Constants.jobLevelCap。転職できないユニーク（固有職）は levelCapMax
+function Growth.jobLevelCap(adv: any, master: any): number
+	local K = master.K
+	if adv.uniqueId then
+		local u = master.uniques[adv.uniqueId]
+		if u and u.jobChange == "none" then
+			return K.levelCapMax
+		end
+	end
+	local job = master.jobs[adv.jobId]
+	return if job.isUpper then K.jobLevelCap.upper elseif job.isRare then K.jobLevelCap.rare else K.jobLevelCap.base
+end
+
+-- 転生の回数で決まる上限レベル（D-071：levelCapInitial ＋ levelCapPerRebirth × 転生回数。levelCapMax まで）
+function Growth.rebirthLevelCap(rebirthCount: number, K: any): number
+	return math.min(K.levelCapInitial + K.levelCapPerRebirth * rebirthCount, K.levelCapMax)
+end
+
+-- adv.levelCap を「転生の上限と職の上限の小さい方」にそろえる（D-450。転生・転職のあと）。レベルは下げない
+function Growth.syncLevelCap(adv: any, master: any)
+	adv.levelCap = math.min(Growth.rebirthLevelCap(adv.rebirthCount or 0, master.K), Growth.jobLevelCap(adv, master))
+end
+
+-- 習得（D-449・D-450）：今の職の上限レベルに届いていれば、その職を習得したと記録する。新しく習得したら true
 function Growth.markMastery(adv: any, master: any): boolean
-	if adv.level < master.K.levelCapMax then
+	if adv.level < Growth.jobLevelCap(adv, master) then
 		return false
 	end
 	adv.mastered = adv.mastered or {}

@@ -5,6 +5,7 @@
 -- マスターデータが要る手順（売却価格・初期値）があるので、migrate には master を渡す。
 
 local ExclusiveGift = require("./ExclusiveGift")
+local Growth = require("./Growth")
 
 local Migration = {}
 
@@ -373,13 +374,15 @@ local STEPS: { [number]: (any, any) -> () } = {
 		end
 		state.version = 25
 	end,
-	-- v25 → v26（D-449）：最大の育成（Lv が levelCapMax）に届いている冒険者は、今の職を習得したことにする
+	-- v25 → v26（D-449・D-450）：上限レベルを職の上限（基本職80・レア職90・上位ジョブ100）でそろえ、
+	-- 職の上限に届いている冒険者は今の職を習得したことにする。上限を超えているレベルは下げない
 	[25] = function(state, master)
-		local cap = if master then master.K.levelCapMax else 100
-		for _, adv in state.adventurers or {} do
-			if (adv.level or 0) >= cap then
-				adv.mastered = adv.mastered or {}
-				adv.mastered[adv.jobId] = true
+		if master then
+			for _, adv in state.adventurers or {} do
+				if adv.jobId and master.jobs[adv.jobId] then
+					Growth.syncLevelCap(adv, master)
+					Growth.markMastery(adv, master)
+				end
 			end
 		end
 		state.version = 26

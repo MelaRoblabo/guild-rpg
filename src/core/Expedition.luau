@@ -38,6 +38,7 @@ export type LayerInput = {
 	startHp: { number }?, -- メンバー順の出発時の HP（1層目は nil＝満タン。D-441 ⑤）
 	battleIndex: number, -- これまでの戦闘の回数（D-003 の強さを層をまたいで数える）
 	withTravel: boolean, -- 行きの移動を入れるか（1層目だけ）
+	reviveUsed: boolean?, -- これまでの層で「起こす」を使ったか（大型ダンジョンの挑戦1回に1度：D-449）
 }
 
 export type FloorLog = {
@@ -96,6 +97,7 @@ export type Log = {
 	floorFrom: number?, -- この層の最初のフロア（ダンジョン全体の番号）
 	hpEnd: { number }?, -- 層の終わりのメンバー順の HP（次の層へ持ち越す）
 	battleIndexEnd: number?, -- 層の終わりまでの戦闘の回数
+	reviveUsedEnd: boolean?, -- 層の終わりまでに「起こす」を使ったか（次の層へ持ち越す）
 }
 
 local function weightOf(e: any): number
@@ -180,8 +182,8 @@ function Expedition.simulate(input: Input, master: any): Log
 	end
 	local floors: { FloorLog } = {}
 	local offset = travel
-	-- 起こす（D-449）：探索1回に1度。大型ダンジョンは層ごとに simulate するので層ごとに1度になる
-	local reviveUsed = false
+	-- 起こす（D-449）：探索1回に1度。大型ダンジョンは挑戦1回に1度（層をまたいで持ち越す）
+	local reviveUsed = if layer then layer.reviveUsed == true else false
 	local battleIndex = if layer then layer.battleIndex else 0
 	local floorFrom, floorTo = 1, dungeon.floors
 	if layer then
@@ -453,6 +455,7 @@ function Expedition.simulate(input: Input, master: any): Log
 		floorFrom = if layer then floorFrom else nil,
 		hpEnd = if layer then hpEnd else nil,
 		battleIndexEnd = if layer then battleIndex else nil,
+		reviveUsedEnd = if layer and reviveUsed then true else nil,
 	}
 end
 

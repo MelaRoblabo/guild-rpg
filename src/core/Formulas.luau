@@ -70,7 +70,6 @@ export type MemberDef = {
 	baseStats: Types.StatBlock,
 	giftIds: { string },
 	equipment: { weapon: EquipmentInstance?, armor: EquipmentInstance?, sub: EquipmentInstance? },
-	mastered: { [string]: boolean }?, -- 習得した職（D-449）
 }
 
 -- 06章 §2：装備性能の倍率（Q-020 仮）
@@ -138,23 +137,6 @@ function Formulas.giftValue(giftIds: { string }, kind: string, master: any): num
 		end
 	end
 	return best
-end
-
--- 習得の上乗せ（D-449）：能力値ごとの割合。習得した職の masteryStats に K.masteryStatPct ずつ足す
-function Formulas.masteryRates(mastered: { [string]: boolean }?, master: any): { [string]: number }
-	local out = { str = 0, mag = 0, agi = 0, dex = 0, hp = 0 }
-	if mastered == nil then
-		return out
-	end
-	for jobId, on in mastered do
-		local job = master.jobs[jobId]
-		if on and job and job.masteryStats then
-			for _, s in job.masteryStats do
-				out[s] += master.K.masteryStatPct
-			end
-		end
-	end
-	return out
 end
 
 -- 06章 §1：実効ステータスと探索用の実効値を作る
@@ -309,12 +291,10 @@ function Formulas.memberSnapshot(def: MemberDef, master: any): MemberSnapshot
 	end
 	healRate = math.min(healRate, cap) + relicHeal -- レリックの回復は上限の外（D-444）
 
-	-- 習得の上乗せ（D-449）：習得した職の masteryStats に masteryStatPct ずつ。個体補正の上限の外
-	local masteryRates = Formulas.masteryRates(def.mastered, master)
 	local eff = {}
 	for _, k in Types.STAT_KEYS do
-		-- 個体補正（上限あり）と指輪の割合（D-345。上限の外）・習得の上乗せは足してから掛ける
-		eff[k] = math.floor((def.baseStats[k] + flat[k]) * (1 + rates[k] + equipRates[k] + masteryRates[k]))
+		-- 個体補正（上限あり）と指輪の割合（D-345。上限の外）は足してから掛ける
+		eff[k] = math.floor((def.baseStats[k] + flat[k]) * (1 + rates[k] + equipRates[k]))
 	end
 
 	local attackStat = if job.attackType == "physical" then eff.str else eff.mag -- D-037

@@ -731,6 +731,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			icon, text = "G", HubState.formatNumber(view.gold)
 		elseif reason == "MAX_REBIRTH" then
 			icon, text = "Lv", tostring(adv.levelCap)
+		elseif reason == "JOB_LEVEL_CAP" then
+			-- D-450：職の上限レベルに届いている。転職すると上限が上がる
+			icon, text = "Lv", tostring(adv.levelCap) .. " Change job"
 		end
 		local warn = Components.chip(icon, text, color)
 		-- chip は質感の部品で角が外れているので、赤い縁を札の丸みに沿わせる角を付け直す（D-395）
