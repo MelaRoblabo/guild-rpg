@@ -409,6 +409,8 @@ Words.great = {
 
 -- 上位ジョブの特殊能力（D-449・D-452）。数字はマスターデータの ability から入れる（06章）。
 -- 転職の面の行と、冒険者の詳細の札（押すと説明の1行）に出す
+Words.jobChangeDone = "Job Change!" -- ジョブチェンジの結果の1枚の題（D-453）
+Words.abilityNew = "New Ability" -- 結果の1枚：上位ジョブで新しく使える特殊能力の帯（D-453）
 Words.jobAbility = {
 	cover = { name = "Cover", desc = "Takes a lethal hit for an ally (×%s)" },
 	assassinate = { name = "Assassinate", desc = "%s chance to defeat a non-boss foe" },

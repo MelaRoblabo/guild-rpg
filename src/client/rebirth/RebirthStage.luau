@@ -43,6 +43,11 @@ export type Ctx = {
 	to: string, -- 新しい顔（顔を残したときは from と同じ）
 	speed: () -> number,
 	alive: () -> boolean,
+	-- ジョブチェンジ（D-453）で使うときだけ：
+	tint: Color3?, -- 溜めの色（省略時は魂の青白）。新しい職の系統の色
+	tintHi: Color3?, -- 溜めの明るい色
+	short: boolean?, -- 短い版（約4秒）
+	onReveal: (() -> ())?, -- 弾ける瞬間（職名のハンコを押す）
 }
 
 type Stage = {
@@ -88,7 +93,7 @@ local function setFace(card: BasePart, appearanceId: string)
 	end
 end
 
-local function makeCard(folder: Folder, origin: CFrame, appearanceId: string): BasePart
+local function makeCard(folder: Folder, origin: CFrame, appearanceId: string, hi: Color3, base: Color3): BasePart
 	local card = part(folder, {
 		Name = "FaceCard",
 		Size = Vector3.new(3.4, 3.8, 0.12),
@@ -109,7 +114,7 @@ local function makeCard(folder: Folder, origin: CFrame, appearanceId: string): B
 			BackgroundColor3 = Color3.fromRGB(40, 34, 28),
 			Parent = gui,
 		}) :: Frame
-		Components.stroke(SOUL_HI, 10).Parent = bg
+		Components.stroke(hi, 10).Parent = bg
 		new("ImageLabel", {
 			Name = "Face",
 			Size = UDim2.fromScale(1, 1),
@@ -122,13 +127,13 @@ local function makeCard(folder: Folder, origin: CFrame, appearanceId: string): B
 	light.Name = "CardLight"
 	light.Range = 12
 	light.Brightness = 1.5
-	light.Color = SOUL
+	light.Color = base
 	light.Parent = card
 	setFace(card, appearanceId)
 	return card
 end
 
-local function buildStage(from: string): Stage
+local function buildStage(from: string, tint: Color3, tintHi: Color3): Stage
 	local top, size = mapTop()
 	local origin = CFrame.new(top + Vector3.new(size.X / 2 + STAGE_OFFSET, 2.2, 0)) * CFrame.Angles(0, math.rad(90), 0)
 	local folder = Instance.new("Folder")
@@ -167,22 +172,22 @@ local function buildStage(from: string): Stage
 	local st: Stage = {
 		folder = folder,
 		origin = origin,
-		card = makeCard(folder, origin, from),
+		card = makeCard(folder, origin, from, tintHi, tint),
 		cardSpin = 0,
 		cardLift = 0,
 		circleSpeed = 12,
 		conns = {},
 	}
 	-- 魔法陣（台座の上で回る）と、上から差す光の筋・漂う光の粒
-	local circle = FxVfx.floor(folder, origin * CFrame.new(0, 0.05, 0), "rune", SOUL, 8.6, 0.6)
-	FxVfx.ambient(folder, origin * CFrame.new(0, 5, 0), SOUL)
+	local circle = FxVfx.floor(folder, origin * CFrame.new(0, 0.05, 0), "rune", tint, 8.6, 0.6)
+	FxVfx.ambient(folder, origin * CFrame.new(0, 5, 0), tint)
 	for i = -1, 1 do
 		FxVfx.lightShaft(
 			folder,
 			origin:PointToWorldSpace(Vector3.new(i * 7, 26, 6)),
 			origin:PointToWorldSpace(Vector3.new(i * 2, 0, 0)),
 			6,
-			SOUL_HI
+			tintHi
 		)
 	end
 	local spotHolder = FxVfx.anchor(folder, origin * CFrame.new(0, 18, -4) * CFrame.Angles(math.rad(-70), 0, 0))
@@ -191,7 +196,7 @@ local function buildStage(from: string): Stage
 	spot.Angle = 38
 	spot.Range = 34
 	spot.Brightness = 1.4
-	spot.Color = SOUL_HI
+	spot.Color = tintHi
 	spot.Shadows = true
 	spot.Parent = spotHolder
 	folder.Parent = Workspace
@@ -292,7 +297,10 @@ function RebirthStage.play(ctx: Ctx, done: () -> ())
 			ContentProvider:PreloadAsync(ids)
 		end)
 	end)
-	local st = buildStage(ctx.from)
+	local soul = ctx.tint or SOUL -- この再生の溜めの色（ジョブチェンジは職の系統の色：D-453）
+	local soulHi = ctx.tintHi or SOUL_HI
+	local short = ctx.short == true
+	local st = buildStage(ctx.from, soul, soulHi)
 	stage = st
 	local reduced = Motion.reduced()
 	local changed = ctx.from ~= ctx.to
@@ -316,8 +324,8 @@ function RebirthStage.play(ctx: Ctx, done: () -> ())
 	FxLighting.scene("dim", 0.4)
 
 	-- 1. 静けさ
-	move("wide", 1.0, "inOut")
-	wait(1.1)
+	move("wide", if short then 0.6 else 1.0, "inOut")
+	wait(if short then 0.6 else 1.1)
 	if not ctx.alive() then
 		return
 	end
@@ -332,18 +340,18 @@ function RebirthStage.play(ctx: Ctx, done: () -> ())
 	animate(0, 0.6, 1.6, Enum.EasingStyle.Sine, function(v)
 		st.cardLift = v
 	end)
-	local vortex = FxVfx.vortex(st.folder, cardAt(CARD_Y), SOUL, 7, if reduced then 30 else 90)
-	local aura = FxVfx.aura(st.folder, st.origin * CFrame.new(0, 0.5, 0), SOUL, Vector3.new(7, 0.5, 7), 40)
-	FxVfx.spinFloor(st.folder, st.origin * CFrame.new(0, 0.12, 0), "rune", SOUL_HI, 12, -40, 0.5)
+	local vortex = FxVfx.vortex(st.folder, cardAt(CARD_Y), soul, 7, if reduced then 30 else 90)
+	local aura = FxVfx.aura(st.folder, st.origin * CFrame.new(0, 0.5, 0), soul, Vector3.new(7, 0.5, 7), 40)
+	FxVfx.spinFloor(st.folder, st.origin * CFrame.new(0, 0.12, 0), "rune", soulHi, 12, -40, 0.5)
 	local light = st.card:FindFirstChild("CardLight") :: PointLight?
-	for i = 1, 5 do
+	for i = 1, if short then 3 else 5 do
 		if not ctx.alive() then
 			endCharge()
 			return
 		end
 		local a = i * 1.3
 		local from = st.origin:PointToWorldSpace(Vector3.new(math.cos(a) * 4.2, 0.2, math.sin(a) * 4.2))
-		FxVfx.lightning(st.folder, from, st.card.Position, SOUL_HI, 0.18, 0.12 + 0.03 * i)
+		FxVfx.lightning(st.folder, from, st.card.Position, soulHi, 0.18, 0.12 + 0.03 * i)
 		FxCamera.shake(0.08 + 0.06 * i)
 		if light then
 			light.Brightness = 1.5 + i * 0.8
@@ -353,12 +361,12 @@ function RebirthStage.play(ctx: Ctx, done: () -> ())
 
 	-- 3. 呑み込む：光の柱・白い閃き・速い回転。横を向いた瞬間に顔を替える
 	endCharge()
-	local pillar = FxVfx.pillar(st.folder, st.origin.Position, 30, 5, SOUL_HI)
+	local pillar = FxVfx.pillar(st.folder, st.origin.Position, 30, 5, soulHi)
 	FxVfx.screenFlash(ctx.holder, WHITE, if reduced then 0.3 else 0.85)
 	FxLighting.flash(1)
 	FxCamera.punch(8)
 	FxCamera.shake(0.7)
-	FxVfx.speedLines(ctx.holder, SOUL_HI, 0.5)
+	FxVfx.speedLines(ctx.holder, soulHi, 0.5)
 	vortex.Enabled = false
 	local spinTime = 1.1 / math.max(1, ctx.speed())
 	animate(0, 360 * 5, spinTime, Enum.EasingStyle.Quad, function(v)
@@ -395,20 +403,29 @@ function RebirthStage.play(ctx: Ctx, done: () -> ())
 	FxVfx.shockwave(st.folder, st.origin * CFrame.new(0, 0.1, 0), GOLD, 20, 0.8)
 	FxVfx.ringUp(st.folder, cardAt(CARD_Y + st.cardLift), GOLD, 6, 0.5)
 	FxVfx.hitSparks(st.folder, cardAt(CARD_Y + st.cardLift), GOLD, if reduced then 30 else 80, 50)
-	FxVfx.burst(st.folder, cardAt(CARD_Y + st.cardLift), SOUL_HI, if reduced then 30 else 80, 26, 0.7)
+	FxVfx.burst(st.folder, cardAt(CARD_Y + st.cardLift), soulHi, if reduced then 30 else 80, 26, 0.7)
 	FxVfx.feathers(st.folder, st.origin * CFrame.new(0, 14, 0), GOLD, if reduced then 20 else 50, 14)
 	FxVfx.glow(st.folder, st.card, "rays", GOLD, 14, { spin = 25, dur = 2.4, grow = 0.4, front = -5, alpha = 0.3 })
 	FxCamera.punch(10)
 	FxCamera.shake(0.9)
 	local cfc, fovc = shot(st, "close")
 	FxCamera.cut(cfc, fovc + 8)
+	if ctx.onReveal then
+		ctx.onReveal()
+	end
 	FxCamera.move(cfc, 0.5 / math.max(1, ctx.speed()), "out", fovc)
 	animate(st.circleSpeed, 18, 1.5, Enum.EasingStyle.Quad, function(v)
 		st.circleSpeed = v
 	end)
 	wait(1.0)
 
-	-- 5. 余韻：ゆっくり回って正面で止まる
+	-- 5. 余韻：ゆっくり回って正面で止まる（短い版は省く）
+	if short then
+		if ctx.alive() then
+			done()
+		end
+		return
+	end
 	move("orbitR", 1.2, "inOut")
 	animate(0, 360, 1.2, Enum.EasingStyle.Sine, function(v)
 		st.cardSpin = v

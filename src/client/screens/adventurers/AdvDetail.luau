@@ -23,6 +23,7 @@ local Create = require("../../ui/Create")
 local Art = require("../../ui/Art")
 local HireCommon = require("../hire/HireCommon")
 local HubState = require("../../hub/HubState")
+local JobChangeCommon = require("../jobchange/JobChangeCommon")
 local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
 local RebirthCommon = require("../rebirth/RebirthCommon")
@@ -89,45 +90,8 @@ local function sheet(parent: Frame, name: string, size: UDim2, onClose: () -> ()
 	return content
 end
 
--- 上位ジョブの特殊能力の名前と説明の1行（D-452）。数字はマスターデータの ability から（06章）。特殊能力のない職は nil
-local function jobAbility(job: any): (string?, string?)
-	local ab = job and job.ability
-	if ab == nil then
-		return nil, nil
-	end
-	local function pct(x: number): string
-		return tostring(math.floor(x * 100 + 0.5)) .. "%"
-	end
-	local base = "jobAbility." .. ab.kind
-	local desc
-	if ab.kind == "cover" then
-		desc = Loc.words(base .. ".desc", tostring(ab.damageMult))
-	elseif ab.kind == "assassinate" then
-		desc = Loc.words(base .. ".desc", pct(ab.chance))
-	elseif ab.kind == "openingStrike" then
-		desc = Loc.words(base .. ".desc", tostring(ab.mult), tostring(ab.bossMult))
-	elseif ab.kind == "revive" then
-		desc = Loc.words(base .. ".desc", pct(ab.hpRate))
-	else
-		return nil, nil
-	end
-	return Loc.words(base .. ".name"), desc
-end
-
--- Key で引いた文字を札・欄に入れ直す（Create・pill は文字を Loc.src に通すため、表にない文が Roblox の翻訳器で崩れる。
--- 「First hit」が「Firsthit」になった：D-452）
-local function keepText(g: Instance, text: string)
-	if g:IsA("TextLabel") then
-		Loc.set(g, text)
-		return
-	end
-	for _, d in g:GetDescendants() do
-		if d:IsA("TextLabel") and d.Text ~= "" then
-			Loc.set(d, text)
-			return
-		end
-	end
-end
+local jobAbility = JobChangeCommon.ability
+local keepText = JobChangeCommon.keepText
 
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local uid = (params :: any).uid
@@ -914,13 +878,22 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						btn.Activated:Connect(function()
 							-- 押したらすぐ転職（確認なし：D-231 ①）
 							if not busy then
+								local fromJobId = adv.jobId
 								local r = send({ type = "ChangeJob", adventurerUid = uid, jobId = row.jobId })
-								-- 倉庫へ移った装備の数だけ、メイン画面の倉庫のボタンを点滅させる（D-452）
-								if r and r.ok and lost > 0 then
-									HubState.warehouseBlinks += lost
-								end
 								overlay = nil
 								render()
+								if r and r.ok then
+									-- 倉庫へ移った装備の数だけ、メイン画面の倉庫のボタンを点滅させる（D-452）
+									HubState.warehouseBlinks += lost
+									-- 転生のような演出 → 結果の1枚（D-453）。上限レベルは行と同じ（その職の上限）
+									Nav.open("JobChangeTransform", {
+										uid = uid,
+										fromJobId = fromJobId,
+										toJobId = row.jobId,
+										fromCap = capCur,
+										toCap = capThis,
+									})
+								end
 							end
 						end)
 					else
