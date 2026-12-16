@@ -12,6 +12,7 @@
 
 local AutoEquip = require("@game/ReplicatedStorage/Core/AutoEquip")
 local Game = require("@game/ReplicatedStorage/Core/Game")
+local Growth = require("@game/ReplicatedStorage/Core/Growth")
 local JobChange = require("@game/ReplicatedStorage/Core/JobChange")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Training = require("@game/ReplicatedStorage/Core/Training")
@@ -711,7 +712,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				if row.kind == "potion_job" and count > 0 and row.jobId ~= adv.jobId then
 					n += 1
 					local target = master.jobs[row.jobId]
-					local ok = JobChange.check(adv, row.jobId, master) == nil
+					local err = JobChange.check(adv, row.jobId, master)
+					local ok = err == nil
 					local lost = #JobChange.unequippableSlots(view, adv, row.jobId, master)
 					-- 行はカードの部品（押せないときは面を薄く：D-395）。並べる枠には下地を敷けないので、
 					-- 押す枠（下地）と中の列（Row）に分け、札は列に入れる
@@ -724,7 +726,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						fillTransparency = if ok then 0 else 0.4,
 					}) :: TextButton
 					btn.LayoutOrder = n
-					btn.Active = ok
+					btn.Active = true -- 押せない行も押せて、理由の吹き出しを出す（D-264）
 					btn.ZIndex = 33
 					btn.Parent = sc
 					local b: Frame = new("Frame", {
@@ -770,6 +772,29 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 							k += 1
 						end
 					end
+					-- 上限レベルが変わるとき（D-450：基本職80・レア職90・上位ジョブ100）
+					local capNow = adv.levelCap
+					local capNext = math.min(
+						Growth.rebirthLevelCap(adv.rebirthCount, master.K),
+						Growth.jobLevelCap({ uniqueId = adv.uniqueId, jobId = row.jobId }, master)
+					)
+					if capNext ~= capNow then
+						local up = capNext > capNow
+						local cp = pill(
+							if up then I.up else "",
+							"Max Lv " .. capNow .. " ▶ " .. capNext,
+							21,
+							if up then C.upDark else nil
+						)
+						cp.LayoutOrder = 7
+						cp.Parent = b
+					end
+					-- 習得した職の印（その職の上限レベルに届いた：D-449・D-450）
+					if adv.mastered and adv.mastered[row.jobId] then
+						local mp = pill(Components.icon.check, Words.mastered, 21, C.upDark)
+						mp.LayoutOrder = 8
+						mp.Parent = b
+					end
 					if lost > 0 then
 						local w = pill(WarehouseCommon.icon.warehouse, "×" .. lost, 21)
 						w.LayoutOrder = 9
@@ -786,6 +811,20 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 								overlay = nil
 								render()
 							end
+						end)
+					else
+						-- なれない理由を1行で（D-264）。上位ジョブは同じ系統のレア職を習得してから（D-449）
+						local why = if err == "JOB_NOT_MASTERED"
+								and target
+								and target.requiresMastery
+							then Loc.key(
+								"UI.AdvDetail.needMastery",
+								"Master {1} first",
+								{ Loc.jobName(master.jobs[target.requiresMastery]) }
+							)
+							else Loc.key("UI.AdvDetail.jobLocked", "Can't take this job")
+						btn.Activated:Connect(function()
+							Motion.reason(btn, why)
 						end)
 					end
 				end
