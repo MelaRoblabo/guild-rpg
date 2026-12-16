@@ -103,6 +103,11 @@ function Sfx.play(key: string)
 		s:Destroy()
 	end)
 	s:Play()
+	if gate:ducksMusic(key) then
+		-- ジングル：鳴っている間 BGM を下げ、鳴り終わったら戻す（D-453）
+		local release = (require("./Music") :: any).duck()
+		s.Destroying:Once(release)
+	end
 	local length = gate:length(key)
 	if length then
 		-- 長い音は頭だけ：length 秒で小さくして止める

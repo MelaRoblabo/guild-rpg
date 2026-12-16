@@ -11,6 +11,7 @@
 --           無音を切って音量をそろえてから上げた（ユーザーが聞き比べて選んだ）
 --   same    別の鍵と同じ音を使う（asset・length はその鍵のもの、volume は掛け合わせ）。似た音は1つにまとめる（2026-12-05）
 --   minDistance・maxDistance  3D の音（Sfx.attach で物から鳴らす）の聞こえる範囲。minDistance までは全部の大きさ、maxDistance で 0
+--   duckMusic  true なら鳴っている間 BGM を下げる（Music.duckFadeSeconds で 0 へ、鳴り終わったら fadeSeconds で戻す：D-453）。ジングル用
 --   speed   いつもの速さ（音程）。same で同じ音を段ごとに高く・低く鳴らすとき（封印の割れ・昇格・商人の退場）
 -- 2026-12-05：UI の共通の音はユーザーが Studio で聞いて選んだ（音量の 2.5・2 と、耳で聞いて下げた音量・刻みの間もユーザーの指定）
 
@@ -512,6 +513,7 @@ return {
 			asset = "rbxassetid://104482595012649",
 			by = "group 377268203",
 			file = "assets/se/job_change.ogg",
+			duckMusic = true,
 			volume = 1,
 			gap = 0.1,
 			jitter = 0,

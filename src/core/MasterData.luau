@@ -2829,6 +2829,7 @@ local function validateMusic(c: Checker, d: any)
 	track("Music.merchant", M.merchant)
 	c:array("Music.guildScreens", M.guildScreens)
 	c:number("Music.fadeSeconds", M.fadeSeconds, 0)
+	c:number("Music.duckFadeSeconds", M.duckFadeSeconds, 0, 5)
 	c:number("Music.volume", M.volume, 0, 10)
 end
 
@@ -2863,6 +2864,9 @@ local function validateSounds(c: Checker, d: any)
 		end
 		if r.speed ~= nil then
 			c:number(`{p}.speed`, r.speed, 0.25, 4)
+		end
+		if r.duckMusic ~= nil and type(r.duckMusic) ~= "boolean" then
+			c:error(`{p}.duckMusic`, "true か false")
 		end
 		if r.minDistance ~= nil or r.maxDistance ~= nil then
 			c:number(`{p}.minDistance`, r.minDistance, 0, 1000)

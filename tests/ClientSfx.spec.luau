@@ -11,10 +11,25 @@ return function(t)
 			b = { asset = "rbxassetid://2", volume = 1, gap = 0, jitter = 0 },
 			none = { volume = 1, gap = 0, jitter = 0 }, -- まだ選んでいない
 			c = { asset = "rbxassetid://3", volume = 0.5, gap = 0, jitter = 0, length = 1.5 },
+			jingle = { asset = "rbxassetid://4", volume = 1, gap = 0, jitter = 0, duckMusic = true },
+			jingleNone = { volume = 1, gap = 0, jitter = 0, duckMusic = true }, -- まだ選んでいない
 			alias = { same = "c", speed = 1.2, volume = 2, gap = 0, jitter = 0 },
 			aliasNone = { same = "none", volume = 1, gap = 0, jitter = 0 },
 		},
 	}
+
+	describe("D-453 ジングルの間は BGM を下げる", function()
+		it(
+			"D-453 duckMusic の音だけ BGM を下げる（まだ選んでいない音・表にない鍵は下げない）",
+			function()
+				local g = SfxGate.new(table_)
+				expect(g:ducksMusic("jingle")).toBe(true)
+				expect(g:ducksMusic("a")).toBe(false)
+				expect(g:ducksMusic("jingleNone")).toBe(false)
+				expect(g:ducksMusic("nothing")).toBe(false)
+			end
+		)
+	end)
 
 	describe("D-393 鳴らすかどうか", function()
 		it("D-393 まだ選んでいない音・表にない鍵は鳴らさない", function()

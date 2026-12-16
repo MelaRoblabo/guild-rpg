@@ -8,6 +8,7 @@
 --   gate:length(key)        頭だけ鳴らす秒（自分の length、なければ same の鍵の length）
 --   gate:allow(key, now)    同じ音を gap 秒の中で続けて鳴らさない（鳴らすなら true を返して時刻を覚える）
 --   gate:speed(key, r)      r は 0〜1 の乱数。speed（なければ 1）× (1 ± jitter) の速さ
+--   gate:ducksMusic(key)    鳴っている間 BGM を下げる音か（自分の duckMusic。D-453）
 --   gate:groupVolume(ratio) SoundGroup「SE」の大きさ＝設定の効果音の音量（0〜1）× 表の音量（音ごとの大きさは Sound.Volume）
 
 local SfxGate = {}
@@ -57,6 +58,11 @@ function SfxGate.length(self: any, key: string): number?
 		return nil
 	end
 	return r.length or (source(self, key) or {}).length
+end
+
+function SfxGate.ducksMusic(self: any, key: string): boolean
+	local r = row(self, key)
+	return r ~= nil and r.duckMusic == true and self:asset(key) ~= nil
 end
 
 function SfxGate.allow(self: any, key: string, now: number): boolean

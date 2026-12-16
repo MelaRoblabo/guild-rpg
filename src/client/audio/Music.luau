@@ -25,10 +25,11 @@ local active: string? = nil
 local plan: any = nil
 local rng = Random.new()
 local muted = false -- 確定演出の無音（Sfx.hush）の間は鳴らさない
+local ducks = 0 -- BGM を下げて聞かせる効果音（ジングル）が鳴っている数（D-453）
 
 -- 設定の音楽の音量（0〜1）× 表の音量
 local function targetVolume(): number
-	if muted then
+	if muted or ducks > 0 then
 		return 0
 	end
 	local ratio = 1
@@ -42,12 +43,13 @@ local function targetVolume(): number
 	return M.volume * ratio
 end
 
-local function fadeTo(id: string, volume: number, after: (() -> ())?)
+local function fadeTo(id: string, volume: number, after: (() -> ())?, seconds: number?)
 	local s = sounds[id]
 	if tweens[id] then
 		tweens[id]:Cancel()
 	end
-	local tw = TweenService:Create(s, TweenInfo.new(M.fadeSeconds, Enum.EasingStyle.Linear), { Volume = volume })
+	local tw =
+		TweenService:Create(s, TweenInfo.new(seconds or M.fadeSeconds, Enum.EasingStyle.Linear), { Volume = volume })
 	tweens[id] = tw
 	tw.Completed:Connect(function(state)
 		if state == Enum.PlaybackState.Completed then
@@ -157,6 +159,25 @@ function Music.setMuted(on: boolean)
 			end
 			sounds[active].Volume = 0
 		else
+			fadeTo(active, targetVolume())
+		end
+	end
+end
+
+-- ジングルを聞かせる間 BGM を下げる（D-453）。duckFadeSeconds で 0 へ。返す関数を呼ぶと fadeSeconds で戻す（何度呼んでも1回だけ）
+function Music.duck(): () -> ()
+	ducks += 1
+	if active then
+		fadeTo(active, 0, nil, M.duckFadeSeconds)
+	end
+	local released = false
+	return function()
+		if released then
+			return
+		end
+		released = true
+		ducks -= 1
+		if ducks == 0 and active and not muted then
 			fadeTo(active, targetVolume())
 		end
 	end

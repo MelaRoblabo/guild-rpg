@@ -26,6 +26,9 @@ return {
 	guildScreens = { "GuildHall" },
 	-- 曲の切り替え：前の曲を小さくしながら次の曲を大きくする秒
 	fadeSeconds = 1.5,
+	-- ジングルなど BGM を下げて聞かせる効果音（Sounds の duckMusic）が鳴るとき、BGM を 0 まで下げる秒（D-453）。
+	-- 鳴り終わったら fadeSeconds で戻す
+	duckFadeSeconds = 0.4,
 	-- 音楽の音量が最大（musicVolume = volumeSteps）のときの Sound.Volume
 	volume = 0.5,
 }
