@@ -21,6 +21,8 @@
 --   loadState { json }             セーブ（state の JSON）に差し替える（MR-5 のテストプレイ用。自動プレイの途中の状態を読む）。
 --                                  初めて差し替えるときだけ、今のセーブを DataStore の別の鍵（…_adminBackup）に控える。すぐ保存する。Claude（MCP）専用で ⚙ の面には出さない
 --   restoreState                   控えたセーブに戻す（控えは消さない）。すぐ保存する
+--   listAdventurers                冒険者の uid・名前・職・ユニーク・Lv の一覧（Claude（MCP）専用で ⚙ の面には出さない）
+--   setMastered { uid, jobId }     冒険者に職の習得の印を付ける（上位ジョブへの転職の確かめ用：D-449・D-452）。Claude（MCP）専用
 --   fakeFriends { count, left? }    同じサーバーにフレンドが count 人いることにする（0 で戻す）。left（秒）があればフレンドの宝箱の時計を
 --                                  残り left 秒にする（Studio の1人の再生でフレンドの宝箱を確かめる用：D-430）。Claude（MCP）専用で ⚙ の面には出さない
 
@@ -94,6 +96,27 @@ ops.addManuals = function(session, _req, sessions)
 		end
 	end
 	return { count = n }
+end
+
+ops.listAdventurers = function(session)
+	local out = {}
+	for uid, a in session.state.adventurers do
+		table.insert(out, { uid = uid, name = a.name, jobId = a.jobId, uniqueId = a.uniqueId, level = a.level })
+	end
+	return out
+end
+
+ops.setMastered = function(session, req, sessions)
+	local adv = type(req.uid) == "string" and session.state.adventurers[req.uid] or nil
+	if adv == nil then
+		return nil, "NO_ADVENTURER"
+	end
+	if type(req.jobId) ~= "string" or sessions.master.jobs[req.jobId] == nil then
+		return nil, "BAD_JOB"
+	end
+	adv.mastered = adv.mastered or {}
+	adv.mastered[req.jobId] = true
+	return { uid = req.uid, jobId = req.jobId }
 end
 
 ops.fillPost = function(session, _req, sessions)
