@@ -149,7 +149,7 @@ return {
 		heals = false,
 		outfitClass = "phy",
 		growth = { str = 5, mag = 0, agi = 1, dex = 0, hp = 6 }, -- ナイトと同じ
-		ability = { kind = "cover", damageMult = 0.5 }, -- かばう（仮）
+		ability = { kind = "cover", damageMult = 0.85 }, -- かばう（仮。試算で 0.5 → 0.85）
 		equipKinds = { "sword", "heavy_armor", "shield", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_sword", armor = "eq_arm_chainmail", sub = "eq_sub_buckler" },
 	},
@@ -167,7 +167,7 @@ return {
 		heals = false,
 		outfitClass = "phy",
 		growth = { str = 2, mag = 0, agi = 4, dex = 5, hp = 3 }, -- 忍者と同じ
-		ability = { kind = "assassinate", chance = 0.08 }, -- 一撃（仮）
+		ability = { kind = "assassinate", chance = 0.03 }, -- 一撃（仮。試算で 0.08 → 0.03）
 		equipKinds = { "dagger", "light_armor", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_dagger", armor = "eq_arm_leather", sub = "eq_sub_ring_wind" },
 	},
@@ -185,7 +185,7 @@ return {
 		heals = false,
 		outfitClass = "mag",
 		growth = { str = 0, mag = 6, agi = 2, dex = 2, hp = 2 }, -- 賢者と同じ
-		ability = { kind = "openingStrike", mult = 2, bossMult = 2.5 }, -- 大詠唱（仮）
+		ability = { kind = "openingStrike", mult = 1.3, bossMult = 1.4 }, -- 大詠唱（仮。試算で 2/2.5 → 1.3/1.4）
 		equipKinds = { "staff", "robe", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_staff", armor = "eq_arm_robe", sub = "eq_sub_ring_wisdom" },
 	},
@@ -203,7 +203,7 @@ return {
 		heals = true,
 		outfitClass = "mag",
 		growth = { str = 1, mag = 5, agi = 1, dex = 1, hp = 4 }, -- 司祭と同じ
-		ability = { kind = "revive", hpRate = 0.3 }, -- 起こす（仮。大型は挑戦1回に1度）
+		ability = { kind = "revive", hpRate = 0.1 }, -- 起こす（仮。試算で 0.3 → 0.1。大型は挑戦1回に1度）
 		equipKinds = { "mace", "vestment", "accessory" },
 		hireEquipment = { weapon = "eq_wpn_mace", armor = "eq_arm_vestment", sub = "eq_sub_ring_wisdom" },
 	},

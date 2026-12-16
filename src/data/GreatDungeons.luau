@@ -146,7 +146,7 @@ return {
 		distance = 5.6,
 		refAgi = 406,
 		terrainTags = { "outdoor" },
-		base = { hp = 19875, atk = 285, pdef = 322, mdef = 322 }, -- D-447：前の値（天空の玉座・深層の 0.9 倍）の 0.75 倍。育ち切ったパーティで1回3〜5割の走破（tools/sim/great.luau）
+		base = { hp = 25837, atk = 370, pdef = 418, mdef = 418 }, -- D-447：前の値（天空の玉座・深層の 0.9 倍）の 0.75 倍 → D-450：最大の育成が上位ジョブ Lv100 になったので、その 1.3 倍（tools/sim/jobchange.luau）
 		monsters = {
 			{ id = "mon_sky_sentinel", weight = 3 },
 			{ id = "mon_storm_spirit", weight = 3 },
