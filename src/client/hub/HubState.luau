@@ -18,6 +18,8 @@ HubState.following = false
 -- マップのギルドの建物に NEW の顔を付け、帰ってきたパーティの馬車 → Edit Party を一度だけ光らせる。
 -- 保存はしない（この接続の間だけ）
 HubState.newcomers = {} :: { [string]: boolean }
+-- 転職で倉庫へ移った装備の数（D-452）。メイン画面に戻ったら、倉庫のボタンがこの数だけ点滅して 0 に戻す
+HubState.warehouseBlinks = 0
 HubState.guildPoint = nil :: (() -> Vector2?)? -- 画面の上のギルドの位置（雇った人のカード・宝箱が飛ぶ：3D マップ D-270）
 
 -- メイン画面の所持金・宝箱の数を止めておく（獲得の演出：D-356）。受け取った結果は先に届くが、

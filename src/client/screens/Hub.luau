@@ -92,6 +92,7 @@ local playChip: Frame? = nil -- プレイ時間の次の報酬と残り（D-331 
 -- チュートリアル中に薄くする入口（D-375）：ボタン → 開く画面の id（id が nil のものはいつも薄くする）
 local entryButtons: { { button: GuiObject, id: string?, radius: number } } = {}
 local guildButton: GuiObject? = nil -- 下メニューのギルド（チュートリアルの雇う章で光らせる）
+local warehouseButton: GuiObject? = nil -- 下メニューの倉庫（転職で装備が移ったら点滅：D-452）
 local playText: TextLabel? = nil
 local playSeen = { seconds = -1, at = 0 } -- 最後に届いたプレイ時間の秒と、その時刻（届く間を手元で数える）
 local hopHaul: (t: number) -> () -- 吹き出しの宝箱を跳ねさせる（下で定義）
@@ -1033,6 +1034,7 @@ local function buildEdges(parent: Frame)
 			})
 		end
 		if i == 3 then
+			warehouseButton = b
 			-- 倉庫（S-50、M8-6）
 			b.Activated:Connect(function()
 				Nav.open("Warehouse")
@@ -1435,6 +1437,17 @@ function Hub.mount()
 		refreshStatic(Session.view)
 		arrivedChests = false
 	end
+	-- 転職で倉庫へ移った装備の数だけ、メイン画面に戻ったときに倉庫のボタンを点滅させる（D-452）
+	Nav.changed:connect(function()
+		local n = HubState.warehouseBlinks
+		local b = warehouseButton
+		if n <= 0 or b == nil or Nav.depth() ~= 0 then
+			return
+		end
+		HubState.warehouseBlinks = 0
+		local stop = Motion.pulse(b)
+		task.delay(n * 2 * Motion.T.pulse, stop) -- 脈1回 = 行って戻る
+	end)
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		hopHaul(os.clock())

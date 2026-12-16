@@ -48,6 +48,7 @@ local Words = {
 	jobChange = "Job",
 	changeJob = "Change job", -- 職の上限レベルで転生できないときの札（D-450）
 	mastered = "Mastered", -- 職の上限レベルに届いた職の印（習得：D-449・D-450）
+	jobMaxLv = "Max Lv %d", -- 転職の面の行：その職の上限レベル（D-450・D-452）
 	dismiss = "Dismiss",
 	keepLook = "Keep Look",
 	ok = "OK",
@@ -404,6 +405,15 @@ Words.great = {
 	relicObtained = "Relic Obtained!", -- レリックの演出の題
 	occupied = "Another party is inside", -- 1つの大型に1パーティまで（D-441 ⑦）
 	camping = "At camp", -- パーティの状態
+}
+
+-- 上位ジョブの特殊能力（D-449・D-452）。数字はマスターデータの ability から入れる（06章）。
+-- 転職の面の行と、冒険者の詳細の札（押すと説明の1行）に出す
+Words.jobAbility = {
+	cover = { name = "Cover", desc = "Takes a lethal hit for an ally (×%s)" },
+	assassinate = { name = "Assassinate", desc = "%s chance to defeat a non-boss foe" },
+	openingStrike = { name = "Opening Strike", desc = "First hit ×%s (boss ×%s)" },
+	revive = { name = "Revive", desc = "Raises a fallen ally at %s HP" },
 }
 
 return Words

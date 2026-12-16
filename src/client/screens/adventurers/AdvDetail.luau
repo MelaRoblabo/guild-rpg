@@ -89,6 +89,46 @@ local function sheet(parent: Frame, name: string, size: UDim2, onClose: () -> ()
 	return content
 end
 
+-- 上位ジョブの特殊能力の名前と説明の1行（D-452）。数字はマスターデータの ability から（06章）。特殊能力のない職は nil
+local function jobAbility(job: any): (string?, string?)
+	local ab = job and job.ability
+	if ab == nil then
+		return nil, nil
+	end
+	local function pct(x: number): string
+		return tostring(math.floor(x * 100 + 0.5)) .. "%"
+	end
+	local base = "jobAbility." .. ab.kind
+	local desc
+	if ab.kind == "cover" then
+		desc = Loc.words(base .. ".desc", tostring(ab.damageMult))
+	elseif ab.kind == "assassinate" then
+		desc = Loc.words(base .. ".desc", pct(ab.chance))
+	elseif ab.kind == "openingStrike" then
+		desc = Loc.words(base .. ".desc", tostring(ab.mult), tostring(ab.bossMult))
+	elseif ab.kind == "revive" then
+		desc = Loc.words(base .. ".desc", pct(ab.hpRate))
+	else
+		return nil, nil
+	end
+	return Loc.words(base .. ".name"), desc
+end
+
+-- Key で引いた文字を札・欄に入れ直す（Create・pill は文字を Loc.src に通すため、表にない文が Roblox の翻訳器で崩れる。
+-- 「First hit」が「Firsthit」になった：D-452）
+local function keepText(g: Instance, text: string)
+	if g:IsA("TextLabel") then
+		Loc.set(g, text)
+		return
+	end
+	for _, d in g:GetDescendants() do
+		if d:IsA("TextLabel") and d.Text ~= "" then
+			Loc.set(d, text)
+			return
+		end
+	end
+end
+
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local uid = (params :: any).uid
 	local band = Root.bandBottom()
@@ -370,6 +410,29 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local m = pill(I.mdef, tostring(snap.mdef), 25, C.statMagDark, "well")
 		m.LayoutOrder = 3
 		m.Parent = wells
+		-- 上位ジョブの特殊能力の札。肖像の枠の左下（能力の面は攻撃力の数字で幅が埋まるため）。押すと説明の1行（D-452・D-264）
+		local abName, abDesc = jobAbility(job)
+		if abName and abDesc then
+			local ac = pill("@special", abName, 23, C.upDark)
+			keepText(ac, abName)
+			ac.Name = "Ability"
+			ac.AnchorPoint = Vector2.new(0, 1)
+			ac.Position = UDim2.new(0, 14, 1, -14)
+			ac.ZIndex = 9
+			ac.Parent = portrait
+			local hit: TextButton = new("TextButton", {
+				Name = "Hit",
+				Text = "",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 20,
+				Parent = ac,
+			})
+			local why = abDesc
+			hit.Activated:Connect(function()
+				Motion.reason(ac, why)
+			end)
+		end
 
 		-- 右の列：装備3枠とギフト
 		local rightCol: Frame = new("Frame", {
@@ -730,12 +793,16 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					local err = JobChange.check(adv, row.jobId, master)
 					local ok = err == nil
 					local lost = #JobChange.unequippableSlots(view, adv, row.jobId, master)
+					local rowAbName, rowAbDesc = jobAbility(target)
+					-- 行は2段（上：職名と上限レベル、下：伸びやすさ）。上位ジョブは3段目に特殊能力（D-452）
+					local lineH = 34
+					local lines = if rowAbName then 3 else 2
 					-- 行はカードの部品（押せないときは面を薄く：D-395）。並べる枠には下地を敷けないので、
 					-- 押す枠（下地）と中の列（Row）に分け、札は列に入れる
 					local btn = Components.skin("card", {
 						name = "Job_" .. row.jobId,
 						button = true,
-						size = UDim2.new(1, 0, 0, 76),
+						size = UDim2.new(1, 0, 0, lines * lineH + (lines - 1) * 4 + 20),
 						material = "card",
 						grain = 0.55,
 						fillTransparency = if ok then 0 else 0.4,
@@ -750,79 +817,108 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						BackgroundTransparency = 1,
 						ZIndex = 3,
 						[CHILDREN] = {
-							Components.padding(0, 14, 0, 14),
+							Components.padding(10, 14, 10, 14),
 							new("UIListLayout", {
-								FillDirection = Enum.FillDirection.Horizontal,
-								VerticalAlignment = Enum.VerticalAlignment.Center,
-								Padding = UDim.new(0, 12),
+								Padding = UDim.new(0, 4),
 								SortOrder = Enum.SortOrder.LayoutOrder,
 							}),
 						},
 						Parent = btn,
 					})
+					local function line(order: number): Frame
+						return new("Frame", {
+							Name = "Line" .. order,
+							LayoutOrder = order,
+							Size = UDim2.new(1, 0, 0, lineH),
+							BackgroundTransparency = 1,
+							ZIndex = 3,
+							[CHILDREN] = {
+								new("UIListLayout", {
+									FillDirection = Enum.FillDirection.Horizontal,
+									VerticalAlignment = Enum.VerticalAlignment.Center,
+									Padding = UDim.new(0, 10),
+									SortOrder = Enum.SortOrder.LayoutOrder,
+								}),
+							},
+							Parent = b,
+						})
+					end
+					-- 上の段：職名・その職の上限レベル（D-450）・習得の印
+					local top = line(1)
 					local nm = pill(
 						if target and target.attackType == "magic" then "@job_magic" else "@job_physical",
 						if target then Loc.jobName(target) else row.jobId,
 						23
 					)
 					nm.LayoutOrder = 1
-					nm.Parent = b
+					nm.Parent = top
+					-- 上限が今の職より上がるなら▲（基本職80・レア職90・上位ジョブ100）
+					local capThis = Growth.jobLevelCap({ uniqueId = adv.uniqueId, jobId = row.jobId }, master)
+					local capCur = Growth.jobLevelCap(adv, master)
+					local higher = capThis > capCur
+					local cp = pill(
+						if higher then I.up else "",
+						Loc.words("jobMaxLv", capThis),
+						21,
+						if higher then C.upDark else nil
+					)
+					keepText(cp, Loc.words("jobMaxLv", capThis))
+					cp.LayoutOrder = 2
+					cp.Parent = top
+					-- 習得した職の印（その職の上限レベルに届いた：D-449・D-450）
+					if adv.mastered and adv.mastered[row.jobId] then
+						local mp = pill(Components.icon.check, Words.mastered, 21, C.upDark)
+						mp.LayoutOrder = 3
+						mp.Parent = top
+					end
+					-- 下の段：伸びやすさ。▲ の札の前に Growth の語（D-288）。暗いカードの上で読める明るい字（D-452）
+					local mid = line(2)
 					local gm = HireCommon.growthMarks(row.jobId)
-					-- ▲ の札の前に Growth の語（D-288：▲ STR だけでは伸びやすさと分からなかった）
 					local gw = Components.text({
 						text = Words.growth,
 						size = 21,
-						color = C.ch45, -- 暗いカードの上の控えめな字（D-395）
+						color = C.ch75,
 						font = Tokens.font.bodyStrong,
 					})
-					gw.LayoutOrder = 2
+					gw.LayoutOrder = 1
 					gw.ZIndex = 34
-					gw.Parent = b
-					local k = 3
+					gw.Parent = mid
+					local k = 2
 					for _, s in HireCommon.STATS do
 						if gm[s.key] then
 							local g = pill(I.up, s.label, 21, C.upDark)
 							g.LayoutOrder = k
-							g.Parent = b
+							g.Parent = mid
 							k += 1
 						end
 					end
-					-- 上限レベルが変わるとき（D-450：基本職80・レア職90・上位ジョブ100）
-					local capNow = adv.levelCap
-					local capNext = math.min(
-						Growth.rebirthLevelCap(adv.rebirthCount, master.K),
-						Growth.jobLevelCap({ uniqueId = adv.uniqueId, jobId = row.jobId }, master)
-					)
-					if capNext ~= capNow then
-						local up = capNext > capNow
-						local cp = pill(
-							if up then I.up else "",
-							"Max Lv " .. capNow .. " ▶ " .. capNext,
-							21,
-							if up then C.upDark else nil
-						)
-						cp.LayoutOrder = 7
-						cp.Parent = b
+					-- 3段目：上位ジョブの特殊能力（D-452）
+					if rowAbName and rowAbDesc then
+						local third = line(3)
+						local ap = pill("@special", rowAbName, 21, C.upDark)
+						keepText(ap, rowAbName)
+						ap.LayoutOrder = 1
+						ap.Parent = third
+						local ad = Components.text({
+							text = rowAbDesc,
+							size = 20,
+							color = C.ch75,
+							font = Tokens.font.bodyStrong,
+						})
+						keepText(ad, rowAbDesc)
+						ad.LayoutOrder = 2
+						ad.ZIndex = 34
+						ad.Parent = third
 					end
-					-- 習得した職の印（その職の上限レベルに届いた：D-449・D-450）
-					if adv.mastered and adv.mastered[row.jobId] then
-						local mp = pill(Components.icon.check, Words.mastered, 21, C.upDark)
-						mp.LayoutOrder = 8
-						mp.Parent = b
-					end
-					if lost > 0 then
-						local w = pill(WarehouseCommon.icon.warehouse, "×" .. lost, 21)
-						w.LayoutOrder = 9
-						w.Parent = b
-					end
-					local c = pill(I.jobPotion, "×" .. count, 21)
-					c.LayoutOrder = 10
-					c.Parent = b
 					if ok then
 						btn.Activated:Connect(function()
 							-- 押したらすぐ転職（確認なし：D-231 ①）
 							if not busy then
-								send({ type = "ChangeJob", adventurerUid = uid, jobId = row.jobId })
+								local r = send({ type = "ChangeJob", adventurerUid = uid, jobId = row.jobId })
+								-- 倉庫へ移った装備の数だけ、メイン画面の倉庫のボタンを点滅させる（D-452）
+								if r and r.ok and lost > 0 then
+									HubState.warehouseBlinks += lost
+								end
 								overlay = nil
 								render()
 							end
