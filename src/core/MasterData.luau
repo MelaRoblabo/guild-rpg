@@ -426,7 +426,6 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 		end
 	end
 	c:integer(p .. ".autoSellKeepEnchantMinTier", k.autoSellKeepEnchantMinTier, 1, 4)
-	c:probability(p .. ".potionChanceRarePlus", k.potionChanceRarePlus)
 	c:weights(p .. ".potionKindWeights", k.potionKindWeights, "weight", true)
 	c:weights(p .. ".itemEventWeights", k.itemEventWeights, "weight", true)
 	for _, key in { "sellRarityMult", "equipRarityMult" } do
@@ -1868,12 +1867,26 @@ local function validateGreatDungeons(c: Checker, d: any)
 			end
 		end
 		c:ref(p .. ".unlockAfterClear", g.unlockAfterClear, normalIds)
-		-- 職業の指南書は大型ダンジョンだけから出る（D-446）。宝箱のまれなおまけ（jobPotionTargets）と、走破ごとの1冊（clearJobManuals）。どちらも書かなくてよい
-		for _, key in { "jobPotionTargets", "clearJobManuals" } do
-			if g[key] ~= nil and c:array(p .. "." .. key, g[key]) then
-				for k, j in g[key] do
-					c:ref(`{p}.{key}[{k}]`, j, jobIdsGreat)
+		-- 職業の指南書は大型ダンジョンだけから出る（D-446・D-448）。宝箱のまれなおまけ（jobPotionTargets・jobPotionChance）と、
+		-- 走破したときの1冊（clearJobManuals）。どちらも書かなくてよい
+		if g.jobPotionTargets ~= nil then
+			weightedRefs(c, p .. ".jobPotionTargets", g.jobPotionTargets, jobIdsGreat)
+			c:probability(p .. ".jobPotionChance", g.jobPotionChance)
+		elseif g.jobPotionChance ~= nil then
+			c:error(p .. ".jobPotionChance", "jobPotionTargets がないと使わない（D-448）")
+		end
+		local cm = g.clearJobManuals
+		if cm ~= nil then
+			if type(cm) ~= "table" then
+				c:error(p .. ".clearJobManuals", "{ jobs, chance, pityMisses } の表（D-448）")
+			else
+				if c:array(p .. ".clearJobManuals.jobs", cm.jobs) then
+					for k, j in cm.jobs do
+						c:ref(`{p}.clearJobManuals.jobs[{k}]`, j, jobIdsGreat)
+					end
 				end
+				c:probability(p .. ".clearJobManuals.chance", cm.chance)
+				c:integer(p .. ".clearJobManuals.pityMisses", cm.pityMisses, 0)
 			end
 		end
 		if c:array(p .. ".layerChestRarityWeights", g.layerChestRarityWeights) then

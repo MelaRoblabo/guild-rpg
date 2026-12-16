@@ -644,7 +644,7 @@ local function greatTick(state: any, now: number, master: any, events: { any }, 
 		end
 		local g = nextE.great
 		if g.phase == "layer" then
-			local next = GreatDungeon.finishLayer(nextE, master, logoutAt ~= nil)
+			local next = GreatDungeon.finishLayer(nextE, master, logoutAt ~= nil, state)
 			if next == "camp" then
 				table.insert(events, {
 					type = "GreatCamp",

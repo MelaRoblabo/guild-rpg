@@ -101,7 +101,7 @@
 | `chestFxSignatureScore` | 30（特産品の開封演出の点。エンチャントの点に足す。仮） | D-411, D-318 |
 | `lootPityChests` / `lootPityRerolls` | 30 / 20（天井：今より強くなる品が30箱続けて出なければ次の箱で寄せる。引き直しは最大20回。仮） | D-409 ② |
 | `autoSellKeepEnchantMinTier` | 2（自動売却が残すエンチャント装備のランクの下限＝中） | D-313 |
-| `potionChanceRarePlus` / `potionKindWeights` | レア以上の宝箱のおまけの確率と種類。D-330 で指南書（転職）だけ（手鏡・ロケットは宝箱から出さない：D-329）。確率は仮（D-421 で 0.0056 → 0.012：宝箱を減らした分を戻す）。D-446 で指南書は大型ダンジョンだけ（宝箱のおまけは `jobPotionTargets` を持つ大型＝蒼き大墳墓。走破ごとの1冊は `clearJobManuals`＝呪われた世界樹。通常のダンジョンには置かない） | Q-011, D-330, D-421, D-446 |
+| `potionKindWeights` | レア以上の宝箱のおまけの種類。D-330 で指南書（転職）だけ（手鏡・ロケットは宝箱から出さない：D-329）。D-446 で指南書は大型ダンジョンだけ。確率は D-448 で大型ダンジョンごとの `jobPotionChance` に移した（`potionChanceRarePlus` は廃止）。宝箱のおまけは `jobPotionTargets`（職と重み）を持つ大型＝蒼き大墳墓。走破したときの1冊は `clearJobManuals`＝呪われた世界樹（初回は必ず、以降 `chance`、`pityMisses` 回続けて外れたら必ず）。通常のダンジョンには置かない | Q-011, D-330, D-446, D-448 |
 | `itemEventWeights` | チケット0.02 / 売却用0.98 | Q-011, D-074, D-097 |
 | `sellRarityMult` | 1 / 1.5 / 2.5 / 4 / 7 / 12 / 20 / 35（仮。レアリティの数だけ。7・8段目は MX-4 B案） | 06章, D-085, D-407 |
 | `sellGradeCoef` | 0.5（仮） | 06章 |

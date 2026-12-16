@@ -21,7 +21,7 @@ local Expedition = require("./Expedition")
 local JobChange = require("./JobChange")
 local Rng = require("./Rng")
 
--- 走破ごとの指南書（D-446）の乱数：探索の seed から Rng.derive(seed, この番号) で作る別の流れ
+-- 走破したときの指南書（D-446・D-448）の乱数：探索の seed から Rng.derive(seed, この番号) で作る別の流れ
 local CLEAR_MANUAL_STREAM = 2
 
 local GreatDungeon = {}
@@ -131,21 +131,43 @@ function GreatDungeon.depart(e: any, snaps: { any }, seed: number, at: number, m
 	runLayer(e, seed, at, master)
 end
 
+-- 走破したときの指南書（D-448）：初回の走破は必ず、以降は chance の確率。pityMisses 回続けて外れたら必ず。
+-- 外れた回数は state.greatManualMiss[ダンジョン ID] に持つ（当たったら 0 に戻す）。出す指南書の ID か nil
+local function clearManual(e: any, dungeon: any, state: any): string?
+	local cm = dungeon.clearJobManuals
+	if cm == nil or #cm.jobs == 0 then
+		return nil
+	end
+	state.greatManualMiss = state.greatManualMiss or {}
+	local misses = state.greatManualMiss[e.dungeonId] or 0
+	local rng = Rng.new(Rng.derive(e.seed, CLEAR_MANUAL_STREAM))
+	local roll = rng:chance(cm.chance)
+	local first = not state.clearedDungeons[e.dungeonId]
+	if not (first or roll or misses >= cm.pityMisses) then
+		state.greatManualMiss[e.dungeonId] = misses + 1
+		return nil
+	end
+	if not first then
+		state.greatManualMiss[e.dungeonId] = 0 -- 初回の1冊は数えない（確実枠の数え方とは別）
+	end
+	return JobChange.potionId(cm.jobs[rng:int(1, #cm.jobs)])
+end
+
 -- 帰り道に入る（D-442）。lost なら袋を失う。帰りのログは帰り道だけ（再生の位置が帰り道になるように departAt をずらす）
-function GreatDungeon.startReturn(e: any, at: number, outcome: string, master: any)
+-- state は走破したとき（outcome = "clear"）の指南書に使う（D-448）
+function GreatDungeon.startReturn(e: any, at: number, outcome: string, master: any, state: any?)
 	local g = e.great
 	local lost = outcome == "wipe" or outcome == "trap"
 	local bag = if lost then newBag() else g.bag
 	local travel = g.travelSeconds
 	local clear = outcome == "clear"
-	-- 最後の層まで走破するたびに、指南書を1冊必ず袋に入れる（D-446。呪われた世界樹）
+	-- 最後の層まで走破したときの指南書（D-448。呪われた世界樹）
 	local dungeon = master.dungeons[e.dungeonId]
-	local manuals = dungeon and dungeon.clearJobManuals
-	if clear and manuals and #manuals > 0 then
-		local rng = Rng.new(Rng.derive(e.seed, CLEAR_MANUAL_STREAM))
-		local jobId = manuals[rng:int(1, #manuals)]
-		local itemId = JobChange.potionId(jobId)
-		bag.items[itemId] = (bag.items[itemId] or 0) + 1
+	if clear and dungeon and state then
+		local itemId = clearManual(e, dungeon, state)
+		if itemId then
+			bag.items[itemId] = (bag.items[itemId] or 0) + 1
+		end
 	end
 	local layerLog = e.log
 	e.log = {
@@ -181,7 +203,8 @@ end
 -- 層を抜けた（または全滅した）ときの処理。戻り値は次にすること：
 --   "camp"（キャンプで待つ）／"return"（帰り道に入った）
 --   autoReturn なら、生き残ってもキャンプで待たずに撤退する（ログアウト中：D-443 ②）
-function GreatDungeon.finishLayer(e: any, master: any, autoReturn: boolean?): string
+--   state は走破したときの指南書に使う（D-448）
+function GreatDungeon.finishLayer(e: any, master: any, autoReturn: boolean?, state: any?): string
 	local g = e.great
 	local log = e.log
 	local at = g.layerEndAt
@@ -198,7 +221,7 @@ function GreatDungeon.finishLayer(e: any, master: any, autoReturn: boolean?): st
 	end
 	addToBag(g.bag, log.rewards)
 	if g.layer >= g.layers then
-		GreatDungeon.startReturn(e, at, "clear", master)
+		GreatDungeon.startReturn(e, at, "clear", master, state)
 		return "return"
 	end
 	if autoReturn then

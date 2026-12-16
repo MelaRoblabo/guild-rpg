@@ -117,13 +117,13 @@ function Chest.rollContents(rank: number, dungeon: any, rng: Rng.Rng, master: an
 	else
 		contents.gold = math.floor(dungeon.battleReward.gold * L.goldMult * K.sellRarityMult[rank])
 	end
-	-- 職業の指南書は大型ダンジョン（jobPotionTargets を持つ）の箱だけから出る（D-446）
+	-- 職業の指南書は大型ダンジョン（jobPotionTargets を持つ）の箱だけから出る（D-446）。確率と職の重みはダンジョンごと（D-448）
 	local targets = dungeon.jobPotionTargets
-	if targets and #targets > 0 and rank >= L.potionMinRank and rng:chance(K.potionChanceRarePlus) then
+	if targets and #targets > 0 and rank >= L.potionMinRank and rng:chance(dungeon.jobPotionChance) then
 		local kind = rng:pickWeighted(K.potionKindWeights, weightOf).id
 		local itemId
 		if kind == "job_change" then
-			local jobId = rng:pickWeighted(targets, uniform)
+			local jobId = rng:pickWeighted(targets, weightOf).id
 			itemId = "itm_potion_job_" .. string.gsub(jobId, "^job_", "")
 		elseif kind == "appearance_change" then
 			itemId = "itm_potion_appearance_change"

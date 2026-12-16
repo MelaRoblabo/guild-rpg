@@ -245,10 +245,22 @@ return function(t)
 		end)
 
 		it(
-			"D-446 呪われた世界樹は最後の層まで走破するたびに、レア職の指南書を1冊必ず持ち帰る（撤退では出ない）",
+			"D-448 呪われた世界樹は初回の走破で指南書を必ず1冊。以降は確率で、9回続けて外れたら次は必ず（撤退では出ない）",
 			function()
-				local m = weak
+				-- 確率を 0 にして、初回と確実枠だけで出ることを確かめる
+				local m = Fixtures.master(function(d)
+					for _, g in d.GreatDungeons do
+						for k, v in g.base do
+							g.base[k] = math.max(1, v * 0.0001)
+						end
+						g.trapLevel = 0
+						if g.clearJobManuals then
+							g.clearJobManuals.chance = 0
+						end
+					end
+				end)
 				local TREE = "gdg_cursed_world_tree"
+				local pity = m.dungeons[TREE].clearJobManuals.pityMisses
 				local rare = {
 					itm_potion_job_bishop = true,
 					itm_potion_job_sage = true,
@@ -267,7 +279,8 @@ return function(t)
 				end
 				local s = newState(m)
 				local now = T0
-				for _ = 1, 3 do
+				local got = {}
+				for _ = 1, 2 * (pity + 1) + 1 do
 					local e = dispatch(s, m, now, TREE)
 					local guard = 0
 					while e.great.phase ~= "returning" do
@@ -280,9 +293,14 @@ return function(t)
 						end
 					end
 					expect(e.great.outcome).toBe("clear")
-					expect(manualsOf(e)).toBe(1)
+					table.insert(got, manualsOf(e))
 					Game.advance(s, ctx(e.returnAt, m))
 					now = e.returnAt + 1
+				end
+				-- 1回目（初回）、pity+2 回目、2*pity+3 回目だけ出る
+				for i, n in got do
+					local hit = i == 1 or i == pity + 2 or i == 2 * pity + 3
+					expect(n).toBe(if hit then 1 else 0)
 				end
 				-- 1層目で撤退したら出ない
 				local e = dispatch(s, m, now, TREE)

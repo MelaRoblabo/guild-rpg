@@ -6,8 +6,10 @@
 --     midBosses               ：層の最後の中ボス（最後の層の最後は bosses）
 --     layerChestRarityWeights ：層ごとの宝箱のレアリティの重み（深い層ほど良い：D-441 ④）。chestRarityWeights は1層目と同じ
 --     unlockAfterClear        ：このダンジョンを初回踏破すると解放（ユーザーの指示）
---     jobPotionTargets        ：宝箱（レア以上）からまれに出る職業の指南書の職業（D-446。書かなければ出ない）
---     clearJobManuals         ：最後の層まで走破するたびに、この中から1冊を必ず袋に入れる（D-446）
+--     jobPotionTargets        ：宝箱（レア以上）からまれに出る職業の指南書の職業と重み（D-446・D-448。書かなければ出ない）
+--     jobPotionChance         ：レア以上の宝箱1つあたり、指南書が出る確率（D-448）
+--     clearJobManuals         ：最後の層まで走破したときの指南書（D-448）。jobs の中から1冊を袋に入れる。
+--                               初回の走破は必ず、以降は chance の確率。pityMisses 回続けて外れたら次の走破は必ず
 -- 数値（層の数・敵の強さ・重み）はすべて仮。シミュレーションで合わせる（docs/reports/GreatDungeon_design.md §7）
 -- 敵は今あるモンスターを仮に使う（大型ダンジョンの専用の敵は要確認）
 
@@ -42,16 +44,18 @@ return {
 		battleReward = { exp = 1100, gold = 70 },
 		rewardGoldBase = 460,
 		sellableItems = { { id = "itm_tide_pearl", weight = 1 } },
+		-- D-448：基本職（重み3）を出やすく、レア職（重み1）はたまに
 		jobPotionTargets = {
-			"job_warrior",
-			"job_thief",
-			"job_mage",
-			"job_priest",
-			"job_knight",
-			"job_ninja",
-			"job_sage",
-			"job_bishop",
-		}, -- D-446：8職すべてからランダム
+			{ id = "job_warrior", weight = 3 },
+			{ id = "job_thief", weight = 3 },
+			{ id = "job_mage", weight = 3 },
+			{ id = "job_priest", weight = 3 },
+			{ id = "job_knight", weight = 1 },
+			{ id = "job_ninja", weight = 1 },
+			{ id = "job_sage", weight = 1 },
+			{ id = "job_bishop", weight = 1 },
+		},
+		jobPotionChance = 0.04, -- D-448：0.012 → 0.04（1日10〜30分で基本職が0.6〜1.8冊の見込み）
 		unlockAfterClear = "dng_sunken_temple",
 	},
 	{
@@ -84,7 +88,12 @@ return {
 		battleReward = { exp = 1300, gold = 310 },
 		rewardGoldBase = 2050,
 		sellableItems = { { id = "itm_steel_cog", weight = 1 } },
-		clearJobManuals = { "job_bishop", "job_sage", "job_ninja", "job_knight" }, -- D-446：走破するたびにレア職のどれか1冊
+		-- D-448：初回の走破で必ず1冊、以降は走破ごとに20%。9回続けて外れたら10回目は必ず
+		clearJobManuals = {
+			jobs = { "job_bishop", "job_sage", "job_ninja", "job_knight" },
+			chance = 0.2,
+			pityMisses = 9,
+		},
 		unlockAfterClear = "dng_iron_fortress",
 	},
 	{

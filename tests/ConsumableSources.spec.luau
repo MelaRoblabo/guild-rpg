@@ -218,7 +218,7 @@ return function(t)
 						end
 					end
 				end
-				-- 蒼き大墳墓の宝箱は8職すべてからランダム。ほかの大型の箱からは出ない
+				-- 蒼き大墳墓の宝箱は8職すべてから出る。ほかの大型の箱からは出ない
 				-- （世界樹は走破ごとの1冊、塔と時空の歪みは新しいジョブを決めてから足す）
 				local tomb = master.dungeons.gdg_azure_tomb
 				local seen: { [string]: boolean } = {}
@@ -239,6 +239,30 @@ return function(t)
 						end
 					end
 				end
+			end
+		)
+		it(
+			"D-448 蒼き大墳墓の宝箱の指南書は、基本職（重み3）がレア職（重み1）より出やすい",
+			function()
+				local tomb = master.dungeons.gdg_azure_tomb
+				local basic = { warrior = true, thief = true, mage = true, priest = true }
+				local rng = Rng.new(23)
+				local nBasic, nRare = 0, 0
+				for _ = 1, 60000 do
+					local c = Chest.rollContents(master.rarityCount, tomb, rng, master)
+					for itemId, n in c.items do
+						local job = string.match(itemId, "^itm_potion_job_(.+)$")
+						if job then
+							if basic[job] then
+								nBasic += n
+							else
+								nRare += n
+							end
+						end
+					end
+				end
+				expect(nBasic + nRare > 200).toBe(true)
+				expect(nBasic / (nBasic + nRare)).toBeCloseTo(0.75, 0.06)
 			end
 		)
 		it(

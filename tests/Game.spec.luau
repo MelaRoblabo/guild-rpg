@@ -255,7 +255,7 @@ return function(t)
 			)
 		end)
 		it(
-			"D-058 D-446 統計: 大型ダンジョンのレア以上の箱から指南書が potionChanceRarePlus で出る",
+			"D-058 D-446 D-448 統計: 大型ダンジョンのレア以上の箱から指南書がそのダンジョンの jobPotionChance で出る",
 			function()
 				local s = withChests(3, 2000, "gdg_azure_tomb")
 				s.expansions.warehouseSize = 100000
@@ -266,7 +266,7 @@ return function(t)
 						potions += n
 					end
 				end
-				expect(potions / 2000).toBeCloseTo(master.K.potionChanceRarePlus, 0.015)
+				expect(potions / 2000).toBeCloseTo(master.dungeons.gdg_azure_tomb.jobPotionChance, 0.015)
 			end
 		)
 	end)

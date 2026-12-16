@@ -204,7 +204,6 @@ return {
 	chestFxSignatureScore = 30,
 	-- 自動売却が残すエンチャント装備のランクの下限（D-313 ③：中ランク以上を残す）
 	autoSellKeepEnchantMinTier = 2,
-	potionChanceRarePlus = 0.012, -- D-421：宝箱を減らした（D-408）分、指南書が半分になったので 0.0056 → 0.012。 -- 仮。MB-5：D-298。MB-6：0.014。D-330：宝箱からは指南書だけを出す（手鏡・ロケットの分を除き、指南書の数は保つ：0.014 × 0.4）
 	potionKindWeights = { -- D-330：手鏡・ロケットは宝箱から出さない（D-329）
 		{ id = "job_change", weight = 1 },
 	},
