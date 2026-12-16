@@ -13,6 +13,7 @@
 --   resetData                      自分のデータを新規と同じ状態に戻す（乱数の元も引き直す）。すぐ保存する
 --   forceEvent { kind }            今の時間帯にマップイベントを出す（"raid" / "rareDungeon"）。そのプレイヤーだけ（MapEvent.force）
 --   readyRebirth                   パーティ1の先頭を上限レベルにし、見た目維持・変更ポーションを3個ずつ足す（転生の確かめ用：D-322）
+--   addManuals                     職業の指南書（kind = "potion_job"）を全職1冊ずつ足す（転職の画面の確かめ用：D-449・D-450）
 --   fillPost                       受け取り箱に見本の4件（Adventure・Raid・Friend・Login のユニーク）を入れる（Post の画面の確かめ用：D-356）
 --   raidResult { defeated }        参加したレイドを終わらせる。defeated なら受け取り待ちの宝箱を2つ（討伐のウィンドウ）、でなければ倒せなかった（失敗の札）（D-356）
 --   loginDue                       今日のログインボーナスをまだ受け取っていない状態に戻す（ホームの Login ボタンの確かめ用：D-356）
@@ -82,6 +83,17 @@ ops.readyRebirth = function(session)
 	st.items.itm_potion_appearance_keep = (st.items.itm_potion_appearance_keep or 0) + 3
 	st.items.itm_potion_appearance_change = (st.items.itm_potion_appearance_change or 0) + 3
 	return { uid = uid, level = adv.level }
+end
+
+ops.addManuals = function(session, _req, sessions)
+	local n = 0
+	for id, item in sessions.master.items do
+		if item.kind == "potion_job" then
+			session.state.items[id] = (session.state.items[id] or 0) + 1
+			n += 1
+		end
+	end
+	return { count = n }
 end
 
 ops.fillPost = function(session, _req, sessions)

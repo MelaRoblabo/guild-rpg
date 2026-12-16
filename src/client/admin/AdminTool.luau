@@ -2,7 +2,7 @@
 -- 管理者モードの道具（D-306）。左上の Roblox のメニューの横に ⚙ のボタンを出し、押すと Admin の面を開く。
 --   - ボタンを出すのは、サーバーが管理者と答えたときだけ（Remotes.Admin の hello）。判定はサーバーだけで行い、
 --     ここでは何も決めない（ボタンを無理に出しても、サーバーが毎回拒む）。
---   - 面：所持金の編集・マップイベント（レイドボス・レアダンジョン）を出す・開封演出の確認・自分のデータの初期化（2回押し）。
+--   - 面：所持金の編集・マップイベント（レイドボス・レアダンジョン）を出す・転生と転職の確かめ・開封演出の確認・自分のデータの初期化（2回押し）。
 --   - 開封演出の確認（D-321・D-147 ④）：段を選んで、倉庫の品1つで演出を再生する。この端末だけで動き、サーバーには何も送らない。
 --     FX List は、開封の画面の宝箱のマスと同じ形の見本を真ん中に出し、一覧の段（D-363）の動きを再生する。
 --     FX Back は、見本の報酬でログインのまとめ（S-01「Welcome Back!」）を再生する。
@@ -44,8 +44,10 @@ local function call(req: any): any
 	return if ok then res else nil
 end
 
+-- 開発の道具は英語のまま出す。Create.new は Text を訳に通すので（表にない語は Roblox の翻訳器で一部だけ置き換わり、
+-- 「Manuals」が「Manual秒」になった）、作ったあとで Text を入れ直す
 local function label(text: string, size: number, parent: Instance, order: number): TextLabel
-	return new("TextLabel", {
+	local l: TextLabel = new("TextLabel", {
 		Text = text,
 		TextSize = size,
 		FontFace = Tokens.font.bodyStrong,
@@ -56,6 +58,8 @@ local function label(text: string, size: number, parent: Instance, order: number
 		LayoutOrder = order,
 		Parent = parent,
 	})
+	l.Text = text
+	return l
 end
 
 local function plainButton(text: string, color: Color3, width: number, onClick: () -> ()): TextButton
@@ -69,6 +73,7 @@ local function plainButton(text: string, color: Color3, width: number, onClick: 
 		Size = UDim2.fromOffset(width, 40),
 		[CHILDREN] = { Components.corner(10) },
 	})
+	b.Text = text
 	b.Activated:Connect(onClick)
 	return b
 end
@@ -214,22 +219,29 @@ function AdminTool.mount()
 		},
 		Parent = panel,
 	})
-	local raid = plainButton("Force Raid", C.warnDark, 126, function()
+	local raid = plainButton("Force Raid", C.warnDark, 120, function()
 		report(call({ op = "forceEvent", kind = "raid" }), "Raid Boss appeared (3:00)")
 	end)
 	raid.LayoutOrder = 1
 	raid.Parent = eventRow
-	local rare = plainButton("Rare Dungeon", C.specialPurple, 126, function()
+	local rare = plainButton("Rare Dungeon", C.specialPurple, 120, function()
 		report(call({ op = "forceEvent", kind = "rareDungeon" }), "Rare Dungeon appeared (3:00)")
 	end)
 	rare.LayoutOrder = 2
 	rare.Parent = eventRow
 	-- 転生の確かめ（D-322）：パーティ1の先頭を上限レベルにし、顔のポーションを足す
-	local ready = plainButton("Ready Rebirth", C.ctaGoldLow, 126, function()
+	local ready = plainButton("Ready Rebirth", C.ctaGoldLow, 120, function()
 		report(call({ op = "readyRebirth" }), "Party 1 leader is at max level")
 	end)
 	ready.LayoutOrder = 3
 	ready.Parent = eventRow
+	-- 転職の確かめ（D-449・D-450）：職業の指南書を全職1冊ずつ足す
+	local manuals = plainButton("Manuals", C.bronze, 100, function()
+		local r = call({ op = "addManuals" })
+		report(r, "Added 1 of each manual (" .. tostring(type(r) == "table" and r.result and r.result.count) .. ")")
+	end)
+	manuals.LayoutOrder = 4
+	manuals.Parent = eventRow
 
 	-- 自分のデータの初期化（2回押す）
 	local armedUntil = 0
