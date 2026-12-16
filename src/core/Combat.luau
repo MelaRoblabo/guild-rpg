@@ -3,6 +3,9 @@
 -- 乱数の消費順（07章 §3）：各行動のクリティカル判定（→ 2回攻撃を持つ者だけ2回攻撃の判定 → もう1回のクリティカル判定）
 --   → 連続行動の確率が 0 より大きい者だけ連続行動の判定（当たればもう1回の行動を同じ順で：D-425）
 --   → モンスターの被弾対象抽選。吸収・反撃・不屈は乱数を使わない（D-313）
+-- 上位ジョブの特殊能力（D-449）：一撃（assassinate）は暗殺者の攻撃ごとに、クリティカル（と2回攻撃）の判定のあとで
+--   ボス・中ボス以外のときだけ判定する（暗殺者のいないパーティの乱数の消費は変わらない）。
+--   大詠唱（openingStrike）・かばう（cover）は乱数を使わない
 
 local Formulas = require("./Formulas")
 local Rng = require("./Rng")
@@ -37,11 +40,13 @@ export type Action = {
 	double: boolean?, -- 2回攻撃のもう1回（D-313）
 	leech: number?, -- 吸収で戻った HP（D-313）
 	again: boolean?, -- 連続行動のもう1回の行動（D-425）
+	opening: boolean?, -- 大詠唱で強くなった攻撃（D-449）
+	assassinate: boolean?, -- 一撃で倒した（D-449）
 }
 
 export type TurnLog = {
 	actions: { Action },
-	monster: { target: number, amount: number, thorns: number?, undying: boolean? }?, -- 反撃で返したダメージ・不屈で耐えた（D-313）
+	monster: { target: number, amount: number, thorns: number?, undying: boolean?, cover: number? }?, -- 反撃で返したダメージ・不屈で耐えた（D-313）・かばった相手の隊列番号（D-449）
 	monsterHp: number,
 }
 
@@ -112,6 +117,10 @@ function Combat.run(members: { MemberState }, monster: MonsterState, rng: Rng.Rn
 		end
 	end
 
+	-- 大詠唱を使った者・かばうを使った者（戦闘1回に1度：D-449）
+	local openingUsed: { [MemberState]: boolean } = {}
+	local coverUsed: { [MemberState]: boolean } = {}
+
 	for _ = 1, K.maxTurns do
 		local turn: TurnLog = { actions = {}, monsterHp = monster.hp }
 		table.insert(turns, turn)
@@ -143,8 +152,32 @@ function Combat.run(members: { MemberState }, monster: MonsterState, rng: Rng.Rn
 					if h == 1 and (m.snap.doubleHit or 0) > 0 and rng:chance(m.snap.doubleHit) then
 						hits = 2
 					end
+					local ability = m.snap.ability
+					local opening, assassinate = false, false
+					if ability and ability.kind == "openingStrike" and not openingUsed[m] then
+						-- 大詠唱（D-449）：戦闘の最初の攻撃が mult 倍（ボス・中ボスには bossMult 倍）
+						openingUsed[m] = true
+						opening = true
+						dmg = math.floor(dmg * (if monster.boss then ability.bossMult else ability.mult))
+					end
+					if
+						ability
+						and ability.kind == "assassinate"
+						and not monster.boss
+						and rng:chance(ability.chance)
+					then
+						-- 一撃（D-449）：ボス・中ボス以外を一撃で倒す
+						assassinate = true
+						dmg = math.max(dmg, monster.hp)
+					end
 					monster.hp = math.max(0, monster.hp - dmg)
 					local action: Action = { kind = "attack", slot = m.slot, amount = dmg, crit = crit }
+					if opening then
+						action.opening = true
+					end
+					if assassinate then
+						action.assassinate = true
+					end
 					if h == 2 then
 						action.double = true
 					elseif again then
@@ -184,15 +217,33 @@ function Combat.run(members: { MemberState }, monster: MonsterState, rng: Rng.Rn
 		turn.monsterHp = monster.hp
 
 		-- モンスターの攻撃（D-005, D-008）
-		local target = Combat.pickTarget(members, rng, K)
-		local def = if monster.attackType == "physical" then target.snap.pdef else target.snap.mdef
-		local dmg = Formulas.damage(monster.atk, def, K)
-		local cut = target.snap.bossDamageCut or 0
-		if monster.boss and cut > 0 then
-			dmg = math.max(1, math.floor(dmg * (1 - cut))) -- 特産品（D-411）：ボスから受けるダメージを減らす
+		local function damageTo(m: MemberState): number
+			local def = if monster.attackType == "physical" then m.snap.pdef else m.snap.mdef
+			local d = Formulas.damage(monster.atk, def, K)
+			local cut = m.snap.bossDamageCut or 0
+			if monster.boss and cut > 0 then
+				d = math.max(1, math.floor(d * (1 - cut))) -- 特産品（D-411）：ボスから受けるダメージを減らす
+			end
+			return d
 		end
-		local hit: { target: number, amount: number, thorns: number?, undying: boolean? } =
-			{ target = target.slot, amount = dmg }
+		local target = Combat.pickTarget(members, rng, K)
+		local dmg = damageTo(target)
+		local covered: number? = nil
+		if dmg >= target.hp then
+			-- かばう（D-449）：仲間が倒れるほどの攻撃を、守護騎士が代わりに受ける（damageMult 倍。戦闘1回に1度）
+			for _, g in members do
+				local a = g.snap.ability
+				if g ~= target and g.hp > 0 and a and a.kind == "cover" and not coverUsed[g] then
+					coverUsed[g] = true
+					covered = target.slot
+					target = g
+					dmg = math.max(1, math.floor(damageTo(g) * a.damageMult))
+					break
+				end
+			end
+		end
+		local hit: { target: number, amount: number, thorns: number?, undying: boolean?, cover: number? } =
+			{ target = target.slot, amount = dmg, cover = covered }
 		if dmg >= target.hp and target.snap.undying and not target.undyingUsed then
 			-- 不屈（D-313）：探索1回に1度、倒れる攻撃を HP 1 で耐える
 			target.undyingUsed = true

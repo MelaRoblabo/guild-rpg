@@ -128,7 +128,12 @@ return {
 		battleReward = { exp = 2300, gold = 1350 },
 		rewardGoldBase = 9000,
 		sellableItems = { { id = "itm_sky_feather", weight = 1 } },
-		-- 指南書は出さない（新しいジョブをジョブチェンジの設計で決めてから足す：D-446）
+		-- D-449：上位ジョブの指南書。出方は世界樹と同じ（D-448：初回の走破で必ず・以降20%・9回外れたら必ず）
+		clearJobManuals = {
+			jobs = { "job_guardian", "job_saint" },
+			chance = 0.2,
+			pityMisses = 9,
+		},
 		unlockAfterClear = "dng_deep_iron_fortress",
 	},
 	{
@@ -165,7 +170,12 @@ return {
 		battleReward = { exp = 2300, gold = 4100 },
 		rewardGoldBase = 27500,
 		sellableItems = { { id = "itm_sky_feather", weight = 1 } },
-		-- 指南書は出さない（新しいジョブをジョブチェンジの設計で決めてから足す：D-446）
+		-- D-449：上位ジョブの指南書。出方は世界樹と同じ（D-448：初回の走破で必ず・以降20%・9回外れたら必ず）
+		clearJobManuals = {
+			jobs = { "job_assassin", "job_archmage" },
+			chance = 0.2,
+			pityMisses = 9,
+		},
 		unlockAfterClear = "dng_deep_sky_throne",
 	},
 }

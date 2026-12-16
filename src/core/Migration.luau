@@ -8,7 +8,7 @@ local ExclusiveGift = require("./ExclusiveGift")
 
 local Migration = {}
 
-Migration.CURRENT = 25
+Migration.CURRENT = 26
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -372,6 +372,17 @@ local STEPS: { [number]: (any, any) -> () } = {
 			F.progress = F.progress or 0
 		end
 		state.version = 25
+	end,
+	-- v25 → v26（D-449）：最大の育成（Lv が levelCapMax）に届いている冒険者は、今の職を習得したことにする
+	[25] = function(state, master)
+		local cap = if master then master.K.levelCapMax else 100
+		for _, adv in state.adventurers or {} do
+			if (adv.level or 0) >= cap then
+				adv.mastered = adv.mastered or {}
+				adv.mastered[adv.jobId] = true
+			end
+		end
+		state.version = 26
 	end,
 }
 

@@ -228,8 +228,10 @@ return function(t)
 						seen[itemId] = true
 					end
 				end
+				-- 今の8職は全部出る。上位ジョブ（D-449）は大墳墓からは出ない（塔・時空の歪みの走破だけ）
 				for _, j in master.raw.Jobs do
-					expect(seen["itm_potion_job_" .. string.gsub(j.id, "^job_", "")]).toBe(true)
+					local got = seen["itm_potion_job_" .. string.gsub(j.id, "^job_", "")] == true
+					expect(got).toBe(not j.isUpper)
 				end
 				for _, id in { "gdg_cursed_world_tree", "gdg_fallen_angel_tower", "gdg_rift_of_time" } do
 					for _ = 1, 3000 do

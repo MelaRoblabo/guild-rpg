@@ -78,6 +78,7 @@
 | `growthVariance` | 1（±1、最低0） | D-043 |
 | `expBase` / `expExponent` / `expCycleMult` | 100 / 1.5 / 周回ごとの倍率（`tools/sim/progression` が自動調整。M7b-6 で自動プレイの暦日数（D-161, D-199）に合わせて全周回 ×1.10。D-403 で転生1周目 [2] を 0.5 に手で決めた（--tune で書き戻さない）。D-416 で 0〜2周目を 0.4・0.7・0.75 に手で決めた（転生の時刻 0.5時間・2時間・約4時間。D-403 ② を置き換え）） | D-071, D-161, D-403, D-416 |
 | `levelCapInitial` / `levelCapPerRebirth` / `levelCapMax` | 20 / 10 / 100 | D-071 |
+| `masteryStatPct` | 0.10（仮）。職を習得したときに `masteryStats` に足す割合（個体補正の上限の外） | D-449 |
 | `rebirthExpBonusPerCount` | 0.5（仮） | 07章 |
 | `rebirthGiftAddAt` / `giftMax` | {2, 4, 6} / 4 | D-024 |
 | `rebirthBonusMaxRate` / `rebirthBonusSkewBase` / `rebirthBonusSkewPerRebirth` | 0.30 / 1.0 / 0.5 | D-072 |
@@ -205,6 +206,8 @@
 ゲーム仕様書03章の成長表どおり。各行：`id, name, line（warrior/scout/mage/support）, attackType（physical/magic）, isRare, growth{str,mag,agi,dex,hp}, equipKinds{...}, heals（boolean）, outfitClass（phy/mag）, hireEquipment{weapon,armor,sub}`。hireEquipment は雇ったときに付けて来るコモン+0・アイテムレベル1の装備（D-266）。
 
 - 必要経験値の倍率 `expMult`（D-406。必須。仮）：戦士 0.9・盗賊 0.95・僧侶 1.0・魔法使い 1.1、上位職は元の職業 +0.05（騎士 0.95・忍者 1.0・司教 1.05・賢者 1.15）。転生をばらけさせる。
+- 習得の能力値 `masteryStats`（D-449。必須）：その職で Lv が `levelCapMax` に届く（習得）と、転職してもずっと `Constants.masteryStatPct`（0.10、仮）ずつ足す能力値。成長の上位2項目（戦士 STR・HP、盗賊 DEX・AGI、魔法使い MAG・AGI、僧侶 MAG・HP、ナイト HP・STR、忍者 DEX・AGI、賢者 MAG・DEX、司祭 MAG・HP）。
+- 上位ジョブ（D-449）：`isUpper = true`、`requiresMastery`（同じ系統のレア職。習得していないとなれない）、`ability`（特殊能力）。伸び方・`expMult`・装備は同じ系統のレア職と同じ。雇用では出ない（`hireWeight = 0`）。守護騎士 `cover{damageMult}`・暗殺者 `assassinate{chance}`・大魔導士 `openingStrike{mult,bossMult}`・聖者 `revive{hpRate}`（数値は仮。式は06章 §2）。指南書は堕天使の塔（守護騎士・聖者）と時空の歪み（暗殺者・大魔導士）の `clearJobManuals`。
 
 ## 6. 初期状態（StarterSet.luau、Q-020 仮）
 

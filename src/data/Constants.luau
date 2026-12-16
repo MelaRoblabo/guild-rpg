@@ -72,6 +72,7 @@ return {
 	levelCapInitial = 20, -- D-071
 	levelCapPerRebirth = 10,
 	levelCapMax = 100,
+	masteryStatPct = 0.10, -- D-449：職を習得（その職で Lv100）すると、その職の masteryStats に足す割合（仮。個体補正の上限の外）
 	rebirthExpBonusPerCount = 0.5, -- 仮
 
 	-- 転生（D-024, Q-009）

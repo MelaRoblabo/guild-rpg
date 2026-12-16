@@ -73,7 +73,14 @@
    - 習得した職には印を付け、上乗せ（STR +10% など）を出す。
    - 条件を満たしていない上位ジョブは灰色。押すと「Master Knight first」のような1行の吹き出し（D-264）。
 
-## 7. 次にすること
+## 7. 作ったもの（2026-12-16）
+
+- core：育て直し（`JobChange.isRegrow`・`ChangeJob` の `regrow`）、習得（`Growth.markMastery`・`Formulas.masteryRates`）、上位ジョブの条件（`JOB_NOT_MASTERED`）、特殊能力4つ（`Combat`・`Expedition`）。セーブ v26（Lv100 の冒険者は今の職を習得）。`engineVersion` 8（一撃の乱数）。
+- データ：上位ジョブ4職（`Jobs.luau`）・指南書4冊（`Items.luau`）・塔と時空の歪みの `clearJobManuals`・`masteryStatPct`。
+- テスト：`tests/JobChange.spec.luau`。
+- まだ：指南書4冊の絵（上げる前に確認と許可）・14言語の訳・転職の画面・試算（下）。
+
+## 8. 次にすること
 
 - 試算：育て直しにかかる日数、習得の上乗せ（+10%）、特殊能力の数値、大型ダンジョンの走破の割合（D-447 を試算し直す）。自動プレイのボットに転職・育て直しをさせる必要がある。
 - 作る順番（案）：core（育て直し・習得・上位ジョブ4職・特殊能力）とテスト → データ（職・指南書・塔と歪みの clearJobManuals）→ 試算で数値を合わせる → 画面 → 訳 → Studio で確かめる。

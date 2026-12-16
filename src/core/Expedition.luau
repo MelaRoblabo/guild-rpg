@@ -16,7 +16,7 @@ local Expedition = {}
 -- v5：2回攻撃の判定（エンチャント：D-313）と宝探しの判定（ギフト：D-314）を足した（持つ者がいるときだけ引く。07章 §3）
 -- v6：幸運（D-408）は箱の格を上げるだけになり、当たったときのランクの抽選（追加の箱）を引かなくなった
 -- v7：連続行動の判定（D-425）を足した（確率が 0 より大きい者だけ、行動のあとに引く）
-Expedition.ENGINE_VERSION = 7
+Expedition.ENGINE_VERSION = 8 -- 8：一撃の判定（D-449。暗殺者がいるときだけ）
 
 export type Input = {
 	seed: number,
@@ -52,6 +52,7 @@ export type FloorLog = {
 	event: string?, -- event: chest / item / trap / fountain / none
 	detail: any?,
 	hpAfter: { number }, -- メンバー順（input.members の順）のフロア終了時のHP
+	revive: { by: number, target: number, hp: number }?, -- 聖者が起こした（D-449。隊列番号と起きたときの HP）
 	giftTriggers: { { uid: string, giftId: string } },
 	-- このフロアで得た報酬（途中ログインで、進んだフロアの分だけ持ち帰るため：D-186）
 	-- 宝箱はランクを持たず、rewards.chests の何番目からかの範囲だけ（ランクを隠すため：D-087）
@@ -179,6 +180,8 @@ function Expedition.simulate(input: Input, master: any): Log
 	end
 	local floors: { FloorLog } = {}
 	local offset = travel
+	-- 起こす（D-449）：探索1回に1度。大型ダンジョンは層ごとに simulate するので層ごとに1度になる
+	local reviveUsed = false
 	local battleIndex = if layer then layer.battleIndex else 0
 	local floorFrom, floorTo = 1, dungeon.floors
 	if layer then
@@ -262,6 +265,28 @@ function Expedition.simulate(input: Input, master: any): Log
 				local share = math.floor(stats.exp / #survivors)
 				for _, m in survivors do
 					rewards.exp[m.snap.uid] = (rewards.exp[m.snap.uid] or 0) + share
+				end
+				-- 起こす（D-449）：生き残った聖者が、戦闘不能の仲間を1人（隊列の前から）最大 HP の hpRate で起こす
+				if not reviveUsed then
+					local saint: Combat.MemberState? = nil
+					for _, m in members do
+						local a = m.snap.ability
+						if m.hp > 0 and a and a.kind == "revive" then
+							saint = m
+							break
+						end
+					end
+					if saint then
+						for _, m in members do
+							if m.hp <= 0 then
+								reviveUsed = true
+								m.hp = math.max(1, math.floor(m.snap.maxHp * saint.snap.ability.hpRate))
+								entry.revive = { by = saint.slot, target = m.slot, hp = m.hp }
+								entry.hpAfter = hpSnapshot(members)
+								break
+							end
+						end
+					end
 				end
 			else
 				result, retreatReason = "retreat", combat.outcome

@@ -310,6 +310,7 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:integer(p .. ".levelCapInitial", k.levelCapInitial, 1)
 	c:integer(p .. ".levelCapPerRebirth", k.levelCapPerRebirth, 0)
 	c:integer(p .. ".levelCapMax", k.levelCapMax, 1)
+	c:number(p .. ".masteryStatPct", k.masteryStatPct, 0, 1) -- D-449
 	if
 		type(k.levelCapInitial) == "number"
 		and type(k.levelCapMax) == "number"
@@ -610,6 +611,48 @@ local function validateContent(c: Checker, d: any)
 			end
 			c:number(p .. ".expMult", j.expMult, 0.1, 10) -- 必要経験値の職業の倍率（D-406）
 			c:array(p .. ".equipKinds", j.equipKinds)
+			-- 習得の能力値（D-449）：能力値の名前を1つ以上
+			if c:array(p .. ".masteryStats", j.masteryStats) then
+				for k, s in j.masteryStats do
+					if table.find(Types.STAT_KEYS, s) == nil then
+						c:error(`{p}.masteryStats[{k}]`, `能力値の名前でない：{s}`)
+					end
+				end
+			end
+			-- 上位ジョブ（D-449）：習得が要る職と特殊能力
+			if j.isUpper then
+				local req = nil
+				for _, o in d.Jobs do
+					if o.id == j.requiresMastery then
+						req = o
+					end
+				end
+				if req == nil then
+					c:error(p .. ".requiresMastery", `職がない：{j.requiresMastery}`)
+				elseif req.line ~= j.line then
+					c:error(p .. ".requiresMastery", "同じ系統の職にする（D-449）")
+				end
+				if j.hireWeight ~= 0 then
+					c:error(p .. ".hireWeight", "上位ジョブは雇用では出ない（0）")
+				end
+				local a = j.ability
+				if type(a) ~= "table" then
+					c:error(p .. ".ability", "上位ジョブには特殊能力が要る（D-449）")
+				elseif a.kind == "cover" then
+					c:number(p .. ".ability.damageMult", a.damageMult, 0, 1)
+				elseif a.kind == "assassinate" then
+					c:probability(p .. ".ability.chance", a.chance)
+				elseif a.kind == "openingStrike" then
+					c:number(p .. ".ability.mult", a.mult, 1, 10)
+					c:number(p .. ".ability.bossMult", a.bossMult, 1, 10)
+				elseif a.kind == "revive" then
+					c:number(p .. ".ability.hpRate", a.hpRate, 0.01, 1)
+				else
+					c:error(p .. ".ability.kind", `知らない特殊能力：{tostring(a.kind)}`)
+				end
+			elseif j.requiresMastery ~= nil or j.ability ~= nil then
+				c:error(p, "requiresMastery・ability は上位ジョブ（isUpper）だけ（D-449）")
+			end
 			-- 雇ったときの装備（D-266）：武器・防具・補助の3つ。その枠の品で、この職業が付けられるもの
 			if type(j.hireEquipment) ~= "table" then
 				c:error(p .. ".hireEquipment", "テーブルが必要")
