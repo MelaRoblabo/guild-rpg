@@ -157,6 +157,9 @@ function Days.run(opts: any, master: any): any
 		for _, ev in evs do
 			if ev.type == "DungeonUnlocked" then
 				note(ev.at, `解放：{master.dungeons[ev.dungeonId].name}`)
+				if opts.onUnlock then
+					opts.onUnlock(state, ev.dungeonId, ev.at) -- 観測だけ（行動は変えない。大型ダンジョンの試算：tools/sim/great）
+				end
 			elseif ev.type == "UniqueJoined" then
 				note(ev.at, `ユニーク加入：{master.uniques[ev.uniqueId].name}`)
 			end
@@ -342,6 +345,9 @@ function Days.run(opts: any, master: any): any
 			end
 		end
 
+		if opts.onDayEnd then
+			opts.onDayEnd(state, d + 1, dayStart + DAY) -- 観測だけ（行動は変えない）
+		end
 		-- 日ごとの要約
 		local dayLedger = Ledger.takeDay(ledger)
 		local function sum(res: string): number
