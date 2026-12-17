@@ -2740,6 +2740,7 @@ local function validateAnalytics(c: Checker, d: any)
 		c:error("Analytics.economy", "テーブルが必要")
 	else
 		name("Analytics.economy.currency", E.currency)
+		name("Analytics.economy.vipSku", E.vipSku)
 		local types = {
 			IAP = true,
 			Shop = true,
@@ -2753,7 +2754,7 @@ local function validateAnalytics(c: Checker, d: any)
 				c:error(`Analytics.economy.byCommand.{cmd}`, `取引の種類が違う: {t}`)
 			end
 		end
-		for _, key in { "advance", "other" } do
+		for _, key in { "advance", "other", "purchase", "vipDaily" } do
 			if not types[E[key]] then
 				c:error(`Analytics.economy.{key}`, `取引の種類が違う: {tostring(E[key])}`)
 			end

@@ -104,6 +104,11 @@ return {
 		},
 		advance = "Gameplay", -- 時間が進んで入ったゴールド（帰還のゴールド・自動売却）。品の名前は Expedition
 		other = "Gameplay",
+		-- Robux で買った品（D-458 M9-4）：アイテムごとに入りを1つ。通貨はアイテムの ID、品の名前は商品の ID
+		purchase = "IAP",
+		-- VIP の毎日の受け取り：アイテムごとに入りを1つ。品の名前は vipSku
+		vipDaily = "TimedReward",
+		vipSku = "VipDaily",
 	},
 
 	-- 独自のイベント（LogCustomEvent。D-387 ⑥・D-390 §4）。fields＝項目の名前（3つまで。値は帯か決まった候補）

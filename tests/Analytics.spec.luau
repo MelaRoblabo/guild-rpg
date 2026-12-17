@@ -326,6 +326,43 @@ return function(t)
 			expect(e2[1].sku).toBe("Expedition")
 			expect(e2[1].transaction).toBe("Gameplay")
 		end)
+		it(
+			"D-458 Robux で買った品は、アイテムごとに IAP の入り（品の名前は商品の ID）",
+			function()
+				local s = oldPlayer()
+				local before = Analytics.snapshot(s)
+				local r = Game.execute(
+					s,
+					{ type = "GrantPurchase", productId = "prd_locket_first", purchaseId = "p1" },
+					{ now = T0, master = master, online = true }
+				)
+				expect(r.ok).toBe(true)
+				local e = ofKind(Analytics.collect(before, s, r.events, master, { now = T0 }), "economy")
+				expect(#e).toBe(1)
+				expect(e[1].currency).toBe("itm_potion_appearance_keep")
+				expect(e[1].amount).toBe(3)
+				expect(e[1].balance).toBe(s.items.itm_potion_appearance_keep)
+				expect(e[1].transaction).toBe("IAP")
+				expect(e[1].sku).toBe("prd_locket_first")
+			end
+		)
+		it("D-458 VIP の毎日の品は TimedReward の入り（VipDaily）", function()
+			local s = oldPlayer()
+			Game.execute(
+				s,
+				{ type = "SetPass", passId = "pass_vip", owned = true },
+				{ now = T0, master = master, online = true }
+			)
+			local before = Analytics.snapshot(s)
+			local r = Game.execute(s, { type = "ClaimVip" }, { now = T0, master = master, online = true })
+			expect(r.ok).toBe(true)
+			local e = ofKind(Analytics.collect(before, s, r.events, master, { now = T0 }), "economy")
+			expect(#e).toBe(4)
+			for _, x in e do
+				expect(x.transaction).toBe("TimedReward")
+				expect(x.sku).toBe("VipDaily")
+			end
+		end)
 		it("D-387 所持金が変わらなければ送らない", function()
 			local s = oldPlayer()
 			expect(#ofKind(Analytics.collect(Analytics.snapshot(s), s, {}, master, { now = T0 }), "economy")).toBe(0)
