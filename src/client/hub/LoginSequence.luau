@@ -14,6 +14,7 @@ local Guide = require("./Guide")
 local Intro = require("../Intro")
 local LoginFlow = require("../login/LoginFlow")
 local LoginSummary = require("../screens/login/LoginSummary")
+local MapCamera = require("./MapCamera")
 local Nav = require("../ui/Nav")
 local ReturnToast = require("./ReturnToast")
 local Session = require("../Session")
@@ -180,9 +181,15 @@ function LoginSequence.mount()
 			while Session.view == nil and waited < 10 do
 				waited += task.wait(0.1)
 			end
-			-- 読み込み画面の窓が開き終わってから出す（D-431）
+			-- 読み込み画面の窓が開き終わり、カメラの入り（部屋から机へ）も終わってから出す（D-431）
 			Intro.whenDone(function()
-				LoginSequence.start(events)
+				task.spawn(function()
+					local w = 0
+					while MapCamera.introPlaying() and w < 8 do
+						w += task.wait(0.1)
+					end
+					LoginSequence.start(events)
+				end)
 			end)
 		end)
 	end

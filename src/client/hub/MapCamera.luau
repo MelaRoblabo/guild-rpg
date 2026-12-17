@@ -34,11 +34,13 @@ local PAD_ROTATE = 1.6 -- 右スティックを倒しきったときの回る速
 local PAD_ZOOM = 1.5 -- R2・L2 を押しきったときの寄る速さ（E・Q に対する倍率）
 local TAP_MOVE = 10 -- これより動いたらタップではない（画素）
 local TAP_TIME = 0.45
--- 読み込み画面の窓が開くときの入り（D-431）：高い真上から、回りながら今の俯瞰へ降りる
-local INTRO_TIME = 2.8
-local INTRO_DIST = 250 -- 天井（地図から 300）より下
-local INTRO_PITCH = math.rad(86)
-local INTRO_TURN = math.rad(-70) -- 降りながら回る量
+-- 読み込み画面の窓が開くときの入り（D-431 → 2026-12-17 部屋から入る）：
+--   部屋の低い所から、日の差す窓（Workspace.MapRoom.WindowWall、西）を背にした机を見て、回りながら今の俯瞰へ上がる。
+--   部屋・窓・ろうそくを最初の数秒で見せる
+local INTRO_TIME = 4.5
+local INTRO_DIST = 300 -- 壁（地図から 380）・天井（300）より内側
+local INTRO_PITCH = math.rad(9) -- 机の高さ近くから
+local INTRO_YAW = math.rad(90) -- 東から西（窓）を向く
 -- 入る物へ飛び込む（ギルドを開く前：D-432）：低く・近くへ、だんだん速く寄る。DIVE_OPEN で画面を開く（寄りきる少し前）
 local DIVE_TIME = 0.9
 local DIVE_DIST = 8
@@ -135,14 +137,28 @@ end
 
 -- 読み込み画面の窓が開くときの入り（D-431）：高い真上から回りながら、今の俯瞰（注目点・距離・角度）へ降りる
 function MapCamera.intro()
+	-- 始めの向きは、今の向きにいちばん近い回り方になるよう 360° ずらす
+	local y0 = INTRO_YAW
+	while yaw - y0 > math.pi do
+		y0 += 2 * math.pi
+	end
+	while y0 - yaw > math.pi do
+		y0 -= 2 * math.pi
+	end
 	tween = {
 		t = 0,
-		from = { f = focus, d = INTRO_DIST, p = INTRO_PITCH, y = yaw + INTRO_TURN },
+		from = { f = focus, d = INTRO_DIST, p = INTRO_PITCH, y = y0 },
 		to = { f = focus, d = dist, p = pitch, y = yaw },
 		time = INTRO_TIME,
 		intro = true,
 	}
 	follow = nil
+end
+
+-- 入りの動きの途中か（ログインのまとめは、入りが終わってから出す）
+function MapCamera.introPlaying(): boolean
+	local tw = tween
+	return tw ~= nil and tw.intro == true
 end
 
 -- 今の注目点とカメラまでの距離（被写界深度のピント合わせに使う）

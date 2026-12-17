@@ -7,7 +7,8 @@
 --   - 埃：注目点のまわりに、光を受けてゆっくり漂う細かい埃。窓からの光の筋。
 --   光・色・ブルーム・光の筋・靄・被写界深度の強さ、部屋（Workspace の MapRoom）、埃（Workspace の MapDust）は
 --   Studio に置いてあり、そこで直接直す（2026-12-17：実行時に作るのをやめた）。ここでは作らず、上書きもしない。
---   ここで行うのは、毎フレームのピント合わせ・埃を注目点へ動かすこと・画面の四隅を暗くすること・部屋の空気の音だけ。
+--   ここで行うのは、毎フレームのピント合わせ（寄るほど浅く）・ろうそくの炎の揺れ・埃を注目点へ動かすこと・
+--   画面の四隅を暗くすること・部屋の空気の音だけ。
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -20,7 +21,15 @@ local Sfx = require("../audio/Sfx")
 local MapAmbience = {}
 
 -- 被写界深度（ピントは毎フレーム、カメラから注目点までの距離に合わせる）
-local DOF_RADIUS = 0.18 -- ピントが合う幅（カメラの距離に対する割合）
+-- ピントが合う幅（カメラの距離に対する割合）。寄るほど狭くして、ミニチュアを接写したようにぼかす（2026-12-17）
+local DOF_RADIUS_FAR = 0.18 -- 引いたとき（距離 DOF_DIST_FAR 以上）
+local DOF_RADIUS_NEAR = 0.09 -- 寄ったとき（距離 DOF_DIST_NEAR 以下）
+local DOF_DIST_NEAR, DOF_DIST_FAR = 20, 140
+
+-- ろうそくの炎の揺れ（Workspace.MapRoom の中の、属性 Flicker の付いた PointLight。明るさは置いた値が基準）
+local FLICKER_SPEED = 2.6 -- 揺れの速さ
+local FLICKER_DEPTH = 0.22 -- 明るさの揺れの幅（基準に対する割合）
+local FLAME_STRETCH = 0.12 -- 炎の形（縦の長さ）の揺れの幅
 
 -- 周辺減光（画面の端を少し暗く）
 local VIGNETTE = 0.55 -- 端の暗さ（0＝なし、1＝真っ黒）
@@ -30,6 +39,25 @@ local dof: DepthOfFieldEffect? = nil
 local paused = false -- 開封演出（D-321）が光とピントを使う間は、毎フレームの合わせ込みを止める
 local dustPart: Part? = nil
 local stopAir: (() -> ())? = nil -- 部屋の空気の音（ループ）を止める
+type Flame = { light: PointLight, base: number, mesh: SpecialMesh?, scale: Vector3?, seed: number }
+local flames: { Flame } = {}
+
+-- 炎を集める（置いた明るさと形を基準に覚える）
+local function collectFlames(room: Instance)
+	for i, d in room:GetDescendants() do
+		if d:IsA("PointLight") and d:GetAttribute("Flicker") then
+			local part = d.Parent
+			local mesh = if part then part:FindFirstChildOfClass("SpecialMesh") else nil
+			table.insert(flames, {
+				light = d,
+				base = d.Brightness,
+				mesh = mesh,
+				scale = if mesh then mesh.Scale else nil,
+				seed = i * 7.31,
+			})
+		end
+	end
+end
 
 -- 画面の四辺を少し暗くする（UI より下に置く）
 local function makeVignette()
@@ -101,8 +129,11 @@ function MapAmbience.mount(mapPart: BasePart?)
 		warn("[MapAmbience] Lighting に DepthOfFieldEffect がない（Studio で置く）")
 	end
 	dof = d
-	if Workspace:WaitForChild("MapRoom", 5) == nil then
+	local room = Workspace:WaitForChild("MapRoom", 5)
+	if room == nil then
 		warn("[MapAmbience] Workspace に MapRoom（部屋）がない（Studio で置く）")
+	else
+		collectFlames(room)
 	end
 	local found = Workspace:WaitForChild("MapDust", 5) :: Part?
 	if found == nil then
@@ -124,7 +155,18 @@ function MapAmbience.mount(mapPart: BasePart?)
 		if e and cam then
 			-- 注目点にピント（カメラからの実際の距離）
 			e.FocusDistance = (cam.CFrame.Position - focus).Magnitude
-			e.InFocusRadius = dist * DOF_RADIUS
+			local k = math.clamp((dist - DOF_DIST_NEAR) / (DOF_DIST_FAR - DOF_DIST_NEAR), 0, 1)
+			e.InFocusRadius = dist * (DOF_RADIUS_NEAR + (DOF_RADIUS_FAR - DOF_RADIUS_NEAR) * k)
+		end
+		-- 炎の揺れ（ゆっくりした揺らぎに、ときどき小さなちらつき）
+		local t = os.clock() * FLICKER_SPEED
+		for _, f in flames do
+			local n = math.noise(t, f.seed) + 0.35 * math.noise(t * 3.7, f.seed + 11)
+			f.light.Brightness = f.base * (1 + FLICKER_DEPTH * n)
+			local m, sc = f.mesh, f.scale
+			if m and sc then
+				m.Scale = Vector3.new(sc.X, sc.Y * (1 + FLAME_STRETCH * n), sc.Z)
+			end
 		end
 		local dp = dustPart
 		if dp then
