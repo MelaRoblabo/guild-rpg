@@ -26,6 +26,7 @@ local Nav = require("../ui/Nav")
 local Guide = require("../hub/Guide")
 local Intro = require("../Intro")
 local Hints = require("../tutorial/Hints")
+local RewardBurst = require("../ui/RewardBurst")
 local TutorialFlow = require("../tutorial/TutorialFlow")
 local Dim = require("../ui/Dim")
 local Login = require("@game/ReplicatedStorage/Core/Login")
@@ -102,6 +103,19 @@ local hopHaul: (t: number) -> () -- 吹き出しの宝箱を跳ねさせる（�
 
 -- マップの横に出す面（パーティの面・ダンジョンの面・行き先の一覧）だけを上から閉じる。
 -- 別の物を選んだとき、前の面（古い行き先の一覧など）を下に残さないため。ログインの流れ（カレンダーなど）は閉じない
+-- あとの案内を待たせる窓・演出の画面（D-456）：ログインのカレンダー・カットイン・プレイ時間・Post・レリック・報酬・転職と転生の演出
+local HINT_WAIT_SCREENS = {
+	"LoginCalendar",
+	"CutIn",
+	"Playtime",
+	"Post",
+	"RelicGet",
+	"RewardGet",
+	"JobChangeTransform",
+	"JobChangeResult",
+	"RebirthTransform",
+	"RebirthDone",
+}
 local MAP_PANELS = { PartyPanel = true, DungeonPanel = true, DungeonPick = true, GreatCamp = true }
 local function closeMapPanels()
 	while true do
@@ -1420,6 +1434,24 @@ function Hub.mount()
 	RebirthResume.mount() -- 転生の続きが残っていれば知らせて転生の画面へ（D-323）
 	Guide.setFlow(TutorialFlow) -- 誘導の輪と指は、チュートリアルの進行が決める（D-372）
 	TutorialFlow.mount() -- 受付嬢の会話（D-372〜D-377）
+	-- あとの案内は、ログインのまとめ・カレンダー・報酬などの窓や演出が出ている間は待たせる（D-456）
+	Hints.setBusy(function()
+		if RewardBurst.active() or not LoginSequence.idle() then
+			return true
+		end
+		-- 大型ダンジョンが開いた見せ場（カメラが寄って現れる）が済むまで待つ
+		for _, d in master.greatDungeonList do
+			if World3D.revealPending(d.id) then
+				return true
+			end
+		end
+		for _, id in HINT_WAIT_SCREENS do
+			if Nav.has(id) then
+				return true
+			end
+		end
+		return false
+	end)
 	Hints.mount() -- あとの案内（D-379）
 	RaidWatch.mount() -- レイドの終わり：討伐のウィンドウ・失敗の札（D-356）
 	Art.preloadChests() -- 開封の演出の箱の絵を先に読み込む（D-267）

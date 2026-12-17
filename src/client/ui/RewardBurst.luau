@@ -29,6 +29,13 @@ local CHILDREN = Create.Children
 
 local RewardBurst = {}
 
+local playing = 0 -- 出ている獲得の演出の数（あとの案内を待たせる：D-456）
+
+-- 獲得の演出が出ているか
+function RewardBurst.active(): boolean
+	return playing > 0
+end
+
 export type Item = {
 	image: string?,
 	icon: string?, -- 絵がないときの印（「@キー」か記号）
@@ -346,6 +353,7 @@ function RewardBurst.play(o: Opts)
 
 	-------------------------------------------------------------------------
 	local alive = true
+	playing += 1
 	local elapsed = 0
 	local conn = RunService.RenderStepped:Connect(function(dt)
 		elapsed += dt
@@ -356,6 +364,7 @@ function RewardBurst.play(o: Opts)
 			return
 		end
 		alive = false
+		playing -= 1
 		conn:Disconnect()
 		overlay:Destroy()
 	end

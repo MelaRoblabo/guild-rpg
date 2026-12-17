@@ -6,6 +6,8 @@
 --     midBosses               ：層の最後の中ボス（最後の層の最後は bosses）
 --     layerChestRarityWeights ：層ごとの宝箱のレアリティの重み（深い層ほど良い：D-441 ④）。chestRarityWeights は1層目と同じ
 --     unlockAfterClear        ：このダンジョンを初回踏破すると解放（ユーザーの指示）
+--     unlockClears            ：何回目の踏破で解放するか（1 か 2。省略は 1）。2 は初回踏破のあと、もう一度踏破したとき。
+--                               初回踏破で次の普通のダンジョンも開くとき、見せ場が同時に重ならないようにずらす（D-456）
 --     jobPotionTargets        ：宝箱（レア以上）からまれに出る職業の指南書の職業と重み（D-446・D-448。書かなければ出ない）
 --     jobPotionChance         ：レア以上の宝箱1つあたり、指南書が出る確率（D-448）
 --     clearJobManuals         ：最後の層まで走破したときの指南書（D-448）。jobs の中から1冊を袋に入れる。
@@ -57,6 +59,7 @@ return {
 		},
 		jobPotionChance = 0.04, -- D-448：0.012 → 0.04（1日10〜30分で基本職が0.6〜1.8冊の見込み）
 		unlockAfterClear = "dng_sunken_temple",
+		unlockClears = 2, -- 初回踏破では霧の大森林が開くので、2回目の踏破で（D-456）
 	},
 	{
 		id = "gdg_cursed_world_tree",
@@ -95,6 +98,7 @@ return {
 			pityMisses = 9,
 		},
 		unlockAfterClear = "dng_iron_fortress",
+		unlockClears = 2, -- 初回踏破では竜の巣が開くので、2回目の踏破で（D-456）
 	},
 	{
 		id = "gdg_fallen_angel_tower",
@@ -135,6 +139,7 @@ return {
 			pityMisses = 9,
 		},
 		unlockAfterClear = "dng_deep_iron_fortress",
+		unlockClears = 2, -- 初回踏破では竜の巣・深層が開くので、2回目の踏破で（D-456）
 	},
 	{
 		id = "gdg_rift_of_time",

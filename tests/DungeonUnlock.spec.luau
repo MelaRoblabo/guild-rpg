@@ -2,6 +2,8 @@
 -- ダンジョンの解放（Q-026・D-279）：踏破での無料解放は残し、前のダンジョンが解放済みならゴールドで先に解放できる
 local Game = require("../src/core/Game")
 local Fixtures = require("./helpers/Fixtures")
+local MasterData = require("../src/core/MasterData")
+local Data = require("../src/data")
 
 local T0 = 1_800_000_000
 
@@ -85,6 +87,81 @@ return function(t)
 			unlock(s, second.id)
 			local r = Game.execute(s, { type = "Dispatch", partyIndex = 1, dungeonId = second.id }, ctx(T0))
 			expect(r.ok).toBe(true)
+		end)
+	end)
+
+	describe("D-456 大型ダンジョンは見せ場が重ならないよう2回目の踏破で開く", function()
+		it(
+			"D-456 初回踏破で次の普通のダンジョンも開く3つは unlockClears 2、時空の歪みは初回踏破",
+			function()
+				local normalAfter = {}
+				for _, d in master.dungeonList do
+					if d.unlockAfterClear then
+						normalAfter[d.unlockAfterClear] = true
+					end
+				end
+				for _, g in master.greatDungeonList do
+					if normalAfter[g.unlockAfterClear] then
+						expect(g.unlockClears).toBe(2)
+					else
+						expect(g.unlockClears or 1).toBe(1)
+					end
+				end
+			end
+		)
+		it("D-456 unlockClears は 1 か 2", function()
+			local d = Fixtures.clone(Data)
+			d.GreatDungeons[1].unlockClears = 3
+			local found = false
+			for _, i in MasterData.validate(d) do
+				found = found or (i.level == "error" and string.find(i.path, "unlockClears", 1, true) ~= nil)
+			end
+			expect(found).toBe(true)
+		end)
+		it("D-456 初回踏破では開かず、もう一度踏破したら開く", function()
+			-- 古い墓地の踏破で開く形にした表で試す（初めから踏破できるダンジョン）
+			local d = Fixtures.clone(Data)
+			d.GreatDungeons[1].unlockAfterClear = first.id
+			d.GreatDungeons[1].unlockClears = 2
+			local m = MasterData.load(d)
+			local gid = d.GreatDungeons[1].id
+			local function c(now: number): any
+				return { now = now, master = m, online = true }
+			end
+			local s, now = nil, T0
+			for seed = 1, 50 do
+				s = Game.newState(m, seed, T0)
+				local r = Game.execute(s, { type = "Dispatch", partyIndex = 1, dungeonId = first.id }, c(T0))
+				assert(r.ok, r.error)
+				local e = Game.query.expeditionOf(s, 1)
+				if e.log.result == "clear" then
+					now = e.returnAt
+					Game.advance(s, c(now))
+					break
+				end
+				s = nil
+			end
+			assert(s, "50 seed で踏破できなかった")
+			expect(s.clearedDungeons[first.id]).toBe(true)
+			expect(s.unlockedDungeons[gid]).toBe(nil)
+			local unlockedAt = nil
+			for _ = 1, 30 do
+				local r = Game.execute(s, { type = "Dispatch", partyIndex = 1, dungeonId = first.id }, c(now))
+				assert(r.ok, r.error)
+				local e = Game.query.expeditionOf(s, 1)
+				now = e.returnAt
+				local evs = Game.advance(s, c(now))
+				if e.log.result == "clear" then
+					for _, ev in evs do
+						if ev.type == "DungeonUnlocked" and ev.dungeonId == gid then
+							unlockedAt = ev.at
+						end
+					end
+					break
+				end
+			end
+			expect(unlockedAt ~= nil).toBe(true)
+			expect(s.unlockedDungeons[gid]).toBe(true)
 		end)
 	end)
 end

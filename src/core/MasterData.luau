@@ -1952,6 +1952,9 @@ local function validateGreatDungeons(c: Checker, d: any)
 			end
 		end
 		c:ref(p .. ".unlockAfterClear", g.unlockAfterClear, normalIds)
+		if g.unlockClears ~= nil then
+			c:integer(p .. ".unlockClears", g.unlockClears, 1, 2) -- D-456：2＝初回踏破のあと、もう一度踏破したとき
+		end
 		-- 職業の指南書は大型ダンジョンだけから出る（D-446・D-448）。宝箱のまれなおまけ（jobPotionTargets・jobPotionChance）と、
 		-- 走破したときの1冊（clearJobManuals）。どちらも書かなくてよい
 		if g.jobPotionTargets ~= nil then

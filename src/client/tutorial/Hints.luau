@@ -8,6 +8,7 @@
 --     画面が知らせるもの（Hints.trigger）……………… raidAppeared・rareDungeonAppeared（EventWorld）・riskyForecast（行き先の目安）・
 --                                                   greatCampChoice（大型ダンジョンのキャンプの面）
 --   同時に来たら1つずつ順に出す。
+--   ログインのまとめ・カレンダー・プレイ時間などの窓が出ている間は待ち、閉じてから出して声を鳴らす（D-456。窓かは Hub が setBusy で渡す）。
 --   続けて出す行（talk）がある案内は、上の1行ではなく、会話の小さい枠（左下・押して次へ）で続けて出す（D-455）。
 
 local TweenService = game:GetService("TweenService")
@@ -39,6 +40,15 @@ local GAP_SECONDS = 0.6 -- 続けて出すときの間
 local BY_TRIGGER: { [string]: any } = {}
 for _, h in master.tutorial.hints do
 	BY_TRIGGER[h.trigger] = h
+end
+
+local busy: () -> boolean = function()
+	return false
+end
+
+-- 窓が出ているか（D-456）。Hub が差し込む（ほかの画面の部品を require しないため）
+function Hints.setBusy(f: () -> boolean)
+	busy = f
 end
 
 local queued: { [string]: boolean } = {} -- 出した・出す予定の行（サーバーの記録が届くまでの二重出しを防ぐ）
@@ -244,6 +254,11 @@ local function runQueue()
 		while #queue > 0 do
 			if not Interrupts.allowed("hint") then
 				break -- チュートリアルに戻ることはないが、念のため止める
+			end
+			-- 窓が閉じるまで待つ（閉じてから出して声を鳴らす：D-456）。同じ更新で開く窓・見せ場が先に立つよう、少し待ってから見る
+			task.wait(0.2)
+			while busy() do
+				task.wait(0.3)
 			end
 			local h = table.remove(queue, 1)
 			Session.send({ type = "HintSeen", id = h.id })

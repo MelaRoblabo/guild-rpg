@@ -491,6 +491,16 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 			end
 		end
 	end
+	-- 2回目の踏破で開く大型ダンジョン（D-456）：初回踏破のあと、もう一度踏破したとき
+	--   初回踏破で次の普通のダンジョンも開く所は、見せ場が同時に重ならないよう1回ずらす
+	if not firstClear and not tutorialRun and log.result == "clear" then
+		for _, d in master.greatDungeonList do
+			if d.unlockAfterClear == e.dungeonId and d.unlockClears == 2 and not state.unlockedDungeons[d.id] then
+				state.unlockedDungeons[d.id] = true
+				table.insert(events, { type = "DungeonUnlocked", at = e.returnAt, dungeonId = d.id })
+			end
+		end
+	end
 	if firstClear then
 		-- 初回踏破の報酬（D-329）：手鏡・ロケット。受け取り箱を通さず、ここで直接入れる
 		local fcItems = master.K.firstClearRewards.items or {}
@@ -525,7 +535,11 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		end
 		for _, list in { master.dungeonList, master.greatDungeonList } do
 			for _, d in list do
-				if d.unlockAfterClear == e.dungeonId and not state.unlockedDungeons[d.id] then
+				if
+					d.unlockAfterClear == e.dungeonId
+					and (d.unlockClears or 1) == 1
+					and not state.unlockedDungeons[d.id]
+				then
 					state.unlockedDungeons[d.id] = true
 					table.insert(events, { type = "DungeonUnlocked", at = e.returnAt, dungeonId = d.id })
 				end
