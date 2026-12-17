@@ -98,7 +98,7 @@ end
 
 -- 色みの白で止める（#7）。hold 秒そのまま、fadeSec で冷める
 local function tintedWhite(holder: Instance, color: Color3, hold: number, fadeSec: number)
-	local strength = if Motion.reduced() then 0.4 else 0.8
+	local strength = if Motion.reduced() then 0.2 else 0.8
 	local f = new("Frame", {
 		Name = "TintedWhite",
 		Size = UDim2.fromScale(1, 1),
@@ -348,14 +348,17 @@ function CrestGate.play(ctx: Ctx, done: () -> ())
 		end)
 	end
 	FxVfx.speedLines(ctx.holder, Color3.new(1, 1, 1), 0.5)
-	-- 閃光・とげの衝撃波・細かい破片（スキルの絵）
-	local burstAt = center * CFrame.new(0, 0, -0.8)
-	CrestTex.flip(folder, burstAt, "jc_impact_4x4", 4, CrestParts.lighten(ctx.from.hi, 0.5), 13, k(0.45))
-	CrestTex.flip(folder, burstAt, "jc_shock_spiked_4x4", 4, ctx.from.hi, 20, k(0.55))
-	CrestTex.flip(folder, burstAt, "jc_shatter_4x4", 4, CrestParts.lighten(ctx.from.tint, 0.3), 16, k(0.6), {
-		count = 3,
-		rotate = true,
-	})
+	-- 閃光・とげの衝撃波・細かい破片（スキルの絵）。カメラの近くで重なると真っ暗から1コマで画面が明るい塊になるので、
+	-- 「点滅を減らす」なら出さない（D-145。紋のかけらは飛ぶ）
+	if not reduced then
+		local burstAt = center * CFrame.new(0, 0, -0.8)
+		CrestTex.flip(folder, burstAt, "jc_impact_4x4", 4, CrestParts.lighten(ctx.from.hi, 0.5), 13, k(0.45))
+		CrestTex.flip(folder, burstAt, "jc_shock_spiked_4x4", 4, ctx.from.hi, 20, k(0.55))
+		CrestTex.flip(folder, burstAt, "jc_shatter_4x4", 4, CrestParts.lighten(ctx.from.tint, 0.3), 16, k(0.6), {
+			count = 3,
+			rotate = true,
+		})
+	end
 	local shards: { WedgePart } = {}
 	for i = 1, SHARDS do
 		local a = (i / SHARDS) * math.pi * 2 + math.random() * 0.2
@@ -508,7 +511,17 @@ function CrestGate.play(ctx: Ctx, done: () -> ())
 	end)
 	FxVfx.hitSparks(folder, at(0, 0.5, WEAPON_BEHIND), ctx.to.hi, if reduced then 30 else 80, 45)
 	-- 突き立つ所の閃光・床を走る衝撃波・火花（スキルの絵）
-	CrestTex.flip(folder, at(0, 1.2, behind - 0.6), "jc_impact_4x4", 4, CrestParts.lighten(ctx.to.hi, 0.5), 12, k(0.4))
+	if not reduced then
+		CrestTex.flip(
+			folder,
+			at(0, 1.2, behind - 0.6),
+			"jc_impact_4x4",
+			4,
+			CrestParts.lighten(ctx.to.hi, 0.5),
+			12,
+			k(0.4)
+		)
+	end
 	CrestTex.flip(folder, at(0, 0.15, 0), "jc_shockwave_4x4", 4, ctx.to.hi, 46, k(0.7), { flat = true })
 	CrestTex.flip(folder, at(0, 1.5, behind - 0.6), "jc_sparks_8x8", 8, ctx.to.hi, 14, k(0.8))
 	if not wait(0.6) then
