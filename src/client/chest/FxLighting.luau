@@ -120,6 +120,18 @@ function FxLighting.flash(strength: number)
 	tweenTo(bloom, base, if Motion.reduced() then 0.2 else 0.45)
 end
 
+-- 地図の色をその色へ寄せる（ジョブチェンジの紋章の門で空と地図を職の色に染める：D-454）。nil で地図の色に戻す。
+--   amount は寄せる割合（0〜1）
+function FxLighting.tint(color: Color3?, seconds: number, amount: number?)
+	local s = saved
+	local grade = find("MapGrade")
+	if s == nil or grade == nil then
+		return
+	end
+	local base: Color3 = (s[grade] and s[grade].TintColor) or Color3.new(1, 1, 1)
+	tweenTo(grade, { TintColor = if color then base:Lerp(color, amount or 0.4) else base }, seconds)
+end
+
 -- ピントをその距離へ（被写界深度）
 function FxLighting.focus(distance: number, radius: number)
 	local d = find("DepthOfField") :: DepthOfFieldEffect?

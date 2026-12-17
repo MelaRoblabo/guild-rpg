@@ -50,7 +50,7 @@ export type Ctx = {
 	onReveal: (() -> ())?, -- 弾ける瞬間（職名のハンコを押す）
 }
 
-type Stage = {
+export type Stage = {
 	folder: Folder,
 	origin: CFrame,
 	card: BasePart,
@@ -133,7 +133,8 @@ local function makeCard(folder: Folder, origin: CFrame, appearanceId: string, hi
 	return card
 end
 
-local function buildStage(from: string, tint: Color3, tintHi: Color3): Stage
+-- plain：魔法陣・光の筋・漂う光の粒を置かない（台座とカードだけ。ジョブチェンジの紋章の門：D-454）
+local function buildStage(from: string, tint: Color3, tintHi: Color3, plain: boolean?): Stage
 	local top, size = mapTop()
 	local origin = CFrame.new(top + Vector3.new(size.X / 2 + STAGE_OFFSET, 2.2, 0)) * CFrame.Angles(0, math.rad(90), 0)
 	local folder = Instance.new("Folder")
@@ -179,16 +180,19 @@ local function buildStage(from: string, tint: Color3, tintHi: Color3): Stage
 		conns = {},
 	}
 	-- 魔法陣（台座の上で回る）と、上から差す光の筋・漂う光の粒
-	local circle = FxVfx.floor(folder, origin * CFrame.new(0, 0.05, 0), "rune", tint, 8.6, 0.6)
-	FxVfx.ambient(folder, origin * CFrame.new(0, 5, 0), tint)
-	for i = -1, 1 do
-		FxVfx.lightShaft(
-			folder,
-			origin:PointToWorldSpace(Vector3.new(i * 7, 26, 6)),
-			origin:PointToWorldSpace(Vector3.new(i * 2, 0, 0)),
-			6,
-			tintHi
-		)
+	local circle: Part? = nil
+	if not plain then
+		circle = FxVfx.floor(folder, origin * CFrame.new(0, 0.05, 0), "rune", tint, 8.6, 0.6)
+		FxVfx.ambient(folder, origin * CFrame.new(0, 5, 0), tint)
+		for i = -1, 1 do
+			FxVfx.lightShaft(
+				folder,
+				origin:PointToWorldSpace(Vector3.new(i * 7, 26, 6)),
+				origin:PointToWorldSpace(Vector3.new(i * 2, 0, 0)),
+				6,
+				tintHi
+			)
+		end
 	end
 	local spotHolder = FxVfx.anchor(folder, origin * CFrame.new(0, 18, -4) * CFrame.Angles(math.rad(-70), 0, 0))
 	local spot = Instance.new("SpotLight")
@@ -272,6 +276,28 @@ local function letterbox(holder: Frame)
 		})
 		FxVfx.tween(bar, 0.3, { Size = UDim2.fromScale(1, 0.12) })
 	end
+end
+
+-- ほかの演出（ジョブチェンジの紋章の門：D-454）が舞台だけを借りるとき。前の舞台を片付けて、台座とカードを建てる。
+--   片付けは release。カードの位置は st.cardLift・st.cardSpin で動かす
+function RebirthStage.open(from: string, tint: Color3, tintHi: Color3): Stage
+	generation += 1
+	endCharge()
+	local old = stage
+	if old then
+		cleanup(old)
+	end
+	local st = buildStage(from, tint, tintHi, true)
+	stage = st
+	return st
+end
+
+RebirthStage.CARD_Y = CARD_Y
+RebirthStage.letterbox = letterbox
+
+-- ショットの位置と画角（origin の向き。-Z がカメラの側）
+function RebirthStage.shot(st: Stage, name: string): (CFrame, number)
+	return shot(st, name)
 end
 
 -- 演出を再生する。終わったら done（舞台は残す。片付けは release）

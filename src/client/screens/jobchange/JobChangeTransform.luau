@@ -1,6 +1,7 @@
 --!strict
--- ジョブチェンジの演出（D-453）。転生の 3D の舞台（RebirthStage）を、顔の替わらない「光だけ」の短い流れで再生する。
---   - 光の色は新しい職の系統の色（JobChangeCommon.LINE_COLORS）。光が弾ける瞬間に新しい職の名前をハンコで押し、ジングルを鳴らす。
+-- ジョブチェンジの演出（D-453 → D-454「紋章の門」）。転生の舞台の台座とカードを借り、前の職の紋が砕けて空の門になり、
+--   職の武器が降りて新しい紋になる流れ（jobchange/CrestGate）を再生する。
+--   - 色は職の系統の色（JobChangeCommon.LINE_COLORS）。紋が砕ける瞬間にジングル、新しい紋ができた瞬間に職名のハンコ。
 --   - 3D の地図がなければ 2D の仮の動き（肖像が光って職名のハンコ）。
 --   - 触ると速まる。右上の × は出さず、途中で抜けられない。終わったら結果の1枚（JobChangeResult）へ。
 --   params：{ uid, fromJobId, toJobId, fromCap, toCap }
@@ -13,7 +14,7 @@ local Loc = require("../../ui/Loc")
 local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
 local Portrait = require("../../ui/Portrait")
-local RebirthStage = require("../../rebirth/RebirthStage")
+local CrestGate = require("../../jobchange/CrestGate")
 local Screen = require("../Screen")
 local Session = require("../../Session")
 local Sfx = require("../../audio/Sfx")
@@ -24,7 +25,7 @@ local new = Create.new
 
 -- 2D の仮の動きの拍の秒（見た目の長さ。ゲームの数値ではない）
 local BEAT = { hold = 0.5, glow = 0.8, reveal = 0.9 }
-local STAMP_SIZE = 300
+local STAMP_SIZE = 280
 
 local function play2D(
 	frame: Frame,
@@ -84,9 +85,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		return { frame = frame, scrim = 1 }
 	end
 	local colors = JobChangeCommon.LINE_COLORS[job.line] or JobChangeCommon.LINE_COLORS.warrior
+	local fromJob = master.jobs[p.fromJobId]
+	local fromLine = if fromJob then fromJob.line else job.line
+	local fromColors = JobChangeCommon.LINE_COLORS[fromLine] or colors
 	local speedValue = if Motion.reduced() then 2 else 1
 	local alive = true
-	local use3D = RebirthStage.available()
+	local use3D = CrestGate.available()
 	local tap: TextButton = new("TextButton", {
 		Name = "SpeedUp",
 		Text = "",
@@ -104,11 +108,30 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local function isAlive(): boolean
 		return alive
 	end
-	-- 光が弾ける瞬間：新しい職の名前のハンコ
+	-- 紋が砕ける瞬間：転職のジングル（D-453）
+	local function onJingle()
+		if alive then
+			Sfx.play("job_change")
+		end
+	end
+	-- 新しい紋ができた瞬間：新しい職の名前のハンコ
+	local stamp: Frame? = nil
 	local function onReveal()
 		if alive then
-			Sfx.play("job_change") -- 転職のジングル（D-453）
-			Motion.stamp(frame, Loc.jobName(job), colors.tint, STAMP_SIZE)
+			-- 明るい色で押す（系統の色の光の中で溶け込まないように）
+			local st = Motion.stamp(frame, Loc.jobName(job), colors.hi, STAMP_SIZE)
+			if use3D then
+				st.Position = UDim2.fromScale(0.5, 0.74) -- 台座の暗い所（明るい紋に重ねると読めないため）
+			end
+			stamp = st
+		end
+	end
+	-- 引きに戻る直前：ハンコを消す（空の門の画に残らないように）
+	local function onOutro()
+		local st = stamp
+		stamp = nil
+		if st then
+			st:Destroy()
 		end
 	end
 	local function finish()
@@ -123,19 +146,25 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			g:Destroy()
 		end
 		showBelow = Screen.hideBelow(frame)
-		task.spawn(RebirthStage.play, {
+		task.spawn(CrestGate.play, {
 			holder = frame,
-			from = adv.appearanceId,
-			to = adv.appearanceId, -- 顔は替わらない（光だけ）
+			appearanceId = adv.appearanceId,
+			fromLine = fromLine,
+			toLine = job.line,
+			from = fromColors,
+			to = colors,
+			upper = job.isUpper == true,
 			speed = speed,
 			alive = isAlive,
-			tint = colors.tint,
-			tintHi = colors.hi,
-			short = true,
+			onJingle = onJingle,
 			onReveal = onReveal,
+			onOutro = onOutro,
 		}, finish)
 	else
-		play2D(frame, adv.appearanceId, colors.tint, speed, isAlive, onReveal, finish)
+		play2D(frame, adv.appearanceId, colors.tint, speed, isAlive, function()
+			onJingle()
+			onReveal()
+		end, finish)
 	end
 	return {
 		frame = frame,
@@ -148,7 +177,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				showBelow()
 			end
 			if use3D then
-				RebirthStage.release()
+				CrestGate.release()
 			end
 		end,
 	}
