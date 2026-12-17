@@ -116,7 +116,8 @@
   "UI.weapons"
  ],
  "UI.training": [
-  "UI.ExpandInfo.training"
+  "UI.ExpandInfo.training",
+  "Items.itm_training_ticket.use"
  ],
  "Jobs.job_knight.name": [
   "UI.Hint.raceKnight"

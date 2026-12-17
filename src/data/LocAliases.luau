@@ -18,6 +18,7 @@ return {
 	["Items.itm_potion_job_priest.use"] = "Items.itm_potion_job_warrior.use",
 	["Items.itm_potion_job_sage.use"] = "Items.itm_potion_job_warrior.use",
 	["Items.itm_potion_job_thief.use"] = "Items.itm_potion_job_warrior.use",
+	["Items.itm_training_ticket.use"] = "UI.training",
 	["Quests.qst_weekly_chests.name"] = "Quests.qst_daily_chests.name",
 	["Quests.qst_weekly_clears.name"] = "Quests.qst_daily_clears.name",
 	["Quests.qst_weekly_expeditions.name"] = "Quests.qst_daily_expeditions.name",
