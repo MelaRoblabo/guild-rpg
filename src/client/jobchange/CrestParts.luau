@@ -224,7 +224,10 @@ function CrestParts.fade(c: Crest, alpha: number, seconds: number)
 		local props: { [string]: any }? = nil
 		if d:IsA("UIStroke") then
 			props = { Transparency = alpha }
-		elseif d:IsA("Frame") and (d.Name == "Ink" or d.Name == "Tick" or d.Name == "Crack" or d.Name == "Badge") then
+		elseif
+			d:IsA("Frame")
+			and (d.Name == "Ink" or d.Name == "Tick" or d.Name == "Crack" or d.Name == "CrackEdge" or d.Name == "Badge")
+		then
 			props = { BackgroundTransparency = alpha }
 		end
 		if props then
@@ -257,28 +260,158 @@ function CrestParts.erode(c: Crest, seconds: number)
 	end
 end
 
--- ひびを1本入れる（輪の中心から外へ、ジグザグに）。seed でひびごとに形を変える
-function CrestParts.crack(c: Crest, seed: number, color: Color3?)
-	local rnd = Random.new(seed)
-	local a = rnd:NextNumber(0, math.pi * 2)
-	local x, y = 0.5, RING_Y
-	local steps = 5
-	for i = 1, steps do
-		a += rnd:NextNumber(-0.5, 0.5)
-		local len = RING_R * 1.15 / steps
-		local nx, ny = x + math.cos(a) * len, y + math.sin(a) * len
-		local seg = bar(
-			c.cracks,
-			(x + nx) / 2,
-			(y + ny) / 2,
-			len * 1.05,
-			0.008 + 0.006 * (steps - i) / steps,
-			math.deg(a) + 90,
-			color or WHITE
-		)
-		seg.Name = "Crack"
-		seg.ZIndex = 5
+-- ひび（D-454 #2）。ガラスの割れのように、輪の上の「打たれた点」から放射状に走る。
+--   1本のひびは短い直線を左右交互に折って（角を鋭く）、根元は太く先は細い。途中で枝が分かれる。
+--   線は明るい芯（Crack）と、そのまわりの暗い縁（CrackEdge）の2枚で、光の中でも輪郭を立てる。
+local CRACK_EDGE = Color3.fromRGB(16, 10, 14)
+local CRACK_STEP = 0.01 -- 線を1本ずつ出す間隔（秒）。打った瞬間に走って見える
+
+local function crackSeg(
+	c: Crest,
+	x1: number,
+	y1: number,
+	x2: number,
+	y2: number,
+	thick: number,
+	color: Color3,
+	delay: number
+)
+	local dx, dy = x2 - x1, y2 - y1
+	local len = math.sqrt(dx * dx + dy * dy)
+	local deg = math.deg(math.atan2(dy, dx)) + 90
+	local mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+	local edge = bar(c.cracks, mx, my, len + thick * 1.5, thick * 2.8, deg, CRACK_EDGE)
+	edge.Name = "CrackEdge"
+	edge.BackgroundTransparency = 0.3
+	edge.ZIndex = 4
+	edge.Visible = false
+	local core = bar(c.cracks, mx, my, len + thick * 0.6, thick, deg, color)
+	core.Name = "Crack"
+	core.ZIndex = 5
+	core.Visible = false
+	task.delay(delay, function()
+		edge.Visible = true
+		core.Visible = true
+	end)
+end
+
+type Pt = { x: number, y: number }
+
+-- 折れ線のひびを1本。h は進む向き（ラジアン、キャンバスの x 右・y 下）。通った角の点を返す
+local function jagged(
+	c: Crest,
+	rnd: Random,
+	x: number,
+	y: number,
+	h: number,
+	total: number,
+	t0: number,
+	color: Color3,
+	delay: number,
+	depth: number
+): { Pt }
+	local pts: { Pt } = {}
+	local walked = 0
+	local side = if rnd:NextNumber() < 0.5 then 1 else -1
+	local n = 0
+	while walked < total do
+		local seg = math.min(total - walked, rnd:NextNumber(0.04, 0.085))
+		-- 進む向きから左右交互に 12〜30° 振る：角どうしで 25〜60° 折れて、遠くまでまっすぐ走る
+		local dir = h + side * rnd:NextNumber(0.2, 0.52)
+		side = -side
+		local nx, ny = x + math.cos(dir) * seg, y + math.sin(dir) * seg
+		if nx < 0.01 or nx > 0.99 or ny < 0.01 or ny > 0.99 then
+			break
+		end
+		local k = walked / total
+		local th = t0 * (1 - 0.8 * k)
+		crackSeg(c, x, y, nx, ny, th, color, delay + n * CRACK_STEP)
+		table.insert(pts, { x = nx, y = ny })
+		if depth < 1 and k > 0.2 and k < 0.7 and rnd:NextNumber() < 0.3 then
+			local bs = if rnd:NextNumber() < 0.5 then 1 else -1
+			jagged(
+				c,
+				rnd,
+				nx,
+				ny,
+				h + bs * rnd:NextNumber(0.5, 0.9),
+				(total - walked) * rnd:NextNumber(0.3, 0.5),
+				th * 0.7,
+				color,
+				delay + (n + 1) * CRACK_STEP,
+				depth + 1
+			)
+		end
+		h += rnd:NextNumber(-0.08, 0.08)
 		x, y = nx, ny
+		walked += seg
+		n += 1
+	end
+	return pts
+end
+
+-- 打たれた点 (x, y) から count 本を放射状に。web なら隣どうしを横の割れでつなぐ（蜘蛛の巣）
+local function burst(
+	c: Crest,
+	rnd: Random,
+	x: number,
+	y: number,
+	count: number,
+	lenMin: number,
+	lenMax: number,
+	t0: number,
+	color: Color3,
+	delay: number,
+	web: boolean
+)
+	local start = rnd:NextNumber(0, math.pi * 2)
+	local arms: { { Pt } } = {}
+	for i = 1, count do
+		local h = start + (i - 1) / count * math.pi * 2 + rnd:NextNumber(-0.35, 0.35)
+		table.insert(arms, jagged(c, rnd, x, y, h, rnd:NextNumber(lenMin, lenMax), t0, color, delay, 0))
+	end
+	if not web then
+		return
+	end
+	for i = 1, count do
+		local a, b = arms[i], arms[i % count + 1]
+		for _, k in { 3 } do
+			local p, q = a[k], b[k]
+			if p and q then
+				local dx, dy = q.x - p.x, q.y - p.y
+				local d = math.sqrt(dx * dx + dy * dy)
+				if d > 0.02 and d < 0.2 then
+					-- 真ん中を少しずらして1回折る
+					local off = rnd:NextNumber(-0.25, 0.25) * d
+					local mx, my = (p.x + q.x) / 2 - dy / d * off, (p.y + q.y) / 2 + dx / d * off
+					local t = t0 * 0.45
+					local dl = delay + (k + 2) * CRACK_STEP
+					crackSeg(c, p.x, p.y, mx, my, t, color, dl)
+					crackSeg(c, mx, my, q.x, q.y, t, color, dl + CRACK_STEP)
+				end
+			end
+		end
+	end
+end
+
+-- ひびを入れる。stage 1〜3 で、だんだん広く太く（1：左の輪に小さく、2：右の輪に、3：札から紋全体へ・蜘蛛の巣）
+function CrestParts.crack(c: Crest, stage: number, color: Color3?)
+	local col = color or WHITE
+	local rnd = Random.new(stage * 17 + 5)
+	local function onRing(deg: number): (number, number)
+		local a = math.rad(deg)
+		return 0.5 + math.cos(a) * RING_R, RING_Y + math.sin(a) * RING_R
+	end
+	if stage == 1 then
+		local x, y = onRing(200)
+		burst(c, rnd, x, y, 3, 0.12, 0.2, 0.009, col, 0, false)
+	elseif stage == 2 then
+		local x, y = onRing(-20)
+		burst(c, rnd, x, y, 4, 0.18, 0.3, 0.01, col, 0, false)
+	else
+		burst(c, rnd, 0.5, RING_Y - RING_R, 6, 0.3, 0.55, 0.013, col, 0, true)
+		local x, y = onRing(130)
+		burst(c, rnd, x, y, 4, 0.2, 0.35, 0.01, col, 0.04, true)
 	end
 end
 

@@ -258,8 +258,7 @@ function CrestGate.play(ctx: Ctx, done: () -> ())
 
 	-- #2 ひびが3回。そのたびにカメラの打ち・集中線（だんだん強く）
 	for i = 1, 3 do
-		CrestParts.crack(crest, i * 7 + 3)
-		CrestParts.crack(crest, i * 13 + 1)
+		CrestParts.crack(crest, i)
 		Sfx.play("fx_seal_break_" .. i)
 		FxCamera.punch(2 + i * 2)
 		FxCamera.shake(0.12 + 0.1 * i)
