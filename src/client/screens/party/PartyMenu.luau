@@ -17,10 +17,15 @@
 --     Undo で入れ替えと自動装備をまとめて戻す（D-266 ③）。
 --   - 右下：茶＝Undo（入れ替えた直後だけ）・Auto Equip（付け替えがなくても押せて理由を出す：D-266 ④）、金＝▶ Go（行けるダンジョンの一覧の窓 DungeonPick：D-282）。
 --     Auto Equip は押すとすぐ決めず、変わるカードの差（▲▼）を見せる。金の Equip で決め、茶の Cancel でやめる（D-231 ⑨・D-235 ③）。
+--   - ほかのパーティの人（D-463 ①）：そのパーティが待機中なら控えと同じくドラッグ・タップで入れられる。押し出された人はその人の元の隊列へ
+--     （SwapPartyMember）。冒険中のパーティの人は沈めたまま、押すと理由。Undo で戻せる。
+--   - Best Party（D-463 ②）：このパーティと控えの人から強い順に4人（Formation.preview）。押すと入れ替わった並びと差（▲▼）を見せ、
+--     入れ替わる隊列が脈打つ。金の Form で決め、茶の Cancel でやめる。Undo が出ている間は Undo を優先して出さない（右下の幅）。
 
 local UserInputService = game:GetService("UserInputService")
 
 local AutoEquip = require("@game/ReplicatedStorage/Core/AutoEquip")
+local Formation = require("@game/ReplicatedStorage/Core/Formation")
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local AdvCommon = require("../adventurers/AdvCommon")
@@ -52,7 +57,7 @@ local CHILDREN = Create.Children
 
 local AUTO_ICON = "@auto_equip" -- 自動装備（D-258 の ui_auto_equip。絵がなければ記号）
 local PANEL_H = 408 -- 隊列のパネルの高さ（被弾の帯をやめた分だけ低い）
-local RESERVE_W = 560 -- 控えの列の幅（右下のボタンと重ならない幅）
+local RESERVE_W = 530 -- 控えの列の幅（右下のボタン3つと重ならない幅：D-463 で Best Party を足した）
 local DRAG_START = 12 -- これだけ動いたらドラッグ（基準の単位ではなく画面の画素）
 
 local STAT_WORD = { atk = "ATK", pdef = "DEF", mdef = "MDEF" } -- 意味の決まらない数字に語（D-264 ②・D-269 ④）
@@ -98,7 +103,8 @@ local function itemVisual(item: any, slot: string): GuiObject
 	return f
 end
 
-type Undo = { slot: number, prevUid: string, uid: string, prevEquip: { [string]: string? } }
+-- other：ほかのパーティから入れたときの元のパーティと隊列（戻すときはそこへ戻し、押し出された人がここへ戻る：D-463 ①）
+type Undo = { slot: number, prevUid: string, uid: string, prevEquip: { [string]: string? }, other: { number }? }
 
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local partyIndex = (params :: any).partyIndex :: number
@@ -116,6 +122,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	-- 雇ったばかりの人（採用の画面・帰還後の誘導から開いたとき）。控えの先頭で NEW・脈打つ
 	local newcomer: string? = (params :: any).newcomer
 	local equipMode = false -- 自動装備の差を見せている
+	local bestMode = false -- おまかせ編成の並びと差を見せている（D-463 ②）
+	local function previewing(): boolean
+		return equipMode or bestMode
+	end
 	local undo: Undo? = nil
 	local busy = false
 	local stops: { () -> () } = {} -- 脈打つ動きを止める
@@ -130,6 +140,16 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local r = Session.sendAndWait(cmd)
 		busy = false
 		return r
+	end
+
+	-- 顔の絵（飛ばす物）
+	local function faceVisual(adv: any): Frame
+		local face: Frame = new("Frame", {
+			BackgroundColor3 = C.ch13,
+			[CHILDREN] = { Components.corner(12) },
+		})
+		Portrait.fill(face, adv.appearanceId)
+		return face
 	end
 
 	-- 控えの人（uid）を隊列（slot）へ入れる。入った人の分だけ自動装備し、動きで見せる（D-266 ②）
@@ -147,7 +167,16 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local from = reserveCards[uid]
 		local fromAt = if from then Motion.center(from) else nil
 		local prevEquip = table.clone(adv.equipment)
-		local r = send({ type = "SetPartySlot", partyIndex = partyIndex, slot = slot, adventurerUid = uid })
+		local otherIndex, otherSlot = Party.find(view, uid)
+		local fromOther = otherIndex ~= nil and otherIndex ~= partyIndex
+		local outAt = if fromOther
+				and cards[slot]
+				and view.adventurers[prevUid]
+			then Motion.center(cards[slot])
+			else nil
+		local r = if fromOther
+			then send({ type = "SwapPartyMember", partyIndex = partyIndex, slot = slot, adventurerUid = uid })
+			else send({ type = "SetPartySlot", partyIndex = partyIndex, slot = slot, adventurerUid = uid })
 		if not (r and r.ok) then
 			render()
 			return
@@ -163,8 +192,26 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if #plan > 0 then
 			send({ type = "AutoEquip", partyIndex = partyIndex, adventurerUid = uid })
 		end
-		undo = { slot = slot, prevUid = prevUid, uid = uid, prevEquip = prevEquip }
+		undo = {
+			slot = slot,
+			prevUid = prevUid,
+			uid = uid,
+			prevEquip = prevEquip,
+			other = if fromOther then { otherIndex :: number, otherSlot :: number } else nil,
+		}
 		render()
+		-- ほかのパーティから入れたとき：押し出された人の顔が、控えの列のその人（元のパーティの札つき）へ飛ぶ（D-463 ①）
+		local outCard = reserveCards[prevUid]
+		if outAt and outCard and view.adventurers[prevUid] then
+			Motion.fly({
+				from = outAt,
+				to = outCard,
+				visual = faceVisual(view.adventurers[prevUid]),
+				size = 96,
+				endSize = 66,
+				duration = 0.4,
+			})
+		end
 		-- 入った人のカードが弾み、控えから顔が飛んで来る
 		local card = cards[slot]
 		if card and fromAt then
@@ -225,18 +272,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				end
 			end
 		end
-		send({ type = "SetPartySlot", partyIndex = partyIndex, slot = u.slot, adventurerUid = u.prevUid })
+		local o = u.other
+		if o then
+			-- 元のパーティの隊列へ戻すと、押し出された人がこの隊列へ戻る（D-463 ①）
+			send({ type = "SwapPartyMember", partyIndex = o[1], slot = o[2], adventurerUid = u.uid })
+		else
+			send({ type = "SetPartySlot", partyIndex = partyIndex, slot = u.slot, adventurerUid = u.prevUid })
+		end
 		render()
-	end
-
-	-- 顔の絵（飛ばす物）
-	local function faceVisual(adv: any): Frame
-		local face: Frame = new("Frame", {
-			BackgroundColor3 = C.ch13,
-			[CHILDREN] = { Components.corner(12) },
-		})
-		Portrait.fill(face, adv.appearanceId)
-		return face
 	end
 
 	-- パーティの中で隊列 from の人を隊列 to へ（to に人がいれば入れ替え、空きなら移る：D-284）。
@@ -479,6 +522,20 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if equipMode and #plan == 0 then
 			equipMode = false
 		end
+		-- おまかせ編成（D-463 ②）：見せている間は、入れ替えた並びの見かけの状態でカードと控えの列を描く
+		local bestSlots, bestPlan = Formation.preview(view, partyIndex, master)
+		if bestMode and bestSlots == nil then
+			bestMode = false
+		end
+		local realSlots = party.slots
+		if bestMode and bestSlots then
+			local parties = table.clone(view.parties)
+			parties[partyIndex] = table.clone(party)
+			parties[partyIndex].slots = bestSlots
+			view = setmetatable({ parties = parties }, { __index = view }) :: any
+			party = parties[partyIndex]
+			plan = bestPlan
+		end
 		if newcomer ~= nil and (view.adventurers[newcomer] == nil or Party.find(view, newcomer) ~= nil) then
 			newcomer = nil
 		end
@@ -625,8 +682,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Components.stroke(C.selAmber, if selected then 4 else 2).Parent = card
 			end
 			cards[slot] = card
-			if pickAdv ~= nil then
-				table.insert(stops, Motion.pulse(card)) -- 控えを選んでいる：入れられる隊列が脈打つ
+			-- 控えを選んでいる：入れられる隊列が脈打つ。おまかせ編成では人が替わる隊列が脈打つ（D-463 ②）
+			if pickAdv ~= nil or (bestMode and party.slots[slot] ~= realSlots[slot]) then
+				table.insert(stops, Motion.pulse(card))
 			end
 			-- 肖像はくぼんだ溝の中（D-395。溝の内側の影が肖像の上にかかる）
 			local faceHolder, face = Components.skin("well", {
@@ -662,14 +720,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					if
 						(t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch)
 						and not busy
-						and not equipMode
+						and not previewing()
 					then
 						beginDrag(input, adv.uid, slot)
 					end
 				end)
 			end
 			card.Activated:Connect(function()
-				if equipMode or busy or dragging() then
+				if previewing() or busy or dragging() then
 					return
 				end
 				if pickAdv ~= nil then
@@ -740,7 +798,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				lv.Parent = info
 				-- ATK・DEF・MDEF（語つき。自動装備の差は ▲▼）
 				local before = Formulas.memberSnapshot(Party.memberDef(view, adv, slot), master)
-				local after = if equipMode then snapAfter(view, adv, slot, plan) else before
+				local after = if previewing() then snapAfter(view, adv, slot, plan) else before
 				local stats: Frame = new("Frame", {
 					Name = "Stats",
 					Position = UDim2.fromOffset(0, 128),
@@ -844,7 +902,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					local itemUid = adv.equipment[s]
 					local item = if itemUid then view.equipment[itemUid] else nil
 					local changing = false
-					if equipMode then
+					if previewing() then
 						for _, c in plan do
 							if c.advUid == adv.uid and c.slot == s then
 								changing = true
@@ -880,7 +938,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						g.Parent = b
 					end
 					b.Activated:Connect(function()
-						if not equipMode and pickSlot == nil and pickAdv == nil and not dragging() then
+						if not previewing() and pickSlot == nil and pickAdv == nil and not dragging() then
 							api.open("EquipSelect", { uid = adv.uid, slot = s })
 						end
 					end)
@@ -991,13 +1049,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end)
 		for i, o in others do
 			local free = o.p == nil
+			-- 入れられる人：控えの人と、待機中のほかのパーティの人（D-463 ①）。冒険中のパーティの人は沈めたまま
+			local usable = free or not Party.isBusy(view, o.p :: number)
 			local lit = o.uid == newcomer or o.uid == pickAdv
 			local rc: TextButton = new("TextButton", {
 				Name = "Adv_" .. o.uid,
 				LayoutOrder = i,
 				Text = "",
 				AutoButtonColor = false,
-				Active = free,
+				Active = true,
 				Size = UDim2.fromOffset(176, 76),
 				BackgroundTransparency = 1,
 				Parent = scroll,
@@ -1006,7 +1066,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			Components.backdrop(
 				rc,
 				"card",
-				{ material = if free then "card" else "well", grain = if free then 0.55 else nil }
+				{ material = if usable then "card" else "well", grain = if usable then 0.55 else nil }
 			)
 			if lit then
 				-- 新しく来た人・選んだ人は琥珀の縁（部品の縁の上に重ねる）
@@ -1021,7 +1081,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				material = "well",
 			}) -- 肖像はくぼんだ溝の中（D-395）
 			faceHolder.Parent = rc
-			Portrait.fill(face, o.adv.appearanceId, not free)
+			Portrait.fill(face, o.adv.appearanceId, not usable)
 			local job = master.jobs[o.adv.jobId]
 			local nm = Components.text({
 				text = o.adv.name,
@@ -1034,7 +1094,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			nm.Position = UDim2.fromOffset(78, 8)
 			nm.Size = UDim2.fromOffset(94, 26)
 			nm.TextTruncate = Enum.TextTruncate.AtEnd
-			nm.TextTransparency = if free then 0 else 0.5
+			nm.TextTransparency = if usable then 0 else 0.5
 			nm.Parent = rc
 			local sub = Components.text({
 				text = "",
@@ -1051,7 +1111,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
 						Loc.lv(o.adv.level, "tight"),
 					}
-					else {} -- ほかのパーティの人はそのパーティのリーダーの顔（下。入れられない：D-288）
+					else {} -- ほかのパーティの人はそのパーティのリーダーの顔（下：D-288）
 			)
 			sub.TextTransparency = if free then 0 else 0.5
 			sub.Parent = rc
@@ -1059,7 +1119,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local pi = PartyIcon.make(30)
 				pi.Name = "OtherParty"
 				pi.Position = UDim2.fromOffset(78, 38)
-				pi.BackgroundTransparency = 0.3
+				pi.BackgroundTransparency = if usable then 0 else 0.3
 				pi.Parent = rc
 				PartyIcon.set(pi, view, o.p :: number)
 			end
@@ -1080,22 +1140,26 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				if pickAdv == nil then
 					table.insert(stops, Motion.pulse(rc))
 				end
-			elseif free and pickSlot ~= nil then
+			elseif usable and pickSlot ~= nil then
 				table.insert(stops, Motion.pulse(rc)) -- 隊列を選んでいる：入れられる控えが脈打つ
 			end
-			if free then
+			if not usable then
+				rc.Activated:Connect(function()
+					Motion.reason(rc, Words.reason.editOut) -- 冒険中のパーティの人は入れられない（D-463 ①）
+				end)
+			else
 				rc.InputBegan:Connect(function(input)
 					local t = input.UserInputType
 					if
 						(t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch)
 						and not busy
-						and not equipMode
+						and not previewing()
 					then
 						beginDrag(input, o.uid, nil)
 					end
 				end)
 				rc.Activated:Connect(function()
-					if busy or equipMode or dragging() then
+					if busy or previewing() or dragging() then
 						return
 					end
 					if pickSlot ~= nil then
@@ -1118,7 +1182,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 		-- 右下：Undo（茶）・自動装備（茶）・行き先（金）。自動装備の差を見せている間は Cancel（茶）と Equip（金）
 		local actions = Screen.actionRow(body)
-		if equipMode then
+		if previewing() then
 			local cancel = Components.button({
 				kind = "brown",
 				width = 180,
@@ -1127,26 +1191,31 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				name = "Cancel",
 				glyph = "Y",
 				onClick = function()
-					equipMode = false
+					equipMode, bestMode = false, false
 					render()
 				end,
 			})
 			cancel.LayoutOrder = 1
 			cancel.Parent = actions
+			local forming = bestMode
 			local equip = Components.button({
 				kind = "gold",
 				width = 260,
-				icon = "@slot_weapon", -- Equip＝武器の枠（D-256）
-				label = Words.equip,
-				name = "Equip",
+				icon = if forming then "@party" else "@slot_weapon", -- Equip＝武器の枠（D-256）・Form＝パーティ（D-463 ②）
+				label = if forming then Words.form else Words.equip,
+				name = if forming then "Form" else "Equip",
 				glyph = "A",
 				onClick = function()
 					if busy then
 						return
 					end
 					undo = nil
-					send({ type = "AutoEquip", partyIndex = partyIndex })
-					equipMode = false
+					if forming then
+						send({ type = "FormBestParty", partyIndex = partyIndex })
+					else
+						send({ type = "AutoEquip", partyIndex = partyIndex })
+					end
+					equipMode, bestMode = false, false
 					render()
 				end,
 			})
@@ -1167,9 +1236,31 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				u.LayoutOrder = 0
 				u.Parent = actions
 			end
+			if undo == nil then
+				-- おまかせ編成（D-463 ②）。変わらなくても押せて理由を出す。Undo が出ている間は出さない（右下の幅）
+				local bestBtn = Components.button({
+					kind = if bestSlots then "brown" else "disabled",
+					width = 200,
+					height = 66,
+					icon = "@party",
+					label = Words.bestParty,
+					name = "BestParty",
+					glyph = "Y",
+					reason = Words.reason.alreadyBest,
+					onClick = function()
+						if bestSlots and not busy then
+							pickSlot, pickAdv = nil, nil
+							bestMode = true
+							render()
+						end
+					end,
+				})
+				bestBtn.LayoutOrder = 0
+				bestBtn.Parent = actions
+			end
 			local auto = Components.button({
 				kind = if #plan > 0 then "brown" else "disabled",
-				width = 220,
+				width = 200,
 				height = 66,
 				icon = AUTO_ICON,
 				label = Words.autoEquip,
@@ -1204,7 +1295,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			local dest = Components.button({
 				kind = "gold",
-				width = 260,
+				width = 220,
 				icon = "▶",
 				label = Words.go,
 				name = "Go",

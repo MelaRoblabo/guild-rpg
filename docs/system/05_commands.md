@@ -18,6 +18,8 @@ result  = { ok = false, error = "PARTY_BUSY" }      -- 失敗（state は不変�
 | フェイズ | type | 引数 | 内容 | 主なエラー | 根拠 |
 | --- | --- | --- | --- | --- | --- |
 | M2 | `SetPartySlot` | partyIndex, slot(1-4), adventurerUid? | 隊列に配置／外す。リーダーが外れたらリーダーの記録を消す（次はいちばん前の人） | PARTY_BUSY, ADVENTURER_IN_OTHER_PARTY | D-035, D-271 |
+| M9 | `SwapPartyMember` | partyIndex, slot(1-4), adventurerUid | ほかのパーティにいる人をこの隊列へ入れる。押し出された人（空きなら空き）はその人の元の隊列へ。両方のパーティのリーダーの記録を直す | NOT_IN_OTHER_PARTY, PARTY_BUSY, OTHER_PARTY_BUSY | D-463 |
+| M9 | `FormBestParty` | partyIndex | おまかせ編成：このパーティの人と控えの人（ほかのパーティの人は除く）から、自動装備後の攻撃力＋最大HP の強い順に4人を選ぶ（武器・防具は倉庫の品と本人の装備から一番良いもの）。最大HP の高い人ほど hitWeights の大きい隊列へ。外れた人は控えへ。続けて AutoEquip と同じ計算で付け替える。提案は `Game.query.bestParty`。結果は `PartyFormed`（partyIndex・changes） | PARTY_NOT_FOUND, PARTY_BUSY, NOTHING_TO_CHANGE | D-463 |
 | M8 | `SetPartyLeader` | partyIndex, adventurerUid | パーティのリーダーを決める（アイコンと名前だけ。探索中も可）。リーダーは `Party.leader`（leaderUid がいなければいちばん前の人） | PARTY_NOT_FOUND, ADVENTURER_NOT_IN_PARTY | D-271 |
 | M2 | `Equip` | adventurerUid, equipmentUid | 装備する（職業制限を確認） | JOB_CANNOT_EQUIP, ADVENTURER_ON_EXPEDITION | 06章 |
 | M2 | `Unequip` | adventurerUid, slot | 外す | WAREHOUSE_FULL | 06章 |

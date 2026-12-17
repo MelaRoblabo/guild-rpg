@@ -19,6 +19,7 @@ local Words = {
 	form = "Form",
 	destination = "Destination",
 	autoEquip = "Auto Equip",
+	bestParty = "Best Party", -- おまかせ編成（D-463 ②）
 	-- 出発の面の攻略ヒントの行の見出し（ボタンではないが、同じ語をそろえるためここに置く：D-250 ③）
 	foes = "Foes",
 	traps = "Traps",
@@ -121,6 +122,7 @@ Words.reason = {
 	prevLocked = "Unlock the previous dungeon first", -- D-279（前のダンジョンが未解放）
 	inRebirth = "Finish the rebirth first", -- 転生の途中の人がいるパーティは出発できない（D-323・D-264 ②）
 	continueRebirth = "Continue your rebirth", -- 続きが残っていたら知らせて転生の画面へ（D-323）
+	alreadyBest = "This is already your best party", -- おまかせ編成で変わるものがない（D-463 ②）
 }
 
 -- 画面のタイトル（1〜3語：D-264 ②）

@@ -28,6 +28,7 @@ local MapEvent = require("./MapEvent")
 local Merchant = require("./Merchant")
 local Migration = require("./Migration")
 local Engage = require("./Engage")
+local Formation = require("./Formation")
 local Notify = require("./Notify")
 local Party = require("./Party")
 local Playtime = require("./Playtime")
@@ -942,6 +943,36 @@ handlers.SetPartySlot = function(state, cmd, ctx)
 	Party.fixLeader(state, cmd.partyIndex)
 	local _ = ctx
 	return { ok = true, events = {} }
+end
+
+-- ほかのパーティの人を入れる（D-463 ①）。押し出された人はその人の元の隊列へ。両方のパーティが待機中のときだけ
+handlers.SwapPartyMember = function(state, cmd, _ctx)
+	local err = Formation.swap(state, cmd.partyIndex, cmd.slot, cmd.adventurerUid)
+	if err then
+		return fail(err)
+	end
+	return { ok = true, events = {} }
+end
+
+-- おまかせ編成（D-463 ②）。このパーティの人と控えの人から強い順に4人を選んで並べ、自動装備する
+handlers.FormBestParty = function(state, cmd, ctx)
+	if state.parties[cmd.partyIndex] == nil then
+		return fail("PARTY_NOT_FOUND")
+	end
+	if Party.isBusy(state, cmd.partyIndex) then
+		return fail("PARTY_BUSY")
+	end
+	local slots = Formation.preview(state, cmd.partyIndex, ctx.master)
+	if slots == nil then
+		return fail("NOTHING_TO_CHANGE")
+	end
+	state.parties[cmd.partyIndex].slots = slots
+	Party.fixLeader(state, cmd.partyIndex)
+	local n = AutoEquip.apply(state, AutoEquip.plan(state, cmd.partyIndex, ctx.master), ctx.master)
+	return {
+		ok = true,
+		events = { { type = "PartyFormed", at = ctx.now, partyIndex = cmd.partyIndex, changes = n } },
+	}
 end
 
 -- パーティのリーダーを決める（D-271 ①）。役割はアイコンと名前だけなので、探索中でも変えられる
@@ -2787,6 +2818,11 @@ end
 
 -- 休息ボーナスの残り秒（D-161）
 -- 自動装備の提案（D-120・D-231 ⑨）：{ { advUid, slot, from, to } }。空なら付け替えるものがない
+-- おまかせ編成の隊列と自動装備の提案（D-463 ②）。変わらなければ nil
+function Game.query.bestParty(state: any, partyIndex: number, master: any): ({ string }?, { any })
+	return Formation.preview(state, partyIndex, master)
+end
+
 function Game.query.autoEquipPlan(state: any, partyIndex: number, master: any): { any }
 	return AutoEquip.plan(state, partyIndex, master)
 end
