@@ -5,7 +5,6 @@
 
 local Art = require("../ui/Art")
 local Components = require("../ui/Components")
-local Words = require("../ui/Words")
 local Create = require("../ui/Create")
 local Root = require("../ui/Root")
 local Tokens = require("../ui/Tokens")
@@ -208,22 +207,6 @@ function Screen.header(parent: Frame, icon: string, word: string): Frame
 	title.LayoutOrder = 0
 	title.Parent = row
 	return row
-end
-
--- 金のメインのすぐ左の Back（茶のサブ。ゲームパッド B：D-326 ⑤）。actionRow に LayoutOrder 1 で入れる
-function Screen.backButton(row: Frame, onClick: () -> ()): Frame
-	local b = Components.button({
-		kind = "brown",
-		width = 160,
-		icon = "@back", -- D-258 の戻すの絵
-		label = Words.back,
-		name = "Back",
-		glyph = "B",
-		onClick = onClick,
-	})
-	b.LayoutOrder = 1
-	b.Parent = row
-	return b
 end
 
 -- 右下の並びの寸法（下から 24 の位置に高さ 85）と、その上に残す隙間

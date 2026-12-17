@@ -5,7 +5,7 @@
 --     % の例外：D-326 ⑥）・残り日数・Odds（確率の表）。持っていれば「Already in your guild」。
 --     専用の横長の絵ができるまでは、ユニークのバストアップを大きく出す（仮）。
 --   - 画面下は共通の帯：Members（在籍の数。常に出す：D-326 ⑥）・Pick 1 of N（候補の数）・Free rerolls（面接の無料の引き直し）、
---     右に茶の Back と金の Hire（ベル＋雇用費）。× と左上の戻るは置かない（D-326 ⑤）。ゴールドは帯の右端（D-327）。
+--     右に金の Hire（ベル＋雇用費）。閉じるのは右上の ×（D-461。D-326 ⑤ の Back から変えた）。ゴールドは帯の右端（D-327）。
 --   - Hire は押せない色でも押せて、理由を1行（Not enough gold／Roster is full. Upgrade it first：D-264 ②）。
 --   - Hire の左上の角＝新しいパーティ枠（空のパーティ）があるときだけ光る印（D-232 ①）。
 --   途中の雇用があれば、開いたときにその続き（求人票・引き直し）へ進む（D-131）。
@@ -103,6 +103,10 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	local band = Root.bandBottom()
 	local frame = HireCommon.scene("HireDesk")
 	Screen.backdrop(frame, "guild_hall", 0.55) -- 背景の絵の上に暗い膜（札を読みやすく）
+	-- 閉じるのは右上の ×（ギルドのほかの画面とそろえる：D-461）
+	Screen.closeTopRight(frame, function()
+		api.close()
+	end)
 	local body: Frame = new("Frame", {
 		Name = "Body",
 		Size = UDim2.fromScale(1, 1),
@@ -256,18 +260,37 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 					{ Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = content }
 				)
 				local lines = {
-					{ u.name, if visitor.owned then "0%" else pct(visitor.chance) .. "%" },
+					{ Loc.name(u.name), if visitor.owned then "0%" else pct(visitor.chance) .. "%" },
 					{ "Other special visitors", pct(K.specialVisitorChance) .. "%" },
 				}
+				-- 語と割合は別の札にする（1つの文字につなぐと自動翻訳が語を崩す：D-437）
 				for i, l in lines do
-					local t = Components.text({
-						text = l[1] .. "  " .. l[2],
-						size = 23,
-						color = C.inkDark,
-						font = Tokens.font.bodyStrong,
+					local line: Frame = new("Frame", {
+						Name = "Line" .. i,
+						LayoutOrder = i,
+						BackgroundTransparency = 1,
+						Size = UDim2.fromScale(1, 0),
+						AutomaticSize = Enum.AutomaticSize.Y,
+						Parent = content,
+						[CHILDREN] = {
+							new("UIListLayout", {
+								FillDirection = Enum.FillDirection.Horizontal,
+								Padding = UDim.new(0, 12),
+								SortOrder = Enum.SortOrder.LayoutOrder,
+								VerticalAlignment = Enum.VerticalAlignment.Center,
+							}),
+						},
 					})
-					t.LayoutOrder = i
-					t.Parent = content
+					for j, part in { l[1], l[2] } do
+						local t = Components.text({
+							text = part,
+							size = 23,
+							color = C.inkDark,
+							font = Tokens.font.bodyStrong,
+						})
+						t.LayoutOrder = j
+						t.Parent = line
+					end
 				end
 				local note = Components.text({
 					text = "Per posting. Others are regular adventurers.",
@@ -317,7 +340,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		labeled(strip, 2, "@candidates", Words.pickOneOf, tostring(v.expansions.candidateSlots))
 		labeled(strip, 3, Components.icon.reroll, Words.freeRerolls, tostring(K.hireFreeRerolls))
 
-		-- 右下：Back（茶）と Hire（金）
+		-- 右下：Hire（金）
 		local actions = HireCommon.actionRow(body)
 		local cost = K.hireCost
 		local canPay = v.gold >= cost
@@ -347,7 +370,6 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			callFace:SetAttribute("Sfx", "hire_greet")
 		end
 		Guide.mark(call, Guide.is("hire") and not full and canPay, 18, true) -- チュートリアルの雇う章（D-372 ②）
-		Screen.backButton(actions, api.close)
 		-- 新しいパーティ枠（空のパーティ）があるときだけ、Hire の左上の角に光る印（D-232 ①）
 		local emptyParty = false
 		for _, p in v.parties or {} do
