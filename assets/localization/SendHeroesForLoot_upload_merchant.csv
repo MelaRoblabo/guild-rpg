@@ -1,0 +1,4 @@
+Key,Source,Context,Example,ar,de,es,fr,hi,id,it,ja,ko,nl,pl,pt,th,vi
+UI.endTrade,End Trade,,UI text (endTrade),إنهاء التجارة,Handel beenden,Terminar trato,Finir l'échange,सौदा ख़त्म,Akhiri Dagang,Chiudi affare,取引を終了,거래 종료,Handel stoppen,Zakończ handel,Encerrar troca,จบการค้า,Kết thúc giao dịch
+UI.keepShopping,Keep Shopping,,UI text (keepShopping),متابعة التسوق,Weiter einkaufen,Seguir comprando,Continuer,ख़रीदारी जारी,Lanjut Belanja,Continua acquisti,買い物を続ける,계속 쇼핑,Verder winkelen,Kupuj dalej,Continuar comprando,ซื้อต่อ,Mua tiếp
+UI.merchantWillLeave,The merchant will leave.,,UI text (merchantWillLeave),سيغادر التاجر.,Der Händler wird gehen.,El mercader se irá.,Le marchand va partir.,व्यापारी चला जाएगा।,Pedagang akan pergi.,Il mercante se ne andrà.,旅の商人は帰っていきます。,상인이 떠납니다.,De handelaar vertrekt.,Kupiec odejdzie.,O mercador vai embora.,พ่อค้าจะจากไป,Thương nhân sẽ rời đi.

@@ -5,7 +5,9 @@
 --   - 面の中の下：残り時間（176×56）と、右の金＝買う（手提げ袋＋費用）。倉庫がいっぱい／ゴールドが足りないときは押せない色と理由の札。
 --   - 買った品は判子＋暗く。商人で買った装備は自動売却しない（D-152）。
 --   - D-274：買えるのはパーティが商人のところにいる間だけ。向かっている間は「Arrives in」と灰色の Buy（押すと理由）。
---     着いたら左下に Leave（帰る）。帰り始めると商人は去り、面も閉じる。
+--     着いたあとは、×か、買ったあとの確認の窓（D-457）で取引を終える。終えると帰り始め、商人は去り、面も閉じる。
+--   - D-457：取引を終える確認の窓「End Trade」（The merchant will leave.／Keep Shopping・End Trade）。
+--     着いたあとに×を押したとき、品を買ったあとに出す。Leave のボタンはない。向かっている間の×は面を閉じるだけ。
 --   - D-325・D-328：装備のあとに数量限定の品（チケット）のカードを並べる。帯は「Limited」。在庫制で、残りの在庫（8 in stock）を出し、
 --     在庫があるかぎり1枚ずつ何度でも買える。在庫がなくなると「Sold out」の判子＋暗く。手鏡・ロケットは売らない（D-328）。
 
@@ -80,6 +82,91 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local goods: any = Session.query({ kind = "merchant", eventSlot = slot })
 	local alive = true
 	local render: () -> ()
+	local asking: Frame? = nil -- 取引を終える確認の窓（D-457）
+
+	-- 帰り始める（LeaveMerchant）。買う処理（busy）とは別の印。買う処理の返事が遅れても帰れるようにする
+	local function leaveNow(partyIndex: number)
+		if leaving then
+			return
+		end
+		leaving = true
+		local ok, r = pcall(Session.sendAndWait, { type = "LeaveMerchant", partyIndex = partyIndex })
+		leaving = false
+		r = if ok then r else nil
+		if r and r.ok then
+			api.close()
+		elseif alive then
+			render()
+		end
+	end
+
+	-- 取引を終える確認の窓（D-457）：×・買ったあとに出す。End Trade で帰り始め、Keep Shopping で窓だけ閉じる
+	local function askEnd(partyIndex: number)
+		if asking or not alive then
+			return
+		end
+		local scrim: Frame = new("Frame", {
+			Name = "EndTrade",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = C.ch05,
+			BackgroundTransparency = 0.45,
+			Active = true,
+			ZIndex = 50,
+			Parent = frame,
+		})
+		asking = scrim
+		local function dismiss()
+			if asking == scrim then
+				asking = nil
+			end
+			scrim:Destroy()
+		end
+		local win, content = Components.panel({
+			size = UDim2.fromOffset(560, 300),
+			position = UDim2.fromScale(0.5, 0.5),
+			anchor = Vector2.new(0.5, 0.5),
+			title = { "@merchant", Words.endTrade },
+		})
+		win.Name = "Panel"
+		win.ZIndex = 51
+		win.Parent = scrim
+		local close = Components.closeButton(dismiss)
+		close.AnchorPoint = Vector2.new(0.5, 0.5)
+		close.Position = UDim2.new(1, -12, 0, 12)
+		close.ZIndex = 20
+		close.Parent = win
+		local line = Components.text({ text = Words.merchantWillLeave, size = Tokens.text.body, color = C.inkDark })
+		line.Name = "Line"
+		line.AnchorPoint = Vector2.new(0.5, 0)
+		line.Position = UDim2.new(0.5, 0, 0, 28)
+		line.Parent = content
+		local keep = Components.button({
+			kind = "brown",
+			width = 230,
+			label = Words.keepShopping,
+			name = "KeepShopping",
+			glyph = "B",
+			onClick = dismiss,
+		})
+		keep.AnchorPoint = Vector2.new(1, 1)
+		keep.Position = UDim2.new(0.5, -8, 1, -14)
+		keep.Parent = content
+		local done = Components.button({
+			kind = "gold",
+			width = 230,
+			icon = "@merchant",
+			label = Words.endTrade,
+			name = "EndTrade",
+			glyph = "A",
+			onClick = function()
+				dismiss()
+				leaveNow(partyIndex)
+			end,
+		})
+		done.AnchorPoint = Vector2.new(0, 1)
+		done.Position = UDim2.new(0.5, 8, 1, -14)
+		done.Parent = content
+	end
 
 	render = function()
 		body:ClearAllChildren()
@@ -153,7 +240,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		panel.Name = "Panel"
 		panel.Parent = body
-		local close = Components.closeButton(api.close)
+		-- ×：着いたあとは取引を終える確認を出す。向かっている間は面を閉じるだけ（D-457）
+		local close = Components.closeButton(function()
+			if arrived then
+				askEnd(here.partyIndex)
+			else
+				api.close()
+			end
+		end)
 		close.AnchorPoint = Vector2.new(0.5, 0.5)
 		close.Position = UDim2.new(1, -12, 0, 12)
 		close.ZIndex = 20
@@ -334,35 +428,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			BackgroundTransparency = 1,
 			Parent = content,
 		})
-		if arrived then
-			-- 帰る（D-274）：押すと帰り始め、商人は去る
-			local leave = Components.button({
-				kind = "brown",
-				width = 200,
-				icon = "◀",
-				label = Words.leave,
-				name = "Leave",
-				glyph = "X",
-				onClick = function()
-					-- 買う処理（busy）とは別の印。買う処理の返事が遅れても帰れるようにする
-					if leaving then
-						return
-					end
-					leaving = true
-					local ok, r = pcall(Session.sendAndWait, { type = "LeaveMerchant", partyIndex = here.partyIndex })
-					leaving = false
-					r = if ok then r else nil
-					if r and r.ok then
-						api.close()
-					else
-						render()
-					end
-				end,
-			})
-			leave.AnchorPoint = Vector2.new(0, 0.5)
-			leave.Position = UDim2.fromScale(0, 0.5)
-			leave.Parent = foot
-		else
+		if not arrived then
 			-- 向かっている：着くまでの時計（D-274）
 			local timer =
 				WarehouseCommon.pill("@time", Fmt.src(Words.arrivesIn) .. " " .. clock(here.arriveIn or 0), 30)
@@ -400,11 +466,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					{ type = "BuyFromMerchant", eventSlot = slot, itemIndex = (cur :: any).idx }
 				)
 				busy = false
+				local partyIndex = here.partyIndex
 				if bought and r and r.ok then
 					Sfx.play("merchant_buy") -- 布袋の受け渡し（D-393）
+					askEnd(partyIndex) -- 買ったあとに取引を終えるか聞く（D-457）
 				end
 				render()
-				-- 品の取り直しは待たない（返事が遅れても画面と Leave を止めない）
+				-- 品の取り直しは待たない（返事が遅れても画面と確認の窓を止めない）
 				task.spawn(function()
 					local ok, g = pcall(Session.query, { kind = "merchant", eventSlot = slot })
 					if ok and g and alive then

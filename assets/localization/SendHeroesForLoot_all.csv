@@ -1007,6 +1007,7 @@ UI.enchantTier.1,Low,,UI text (enchantTier.1),منخفض,Niedrig,Bajo,Faible,क
 UI.enchantTier.2,Mid,,UI text (enchantTier.2),متوسط,Mittel,Medio,Moyen,मध्यम,Sedang,Medio,中,중급,Midden,Średni,Médio,กลาง,Vừa
 UI.enchantTier.3,High,,UI text (enchantTier.3),عالٍ,Hoch,Alto,Élevé,ऊँचा,Tinggi,Alto,高,상급,Hoog,Wysoki,Alto,สูง,Cao
 UI.enchanted,Enchanted,,UI text (enchanted),مسحور,Verzaubert,Encantado,Enchanté,एनचैंटेड,Ber-enchant,Incantato,エンチャント付き,인챈트됨,Betoverd,Zaklęty,Encantado,เอนชานต์แล้ว,Đã phù phép
+UI.endTrade,End Trade,,UI text (endTrade),إنهاء التجارة,Handel beenden,Terminar trato,Finir l'échange,सौदा ख़त्म,Akhiri Dagang,Chiudi affare,取引を終了,거래 종료,Handel stoppen,Zakończ handel,Encerrar troca,จบการค้า,Kết thúc giao dịch
 UI.equip,Equip,,UI text (equip),تجهيز,Ausrüsten,Equipar,Équiper,पहनाओ,Pakai,Equipaggia,装備,장착,Uitrusten,Załóż,Equipar,สวมใส่,Trang bị
 UI.expand,Expand,,UI text (expand),توسيع,Erweitern,Ampliar,Agrandir,बढ़ाओ,Perluas,Espandi,拡張,확장,Uitbreiden,Rozbuduj,Expandir,ขยาย,Mở rộng
 UI.explore.again,{1} strikes again for {2},,UI text (explore.again),{1} يضرب مجددًا بـ {2},{1} schlägt erneut zu: {2} Schaden,¡{1} ataca otra vez: {2}!,{1} frappe encore : {2},"{1} का फिर वार, {2} डैमेज",{1} menyerang lagi: {2},{1} colpisce ancora: {2} danni,{1}の2回攻撃！{2}ダメージ,{1}의 추가 공격! {2},{1} slaat nog eens toe voor {2} schade,{1} uderza ponownie: {2},{1} ataca de novo: {2},{1} โจมตีซ้ำ {2},"{1} đánh thêm, gây {2}"
@@ -1080,6 +1081,7 @@ UI.jobChange,Job,,UI text (jobChange),المهنة,Beruf,Oficio,Métier,क्�
 UI.joined,Joined,,UI text (joined),انضم,Beigetreten,Se unió,Arrivé,जुड़ा,Bergabung,Arrivato,加入,합류,Toegetreden,W gildii,Entrou,เข้าร่วมแล้ว,Đã gia nhập
 UI.keepFace,Keep Face,,UI text (keepFace),إبقاء الوجه,Gesicht behalten,Mantener cara,Garder visage,चेहरा रखो,Wajah Tetap,Tieni volto,顔を残す,얼굴 유지,Gezicht houden,Zachowaj twarz,Manter Rosto,คงใบหน้า,Giữ gương mặt
 UI.keepLook,Keep Look,,UI text (keepLook),إبقاء المظهر,Aussehen behalten,Mantener aspecto,Garder l'allure,लुक रखो,Rupa Tetap,Tieni aspetto,見た目を残す,외모 유지,Uiterlijk houden,Zachowaj wygląd,Manter Visual,คงรูปลักษณ์,Giữ ngoại hình
+UI.keepShopping,Keep Shopping,,UI text (keepShopping),متابعة التسوق,Weiter einkaufen,Seguir comprando,Continuer,ख़रीदारी जारी,Lanjut Belanja,Continua acquisti,買い物を続ける,계속 쇼핑,Verder winkelen,Kupuj dalej,Continuar comprando,ซื้อต่อ,Mua tiếp
 UI.leave,Leave,,UI text (leave),مغادرة,Verlassen,Salir,Partir,छोड़ो,Keluar,Esci,退出,떠나기,Vertrekken,Wyjdź,Sair,ออก,Rời đi
 UI.leavesIn,Leaves in,,UI text (leavesIn),يغادر خلال,Weg in,Se va en,Part dans,जाएगा,Pergi dalam,Se ne va tra,いなくなるまで,떠나기까지,Vertrekt over,Odchodzi za,Sai em,จากไปใน,Rời sau
 UI.leftCount,{1} left,,UI text (leftCount),متبقٍّ {1},Noch {1},Quedan {1},{1} restants,{1} बाकी,Sisa {1},Ancora {1},残り{1},{1} 남음,Nog {1},Zostało: {1},Restam {1},เหลือ {1},Còn {1}
@@ -1112,6 +1114,7 @@ UI.max,Max,,UI text (max),الأقصى,Max,Máx.,Max,Max,Maks,Max,最大,최대,
 UI.maxLv,Max Lv,,UI text (maxLv),Max Lv,Max Lv,Max Lv,Max Lv,Max Lv,Max Lv,Max Lv,Max Lv,Max Lv,Max Lv,Max Lv,Max Lv,Max Lv,Max Lv
 UI.members,Members,,UI text (members),الأعضاء,Mitglieder,Miembros,Membres,सदस्य,Anggota,Membri,メンバー,멤버,Leden,Członkowie,Membros,สมาชิก,Thành viên
 UI.merchant,Merchant,,UI text (merchant),التاجر,Händler,Mercader,Marchand,व्यापारी,Pedagang,Mercante,旅の商人,상인,Handelaar,Kupiec,Mercador,พ่อค้า,Thương nhân
+UI.merchantWillLeave,The merchant will leave.,,UI text (merchantWillLeave),سيغادر التاجر.,Der Händler wird gehen.,El mercader se irá.,Le marchand va partir.,व्यापारी चला जाएगा।,Pedagang akan pergi.,Il mercante se ne andrà.,旅の商人は帰っていきます。,상인이 떠납니다.,De handelaar vertrekt.,Kupiec odejdzie.,O mercador vai embora.,พ่อค้าจะจากไป,Thương nhân sẽ rời đi.
 UI.newFace,New Face,,UI text (newFace),وجه جديد,Neues Gesicht,Nueva cara,Nouveau visage,नया चेहरा,Wajah Baru,Nuovo volto,新しい顔,새 얼굴,Nieuw gezicht,Nowa twarz,Novo Rosto,หน้าใหม่,Gương mặt mới
 UI.newFaceStamp,New Face!,,UI text (newFaceStamp),وجه جديد!,Neues Gesicht!,¡Nueva cara!,Nouveau visage !,नया चेहरा!,Wajah Baru!,Nuovo volto!,新しい顔！,새 얼굴!,Nieuw gezicht!,Nowa twarz!,Novo Rosto!,หน้าใหม่!,Mặt mới!
 UI.next,Next,,UI text (next),التالي,Weiter,Siguiente,Suivant,आगे,Lanjut,Avanti,次へ,다음,Volgende,Dalej,Próximo,ถัดไป,Tiếp
