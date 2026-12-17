@@ -5,8 +5,10 @@
 --   出し終えたら HintSeen をサーバーへ送り、二度と出さない（state.tutorial.hintsSeen）。
 --   きっかけ：
 --     状態で決まるもの（Tutorial.stateTriggers）…… 要約が変わるたびに見る（2つ目のパーティ枠・転生・倉庫）
---     画面が知らせるもの（Hints.trigger）……………… mapEventAppeared（EventWorld）・riskyForecast（行き先の目安）
+--     画面が知らせるもの（Hints.trigger）……………… raidAppeared・rareDungeonAppeared（EventWorld）・riskyForecast（行き先の目安）・
+--                                                   greatCampChoice（大型ダンジョンのキャンプの面）
 --   同時に来たら1つずつ順に出す。
+--   続けて出す行（talk）がある案内は、上の1行ではなく、会話の小さい枠（左下・押して次へ）で続けて出す（D-455）。
 
 local TweenService = game:GetService("TweenService")
 
@@ -16,6 +18,7 @@ local Components = require("../ui/Components")
 local Create = require("../ui/Create")
 local Interrupts = require("./Interrupts")
 local Lines = require("./Lines")
+local NoraTalk = require("./NoraTalk")
 local Root = require("../ui/Root")
 local Session = require("../Session")
 local Tokens = require("../ui/Tokens")
@@ -144,8 +147,37 @@ local function topPos(lift: number): UDim2
 	return UDim2.new(0.5, 0, 0, Root.bandBottom() + 6 + lift)
 end
 
+-- 続けて出す案内（D-455）：会話の小さい枠で1行ずつ、押したら次へ。最後の行を押したら閉じる
+local function showTalk(h: any)
+	local rows = { { id = h.id, face = h.face } }
+	for _, t in h.talk do
+		table.insert(rows, t)
+	end
+	for _, r in rows do
+		local nextPressed = false
+		NoraTalk.show({
+			text = Lines.text(r.id),
+			face = r.face,
+			advance = "tap",
+			dock = "compact",
+			voice = Lines.voice(r.id),
+			onNext = function()
+				nextPressed = true
+			end,
+		}, "hint:" .. r.id)
+		while not nextPressed do
+			task.wait(0.05)
+		end
+	end
+	NoraTalk.hide()
+end
+
 -- 1つ出して、消えるまで待つ（呼ぶのは runQueue の中だけ）
 local function showOne(h: any)
+	if h.talk then
+		showTalk(h)
+		return
+	end
 	local f = frame or build()
 	local text = Lines.text(h.id)
 	local faceArt = Lines.faceImage(h.face) -- 案内の表情（D-380）
@@ -227,7 +259,7 @@ local function seen(id: string): boolean
 	return queued[id] == true or (v ~= nil and Tutorial.hintSeen(v, id))
 end
 
--- 画面からのきっかけ（mapEventAppeared・riskyForecast）。チュートリアル中・出し終えた案内は何もしない
+-- 画面からのきっかけ（raidAppeared・rareDungeonAppeared・riskyForecast・greatCampChoice）。チュートリアル中・出し終えた案内は何もしない
 function Hints.trigger(trigger: string)
 	local h = BY_TRIGGER[trigger]
 	if h == nil or not Interrupts.allowed("hint") or seen(h.id) then

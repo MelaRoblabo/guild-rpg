@@ -1147,9 +1147,17 @@ local TUTORIAL_ADVANCE = { tap = true, action = true, auto = true } -- D-372 ③
 local TUTORIAL_HINT_TRIGGERS = { -- D-379
 	partySlotAvailable = true,
 	rebirthReady = true, -- Lv の上限に届いたとき（D-383：levelCapReached はこれにまとめた）
-	mapEventAppeared = true,
 	riskyForecast = true,
 	warehouseNearlyFull = true,
+	-- D-455：途中から出てくる物（mapEventAppeared は raidAppeared・rareDungeonAppeared に分けて廃止）
+	greatDungeonUnlocked = true,
+	greatCampChoice = true,
+	jobLevelCapReached = true,
+	jobManualObtained = true,
+	upperJobAvailable = true,
+	raidAppeared = true,
+	rareDungeonAppeared = true,
+	locketObtained = true,
 }
 
 local function validateTutorial(c: Checker, d: any)
@@ -1317,6 +1325,22 @@ local function validateTutorial(c: Checker, d: any)
 			end
 			if not TUTORIAL_FACES[h.face] then
 				c:error(hp .. ".face", "normal / smile / surprise / worried")
+			end
+			-- 続けて出す行（D-455：小さい会話の枠で押して次へ）
+			if h.talk ~= nil and c:array(hp .. ".talk", h.talk) then
+				for j, t in h.talk do
+					local tp = `{hp}.talk[{j}]`
+					if c:string(tp .. ".id", t.id) then
+						if seen[t.id] then
+							c:error(tp .. ".id", `重複: {t.id}`)
+						end
+						seen[t.id] = true
+						checkText(t.id)
+					end
+					if not TUTORIAL_FACES[t.face] then
+						c:error(tp .. ".face", "normal / smile / surprise / worried")
+					end
+				end
 			end
 		end
 	end

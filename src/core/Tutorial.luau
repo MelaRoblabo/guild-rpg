@@ -9,6 +9,7 @@
 --   hintsSeen：出し終えたあとの案内（D-379）。[案内の行ID] = true。ないときは1つも出していない
 
 local Inventory = require("./Inventory")
+local JobChange = require("./JobChange")
 local Requirement = require("./Requirement")
 local Rebirth = require("./Rebirth")
 
@@ -185,10 +186,26 @@ function Tutorial.hintSeen(state: any, id: string): boolean
 	return t ~= nil and t.hintsSeen ~= nil and t.hintsSeen[id] == true
 end
 
--- 状態だけで決まるきっかけ（D-383）。ほか（mapEventAppeared・riskyForecast）は画面が見る
+-- 状態だけで決まるきっかけ（D-383・D-455）。ほか（raidAppeared・rareDungeonAppeared・riskyForecast・greatCampChoice）は画面が見る
 --   partySlotAvailable：2つ目のパーティ枠を買えるようになった（条件のダンジョンを踏破し、所持金が値段に届いた）
 --   rebirthReady：転生できる冒険者がいる（Lv の上限に届いた。D-383 で levelCapReached はこれにまとめた）
 --   warehouseNearlyFull：倉庫の使用が hintWarehouseRatio 以上
+-- D-455：
+--   greatDungeonUnlocked：大型ダンジョンが1つでも開いている
+--   jobLevelCapReached：職業の上限レベルに届いて転生できない人がいる（Rebirth.canRebirth が JOB_LEVEL_CAP）
+--   jobManualObtained：職業の指南書（potion_job）を1冊でも持っている
+--   upperJobAvailable：上位ジョブに転職できる人がいる（習得済みで、その職の指南書を持っている）
+--   locketObtained：顔を残すロケット（potion_appearance_keep）を1つでも持っている
+local function hasItemKind(state: any, master: any, kind: string): boolean
+	for id, n in state.items or {} do
+		local item = master.items[id]
+		if n > 0 and item and item.kind == kind then
+			return true
+		end
+	end
+	return false
+end
+
 function Tutorial.stateTriggers(state: any, master: any): { [string]: boolean }
 	local out: { [string]: boolean } = {}
 	if state.expansions.partySlots == 1 then
@@ -203,10 +220,36 @@ function Tutorial.stateTriggers(state: any, master: any): { [string]: boolean }
 		end
 	end
 	for _, adv in state.adventurers do
-		if Rebirth.canRebirth(adv, master) == nil then
+		local why = Rebirth.canRebirth(adv, master)
+		if why == nil then
 			out.rebirthReady = true
+		elseif why == "JOB_LEVEL_CAP" then
+			out.jobLevelCapReached = true
+		end
+		if not out.upperJobAvailable then
+			for jobId, job in master.jobs do
+				if
+					job.isUpper
+					and (state.items[JobChange.potionId(jobId)] or 0) > 0
+					and JobChange.check(adv, jobId, master) == nil
+				then
+					out.upperJobAvailable = true
+					break
+				end
+			end
+		end
+	end
+	for _, d in master.greatDungeonList do
+		if state.unlockedDungeons[d.id] then
+			out.greatDungeonUnlocked = true
 			break
 		end
+	end
+	if hasItemKind(state, master, "potion_job") then
+		out.jobManualObtained = true
+	end
+	if hasItemKind(state, master, "potion_appearance_keep") then
+		out.locketObtained = true
 	end
 	local size = state.expansions.warehouseSize
 	if size > 0 and Inventory.warehouseUsage(state) >= size * master.tutorial.hintWarehouseRatio then

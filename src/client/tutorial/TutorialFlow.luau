@@ -89,6 +89,15 @@ local rerollStep = 1 -- 5章：能力を決める画面の何行目か（tut_17 
 local caveState = "hidden" -- 3D の洞窟："hidden" / "shown" / "gone"
 local collapsing = false
 local skipping = false
+local flowShown = false -- この流れが会話の枠を出しているか（チュートリアルの後はあとの案内が枠を使う：D-455）
+
+-- この流れが出した行だけ隠す（あとの案内が出している枠は消さない）
+local function hideFlow()
+	if flowShown then
+		flowShown = false
+		NoraTalk.hide()
+	end
+end
 local lastPointer: Vector2? = nil
 
 function TutorialFlow.text(id: string): string
@@ -250,23 +259,24 @@ refresh = function()
 	-- 受付嬢の会話は、読み込み画面の窓が開き終わってから（D-431）
 	if view == nil or t == nil or t.done or skipping or not Intro.isDone() then
 		guideKeys = nil
-		NoraTalk.hide()
+		hideFlow()
 		return
 	end
 	local id, keys = current(view)
 	guideKeys = keys
 	local row = id and LINES[id]
 	if row == nil or id == nil then
-		NoraTalk.hide()
+		hideFlow()
 		return
 	end
 	local show = SHOW[id]
 	if show and show.on and not show.on[topId()] then
-		NoraTalk.hide()
+		hideFlow()
 		return
 	end
 	local lineId = id
 	local dock = if show then (show.dockOn and show.dockOn[topId()]) or show.dock else nil
+	flowShown = true
 	NoraTalk.setSkip(chapterNow() == 0) -- Skip は着任のセリフの間だけ（ほかの UI と並んで迷わせないため：D-382）
 	NoraTalk.show({
 		text = TutorialFlow.text(lineId),

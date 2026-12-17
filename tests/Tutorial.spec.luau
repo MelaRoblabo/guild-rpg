@@ -2,6 +2,8 @@
 -- チュートリアル（D-372〜D-380。叩き案 docs/reports/Tutorial_plot_draft.md §10 の見張りのテスト）
 local Expedition = require("../src/core/Expedition")
 local Game = require("../src/core/Game")
+local Growth = require("../src/core/Growth")
+local JobChange = require("../src/core/JobChange")
 local Hiring = require("../src/core/Hiring")
 local Inventory = require("../src/core/Inventory")
 local MasterData = require("../src/core/MasterData")
@@ -506,16 +508,17 @@ return function(t)
 		end
 		it("D-379 出し終えた案内は記録し、二度目も成功する", function()
 			local s = donePlayer()
-			expect(Tutorial.hintSeen(s, "hint_04")).toBe(false)
-			expect(run(s, { type = "HintSeen", id = "hint_04" }).ok).toBe(true)
-			expect(Tutorial.hintSeen(s, "hint_04")).toBe(true)
-			expect(run(s, { type = "HintSeen", id = "hint_04" }).ok).toBe(true)
+			expect(Tutorial.hintSeen(s, "hint_01")).toBe(false)
+			expect(run(s, { type = "HintSeen", id = "hint_01" }).ok).toBe(true)
+			expect(Tutorial.hintSeen(s, "hint_01")).toBe(true)
+			expect(run(s, { type = "HintSeen", id = "hint_01" }).ok).toBe(true)
 		end)
 		it("D-379 チュートリアル中と、ない案内は断る", function()
 			local s = newPlayer()
-			expect(run(s, { type = "HintSeen", id = "hint_04" }).error).toBe("TUTORIAL_ACTIVE")
+			expect(run(s, { type = "HintSeen", id = "hint_01" }).error).toBe("TUTORIAL_ACTIVE")
 			s.tutorial.done = true
 			expect(run(s, { type = "HintSeen", id = "hint_02" }).error).toBe("HINT_NOT_FOUND")
+			expect(run(s, { type = "HintSeen", id = "hint_04" }).error).toBe("HINT_NOT_FOUND") -- D-455 で廃止
 		end)
 		it(
 			"D-383 Lv の上限の案内は転生の案内にまとめた（levelCapReached の行はない）",
@@ -557,6 +560,107 @@ return function(t)
 			expect(Tutorial.stateTriggers(s, master).warehouseNearlyFull).toBe(nil)
 			Inventory.newEquipment(s, { baseId = "eq_wpn_sword", rarity = 1, grade = 0, itemLevel = 1 })
 			expect(Tutorial.stateTriggers(s, master).warehouseNearlyFull).toBe(true)
+		end)
+	end)
+
+	describe("D-455 途中から出てくる物の案内", function()
+		local function donePlayer(): any
+			local s = newPlayer()
+			s.tutorial.done = true
+			return s
+		end
+		local function firstAdv(s: any): any
+			return s.adventurers[s.parties[1].slots[1]]
+		end
+		it(
+			"D-455 種類を問わないマップイベントの案内（hint_04）はなく、レイドとレアダンジョンに分けた",
+			function()
+				local triggers = {}
+				for _, h in TU.hints do
+					expect(h.id == "hint_04").toBe(false)
+					triggers[h.trigger] = h.id
+				end
+				expect(triggers.mapEventAppeared).toBe(nil)
+				expect(triggers.raidAppeared).toBe("hint_14")
+				expect(triggers.rareDungeonAppeared).toBe("hint_15")
+			end
+		)
+		it("D-455 大型ダンジョンの案内は3行を会話の枠で続けて出す", function()
+			for _, h in TU.hints do
+				if h.trigger == "greatDungeonUnlocked" then
+					expect(h.id).toBe("hint_07")
+					expect(#h.talk).toBe(2)
+					expect(h.talk[1].id).toBe("hint_08")
+					expect(h.talk[2].id).toBe("hint_09")
+				else
+					expect(h.talk).toBe(nil)
+				end
+			end
+		end)
+		it("D-455 続けて出す行の文が欠けると止まる", function()
+			local raw = Fixtures.clone(master.raw)
+			raw.Tutorial.text.hint_09.ja = nil
+			local found = false
+			for _, i in MasterData.validate(raw) do
+				found = found or (i.path == "Tutorial.text.hint_09.ja" and i.level == "error")
+			end
+			expect(found).toBe(true)
+		end)
+		it("D-455 大型ダンジョンが1つでも開いたら", function()
+			local s = donePlayer()
+			expect(Tutorial.stateTriggers(s, master).greatDungeonUnlocked).toBe(nil)
+			s.unlockedDungeons[master.greatDungeonList[1].id] = true
+			expect(Tutorial.stateTriggers(s, master).greatDungeonUnlocked).toBe(true)
+		end)
+		it(
+			"D-455 職業の上限レベルで転生できない人がいたら（転生できる人は転生の案内）",
+			function()
+				local s = donePlayer()
+				local adv = firstAdv(s)
+				local jobCap = Growth.jobLevelCap(adv, master)
+				local n = 0
+				while Growth.rebirthLevelCap(n, K) < jobCap do
+					n += 1
+				end
+				adv.rebirthCount = n
+				Growth.syncLevelCap(adv, master)
+				adv.level = adv.levelCap
+				local tr = Tutorial.stateTriggers(s, master)
+				expect(tr.jobLevelCapReached).toBe(true)
+				expect(tr.rebirthReady).toBe(nil)
+				adv.rebirthCount = 0
+				Growth.syncLevelCap(adv, master)
+				adv.level = adv.levelCap
+				tr = Tutorial.stateTriggers(s, master)
+				expect(tr.jobLevelCapReached).toBe(nil)
+				expect(tr.rebirthReady).toBe(true)
+			end
+		)
+		it("D-455 指南書とロケットは1つでも持ったら", function()
+			local s = donePlayer()
+			local tr = Tutorial.stateTriggers(s, master)
+			expect(tr.jobManualObtained).toBe(nil)
+			expect(tr.locketObtained).toBe(nil)
+			s.items["itm_potion_job_warrior"] = 1
+			s.items["itm_potion_appearance_keep"] = 1
+			tr = Tutorial.stateTriggers(s, master)
+			expect(tr.jobManualObtained).toBe(true)
+			expect(tr.locketObtained).toBe(true)
+			s.items["itm_potion_job_warrior"] = 0
+			expect(Tutorial.stateTriggers(s, master).jobManualObtained).toBe(nil)
+		end)
+		it("D-455 上位ジョブは、習得済みでその指南書を持っているときだけ", function()
+			local s = donePlayer()
+			local upper = master.jobs.job_guardian
+			local potion = JobChange.potionId("job_guardian")
+			s.items[potion] = 1
+			expect(Tutorial.stateTriggers(s, master).upperJobAvailable).toBe(nil) -- 誰も習得していない
+			local adv = firstAdv(s)
+			adv.mastered = adv.mastered or {}
+			adv.mastered[upper.requiresMastery] = true
+			expect(Tutorial.stateTriggers(s, master).upperJobAvailable).toBe(true)
+			s.items[potion] = 0
+			expect(Tutorial.stateTriggers(s, master).upperJobAvailable).toBe(nil) -- 指南書がない
 		end)
 	end)
 end

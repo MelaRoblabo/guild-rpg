@@ -710,7 +710,12 @@ function EventWorld.refresh(view: any)
 			e = spawn(kind, p)
 			entries[key] = e
 			if e then
-				Hints.trigger("mapEventAppeared") -- 初めて出たマップイベントで受付嬢が1行（D-379。2回目からは何もしない）
+				-- 初めて出たレイド・レアダンジョンで受付嬢が1行（D-455。2回目からは何もしない。商人は案内なし）
+				if kind == "raid" then
+					Hints.trigger("raidAppeared")
+				elseif kind == "rareDungeon" then
+					Hints.trigger("rareDungeonAppeared")
+				end
 			end
 		end
 		if e then

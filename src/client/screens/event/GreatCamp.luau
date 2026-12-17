@@ -15,6 +15,7 @@ local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local ForecastTag = require("../../party/ForecastTag")
 local HubState = require("../../hub/HubState")
+local Hints = require("../../tutorial/Hints")
 local Nav = require("../../ui/Nav")
 local Portrait = require("../../ui/Portrait")
 local Root = require("../../ui/Root")
@@ -57,6 +58,7 @@ end
 
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local partyIndex = (params :: any).partyIndex :: number
+	Hints.trigger("greatCampChoice") -- 初めてのキャンプの選択で、全滅すると持ち帰れないことを1行（D-455）
 	local band = Root.bandBottom()
 	local panelH = math.min(504, Root.frame.height - (band + 90) - 40)
 	local frame: Frame = new("Frame", {
