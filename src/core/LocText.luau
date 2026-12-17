@@ -48,7 +48,12 @@ end
 --   "key", Key：その Key で引く（重なる語は Context のない行）
 --   "none"：訳さない（エンチャントの語など、Key で引く所だけで訳す語）
 --   "source"：表の Source で引いてよい
+--   タグ（RichText の <font> など）の入った文は、表から組み立て済みの文なので訳さない。
+--   Roblox の Translate に通すとタグの空白が消えて「<fontcolor=」と文字のまま出た（探索のログ）
 function LocText.sourceRoute(text: string, sources: any?): (string, string?)
+	if string.find(text, "<", 1, true) then
+		return "none", nil
+	end
 	if sources then
 		local k = sources.prefer and sources.prefer[text]
 		if k then

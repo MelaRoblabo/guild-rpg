@@ -636,13 +636,14 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 	local logOrder = 0
 	local function addLog(text: string, color: Color3?)
 		logOrder += 1
-		local l = label(text, T.caption, color or C.inkLight, Tokens.font.body)
+		-- 表から組み立て済みの文。部品を作るときの Source 引き（Create → Loc.src）に通さず、あとから入れる
+		local l = label("", T.caption, color or C.inkLight, Tokens.font.body)
 		l.AutomaticSize = Enum.AutomaticSize.None
 		l.Size = UDim2.new(1, 0, 0, 24)
 		l.TextXAlignment = Enum.TextXAlignment.Left
 		l.TextTruncate = Enum.TextTruncate.AtEnd
 		l.RichText = true -- ダメージの数字だけ色を変える（LOG_W）
-		l.AutoLocalize = false -- 表から引いた文（D-437）
+		Loc.set(l, text) -- 表から引いた文（D-437）。AutoLocalize も切る
 		l.LayoutOrder = logOrder
 		l.TextTransparency = 1
 		l.Parent = logBox

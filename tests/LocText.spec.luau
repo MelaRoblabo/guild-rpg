@@ -253,6 +253,11 @@ return function(t)
 				expect(key).toBe("Jobs.job_sage.name")
 			end
 		)
+		it("D-438 タグの入った文（探索のログ）は Source で訳さない", function()
+			local line = 'Lyra hits Ghoul for <font color="#ffd36a"><b>808</b></font>'
+			expect((LocText.sourceRoute(line, Data.LocSources))).toBe("none")
+			expect((LocText.sourceRoute(line, nil))).toBe("none")
+		end)
 		it("D-437 エンチャントの語にしかない英語は Source では訳さない", function()
 			expect((LocText.sourceRoute("Mighty", Data.LocSources))).toBe("none")
 			expect((LocText.sourceRoute("Iron Sword", Data.LocSources))).toBe("source")
