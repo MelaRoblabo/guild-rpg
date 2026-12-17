@@ -904,9 +904,10 @@ export type ButtonProps = {
 	width: number,
 	height: number?, -- 既定 80（メイン）。サブは 66（D-219・Guild UI）
 	icon: string?,
+	image: string?, -- 語の前に置く品の絵（rbxassetid。ショップの入口：D-459 ①）
 	label: string?, -- ボタンの語（D-245。ui/Words の語を使う）
 	cost: string?, -- 費用（ボタンの中のコインと数字）
-	costIcon: string?, -- 費用の札のアイコン（既定はコイン。"" で出さない）
+	costIcon: string?, -- 費用の札のアイコン（既定はコイン。"" で出さない。rbxassetid なら品の絵）
 	name: string?, -- インスタンスの名前（確かめ用）
 	glyph: string?, -- ゲームパッドの印
 	onClick: (() -> ())?,
@@ -1061,6 +1062,17 @@ function Components.button(p: ButtonProps): Frame
 		t.TextTransparency = inkTransparency
 		add(t)
 	end
+	if p.image then
+		local pic: ImageLabel = new("ImageLabel", {
+			Name = "Image",
+			Image = p.image,
+			BackgroundTransparency = 1,
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.fromOffset(h - 14, h - 14),
+			ImageTransparency = if enabled then 0 else 0.35,
+		})
+		add(pic)
+	end
 	if p.label then
 		-- 小さいボタン（高さ66のサブ・幅の狭いもの）は語を一段小さく（D-245。21px が下限：D-206）
 		local small = h < Tokens.size.btnPrimaryH or w < 180
@@ -1091,7 +1103,18 @@ function Components.button(p: ButtonProps): Frame
 				}),
 			},
 		})
-		if p.costIcon ~= "" then
+		if p.costIcon and string.sub(p.costIcon, 1, 13) == "rbxassetid://" then
+			local pic: ImageLabel = new("ImageLabel", {
+				Name = "CostImage",
+				Image = p.costIcon,
+				BackgroundTransparency = 1,
+				ScaleType = Enum.ScaleType.Fit,
+				Size = UDim2.fromOffset(34, 34),
+				LayoutOrder = 1,
+				Parent = pill,
+			})
+			pic.ZIndex = 3
+		elseif p.costIcon ~= "" then
 			local coin = Components.text({
 				text = p.costIcon or Components.icon.coin,
 				size = 21,

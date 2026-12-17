@@ -9,6 +9,7 @@ local Nav = require("../../ui/Nav")
 local RebirthCommon = require("./RebirthCommon")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Offer = require("../../shop/Offer")
 local Loc = require("../../ui/Loc")
 
 local I = Components.icon
@@ -94,7 +95,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	elseif tickets > 0 then
 		costText, costIcon = tostring(tickets), I.ticket
 	else
-		costText, costIcon = I.plus, I.ticket
+		-- チケットが0：値段を添え、押すと Robux の購入画面（D-458 ③⑥）
+		costText, costIcon = Offer.cost("itm_slot_ticket") or I.plus, I.ticket
+		Offer.window("itm_slot_ticket")
 	end
 	local reroll = Components.button({
 		kind = kind,
@@ -110,7 +113,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				return
 			end
 			if r.freeRerollsLeft <= 0 and tickets <= 0 then
-				-- チケットを買う（Roblox の購入画面を重ね、閉じるとこの画面に戻る：D-226 ④。購入処理は M9）
+				-- チケットを買う（Roblox の購入画面を重ね、閉じるとこの画面に戻る：D-226 ④）
+				Offer.buy("itm_slot_ticket", actions)
 				return
 			end
 			busy = true

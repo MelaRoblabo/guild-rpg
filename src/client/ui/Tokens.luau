@@ -39,6 +39,18 @@ Tokens.color = {
 	selOrangeLow = Color3.fromHex("#9f4e14"),
 	okGreen = Color3.fromHex("#7cb73b"),
 	specialPurple = Color3.fromHex("#473088"),
+	-- ショップだけの色（D-459：買いたくなるよう、ほかの画面で使っていない紅紫と金。ショップの画面のほかでは使わない）
+	shopRuby = Color3.fromHex("#d6249f"), -- 初回限定のカード
+	shopRubyLow = Color3.fromHex("#7a0f5e"),
+	shopPlum = Color3.fromHex("#4a1f5c"), -- 通常の品のカード
+	shopPlumLow = Color3.fromHex("#250c30"),
+	shopSky = Color3.fromHex("#2a7ac0"), -- 速度2倍のカード
+	shopSkyLow = Color3.fromHex("#123c66"),
+	shopRoyal = Color3.fromHex("#c08a1e"), -- VIP のカード
+	shopRoyalLow = Color3.fromHex("#5c3408"),
+	shopGold = Color3.fromHex("#ffd34d"), -- 縁・光の筋
+	shopGoldLight = Color3.fromHex("#ffeaa6"),
+	shopRim = Color3.fromHex("#e79ad0"), -- 通常の品の縁
 	specialPurpleLight = Color3.fromHex("#c4abff"), -- 暗い地（木の行・暗い面）に乗せる紫の文字（エンチャントの効果の行）
 	-- エンチャントのランク（低・中・高）の装備の背景。紫1つで、ランクが上がるほど明るく（D-316・D-222）
 	enchantLow = Color3.fromHex("#33245e"),

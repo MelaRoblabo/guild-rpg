@@ -11,7 +11,8 @@
 --   - 右下のメイン＝金の Train（1回の費用つき）。押し続けると約0.5秒で連続に入り、ゴールド・上限・指を離すまで続く（D-232 ⑦）。
 --     押したら XP の棒が伸び、「+N XP」が浮かび、Lv が上がれば Lv の数字が弾んで数え上がる（共通の動きの部品：D-269）。
 --     押せない理由：On an adventure. Train after return／Max Lv N. Upgrade Training Grounds／Max Lv N. Rebirth to go higher／
---     Not enough gold。その左に茶の Back（D-326 ⑤）。上に「Hold to repeat」。ゴールドは帯の右端（D-327）。
+--     Not enough gold。上に「Hold to repeat」。ゴールドは帯の右端（D-327）。閉じるのは右上の ×（D-460。D-326 ⑤ の Back から変えた）。
+--     トレーニングチケットがあれば、チケットの Train とゴールドの Train を並べて選ぶ（ゴールドが足りなければチケットだけ：D-458 ④）。
 --   冒険者の詳細（S-41）の Train は近道として残る（同じ語の理由）。
 
 local TweenService = game:GetService("TweenService")
@@ -37,7 +38,8 @@ local Track = require("../../Track")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
 local Loc = require("../../ui/Loc")
-local Fmt = require("../../ui/Fmt")
+local Offer = require("../../shop/Offer")
+local Art = require("../../ui/Art")
 
 local C = Tokens.color
 local new = Create.new
@@ -53,7 +55,8 @@ local EDGE = 40 -- 画面の左右の余白
 local GAP = 20 -- 左右の列の間
 local RIGHT_W = 660 -- 右の選んだ人の面の幅
 local TOP = 98 -- 帯の下から面の上まで（タイトルの下）
-local GROUNDS_H = 104 -- 練習場の帯の高さ
+local GROUNDS_H = 112 -- 練習場の帯の高さ
+local ACTION_GAP = 32 -- 右下のボタン同士の間（D-460）
 local ROW_H = 84 -- 一覧の行の高さ
 local ROW_PIC = 64 -- 一覧の肖像
 local HERO_PIC_MIN = 160 -- 選んだ人のバストアップ（正方形。絵も正方形なので顔が切れない）。面の高さに合わせてこの間で決める
@@ -84,7 +87,7 @@ local function blockReason(view: any, adv: any): string?
 		end
 		return Loc.fmt(Words.reason.trainMax, cap)
 	end
-	if view.gold < Training.sessionCost(adv.level, master.K) then
+	if view.gold < Training.sessionCost(adv.level, master.K) and Offer.tickets(view) <= 0 then
 		return Words.reason.notEnoughGold
 	end
 	return nil
@@ -197,6 +200,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local frame = Screen.scene("GuildTraining")
 	Screen.backdrop(frame, "guild_hall", DIM)
 	Screen.title(frame, "@train", Words.training)
+	-- 閉じるのは右上の ×（2026-12-17 ユーザーの判断で Back から変えた：D-460）
+	Screen.closeTopRight(frame, function()
+		api.close()
+	end)
 	local body: Frame = new("Frame", {
 		Name = "Body",
 		Size = UDim2.fromScale(1, 1),
@@ -414,40 +421,69 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			pad.PaddingTop = UDim.new(0, 0)
 			pad.PaddingBottom = UDim.new(0, 0)
 			pad.PaddingLeft = UDim.new(0, 24) -- 枠（14）の内から 10（面の標準と同じ）
-			pad.PaddingRight = UDim.new(0, 26) -- 四隅の鋲にボタンをかけない
+			pad.PaddingRight = UDim.new(0, 34) -- 四隅の鋲にボタンをかけない（枠との間を空ける）
 		end
-		-- 幅が狭い（1280 の画面で左の列 540）ので、印は付けず語と値の2行＋右に Upgrade（印なし）
-		local facName = label(
-			Words.trainingGrounds
-				.. "  "
-				.. string.rep("●", facRow.bought)
-				.. string.rep("○", facRow.total - facRow.bought),
-			22,
-			C.inkLight,
-			Tokens.font.display
-		)
-		facName.AnchorPoint = Vector2.new(0, 1)
-		facName.Position = UDim2.fromScale(0, 0.5)
-		facName.ZIndex = 8
-		facName.Parent = stripContent
-		local facValues = label("", 20, C.bronzeHi)
-		Components.setParts(facValues, {
-			Words.maxLv
-				.. " "
-				.. fac.levelCap
-				.. "  ·  "
-				.. HubState.formatNumber(fac.expPerSession)
-				.. " "
-				.. Fmt.src(Words.xpEach),
+		-- 幅が狭い（1280 の画面で左の列 540）ので、印は付けず語と値の2行＋右に Upgrade（印なし）。
+		-- 語は1つずつの札にする（つなげた文は自動翻訳で半分だけ訳されて崩れた：2026-12-17）
+		local UP_W = 210
+		local textW = math.max(leftW - 58 - UP_W - 24, 120)
+		local lines: Frame = new("Frame", {
+			Name = "Lines",
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromScale(0, 0.5),
+			Size = UDim2.fromOffset(textW, 64),
+			BackgroundTransparency = 1,
+			ZIndex = 8,
+			[CHILDREN] = {
+				new("UIListLayout", {
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 4),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+			},
+			Parent = stripContent,
 		})
-		facValues.AnchorPoint = Vector2.new(0, 0)
-		facValues.Position = UDim2.new(0, 0, 0.5, 4)
-		facValues.ZIndex = 8
-		facValues.Parent = stripContent
+		local function lineRow(order: number): Frame
+			return new("Frame", {
+				Size = UDim2.new(1, 0, 0, 28),
+				BackgroundTransparency = 1,
+				LayoutOrder = order,
+				ZIndex = 8,
+				[CHILDREN] = {
+					new("UIListLayout", {
+						FillDirection = Enum.FillDirection.Horizontal,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 10),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+				},
+				Parent = lines,
+			})
+		end
+		local function piece(row: Frame, order: number, text: string, size: number, color: Color3, font: Font?)
+			local t = label(text, size, color, font)
+			t.LayoutOrder = order
+			t.ZIndex = 8
+			t.Parent = row
+		end
+		local row1 = lineRow(1)
+		piece(row1, 1, Words.trainingGrounds, 22, C.inkLight, Tokens.font.display)
+		piece(
+			row1,
+			2,
+			string.rep("●", facRow.bought) .. string.rep("○", facRow.total - facRow.bought),
+			18,
+			C.bronzeHi,
+			Tokens.font.number
+		)
+		local row2 = lineRow(2)
+		piece(row2, 1, Words.maxLv .. " " .. fac.levelCap, 20, C.bronzeHi)
+		piece(row2, 2, "·", 20, C.bronzeHi)
+		piece(row2, 3, Loc.fmt(Words.xpEachGain, HubState.formatNumber(fac.expPerSession)) .. " XP", 20, C.bronzeHi)
 		local up = Components.button({
 			kind = if facRow.canBuy then "brown" else "disabled",
-			width = 210,
-			height = 56,
+			width = UP_W,
+			height = 52,
 			label = Words.upgrade,
 			cost = if facRow.step then HubState.formatNumber(facRow.step.gold) else nil,
 			name = "UpgradeTraining",
@@ -708,80 +744,112 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 		-------------------------------------------------------------------------
 		-- 右下：Back と Train（1回の費用を出すのはここだけ）
+		-- トレーニングチケットがあれば、ゴールドの Train とチケットの Train の2つを並べて選べる。
+		-- ゴールドが足りないときはチケットの Train だけ（D-458 ④）
 		local actions = Screen.actionRow(body)
+		-- ボタン同士の間はしっかり空ける（D-460）
+		local actionsLayout = actions:FindFirstChildOfClass("UIListLayout")
+		if actionsLayout then
+			actionsLayout.Padding = UDim.new(0, ACTION_GAP)
+		end
 		local cost = if adv then Training.sessionCost(adv.level, master.K) else 0
-		local can = adv ~= nil and reason == nil
-		local main = Components.button({
-			kind = if can then "gold" else "disabled",
-			width = 340,
-			icon = "@train",
-			label = Words.train,
-			cost = HubState.formatNumber(cost),
-			name = "Train",
-			glyph = "A",
-			reason = reason,
-			blocked = if reason then { reason = Track.reasonOf(reason), target = "train" } else nil, -- 計測（D-390）
-			onClick = function()
-				if held then
-					held = false -- 長押しのあとの指離れは1回に数えない
-					return
-				end
-				if not busy and can and adv then
-					local before = snapshot(adv)
-					local r = send({ type = "Train", adventurerUid = adv.uid, sessions = 1 })
-					if r and r.ok then
-						Sfx.play("gold_spend") -- D-393
+		local tickets = Offer.tickets(view)
+		local goldShort = view.gold < cost
+		local showTicket = adv ~= nil and tickets > 0
+		local showGold = not (showTicket and goldShort)
+
+		-- Train のボタン1つ（押すと1回、長押しで連続。useTicket ならチケットで払う）
+		local function trainButton(useTicket: boolean, width: number, order: number)
+			local can = adv ~= nil and reason == nil and (useTicket or not goldShort)
+			local btn = Components.button({
+				kind = if can then "gold" else "disabled",
+				width = width,
+				icon = "@train",
+				label = Words.train,
+				cost = if useTicket then tostring(tickets) else HubState.formatNumber(cost),
+				costIcon = if useTicket then Art.item(Training.TICKET) else nil,
+				name = if useTicket then "TrainTicket" else "Train",
+				glyph = if useTicket then "Y" else "A",
+				reason = reason,
+				blocked = if reason then { reason = Track.reasonOf(reason), target = "train" } else nil, -- 計測（D-390）
+				onClick = function()
+					if held then
+						held = false -- 長押しのあとの指離れは1回に数えない
+						return
 					end
-					render(if r and r.ok then before else nil)
-				end
-			end,
-		})
-		main.LayoutOrder = 2
-		main.Parent = actions
-		Screen.backButton(actions, api.close)
+					if not busy and can and adv then
+						local before = snapshot(adv)
+						local r = send({ type = "Train", adventurerUid = adv.uid, sessions = 1, useTicket = useTicket })
+						if r and r.ok then
+							Sfx.play("gold_spend") -- D-393
+						end
+						render(if r and r.ok then before else nil)
+					end
+				end,
+			})
+			btn.LayoutOrder = order
+			btn.Parent = actions
+			-- 長押し：約0.5秒で連続に入り、1回ずつ送る（ゴールドかチケット・上限・指を離すまで。Lv では止めない）
+			local face = btn:FindFirstChild("Face") :: TextButton?
+			if face and can and adv then
+				local uid = adv.uid
+				face.InputBegan:Connect(function(input)
+					local t = input.UserInputType
+					if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then
+						return
+					end
+					holding = true
+					task.delay(HOLD_START, function()
+						if not holding then
+							return
+						end
+						held = true
+						local before = snapshot(adv)
+						local sent = 0
+						while holding do
+							local r = send({ type = "Train", adventurerUid = uid, sessions = 1, useTicket = useTicket })
+							if not (r and r.ok) then
+								holding = false
+								break
+							end
+							sent += 1
+							Sfx.play("gold_spend") -- D-393（続けて鳴るときは Sounds の gap で間引く）
+							task.wait(HOLD_STEP)
+						end
+						before.gain *= sent
+						render(if sent > 0 then before else nil)
+					end)
+				end)
+				face.InputEnded:Connect(function(input)
+					local t = input.UserInputType
+					if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+						holding = false
+					end
+				end)
+			end
+		end
+
+		local both = showTicket and showGold
+		if showTicket then
+			trainButton(true, if both then 290 else 340, 2)
+		end
+		if showGold then
+			trainButton(false, if both then 310 else 340, 3)
+		end
+		if reason == Words.reason.notEnoughGold then
+			-- ゴールドが足りない瞬間の入口：トレーニングチケット（D-458 ③⑥）
+			local offer = Offer.button(Training.TICKET)
+			if offer then
+				offer.LayoutOrder = 1
+				offer.Parent = actions
+				Offer.window(Training.TICKET)
+			end
+		end
 		-- 「Hold to repeat」は Train の真上に、面とボタンの間の余白に置く
 		local hint = label(Words.holdToRepeat, 19, C.bronzeHi)
 		hint.AnchorPoint = Vector2.new(0.5, 0.5)
-		hint.Position = UDim2.new(1, -EDGE - 170, 0, bottom - ACTIONS_H - HINT_GAP / 2)
+		hint.Position = UDim2.new(1, -EDGE - (if both then 155 else 170), 0, bottom - ACTIONS_H - HINT_GAP / 2)
 		hint.Parent = body
-		-- 長押し：約0.5秒で連続に入り、1回ずつ送る（ゴールド・上限・指を離すまで。Lv では止めない）
-		local face = main:FindFirstChild("Face") :: TextButton?
-		if face and can and adv then
-			local uid = adv.uid
-			face.InputBegan:Connect(function(input)
-				local t = input.UserInputType
-				if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then
-					return
-				end
-				holding = true
-				task.delay(HOLD_START, function()
-					if not holding then
-						return
-					end
-					held = true
-					local before = snapshot(adv)
-					local sent = 0
-					while holding do
-						local r = send({ type = "Train", adventurerUid = uid, sessions = 1 })
-						if not (r and r.ok) then
-							holding = false
-							break
-						end
-						sent += 1
-						Sfx.play("gold_spend") -- D-393（続けて鳴るときは Sounds の gap で間引く）
-						task.wait(HOLD_STEP)
-					end
-					before.gain *= sent
-					render(if sent > 0 then before else nil)
-				end)
-			end)
-			face.InputEnded:Connect(function(input)
-				local t = input.UserInputType
-				if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
-					holding = false
-				end
-			end)
-		end
 	end
 
 	render()

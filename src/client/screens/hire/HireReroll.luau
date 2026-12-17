@@ -10,6 +10,7 @@ local Components = require("../../ui/Components")
 local HireCommon = require("./HireCommon")
 local Nav = require("../../ui/Nav")
 local Session = require("../../Session")
+local Offer = require("../../shop/Offer")
 local Loc = require("../../ui/Loc")
 
 local I = Components.icon
@@ -90,7 +91,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	elseif tickets > 0 then
 		kind, costText, costIcon = "gold", tostring(tickets), I.ticket
 	else
-		kind, costText, costIcon = "gold", I.plus, I.ticket
+		-- チケットが0：値段を添え、押すと Robux の購入画面（D-458 ③⑥）。有料の抽選を買えない人には値段を出さない
+		kind, costText, costIcon = "gold", Offer.cost("itm_slot_ticket") or I.plus, I.ticket
+		Offer.window("itm_slot_ticket")
 	end
 	local reroll = Components.button({
 		kind = kind,
@@ -103,7 +106,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		glyph = "X",
 		onClick = function()
 			if h.freeRerollsLeft <= 0 and tickets <= 0 then
-				-- チケットを買う（Roblox の購入画面を重ね、閉じるとこの画面に戻る：D-226 ④。購入処理は M9）
+				-- チケットを買う（Roblox の購入画面を重ね、閉じるとこの画面に戻る：D-226 ④）
+				Offer.buy("itm_slot_ticket", actions)
 				return
 			end
 			local r = Session.sendAndWait({ type = "HireReroll" })

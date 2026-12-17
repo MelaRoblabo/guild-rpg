@@ -107,6 +107,11 @@ function Art.scene(key: string): string?
 	return if images.scenes then images.scenes[key] else nil
 end
 
+-- ショップの絵（Images.shop のキー。pass_speed2x・pass_vip・entry：D-459）
+function Art.shop(key: string): string?
+	return if images.shop then images.shop[key] else nil
+end
+
 function Art.npc(npcId: string): string?
 	return if images.npcs then images.npcs[npcId] else nil
 end

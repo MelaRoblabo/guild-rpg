@@ -22,6 +22,7 @@ local MapCamera = require("../hub/MapCamera")
 local World3D = require("../hub/World3D")
 local EventWorld = require("../hub/EventWorld")
 local FriendButton = require("../hub/FriendButton")
+local ShopEntry = require("../shop/ShopEntry")
 local Nav = require("../ui/Nav")
 local Guide = require("../hub/Guide")
 local Intro = require("../Intro")
@@ -912,6 +913,15 @@ local function buildEdges(parent: Frame)
 	pc.Visible = false
 	pc.Parent = parent
 	playChip = pc
+	-- ショップの入口（D-459）：プレイ時間の札の下。ほかと同じ木と真鍮のボタンに、金貨と宝石の袋の絵。
+	-- 光がときどき横切り、ゆっくり脈打つ。ゴールドの帯を触っても開く（前からの入口）
+	local shopEntry = ShopEntry.build(function()
+		Nav.open("Shop")
+	end)
+	shopEntry.AnchorPoint = Vector2.new(1, 0)
+	shopEntry.ZIndex = 20
+	shopEntry.Parent = parent
+	table.insert(entryButtons, { button = shopEntry, id = "Shop", radius = 16 })
 	-- 上の帯に合わせて大きさと位置を決める（D-308）。丸は Roblox の上の帯のボタンと同じ画面の大きさ（44px）、
 	-- 語は 13px。Canvas は UIScale で縮むので、画面の px を基準の単位に直して置く
 	local holders = { loginH, postH, questHolder, friendHolder, gearHolder }
@@ -965,6 +975,7 @@ local function buildEdges(parent: Frame)
 		FriendButton.layout(btn, labelH, scale) -- 丸を右へ寄せ、札を左へ伸ばす（D-430）
 		topRight.Position = UDim2.new(1, -m.right, 0, centerY - btn / 2)
 		pc.Position = UDim2.new(1, -m.right, 0, centerY - btn / 2 + btn + labelH + 10 / scale)
+		shopEntry.Position = UDim2.new(1, -m.right, 0, centerY - btn / 2 + btn + labelH + 10 / scale + 62)
 	end
 	placeTopRow()
 	Root.changed:connect(placeTopRow)

@@ -34,6 +34,7 @@ local Session = require("../../Session")
 local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
+local Offer = require("../../shop/Offer")
 local WarehouseCommon = require("../warehouse/WarehouseCommon")
 local master = require("../../Master")
 local Loc = require("../../ui/Loc")
@@ -652,7 +653,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		else
 			local cost = Training.sessionCost(adv.level, master.K)
 			local cap = Training.levelCap(adv, view, master)
-			local can = not exploring and adv.level < cap and view.gold >= cost
+			local tickets = Offer.tickets(view)
+			local goldShort = view.gold < cost
 			-- 押せない理由（Training のページと同じ語：D-326 ③・D-264 ②）
 			local why = if exploring
 				then Words.reason.trainAway
@@ -662,67 +664,98 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						else Words.reason.trainMax,
 					cap
 				)
-				elseif view.gold < cost then Words.reason.notEnoughGold
+				elseif goldShort and tickets <= 0 then Words.reason.notEnoughGold
 				else nil
-			local main = Components.button({
-				kind = if can then "gold" else "disabled",
-				width = 320,
-				icon = I.train,
-				label = Words.train,
-				cost = HubState.formatNumber(cost),
-				name = "Train",
-				glyph = "A",
-				reason = why,
-				onClick = function()
-					if held then
-						held = false -- 長押しのあとの指離れは1回に数えない
-						return
-					end
-					if not busy then
-						markTrain()
-						local r = send({ type = "Train", adventurerUid = uid, sessions = 1 })
-						if r and r.ok then
-							Sfx.play("gold_spend") -- D-393
-						end
-						render()
-					end
-				end,
-			})
-			main.LayoutOrder = 2
-			main.Parent = actions
-			-- 長押し：約0.5秒で連続に入り、1回ずつ送る（ゴールド・上限・指を離すまで。Lv では止めない）
-			local face = main:FindFirstChild("Face") :: TextButton?
-			if face and can then
-				face.InputBegan:Connect(function(input)
-					local t = input.UserInputType
-					if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then
-						return
-					end
-					holding = true
-					task.delay(HOLD_START, function()
-						if not holding then
+			-- トレーニングチケットがあれば、ゴールドの Train とチケットの Train を並べて選べる。
+			-- ゴールドが足りないときはチケットの Train だけ（D-458 ④）
+			local showTicket = tickets > 0
+			local showGold = not (showTicket and goldShort)
+			local both = showTicket and showGold
+
+			-- Train のボタン1つ（押すと1回、長押しで連続。useTicket ならチケットで払う）
+			local function trainButton(useTicket: boolean, width: number, order: number)
+				local can = why == nil and (useTicket or not goldShort)
+				local btn = Components.button({
+					kind = if can then "gold" else "disabled",
+					width = width,
+					icon = I.train,
+					label = Words.train,
+					cost = if useTicket then tostring(tickets) else HubState.formatNumber(cost),
+					costIcon = if useTicket then Art.item(Training.TICKET) else nil,
+					name = if useTicket then "TrainTicket" else "Train",
+					glyph = if useTicket then "Y" else "A",
+					reason = why,
+					onClick = function()
+						if held then
+							held = false -- 長押しのあとの指離れは1回に数えない
 							return
 						end
-						held = true
-						while holding do
+						if not busy and can then
 							markTrain()
-							local r = send({ type = "Train", adventurerUid = uid, sessions = 1 })
-							if not (r and r.ok) then
-								holding = false
-								break
+							local r = send({ type = "Train", adventurerUid = uid, sessions = 1, useTicket = useTicket })
+							if r and r.ok then
+								Sfx.play("gold_spend") -- D-393
 							end
-							Sfx.play("gold_spend") -- D-393（続けて鳴るときは Sounds の gap で間引く）
-							task.wait(HOLD_STEP)
+							render()
 						end
-						render()
+					end,
+				})
+				btn.LayoutOrder = order
+				btn.Parent = actions
+				-- 長押し：約0.5秒で連続に入り、1回ずつ送る（ゴールドかチケット・上限・指を離すまで。Lv では止めない）
+				local face = btn:FindFirstChild("Face") :: TextButton?
+				if face and can then
+					face.InputBegan:Connect(function(input)
+						local t = input.UserInputType
+						if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then
+							return
+						end
+						holding = true
+						task.delay(HOLD_START, function()
+							if not holding then
+								return
+							end
+							held = true
+							while holding do
+								markTrain()
+								local r = send({
+									type = "Train",
+									adventurerUid = uid,
+									sessions = 1,
+									useTicket = useTicket,
+								})
+								if not (r and r.ok) then
+									holding = false
+									break
+								end
+								Sfx.play("gold_spend") -- D-393（続けて鳴るときは Sounds の gap で間引く）
+								task.wait(HOLD_STEP)
+							end
+							render()
+						end)
 					end)
-				end)
-				face.InputEnded:Connect(function(input)
-					local t = input.UserInputType
-					if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
-						holding = false
-					end
-				end)
+					face.InputEnded:Connect(function(input)
+						local t = input.UserInputType
+						if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+							holding = false
+						end
+					end)
+				end
+			end
+
+			if showTicket then
+				trainButton(true, if both then 250 else 320, 2)
+			end
+			if showGold then
+				trainButton(false, if both then 270 else 320, 3)
+			end
+			if why == Words.reason.notEnoughGold then
+				-- ゴールドが足りない瞬間の入口：トレーニングチケット（D-458 ③⑥）
+				local offer = Offer.button(Training.TICKET)
+				if offer then
+					offer.LayoutOrder = 2
+					offer.Parent = actions
+				end
 			end
 		end
 

@@ -1,0 +1,110 @@
+--!strict
+-- ショップの品の一覧（D-458・D-459）と、有料の抽選の品の確率の表（D-458 ⑤）
+local Game = require("../src/core/Game")
+local Odds = require("../src/core/Odds")
+local Protocol = require("../src/core/Protocol")
+local StoreList = require("../src/client/shop/StoreList")
+local Fixtures = require("./helpers/Fixtures")
+
+local T0 = 1767225600
+
+return function(t)
+	local describe, it, expect = t.describe, t.it, t.expect
+	local master = Fixtures.master()
+	local K = master.K
+
+	local function viewOf(s: any): any
+		return Protocol.view(s, master)
+	end
+	local function ids(list: { any }): { [string]: any }
+		local out = {}
+		for _, e in list do
+			out[e.id] = e
+		end
+		return out
+	end
+
+	describe("D-458 ショップの品の一覧", function()
+		it("D-458 初回限定はまだ買っていないものだけ並べ、通常の値段を添える", function()
+			local s = Game.newState(master, 1, T0)
+			local list = ids(StoreList.entries(viewOf(s), master, 0, false))
+			expect(list.prd_locket_first.regularPrice).toBe(79)
+			Game.execute(
+				s,
+				{ type = "GrantPurchase", productId = "prd_locket_first", purchaseId = "p1" },
+				{ now = T0, master = master, online = true }
+			)
+			list = ids(StoreList.entries(viewOf(s), master, 0, false))
+			expect(list.prd_locket_first).toBe(nil)
+			expect(list.prd_locket ~= nil).toBe(true)
+		end)
+		it("D-458 ⑤ 有料の抽選を買えない人には手鏡・チケットの品を並べない", function()
+			local s = Game.newState(master, 1, T0)
+			local list = ids(StoreList.entries(viewOf(s), master, 0, true))
+			expect(list.prd_mirror).toBe(nil)
+			expect(list.prd_ticket_first).toBe(nil)
+			expect(list.prd_locket_first ~= nil).toBe(true)
+			expect(list.prd_training ~= nil).toBe(true)
+			expect(StoreList.offerFor("itm_slot_ticket", viewOf(s), master, 0, true)).toBe(nil)
+		end)
+		it("D-458 足りない瞬間の入口は初回限定を先に、買ったあとは通常の品", function()
+			local s = Game.newState(master, 1, T0)
+			expect((StoreList.offerFor("itm_potion_appearance_keep", viewOf(s), master, 0, false) :: any).id).toBe(
+				"prd_locket_first"
+			)
+			Game.execute(
+				s,
+				{ type = "GrantPurchase", productId = "prd_locket_first", purchaseId = "p1" },
+				{ now = T0, master = master, online = true }
+			)
+			expect((StoreList.offerFor("itm_potion_appearance_keep", viewOf(s), master, 0, false) :: any).id).toBe(
+				"prd_locket"
+			)
+		end)
+		it(
+			"D-458 VIP を持っていて今日まだ受け取っていなければ vipReady。Roblox の商品がなければ買えない",
+			function()
+				local s = Game.newState(master, 1, T0)
+				Game.execute(
+					s,
+					{ type = "SetPass", passId = "pass_vip", owned = true },
+					{ now = T0, master = master, online = true }
+				)
+				local vip = ids(StoreList.entries(viewOf(s), master, 5, false)).pass_vip
+				expect(vip.owned).toBe(true)
+				expect(vip.vipReady).toBe(true)
+				expect(vip.ready).toBe(master.passes.pass_vip.robloxId > 0)
+			end
+		)
+	end)
+
+	describe("D-458 ⑤ 確率の表", function()
+		it("D-458 ⑤ 顔のタイプの確率は合計 100%", function()
+			local sum = 0
+			for _, w in Odds.mirror(K) do
+				sum += w.chance
+			end
+			expect(math.abs(sum - 1) < 1e-9).toBe(true)
+		end)
+		it(
+			"D-458 ⑤ 雇用の Great・Amazing の確率は線の説明どおり（約12.2%・約1.8%：D-404）",
+			function()
+				local h = Odds.hire(K)
+				expect(math.abs(h.great - 0.122) < 0.005).toBe(true)
+				expect(math.abs(h.amazing - 0.018) < 0.003).toBe(true)
+				expect(h.stats[1].each).toBe(1 / 40)
+			end
+		)
+		it(
+			"D-458 ⑤ 転生のボーナスの確率は回数が進むほど上限に届きにくい（偏りが強くなる）",
+			function()
+				local rows = Odds.rebirth(K)
+				for _, r in rows do
+					expect(r.chances[1] > r.chances[2]).toBe(true)
+					expect(r.chances[2] > r.chances[3]).toBe(true)
+				end
+				expect(math.abs(Odds.rebirthAtLeast(0, 1, K) - 1) < 1e-9).toBe(true)
+			end
+		)
+	end)
+end

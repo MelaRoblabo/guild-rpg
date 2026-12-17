@@ -28,6 +28,7 @@ local Root = require("../../ui/Root")
 local RebirthCommon = require("./RebirthCommon")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local Offer = require("../../shop/Offer")
 local Sfx = require("../../audio/Sfx")
 local StatHelp = require("../../ui/StatHelp")
 local Tokens = require("../../ui/Tokens")
@@ -762,17 +763,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		free.Name = "WeeklyLocket"
 		free.LayoutOrder = 1
 		free.Parent = actions
-		local robux = Components.button({
-			kind = "disabled",
-			width = 170,
-			height = 66,
-			icon = "R$",
-			label = Words.buy,
-			name = "BuyLocket",
-			reason = Words.reason.robuxSoon, -- 購入処理は M9
-		})
-		robux.LayoutOrder = 2
-		robux.Parent = actions
+		-- Robux の入口（D-458 ③：いちばん最初の入口は、最初の転生のこの画面の初回限定のロケット×3）
+		local robux = Offer.button("itm_potion_appearance_keep", { width = 190 })
+		if robux then
+			robux.Name = "BuyLocket"
+			robux.LayoutOrder = 2
+			robux.Parent = actions
+			Offer.window("itm_potion_appearance_keep")
+		end
 	end
 
 	local busy = false

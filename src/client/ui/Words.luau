@@ -286,6 +286,23 @@ Words.weekly = "Weekly" -- 転生でロケットがないとき：ウィーク�
 Words.rareMirror = "May drop" -- レアダンジョンの札：手鏡が出ることがある（D-331 ④）
 Words.reason.noLocket = "No Locket. Clear all weekly quests or buy one" -- 顔を残すを押せない（D-331 ②）
 Words.reason.robuxSoon = "Robux shop opens soon" -- Robux の購入はまだ（M9）
+Words.reason.passOwned = "You already own this" -- 持っているゲームパス（D-458）
+-- ショップ（D-458）
+Words.shop = {
+	title = "Shop",
+	starter = "Starter", -- 初回限定の札
+	owned = "Owned", -- 持っているゲームパス
+	vip = "VIP",
+	speed2x = "Speed x2", -- 馬車の速度2倍のゲームパス
+	speed2xShort = "x2", -- カードの短い名前
+	daily = "Every Day", -- VIP の毎日の受け取り
+	speedLine = "Carts travel to dungeons 2x faster", -- 絵を触ったときの1行（12語まで：D-264）
+	vipLine = "Speed x2 and daily gifts, forever",
+	oddsMirror = "Face Type", -- 確率の表の見出し（手鏡）
+	oddsHire = "Hiring", -- 確率の表の見出し（チケット：面接の引き直し）
+	oddsRebirth = "Rebirth Bonus (of max)", -- 確率の表の見出し（チケット：転生の引き直し。1項目が上限の何%以上か × 何回目の転生）
+	open = "Shop", -- メイン画面の入口のボタン
+}
 
 -- ログインボーナスの画面（D-335）
 Words.login = {

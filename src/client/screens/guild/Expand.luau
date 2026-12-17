@@ -1,12 +1,12 @@
 --!strict
 -- S-22 Upgrades（拡張。D-071・D-209・D-218 ④・D-231 ①⑤・D-237 ①・D-325・D-326 ④）。入口はギルドの分かれ道（S-20）と、
 -- Hire の満員の理由。問い＝「何を伸ばす？」
---   - 左上＝タイトル（Upgrades）。右上＝ゴールド（帯の右端：D-327）。× と左上の戻るは置かない（D-326 ⑤）。
+--   - 左上＝タイトル（Upgrades）。右上＝ゴールド（帯の右端：D-327）と、閉じる×（D-460。D-326 ⑤ の Back から変えた）。
 --   - 左＝暗い木の一覧4行（パーティ枠・候補・在籍・倉庫。トレーニング場は Training のページ：D-326 ③）：
 --     アイコン＋短い語＋段階の点（●●○）＋右に状態の札。状態の札：買える＝費用／踏破が要る＝鍵＋「Clear」＋ダンジョンの名前
 --     （D-325 ⑤：ローマ数字にしない）／お金が足りない＝費用が警告の色。条件もお金も足りないときは両方（D-237 ①）。
 --   - 右＝羊皮紙の要約：今の値と次の段の増え方（▲＋数）。
---   - 右下＝金の Upgrade（ハンマー＋費用。確認なし：D-231 ①）と、その左に茶の Back（D-326 ⑤）。
+--   - 右下＝金の Upgrade（ハンマー＋費用。確認なし：D-231 ①）。
 --     押せない色でも押せて、押すとボタンの上に理由の吹き出しを2秒（Clear Sunken Temple first など：D-264 ②）。
 
 local Components = require("../../ui/Components")
@@ -44,6 +44,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local frame = Screen.scene("Expand")
 	Screen.backdrop(frame, "guild_hall", DIM)
 	Screen.title(frame, "@expand", Words.upgrades)
+	-- 閉じるのは右上の ×（D-460）
+	Screen.closeTopRight(frame, function()
+		api.close()
+	end)
 	local body: Frame = new("Frame", {
 		Name = "Body",
 		Size = UDim2.fromScale(1, 1),
@@ -254,7 +258,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		buy.LayoutOrder = 2
 		buy.Parent = actions
-		Screen.backButton(actions, api.close) -- D-326 ⑤
 	end
 
 	render()

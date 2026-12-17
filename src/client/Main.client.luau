@@ -218,6 +218,7 @@ Root.mount()
 Hub.mount()
 require("./audio/Music").start() -- BGM（D-392）
 require("./audio/Sfx").start() -- 効果音（D-393）
+require("./shop/Offer").start() -- 買えた品の獲得の演出（D-458 ⑤）
 -- 管理者モード（D-306）：サーバーが管理者と答えたときだけ、左上に ⚙ のボタンを出す
 task.spawn(require("./admin/AdminTool").mount)
 
