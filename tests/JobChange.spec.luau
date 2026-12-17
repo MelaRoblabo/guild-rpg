@@ -134,7 +134,7 @@ return function(t)
 				adv.rebirthCount, adv.levelCap, adv.level = 8, K.levelCapMax, K.levelCapMax
 				s.version = 25
 				Migration.migrate(s, master)
-				expect(s.version).toBe(26)
+				expect(s.version).toBe(Migration.CURRENT) -- v26 のあとの移行（D-458 の v27）も通る
 				expect(adv.level).toBe(K.levelCapMax)
 				expect(adv.levelCap).toBe(80)
 				expect(adv.mastered.job_warrior).toBe(true)

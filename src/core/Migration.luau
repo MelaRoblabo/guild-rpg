@@ -9,7 +9,7 @@ local Growth = require("./Growth")
 
 local Migration = {}
 
-Migration.CURRENT = 26
+Migration.CURRENT = 27
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -386,6 +386,11 @@ local STEPS: { [number]: (any, any) -> () } = {
 			end
 		end
 		state.version = 26
+	end,
+	-- v26 → v27（D-458）：Robux の購入の記録
+	[26] = function(state)
+		state.shop = state.shop or { receipts = {}, receiptOrder = {}, firstTime = {}, passes = {}, vipDay = nil }
+		state.version = 27
 	end,
 }
 

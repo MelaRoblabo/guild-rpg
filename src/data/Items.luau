@@ -1,6 +1,6 @@
 --!strict
 -- アイテム（ゲーム仕様書06章 §5、D-058）。転職・見た目の道具は指南書・手鏡・ロケット（D-255。ID と kind は旧名のまま）
--- kind: ticket / potion_appearance_change / potion_appearance_keep / potion_job / sellable
+-- kind: ticket / potion_appearance_change / potion_appearance_keep / potion_job / training_ticket / sellable
 -- descEn：倉庫の Items の詳細に出す説明の文。useEn：使う場所（売却用の品にはない）
 -- 探索ログの報酬（アイテムイベント）が参照するため M1 で最小セットを用意する
 
@@ -30,6 +30,15 @@ return {
 		descEn = "Keeps a hero's current face when reborn. Without it, the face changes.",
 		useEn = "Rebirth",
 		kind = "potion_appearance_keep",
+		sellPrice = 0,
+	},
+	{
+		id = "itm_training_ticket", -- D-458：1枚でトレーニングを1回、ゴールドを払わずに行う
+		name = "トレーニングチケット",
+		nameEn = "Training Ticket",
+		descEn = "Trains a hero once without paying gold.",
+		useEn = "Training",
+		kind = "training_ticket",
 		sellPrice = 0,
 	},
 	{

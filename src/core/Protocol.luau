@@ -93,7 +93,9 @@ Protocol.CLIENT_COMMANDS = {
 		bulkSellEnchantMask = int(0, 7, true), -- D-313 ③：売るエンチャント装備のランク（ランク t の入＝ 2^(t-1) の位）
 		bulkSellPlus = bool(true), -- D-303：プラス（+1 以上）も売るか
 	},
-	Train = { adventurerUid = str(ID), sessions = int(1, 100000) },
+	Train = { adventurerUid = str(ID), sessions = int(1, 100000), useTicket = bool(true) }, -- useTicket：トレーニングチケット（D-458）
+	ClaimVip = {}, -- D-458：VIP の毎日の受け取り
+	MarkOffer = {}, -- D-458：勧めの窓を出した（1日1回まで）
 	ClaimInbox = {}, -- D-164
 	ClaimLogin = {}, -- D-356：ログインボーナスの今日の分をその場で受け取る
 	ClaimPlaytime = {}, -- D-356：プレイ時間の届いた段をプレイ時間の画面で受け取る
@@ -116,7 +118,7 @@ Protocol.CLIENT_COMMANDS = {
 } :: { [string]: { [string]: Field } }
 
 -- サーバーだけが受け付けるコマンド（Game にはあるがクライアントからは受け付けない）
-Protocol.SERVER_ONLY = { GrantPurchase = true, GrantReferral = true }
+Protocol.SERVER_ONLY = { GrantPurchase = true, SetPass = true, GrantReferral = true } -- SetPass：ゲームパスの持ち主（D-458）
 
 local function checkField(name: string, f: Field, v: any): string?
 	if v == nil then
@@ -315,6 +317,14 @@ function Protocol.view(state: any, master: any): any
 	v.notifyPromptDue = Game.query.notifyPromptDue(state)
 	-- 初回の誘導の済んだ段の数（D-244 ①）。誘導の前からのセーブかは stats（送らない）で判定するので、ここで渡す
 	v.guideStep = Game.query.guideStep(state)
+	-- Robux の購入（D-458）：受け取り済みの購入の番号は送らない。最初の転生か（stats は送らない）は、ここで判定して渡す
+	if type(v.shop) == "table" then
+		v.shop.receipts = nil
+		v.shop.receiptOrder = nil
+	end
+	v.firstRebirth = ((state.stats or {}).rebirths or 0) == 0
+	-- 2回目以降の接続か（勧めの窓は最初の接続では出さない：D-458）。ログインの記録は送らないので、ここで判定して渡す
+	v.returning = #(state.loginTimes or {}) > 1
 	-- パーティが持つ宝箱はランクを隠し、山ごとの数だけにする（D-087・D-302）
 	for _, p in v.parties or {} do
 		if type(p.haul) == "table" then

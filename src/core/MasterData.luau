@@ -352,6 +352,7 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:number(p .. ".rebirthBonusSkewBase", k.rebirthBonusSkewBase, 0)
 	c:number(p .. ".rebirthBonusSkewPerRebirth", k.rebirthBonusSkewPerRebirth, 0)
 	c:integer(p .. ".rebirthFreeRerolls", k.rebirthFreeRerolls, 0)
+	c:integer(p .. ".firstRebirthFreeRerolls", k.firstRebirthFreeRerolls, 0) -- D-458
 	-- 転生費用（D-080）：転生できる回数ぶん必要
 	if
 		type(k.levelCapMax) == "number"
@@ -879,6 +880,7 @@ local function validateContent(c: Checker, d: any)
 				potion_appearance_change = true,
 				potion_appearance_keep = true,
 				potion_job = true,
+				training_ticket = true, -- D-458
 				sellable = true,
 			})
 			if it.kind == "potion_job" then
@@ -1546,7 +1548,7 @@ local function validateHiringData(c: Checker, d: any)
 			uniqueLooks[u.appearanceId] = true
 		end
 		keyed("uniques", uniqueLooks)
-		for _, group in { "npcs", "ui", "eventBackgrounds", "scenes", "stamps", "rewards", "events" } do
+		for _, group in { "npcs", "ui", "eventBackgrounds", "scenes", "stamps", "rewards", "events", "shop" } do
 			for key, v in d.Images[group] or {} do
 				asset(`Images.{group}.{key}`, v)
 			end
@@ -2873,6 +2875,54 @@ local function validateMusic(c: Checker, d: any)
 end
 
 -- 効果音の表（D-393、src/data/Sounds.luau）。asset のない行はまだ選んでいない音（鳴らさない）
+-- Robux で売る品（D-458）
+local function validateProducts(c: Checker, d: any)
+	local P = d.Products
+	if type(P) ~= "table" then
+		c:error("Products", "表が必要")
+		return
+	end
+	local itemIds = idSet(d.Items)
+	local productIds = c:uniqueIds("Products.products", P.products, "prd_")
+	c:uniqueIds("Products.passes", P.passes, "pass_")
+	local function items(path: string, t: any)
+		if type(t) ~= "table" or next(t) == nil then
+			c:error(path, "1つ以上の { [アイテムID] = 数 } が必要")
+			return
+		end
+		for id, n in t do
+			c:ref(`{path}.{id}`, id, itemIds)
+			c:integer(`{path}.{id}`, n, 1)
+		end
+	end
+	for i, row in P.products or {} do
+		local p = `Products.products[{i}]`
+		c:integer(p .. ".robloxId", row.robloxId, 0)
+		c:integer(p .. ".price", row.price, 1)
+		items(p .. ".items", row.items)
+		if row.firstTime then
+			c:ref(p .. ".regularId", row.regularId, productIds)
+		end
+	end
+	for i, row in P.passes or {} do
+		local p = `Products.passes[{i}]`
+		c:integer(p .. ".robloxId", row.robloxId, 0)
+		c:integer(p .. ".price", row.price, 1)
+		if type(row.effects) ~= "table" then
+			c:error(p .. ".effects", "表が必要")
+		else
+			for k in row.effects do
+				if k ~= "speed2x" and k ~= "vipDaily" then
+					c:error(`{p}.effects.{k}`, "speed2x か vipDaily")
+				end
+			end
+		end
+	end
+	c:number("Products.travelMult", P.travelMult, 0.01, 1)
+	items("Products.vipDaily", P.vipDaily)
+	c:integer("Products.receiptMemory", P.receiptMemory, 1)
+end
+
 local function validateSounds(c: Checker, d: any)
 	local S = d.Sounds
 	if type(S) ~= "table" or type(S.sounds) ~= "table" then
@@ -3000,6 +3050,7 @@ function MasterData.validate(data: any): { Issue }
 	validateAnalyticsReport(c, data)
 	validateMusic(c, data)
 	validateSounds(c, data)
+	validateProducts(c, data)
 	return c.issues
 end
 
@@ -3163,6 +3214,9 @@ function MasterData.load(data: any): any
 		relicsByDungeon = relicsByDungeon, -- [大型ダンジョンの ID] = レリック
 		signaturesByDungeon = signaturesByDungeon, -- [dungeonId] = 特産品の行の一覧（データの順）
 		expansions = byId(data.Expansions),
+		products = byId(data.Products.products), -- Robux で売る品（D-458）
+		passes = byId(data.Products.passes),
+		shop = data.Products, -- 商品の表の全体（travelMult・vipDaily・receiptMemory）
 		dailyTraits = byId(data.DailyTraits),
 		dailyTraitList = data.DailyTraits,
 		specialChests = specialChests,

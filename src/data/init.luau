@@ -23,6 +23,7 @@ return {
 	GreatDungeons = require("@self/GreatDungeons"), -- 大型ダンジョン（D-441）。Dungeons の一覧には入れない
 	Relics = require("@self/Relics"), -- レリック（D-444）
 	Expansions = require("@self/Expansions"),
+	Products = require("@self/Products"), -- Robux で売る品（D-458）
 	DailyTraits = require("@self/DailyTraits"),
 	SpecialChests = require("@self/SpecialChests"),
 	ChestFxScripts = require("@self/ChestFxScripts"), -- 開封演出の台本の信頼度の表（D-321）

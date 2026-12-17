@@ -91,6 +91,7 @@ local function runLayer(e: any, seed: number, at: number, master: any)
 			withTravel = g.layer == 1,
 			reviveUsed = g.reviveUsed, -- 起こすは挑戦1回に1度（D-449）
 		},
+		passTravelMult = g.passTravelMult,
 	}, master)
 	g.phase = "layer"
 	g.layerEndAt = at + log.travelSeconds + log.replaySeconds
@@ -115,7 +116,7 @@ local function runLayer(e: any, seed: number, at: number, master: any)
 end
 
 -- 出発（1層目）。e は Game が作った探索の器（uid・partyIndex・memberUids など）
-function GreatDungeon.depart(e: any, snaps: { any }, seed: number, at: number, master: any)
+function GreatDungeon.depart(e: any, snaps: { any }, seed: number, at: number, master: any, passTravelMult: number?)
 	local dungeon = master.dungeons[e.dungeonId]
 	e.great = {
 		layer = 1,
@@ -127,6 +128,7 @@ function GreatDungeon.depart(e: any, snaps: { any }, seed: number, at: number, m
 		battleIndex = 0,
 		snaps = snaps,
 		travelSeconds = 0,
+		passTravelMult = passTravelMult, -- 速度2倍のゲームパス（D-458 ⑥）。出発のときに決める
 	}
 	e.departAt = at
 	runLayer(e, seed, at, master)

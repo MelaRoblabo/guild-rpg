@@ -27,6 +27,7 @@ export type Input = {
 	timeMult: number?, -- 所要秒の倍率。留守番は offlineTimeMult、それ以外は 1（D-161）
 	chestMult: number?, -- 宝箱の数の倍率。レアダンジョンは rareDungeonChestMult（D-152）。端数は確率で切り上げ（D-173）
 	bossMult: number?, -- ボスの HP・攻撃力の倍率。チュートリアルの洞窟の回ごとの強さだけ（D-374）
+	passTravelMult: number?, -- 片道の秒の倍率。速度2倍のゲームパス（D-458 ⑥。ダンジョンへの行き帰りだけ。マップイベントには渡さない）
 	travelDistance: number?, -- 片道の距離をダンジョンの distance の代わりに使う。レアダンジョンは水晶の祠の場所の距離で、キャンプしない（D-399）
 	-- 大型ダンジョンの1層（D-441）。どれも nil なら今までどおり全フロアを1回で計算する
 	layer: LayerInput?,
@@ -167,7 +168,8 @@ function Expedition.simulate(input: Input, master: any): Log
 	local travelMult = if trait and trait.effect == "travelMult" then trait.value else 1
 	-- 専用ギフトのパーティ全体の効果（D-174、06章 §21）：移動は片道秒に掛ける。同じ効果は重ねない
 	local party = ExclusiveGift.partyEffects(input.members, master)
-	local travel, travelGiftId = Formulas.travelSeconds(input.members, dungeon, K, travelMult * party.travelMult)
+	local travel, travelGiftId =
+		Formulas.travelSeconds(input.members, dungeon, K, travelMult * party.travelMult * (input.passTravelMult or 1))
 	if dungeon.travelSeconds then
 		-- チュートリアルの洞窟は片道を固定（俊敏・ギフト・日替わりで変えない：D-373 ③）
 		travel, travelGiftId = dungeon.travelSeconds, nil

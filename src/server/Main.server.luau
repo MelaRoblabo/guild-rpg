@@ -13,6 +13,7 @@ local Config = require("./Config")
 local Network = require("./Network")
 local Notifications = require("./Notifications")
 local PlayerSessions = require("./PlayerSessions")
+local Purchases = require("./Purchases")
 
 -- マスターデータは起動時に1回だけ読み込む。検証に失敗したらプレイヤーを受け付けない（11章 §2）
 local ok, masterOrErr = pcall(MasterData.load, Data)
@@ -35,6 +36,7 @@ local notifications = Notifications.new(masterOrErr)
 -- 通信は参加の受け付けより先に用意する（読み込み完了時に全体を通知するため）
 Network.start(sessions)
 Admin.start(sessions) -- 管理者モード（D-306。権限はサーバーで毎回確かめる）
+Purchases.start(sessions, masterOrErr) -- Robux の購入・ゲームパス・PolicyService（D-458）
 notifications:start()
 
 local function onPlayerAdded(player: Player)

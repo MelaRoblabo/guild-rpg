@@ -38,6 +38,7 @@ local Rng = require("./Rng")
 local AutoEquip = require("./AutoEquip")
 local ListPrefs = require("./ListPrefs")
 local Preferences = require("./Preferences")
+local Shop = require("./Shop")
 local Training = require("./Training")
 local Tutorial = require("./Tutorial")
 local Visitor = require("./Visitor")
@@ -133,6 +134,7 @@ function Game.newState(master: any, seed: number, now: number, opts: { tutorial:
 		loot = { dry = 0 }, -- 宝箱の天井（D-409 ②）：今より強くなる品が出なかった箱の数。version 24
 		raidRank = 1, -- レイドの段位（D-412）：次に出るボスの段位。倒したら +1。version 24
 		totals = { clears = 0, rebirths = 0 }, -- 踏破・転生の回数の累計（D-414：拡張の条件）。version 24
+		shop = Shop.newState(), -- Robux の購入の記録（D-458）。version 27
 	}
 	for i = 1, state.expansions.partySlots do
 		state.parties[i] = { index = i, slots = Party.newSlots(), autoRepeat = nil }
@@ -208,6 +210,7 @@ local function planExpedition(
 		chestMult = if rare then master.K.rareDungeonChestMult else nil, -- D-152
 		bossMult = if attemptRow then attemptRow.bossMult else nil, -- D-374
 		travelDistance = if rare then rare.travelDistance else nil, -- 水晶の祠の場所までの道のり（D-399）
+		passTravelMult = if rare then nil else Shop.travelMult(state, master), -- 速度2倍はダンジョンへの行き帰りだけ（D-458 ⑥）
 	}, master)
 	local memberUids = {}
 	for _, s in snaps do
@@ -273,7 +276,7 @@ local function dispatchGreat(state: any, partyIndex: number, dungeonId: string, 
 		returnAt = departAt,
 		memberUids = memberUids,
 	}
-	GreatDungeon.depart(e, snaps, seed, departAt, master)
+	GreatDungeon.depart(e, snaps, seed, departAt, master, Shop.travelMult(state, master)) -- D-458 ⑥
 	return commitExpedition(state, e)
 end
 
@@ -1490,7 +1493,10 @@ handlers.RebirthStart = function(state, cmd, ctx)
 		bonusMax = Rebirth.bonusMax(adv.baseStats, master),
 		previousBonus = nil,
 		currentBonus = currentBonus,
-		freeRerollsLeft = master.K.rebirthFreeRerolls,
+		-- 最初の転生（これまでの転生が0回）だけ無料の引き直しを増やす（D-458 ⑥）
+		freeRerollsLeft = if (state.stats.rebirths or 0) == 0
+			then master.K.firstRebirthFreeRerolls
+			else master.K.rebirthFreeRerolls,
 	}
 	return {
 		ok = true,
@@ -1711,10 +1717,15 @@ handlers.Train = function(state, cmd, ctx)
 	if adv.level >= Training.levelCap(adv, state, master) then
 		return fail("TRAINING_CAP")
 	end
-	if state.gold < Training.sessionCost(adv.level, master.K) then
+	local useTicket = cmd.useTicket == true -- D-458：トレーニングチケットで行う
+	if useTicket then
+		if (state.items[Training.TICKET] or 0) < 1 then
+			return fail("NO_TRAINING_TICKET")
+		end
+	elseif state.gold < Training.sessionCost(adv.level, master.K) then
 		return fail("NOT_ENOUGH_GOLD")
 	end
-	local r = Training.run(state, adv, n, takeRng(state), master)
+	local r = Training.run(state, adv, n, takeRng(state), master, useTicket)
 	bump(state, "goldSpentOnTraining", r.gold)
 	bump(state, "trainingSessions", r.sessions)
 	local events: { any } = {
@@ -1724,6 +1735,7 @@ handlers.Train = function(state, cmd, ctx)
 			uid = adv.uid,
 			sessions = r.sessions,
 			gold = r.gold,
+			tickets = if r.tickets > 0 then r.tickets else nil,
 			level = adv.level,
 			levelsGained = #r.levels,
 		},
@@ -2410,6 +2422,44 @@ end
 -- 紹介の報酬（05章 GrantReferral、D-157, D-180, D-192。サーバー専用）：受け取り箱へ入れる
 --   role = "invitee"：招待された側（1回だけ。Friend.referralProgressReached に届いてから：D-192）
 --   role = "inviter"：招待した側。userId は招待された人、deliveryId は届け物の id（同じ id は二度受け取らない）
+-- Robux の購入（D-458）---------------------------------------------------------
+
+-- 購入を渡す（サーバー専用：ProcessReceipt から）。同じ購入の番号は二度渡さない
+handlers.GrantPurchase = function(state, cmd, ctx)
+	local ev, err = Shop.grant(state, cmd.productId, cmd.purchaseId, ctx.now, ctx.master)
+	if err then
+		return fail(err)
+	end
+	return { ok = true, events = { ev } }
+end
+
+-- ゲームパスを持っているか書く（サーバー専用：Roblox に確かめた結果）
+handlers.SetPass = function(state, cmd, ctx)
+	local ev, err = Shop.setPass(state, cmd.passId, cmd.owned == true, ctx.now, ctx.master)
+	if err then
+		return fail(err)
+	end
+	return { ok = true, events = if ev then { ev } else {} }
+end
+
+-- 勧めの窓を出した記録（1日1回まで：D-458）
+handlers.MarkOffer = function(state, _cmd, ctx)
+	local ev, err = Shop.markOffer(state, ctx.now)
+	if err then
+		return fail(err)
+	end
+	return { ok = true, events = { ev } }
+end
+
+-- VIP の毎日の受け取り
+handlers.ClaimVip = function(state, _cmd, ctx)
+	local ev, err = Shop.claimVip(state, ctx.now, ctx.master)
+	if err then
+		return fail(err)
+	end
+	return { ok = true, events = { ev } }
+end
+
 handlers.GrantReferral = function(state, cmd, ctx)
 	if type(cmd.userId) ~= "number" then
 		return fail("INVALID_USER")

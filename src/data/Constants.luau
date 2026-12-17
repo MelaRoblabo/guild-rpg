@@ -88,6 +88,7 @@ return {
 	rebirthBonusSkewBase = 2.073,
 	rebirthBonusSkewPerRebirth = 0.116,
 	rebirthFreeRerolls = 3,
+	firstRebirthFreeRerolls = 10, -- D-458 ⑥：最初の転生（これまでの転生が0回）だけ無料の引き直しを増やす
 	-- 転生費用（D-080）：[i] = 転生回数 i−1 → i の転生にかかるゴールド。RebirthStart で払う（仮）
 	rebirthCost = { 1200, 3000, 12000, 48000, 180000, 600000, 1800000, 4800000 }, -- MB-6：0.6倍（D-319 の型でコアが転生の費用で止まるため）
 

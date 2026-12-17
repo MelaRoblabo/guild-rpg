@@ -33,6 +33,7 @@
 | 面接 | interview / hireSession | |
 | ステータススロット | statSlot | |
 | ステータススロットチケット | itm_slot_ticket | |
+| トレーニングチケット | itm_training_ticket | 1枚でトレーニングを1回、ゴールドを払わずに行う（D-458。Robux の品・VIP の毎日の受け取り） |
 | 転生 | rebirth | |
 | 転職 | jobChange | |
 | 見た目 | appearance | |

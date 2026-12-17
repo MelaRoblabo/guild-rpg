@@ -210,8 +210,9 @@ return function(t)
 				expect(sum / n).toBeCloseTo(300 / (p + 1), 6)
 			end
 		end)
-		it("Q-009 無料3回、その後はチケット", function()
+		it("Q-009 無料3回、その後はチケット（2回目以降の転生）", function()
 			local s, uid = atCap()
+			s.stats.rebirths = 1 -- 最初の転生は D-458 で 10 回
 			startToStats(s, uid)
 			for _ = 1, K.rebirthFreeRerolls do
 				expect(exec(s, { type = "RebirthReroll" }).ok).toBeTruthy()
@@ -220,6 +221,17 @@ return function(t)
 			s.items.itm_slot_ticket = 1
 			expect(exec(s, { type = "RebirthReroll" }).ok).toBeTruthy()
 			expect(s.items.itm_slot_ticket).toBe(0)
+		end)
+		it("D-458 最初の転生だけ無料の引き直しが firstRebirthFreeRerolls 回", function()
+			local s, uid = atCap()
+			expect(s.stats.rebirths or 0).toBe(0)
+			startToStats(s, uid)
+			expect(s.rebirthSession.freeRerollsLeft).toBe(K.firstRebirthFreeRerolls)
+			expect(K.firstRebirthFreeRerolls).toBe(10)
+			for _ = 1, K.firstRebirthFreeRerolls do
+				expect(exec(s, { type = "RebirthReroll" }).ok).toBeTruthy()
+			end
+			expect(exec(s, { type = "RebirthReroll" }).error).toBe("NO_TICKET")
 		end)
 		it(
 			"D-086 引き直すと直前の結果だけが比較用に残る（良い方は自動で残らない）",

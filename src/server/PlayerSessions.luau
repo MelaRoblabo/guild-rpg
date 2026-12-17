@@ -327,6 +327,17 @@ function PlayerSessions.saveNow(self: any, session: Session)
 	end)
 end
 
+-- すぐ保存して、書けたかを返す（Robux の購入：D-458。保存できてから Roblox に完了を返す）。待ちが入る
+function PlayerSessions.saveAndWait(self: any, session: Session): boolean
+	local saved = false
+	withUser(self, session.userId, "購入の保存", function()
+		if self.sessions[session.userId] == session then
+			saved = saveSession(self, session, false) == "ok"
+		end
+	end)
+	return saved
+end
+
 -- 定期保存（11章 §3.3）。ロックを失っていたら書かずに切断する。
 -- 保存の待ちの間に入れ替わる（退出・入り直し）ので、先に一覧を写し、保存の前後でセッションが同じか確かめる
 function PlayerSessions.autosave(self: any)

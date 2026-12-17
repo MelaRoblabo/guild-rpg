@@ -458,3 +458,12 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 - `volume`：効果音の音量が最大のときの SoundGroup「SE」の大きさ（設定の soundVolume ÷ volumeSteps を掛ける）。
 - `sounds`：鍵（snake_case。一覧は `docs/reports/SFX_list.md`）→ `asset`（rbxassetid。まだ選んでいない音は書かない＝鳴らさない）・`by`（上げた人。"Roblox" は公式）・`volume`（音ごとの大きさ）・`gap`（同じ音を続けて鳴らさない秒）・`jitter`（鳴らすたびの音程のばらし。0.05 なら 0.95〜1.05 倍）・`length`（長い音の頭だけ鳴らす秒。そのあと 0.2 秒で小さくして止める。書かなければ最後まで）・`file`（自分たちで作って上げた音の元のファイル。`assets/se`）・`same`（別の鍵と同じ音を使う。asset・length はその鍵のもの、volume は掛け合わせ。same の先に same は置かない）・`speed`（いつもの速さ＝音程。same で段ごとに高く・低く鳴らす）・`minDistance`／`maxDistance`（地図の物から鳴らす 3D の音の聞こえる範囲。minDistance までは全部の大きさ、maxDistance で 0。minDistance < maxDistance）。
 - 検証：鍵の形、asset の形、数の範囲。ループは `Sfx.loop`（止める関数を返す）、確定演出の無音は `Sfx.hush`（鳴っている効果音を止め BGM を消す）。間引きと音程は `src/client/audio/SfxGate`（テスト `tests/ClientSfx.spec.luau`）、鳴らすのは `src/client/audio/Sfx`。
+
+## 20. Robux で売る品（Products.luau、D-458）
+
+- `products`：1回ごとに買う品（Developer Products）。`id`（prd_）・`robloxId`（Roblox の商品の番号。0 はまだ作っていない＝買えない）・`price`（画面に出す Robux。Roblox の設定とそろえる）・`items`（{ [アイテムID] = 数 }）・`firstTime`（初回限定。アカウントで1回）・`regularId`（初回限定と同じ中身の通常の品）・`random`（中身が抽選に使われる品：手鏡・チケット。確率を出し、PolicyService で買えない人には出さない）。
+- `passes`：ゲームパス。`id`（pass_）・`robloxId`・`price`・`effects`（`speed2x`＝ダンジョンへの行き帰りの移動が `travelMult` 倍。マップイベントの移動には効かない。`vipDaily`＝毎日 `vipDaily` を受け取れる）。
+- `travelMult`：速度2倍の片道の秒の倍率（0.5）。`vipDaily`：VIP の毎日の受け取り。`receiptMemory`：覚える受け取り済みの購入の番号の数。
+- 関係する定数：`firstRebirthFreeRerolls`（最初の転生だけの無料の引き直し 10 回。2回目からは `rebirthFreeRerolls`）。アイテム `itm_training_ticket`（kind = training_ticket。1枚でトレーニング1回、ゴールドを払わない）。
+- 検証：ID の形、items のアイテムが Items にあること、regularId が products にあること、effects の種類、数の範囲。core は `src/core/Shop.luau`（テスト `tests/Shop.spec.luau`）。
+

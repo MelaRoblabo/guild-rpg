@@ -30,27 +30,38 @@ function Training.gain(adv: any, state: any, master: any): number
 	return math.floor(base * (1 + rate))
 end
 
--- 最大 sessions 回行う。上限レベルに達するか、ゴールドが足りなくなったら止める
--- 戻り値：{ sessions = 実施回数, gold = 費用合計, levels = 上がったレベルの一覧 }
-function Training.run(state: any, adv: any, sessions: number, rng: Rng.Rng, master: any): any
+-- トレーニングチケット（D-458）：1枚でトレーニングを1回、ゴールドを払わずに行う
+Training.TICKET = "itm_training_ticket"
+
+-- 最大 sessions 回行う。上限レベルに達するか、ゴールド（useTicket ならチケット）が足りなくなったら止める
+-- 戻り値：{ sessions = 実施回数, gold = 費用合計, tickets = 使ったチケット, levels = 上がったレベルの一覧 }
+function Training.run(state: any, adv: any, sessions: number, rng: Rng.Rng, master: any, useTicket: boolean?): any
 	local K = master.K
 	local cap = Training.levelCap(adv, state, master)
 	local gain = Training.gain(adv, state, master)
-	local done, spent, levels = 0, 0, {}
+	local done, spent, tickets, levels = 0, 0, 0, {}
 	while done < sessions and adv.level < cap do
-		local cost = Training.sessionCost(adv.level, K)
-		if state.gold < cost then
-			break
+		if useTicket then
+			if (state.items[Training.TICKET] or 0) < 1 then
+				break
+			end
+			state.items[Training.TICKET] -= 1
+			tickets += 1
+		else
+			local cost = Training.sessionCost(adv.level, K)
+			if state.gold < cost then
+				break
+			end
+			state.gold -= cost
+			spent += cost
 		end
-		state.gold -= cost
-		spent += cost
 		done += 1
 		adv.exp += gain
 		for _, lv in Growth.levelUpTo(adv, cap, rng, master) do
 			table.insert(levels, lv)
 		end
 	end
-	return { sessions = done, gold = spent, levels = levels }
+	return { sessions = done, gold = spent, tickets = tickets, levels = levels }
 end
 
 -- 目標レベルまでの見積もり（UI・CLI 用。状態は変えない）

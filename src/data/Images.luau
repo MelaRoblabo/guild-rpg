@@ -92,6 +92,7 @@ return {
 		itm_slot_ticket = "rbxassetid://103837214503737",
 		itm_potion_appearance_change = "rbxassetid://80853842880796",
 		itm_potion_appearance_keep = "rbxassetid://108186654659545",
+		itm_training_ticket = "rbxassetid://91277418782270", -- D-458（2026-12-17）
 		itm_potion_job_warrior = "rbxassetid://74561967837530",
 		itm_potion_job_thief = "rbxassetid://135064669592432",
 		itm_potion_job_mage = "rbxassetid://122718877170276",
@@ -671,6 +672,13 @@ return {
 	scenes = {
 		guild_hall = "rbxassetid://120343560929396", -- ギルドの受付（カウンター越し）
 		guild_hall_front = "rbxassetid://86158320573689", -- 受付のカウンター（手前の層）
+		shop = "rbxassetid://84293612786376", -- ショップ（D-459。旅の商人の屋台。1024×683）
+	},
+	-- ショップの品の絵（D-459：ショップはアイコンでなく絵で見せる。512×512 透過）。道具は items、ゲームパスと入口はここ
+	shop = {
+		pass_speed2x = "rbxassetid://115001796803650", -- 羽の付いた車輪
+		pass_vip = "rbxassetid://109536037319584", -- 王冠
+		entry = "rbxassetid://90773117734467", -- メイン画面のショップの入口（金貨と宝石の袋）
 	},
 	-- NPC（受付嬢・旅の商人。680×800 透過）
 	npcs = {
