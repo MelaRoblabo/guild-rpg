@@ -5,6 +5,7 @@
 --     → #5 遠い引き：空に紋章の門 → #6 門が開き武器が降りる → #7 突き立つ（色みの白で止める）
 --     → #8 武器がほどけて新しい紋＋ハンコ（上位ジョブは金の輪と翼）→ #9 門が崩れ火の粉が降る
 --   - 形は紋だけ（光の柱・羽根・稲妻は使わない：転生と見分ける）。前の職の色は #4 まで、そのあと新しい職の色。金は上位ジョブだけ
+--   - スキルの絵（CrestTex）：床と空の魔法陣・点線の輪・吸い込む光・閃光・破片・衝撃波・横長の光・武器の光の尾・火花
 --   - 触ると速まる（ctx.speed）。「点滅を減らす」（D-145）なら白黒のコマを出さず、白い止めを弱める
 --   ここの値は見た目の調整用（ゲームの数値ではない）。
 
@@ -13,6 +14,7 @@ local Lighting = game:GetService("Lighting")
 
 local Create = require("../ui/Create")
 local CrestParts = require("./CrestParts")
+local CrestTex = require("./CrestTex")
 local FxCamera = require("../chest/FxCamera")
 local FxLighting = require("../chest/FxLighting")
 local FxVfx = require("../chest/FxVfx")
@@ -252,6 +254,47 @@ function CrestGate.play(ctx: Ctx, done: () -> ())
 		end)
 	)
 	local suck = FxVfx.vortex(folder, at(0, CARD_Y, 0), ctx.from.hi, 7, if reduced then 30 else 80)
+	-- 床の魔法陣（輪の内側で回る）と、紋のまわりで逆に回る点線の輪。光が紋へ吸い込まれる
+	local floorSigil = CrestTex.disc(folder, at(0, 0.05, 0), 6.5, "jc_floor_sigil", ctx.from.tint, {
+		face = Enum.NormalId.Top,
+		brightness = 1.8,
+	})
+	CrestTex.open(floorSigil, k(0.6))
+	local dashRing =
+		CrestTex.disc(folder, at(0, CARD_Y, CREST_BEHIND + 0.05), CREST_R * 1.45, "jc_dash_ring", ctx.from.hi, {
+			alpha = 0.45,
+			brightness = 1.1,
+		})
+	CrestTex.open(dashRing, k(0.5))
+	local spinDisc = 0
+	table.insert(
+		st.conns,
+		RunService.RenderStepped:Connect(function(dt)
+			spinDisc += dt
+			if floorSigil.part.Parent then
+				floorSigil.part.CFrame = at(0, 0.05, 0) * CFrame.Angles(0, -spinDisc * 0.4, 0)
+			end
+			if dashRing.part.Parent then
+				dashRing.part.CFrame = at(0, CARD_Y + st.cardLift, CREST_BEHIND + 0.05)
+					* CFrame.Angles(0, 0, spinDisc * 0.9)
+			end
+		end)
+	)
+	for i = 0, 2 do
+		task.delay(k(0.2 + i * 0.45), function()
+			if ctx.alive() then
+				CrestTex.flip(
+					folder,
+					at(0, CARD_Y + st.cardLift, -0.2),
+					"jc_charge_in_4x4",
+					4,
+					ctx.from.tint,
+					9,
+					k(0.9)
+				)
+			end
+		end)
+	end
 	if not wait(1.6) then
 		return
 	end
@@ -278,6 +321,8 @@ function CrestGate.play(ctx: Ctx, done: () -> ())
 		c.part:Destroy()
 	end
 	table.clear(floorRings)
+	floorSigil.part:Destroy()
+	dashRing.part:Destroy()
 	if not wait(0.3) then
 		return
 	end
@@ -303,6 +348,14 @@ function CrestGate.play(ctx: Ctx, done: () -> ())
 		end)
 	end
 	FxVfx.speedLines(ctx.holder, Color3.new(1, 1, 1), 0.5)
+	-- 閃光・とげの衝撃波・細かい破片（スキルの絵）
+	local burstAt = center * CFrame.new(0, 0, -0.8)
+	CrestTex.flip(folder, burstAt, "jc_impact_4x4", 4, CrestParts.lighten(ctx.from.hi, 0.5), 13, k(0.45))
+	CrestTex.flip(folder, burstAt, "jc_shock_spiked_4x4", 4, ctx.from.hi, 20, k(0.55))
+	CrestTex.flip(folder, burstAt, "jc_shatter_4x4", 4, CrestParts.lighten(ctx.from.tint, 0.3), 16, k(0.6), {
+		count = 3,
+		rotate = true,
+	})
 	local shards: { WedgePart } = {}
 	for i = 1, SHARDS do
 		local a = (i / SHARDS) * math.pi * 2 + math.random() * 0.2
@@ -359,11 +412,39 @@ function CrestGate.play(ctx: Ctx, done: () -> ())
 			table.insert(gates, c)
 		end)
 	end
+	-- 門の裏で回る大きな魔法陣と、外で逆に回る点線の輪（スキルの絵）
+	local gateSigil =
+		CrestTex.disc(folder, gateCf * CFrame.new(0, 0, 0.6), GATE_R * 1.1, "jc_gate_sigil", ctx.to.tint, {
+			brightness = 2.2,
+			alpha = 0.1,
+		})
+	local gateDash = CrestTex.disc(
+		folder,
+		gateCf * CFrame.new(0, 0, 0.3),
+		GATE_R * 1.35,
+		"jc_dash_ring",
+		if ctx.upper then CrestParts.GOLD else ctx.to.hi,
+		{ brightness = 2, alpha = 0.25 }
+	)
+	CrestTex.hide(gateSigil)
+	CrestTex.hide(gateDash)
+	task.delay(k(0.45), function()
+		if ctx.alive() then
+			CrestTex.open(gateSigil, k(0.6))
+			CrestTex.open(gateDash, k(0.7))
+		end
+	end)
 	local gateSpin = 0
 	table.insert(
 		st.conns,
 		RunService.RenderStepped:Connect(function(dt)
 			gateSpin += dt * 0.35
+			if gateSigil.part.Parent then
+				gateSigil.part.CFrame = gateCf * CFrame.new(0, 0, 0.6) * CFrame.Angles(0, 0, -gateSpin * 0.5)
+			end
+			if gateDash.part.Parent then
+				gateDash.part.CFrame = gateCf * CFrame.new(0, 0, 0.3) * CFrame.Angles(0, 0, gateSpin * 0.8)
+			end
 			for i, c in gates do
 				if i > 1 and c.part.Parent then
 					local dirSign = if i == 2 then 1 else -1
@@ -383,6 +464,7 @@ function CrestGate.play(ctx: Ctx, done: () -> ())
 	local gateAnchor = FxVfx.anchor(folder, gateCf)
 	FxVfx.glow(folder, gateAnchor, "orb", ctx.to.hi, GATE_R * 1.1, { grow = k(0.4), alpha = 0.1 })
 	FxVfx.glow(folder, gateAnchor, "flare", Color3.new(1, 1, 1), GATE_R * 0.7, { grow = k(0.3), spin = 20 })
+	CrestTex.flare(folder, gateCf * CFrame.new(0, 0, -1), CrestParts.lighten(ctx.to.hi, 0.4), GATE_R * 2.6, k(0.9))
 	Sfx.play("fx_pillar")
 	local weapon = CrestParts.weapon(folder, ctx.toLine, ctx.to.tint, ctx.upper, WEAPON_LEN)
 	local landY = if ctx.toLine == "support" then 0 else -1.2
@@ -397,6 +479,7 @@ function CrestGate.play(ctx: Ctx, done: () -> ())
 		end
 	end)
 	fall.Parent = folder
+	CrestTex.trail(weapon, WEAPON_LEN, 2.4, ctx.to.hi, k(0.35))
 	if not wait(0.35) then
 		return
 	end
@@ -424,6 +507,10 @@ function CrestGate.play(ctx: Ctx, done: () -> ())
 		CrestParts.erode(wave, k(0.55))
 	end)
 	FxVfx.hitSparks(folder, at(0, 0.5, WEAPON_BEHIND), ctx.to.hi, if reduced then 30 else 80, 45)
+	-- 突き立つ所の閃光・床を走る衝撃波・火花（スキルの絵）
+	CrestTex.flip(folder, at(0, 1.2, behind - 0.6), "jc_impact_4x4", 4, CrestParts.lighten(ctx.to.hi, 0.5), 12, k(0.4))
+	CrestTex.flip(folder, at(0, 0.15, 0), "jc_shockwave_4x4", 4, ctx.to.hi, 46, k(0.7), { flat = true })
+	CrestTex.flip(folder, at(0, 1.5, behind - 0.6), "jc_sparks_8x8", 8, ctx.to.hi, 14, k(0.8))
 	if not wait(0.6) then
 		return
 	end
@@ -454,6 +541,7 @@ function CrestGate.play(ctx: Ctx, done: () -> ())
 	cardColor(st.card, if ctx.upper then CrestParts.GOLD else ctx.to.tint)
 	FxLighting.scene("reveal", 0.3)
 	FxLighting.flash(0.8)
+	CrestTex.flare(folder, newCenter * CFrame.new(0, 0, -1.5), CrestParts.lighten(ctx.to.hi, 0.4), 16, k(0.8))
 	FxVfx.burst(folder, at(0, CARD_Y + st.cardLift, 0), ctx.to.hi, if reduced then 30 else 70, 16, 0.5)
 	if ctx.upper then
 		-- 上位ジョブ：金の輪がもう1つ開き、金のかけらが背中で翼になる
@@ -486,6 +574,8 @@ function CrestGate.play(ctx: Ctx, done: () -> ())
 	for _, c in gates do
 		CrestParts.erode(c, k(1.0))
 	end
+	CrestTex.fade(gateSigil, 1, k(0.9))
+	CrestTex.fade(gateDash, 1, k(0.6))
 	fallingEmbers(folder, at(0, GATE_Y, -10), Vector3.new(40, 1, 40), ctx.to.tint, k(0.8))
 	local scorch = CrestParts.crest(folder, at(0, 0.07, 0), 4.4, ctx.to.tint, ctx.toLine, {
 		ringOnly = true,

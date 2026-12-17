@@ -1527,7 +1527,7 @@ local function validateHiringData(c: Checker, d: any)
 				asset(`Images.{group}.{key}`, v)
 			end
 		end
-		-- 開封演出のエフェクトの絵（D-321）。鍵は決まった名前だけ（assets/fx の絵を上げたもの）
+		-- 開封演出のエフェクトの絵（D-321）。鍵は決まった名前だけ（assets/fx の絵と、ジョブチェンジの演出の jc_*）
 		local FX_KEYS = {
 			flare = true,
 			ring = true,
@@ -1546,11 +1546,23 @@ local function validateHiringData(c: Checker, d: any)
 			wisp = true,
 			cardback = true,
 			cardframe = true,
+			-- ジョブチェンジの演出「紋章の門」（D-454）の絵（roblox-vfx スキルの絵を上げたもの）
+			jc_gate_sigil = true,
+			jc_floor_sigil = true,
+			jc_dash_ring = true,
+			jc_charge_in_4x4 = true,
+			jc_impact_4x4 = true,
+			jc_shatter_4x4 = true,
+			jc_shock_spiked_4x4 = true,
+			jc_shockwave_4x4 = true,
+			jc_energy_beam = true,
+			jc_flare = true,
+			jc_sparks_8x8 = true,
 		}
 		for key, v in d.Images.fx or {} do
 			asset(`Images.fx.{key}`, v)
 			if not FX_KEYS[key] then
-				c:error(`Images.fx.{key}`, "知らない鍵（assets/fx の絵の鍵だけ）")
+				c:error(`Images.fx.{key}`, "知らない鍵（assets/fx の絵と jc_* の鍵だけ）")
 			end
 		end
 		if d.Images.map then

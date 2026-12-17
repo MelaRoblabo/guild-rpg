@@ -629,6 +629,18 @@ return {
 		wisp = "rbxassetid://137515044928044", -- 気の揺らぎ（立ちのぼる光）
 		cardback = "rbxassetid://138714891940748", -- カードの裏（色つき）
 		cardframe = "rbxassetid://83536451730712", -- カードの表の枠（白。レアリティの色で塗る）
+		-- ジョブチェンジの演出「紋章の門」（D-454）。roblox-vfx スキルの絵（白黒。職の色で塗る）。_4x4・_8x8 はコマ送り
+		jc_gate_sigil = "rbxassetid://138326569882717", -- 空の門の裏で回る魔法陣
+		jc_floor_sigil = "rbxassetid://117942050872278", -- 台座の床の魔法陣
+		jc_dash_ring = "rbxassetid://122383490844497", -- 点線の輪
+		jc_charge_in_4x4 = "rbxassetid://99809058597280", -- 吸い込まれる光
+		jc_impact_4x4 = "rbxassetid://73367643009542", -- 閃光
+		jc_shatter_4x4 = "rbxassetid://134005935658322", -- 砕ける破片
+		jc_shock_spiked_4x4 = "rbxassetid://71907438276135", -- とげの衝撃波
+		jc_shockwave_4x4 = "rbxassetid://97336842485418", -- 衝撃波
+		jc_energy_beam = "rbxassetid://94487958617244", -- 光の尾（Beam）
+		jc_flare = "rbxassetid://100528140143355", -- 横長の光
+		jc_sparks_8x8 = "rbxassetid://83154830970326", -- 火花
 	},
 	eventBackgrounds = {
 		rareDungeon = "rbxassetid://125938020114153",
