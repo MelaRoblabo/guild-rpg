@@ -21,7 +21,7 @@ return {
 		tier = 6,
 		floors = 20, -- 4層
 		layerFloors = 5,
-		distance = 3.3,
+		distance = 4.29, -- 地図の Great01 まで 68.7 スタッド ÷ 16（D-343）
 		refAgi = 90,
 		terrainTags = { "indoor" },
 		base = { hp = 1830, atk = 32, pdef = 27, mdef = 27 }, -- 仮：水没神殿の 0.9 倍
@@ -65,7 +65,7 @@ return {
 		tier = 10,
 		floors = 25, -- 5層
 		layerFloors = 5,
-		distance = 3.6,
+		distance = 4.42, -- 地図の Great02 まで 70.7 スタッド ÷ 16（D-343）
 		refAgi = 260,
 		terrainTags = { "outdoor" },
 		base = { hp = 6070, atk = 108, pdef = 359, mdef = 45 }, -- 仮：鋼鉄の要塞の 0.9 倍
@@ -103,7 +103,7 @@ return {
 		tier = 14,
 		floors = 30, -- 6層
 		layerFloors = 5,
-		distance = 4.2,
+		distance = 4.61, -- 地図の Great03 まで 73.7 スタッド ÷ 16（D-343）
 		refAgi = 406,
 		terrainTags = { "indoor" },
 		base = { hp = 12260, atk = 218, pdef = 726, mdef = 91 }, -- 仮：鋼鉄の要塞・深層の 0.9 倍
@@ -143,7 +143,7 @@ return {
 		tier = 16,
 		floors = 40, -- 8層（エンド：D-441 ②）
 		layerFloors = 5,
-		distance = 5.6,
+		distance = 5.03, -- 地図の Great04 まで 80.4 スタッド ÷ 16（D-343）
 		refAgi = 406,
 		terrainTags = { "outdoor" },
 		base = { hp = 25837, atk = 370, pdef = 418, mdef = 418 }, -- D-447：前の値（天空の玉座・深層の 0.9 倍）の 0.75 倍 → D-450：最大の育成が上位ジョブ Lv100 になったので、その 1.3 倍（tools/sim/jobchange.luau）
