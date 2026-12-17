@@ -9,7 +9,7 @@ local Growth = require("./Growth")
 
 local Migration = {}
 
-Migration.CURRENT = 27
+Migration.CURRENT = 28
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -391,6 +391,21 @@ local STEPS: { [number]: (any, any) -> () } = {
 	[26] = function(state)
 		state.shop = state.shop or { receipts = {}, receiptOrder = {}, firstTime = {}, passes = {}, vipDay = nil }
 		state.version = 27
+	end,
+	-- v27 → v28（D-462）：お気に入り・コミュニティを勧める記録。今までの接続・帰還は数えない（0 から）
+	[27] = function(state)
+		if type(state.engage) ~= "table" then
+			state.engage = {
+				returns = 0,
+				sessions = 0,
+				favoriteAsked = 0,
+				favoriteAskedSession = nil,
+				communityShown = 0,
+				communityShownRebirth = nil,
+				communityRewarded = false,
+			}
+		end
+		state.version = 28
 	end,
 }
 

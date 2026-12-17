@@ -2741,6 +2741,7 @@ local function validateAnalytics(c: Checker, d: any)
 	else
 		name("Analytics.economy.currency", E.currency)
 		name("Analytics.economy.vipSku", E.vipSku)
+		name("Analytics.economy.communitySku", E.communitySku)
 		local types = {
 			IAP = true,
 			Shop = true,
@@ -2754,7 +2755,7 @@ local function validateAnalytics(c: Checker, d: any)
 				c:error(`Analytics.economy.byCommand.{cmd}`, `取引の種類が違う: {t}`)
 			end
 		end
-		for _, key in { "advance", "other", "purchase", "vipDaily" } do
+		for _, key in { "advance", "other", "purchase", "vipDaily", "community" } do
 			if not types[E[key]] then
 				c:error(`Analytics.economy.{key}`, `取引の種類が違う: {tostring(E[key])}`)
 			end
@@ -2924,6 +2925,28 @@ local function validateProducts(c: Checker, d: any)
 	c:integer("Products.receiptMemory", P.receiptMemory, 1)
 end
 
+-- お気に入り・コミュニティを勧める（D-462）
+local function validateEngage(c: Checker, d: any)
+	local E = d.Engage
+	if type(E) ~= "table" then
+		c:error("Engage", "表が必要")
+		return
+	end
+	c:integer("Engage.favoriteReturns", E.favoriteReturns, 1)
+	c:integer("Engage.favoriteAsks", E.favoriteAsks, 1)
+	c:integer("Engage.communityGroupId", E.communityGroupId, 1)
+	c:integer("Engage.communityAsks", E.communityAsks, 1)
+	local itemIds = idSet(d.Items)
+	if type(E.communityReward) ~= "table" or next(E.communityReward) == nil then
+		c:error("Engage.communityReward", "1つ以上の { [アイテムID] = 数 } が必要")
+	else
+		for id, n in E.communityReward do
+			c:ref(`Engage.communityReward.{id}`, id, itemIds)
+			c:integer(`Engage.communityReward.{id}`, n, 1)
+		end
+	end
+end
+
 local function validateSounds(c: Checker, d: any)
 	local S = d.Sounds
 	if type(S) ~= "table" or type(S.sounds) ~= "table" then
@@ -3052,6 +3075,7 @@ function MasterData.validate(data: any): { Issue }
 	validateMusic(c, data)
 	validateSounds(c, data)
 	validateProducts(c, data)
+	validateEngage(c, data)
 	return c.issues
 end
 
@@ -3218,6 +3242,7 @@ function MasterData.load(data: any): any
 		products = byId(data.Products.products), -- Robux で売る品（D-458）
 		passes = byId(data.Products.passes),
 		shop = data.Products, -- 商品の表の全体（travelMult・vipDaily・receiptMemory）
+		engage = data.Engage, -- お気に入り・コミュニティを勧める（D-462）
 		dailyTraits = byId(data.DailyTraits),
 		dailyTraitList = data.DailyTraits,
 		specialChests = specialChests,

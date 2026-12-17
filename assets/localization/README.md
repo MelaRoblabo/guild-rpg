@@ -8,7 +8,7 @@ D-436。Roblox の Localization Table に上げる CSV と、訳の方針。2026
 | --- | --- |
 | `SendHeroesForLoot_all.csv` | 全 1,274 行（見直し用。表計算ソフトで開く） |
 | `SendHeroesForLoot_upload_1.csv`・`_2.csv` | 上げる用。1回の上げは 1,000 行までなので 900 行ずつに分けた |
-| `SendHeroesForLoot_upload_fix.csv`・`_great.csv`・`_jobchange.csv`・`_jobability.csv`・`_jobchangefx.csv`・`_shop.csv` | あとから足した行だけの上げる用（`_jobchange` は上位ジョブ4職・指南書4冊・転職の画面の語：D-449・D-450。`_jobability` は転職の面の上限レベルと上位ジョブの特殊能力：D-452。`_jobchangefx` は転職の演出の結果の1枚：D-453。2026-12-16。`_shop` はショップの語12行とトレーニングチケットの名前・説明：D-458・D-459。2026-12-17。トレーニングチケットの使い道「Training」は UI.training に寄せた） |
+| `SendHeroesForLoot_upload_fix.csv`・`_great.csv`・`_jobchange.csv`・`_jobability.csv`・`_jobchangefx.csv`・`_shop.csv`・`_engage.csv` | あとから足した行だけの上げる用（`_jobchange` は上位ジョブ4職・指南書4冊・転職の画面の語：D-449・D-450。`_jobability` は転職の面の上限レベルと上位ジョブの特殊能力：D-452。`_jobchangefx` は転職の演出の結果の1枚：D-453。2026-12-16。`_shop` はショップの語12行とトレーニングチケットの名前・説明：D-458・D-459。2026-12-17。トレーニングチケットの使い道「Training」は UI.training に寄せた。`_engage` はお気に入り・コミュニティの語11行：D-462。2026-12-17） |
 | `key_aliases.json` | 同じ英語を1行にまとめたときに消えた Key（残った Key → まとめた Key の一覧） |
 | `style_guide.md` | 訳し手に渡した決まり（英語） |
 | `notes/<言語>.md` | 言語ごとの用語の対訳表・品名の型・名前の付け方・迷った所 |

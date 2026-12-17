@@ -109,6 +109,9 @@ return {
 		-- VIP の毎日の受け取り：アイテムごとに入りを1つ。品の名前は vipSku
 		vipDaily = "TimedReward",
 		vipSku = "VipDaily",
+		-- コミュニティ参加のお礼（D-462）：アイテムごとに入りを1つ。品の名前は communitySku
+		community = "Gameplay",
+		communitySku = "CommunityJoin",
 	},
 
 	-- 独自のイベント（LogCustomEvent。D-387 ⑥・D-390 §4）。fields＝項目の名前（3つまで。値は帯か決まった候補）

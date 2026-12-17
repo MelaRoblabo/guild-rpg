@@ -24,6 +24,7 @@ return {
 	Relics = require("@self/Relics"), -- レリック（D-444）
 	Expansions = require("@self/Expansions"),
 	Products = require("@self/Products"), -- Robux で売る品（D-458）
+	Engage = require("@self/Engage"), -- お気に入り・コミュニティを勧める（D-462）
 	DailyTraits = require("@self/DailyTraits"),
 	SpecialChests = require("@self/SpecialChests"),
 	ChestFxScripts = require("@self/ChestFxScripts"), -- 開封演出の台本の信頼度の表（D-321）

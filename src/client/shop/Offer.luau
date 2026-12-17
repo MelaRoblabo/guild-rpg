@@ -251,7 +251,8 @@ function Offer.window(itemId: string): boolean
 	return true
 end
 
--- 買えた品・VIP の毎日の品を獲得の演出で見せる（サーバーの出来事 PurchaseGranted・VipClaimed）
+-- 買えた品・VIP の毎日の品・コミュニティ参加のお礼（D-462）を獲得の演出で見せる
+-- （サーバーの出来事 PurchaseGranted・VipClaimed・CommunityRewarded）
 local function burst(items: { [string]: number })
 	local list: { RewardBurst.Item } = {}
 	for itemId, n in items do
@@ -275,7 +276,10 @@ end
 function Offer.start()
 	Session.events:connect(function(_reason: string, events: { any })
 		for _, ev in events do
-			if (ev.type == "PurchaseGranted" or ev.type == "VipClaimed") and type(ev.items) == "table" then
+			if
+				(ev.type == "PurchaseGranted" or ev.type == "VipClaimed" or ev.type == "CommunityRewarded")
+				and type(ev.items) == "table"
+			then
 				if open then
 					(open :: any):Destroy()
 					open = nil

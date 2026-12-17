@@ -4,11 +4,16 @@
 --     Voice は受付嬢の声で、行のアイコンは Nora の顔、棒の左にオンオフ（D-377）。切っている間は棒を薄くし、棒を触るとオンに戻す。
 --   - 右の列：Less flashing、Return alerts、Cut-ins、Notifications。各行のアイコンの右に短い語（D-231 ⑧）。Other carts は D-371 でなくした。
 --   - 押すとすぐ保存（SetSettings。サーバー：D-117）。Done ボタンはない。× は面の右上の角。
+--   - 5段目（D-462）：左は Favorite（押すと Roblox のお気に入りの窓）、右は Community（押すと参加の窓。参加したらお礼を1回。
+--     受け取ったあとは押せない色の Joined）。
 --   - 通知：出せるなら茶のボタン（押すと Roblox の許可の画面）、出せないとき（許可済み・30日の待ち・13歳未満）は
 --     押せない色（D-237 ②。Roblox から理由は分からないので見分けない）。
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
+local AvatarEditorService = game:GetService("AvatarEditorService")
+
 local Art = require("../../ui/Art")
+local CommunityJoin = require("../../engage/CommunityJoin")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local Nav = require("../../ui/Nav")
@@ -30,8 +35,8 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		BackgroundTransparency = 1,
 	})
 	local panel, content = Components.panel({
-		size = UDim2.fromOffset(912, 456), -- 題の札の分（panelPadPlaque − panelPad）だけ高く
-		position = UDim2.fromScale(0.5, 0.5),
+		size = UDim2.fromOffset(912, 530), -- 題の札の分（panelPadPlaque − panelPad）だけ高く。5段（D-462）
+		position = UDim2.new(0.5, 0, 0.5, 24), -- 題の札が上の帯（Roblox）にかからないよう少し下げる
 		anchor = Vector2.new(0.5, 0.5),
 		title = { "@settings", Words.settings }, -- 題（D-264 ②）
 	})
@@ -68,14 +73,14 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		local p = Game.query.preferences(view, master)
 		local steps = master.K.volumeSteps
 		local ROW_H = 76 -- 行の高さ（押せる大きさ 66 のボタン・切り替えが縁にかからない高さ）
-		local ROW_GAP = 14 -- 行どうしの間（スマホの縮小でくっついて見えないよう）
+		local ROW_GAP = 10 -- 行どうしの間（スマホの縮小でくっついて見えないよう。5段に収めるため 14 → 10：D-462）
 		local cols: { Frame } = {}
 		for i = 1, 2 do
 			-- 列の台：くぼんだ溝の部品（D-395）。並べる列（Row）は部品の中に分ける（並べる枠には下地を敷けない）
 			local colOuter = Components.skin("well", {
 				name = "Col" .. i,
 				position = UDim2.new((i - 1) * 0.5, if i == 2 then 12 else 0, 0, 0),
-				size = UDim2.new(0.5, -12, 0, 4 * ROW_H + 3 * ROW_GAP + 16),
+				size = UDim2.new(0.5, -12, 0, 5 * ROW_H + 4 * ROW_GAP + 16),
 				material = "well",
 				fillTransparency = 0.45,
 			})
@@ -267,6 +272,56 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		nb.AnchorPoint = Vector2.new(1, 0.5)
 		nb.Position = UDim2.fromScale(1, 0.5) -- 行（ROW_H）の中に収める
 		nb.Parent = nr
+
+		-- お気に入り・コミュニティ（D-462）
+		local fr = row(1, 5, "@special", Words.engage.favorites)
+		local fb = Components.button({
+			kind = "brown",
+			width = 190,
+			height = 66,
+			icon = "@special",
+			label = Words.engage.add,
+			name = "Favorite",
+			onClick = function()
+				local shown, err = pcall(function()
+					AvatarEditorService:PromptSetFavorite(game.PlaceId, Enum.AvatarItemType.Asset, true)
+				end)
+				if not shown then
+					warn(`[Settings] お気に入りの窓を出せなかった：{err}`)
+				end
+			end,
+		})
+		fb.AnchorPoint = Vector2.new(1, 0.5)
+		fb.Position = UDim2.fromScale(1, 0.5)
+		fb.Parent = fr
+		local cr = row(2, 5, "@guild", Words.engage.community)
+		local claimable = type(view.engage) ~= "table" or view.engage.communityClaimable ~= false
+		local n = 0
+		for _, c in master.engage.communityReward do
+			n += c
+		end
+		local cb: GuiObject
+		cb = Components.button({
+			kind = if claimable then "brown" else "disabled",
+			width = 220,
+			height = 66,
+			icon = if claimable then "@guild" else "@check",
+			label = if claimable then Words.engage.join else Words.engage.member,
+			cost = if claimable then "+" .. tostring(n) else nil,
+			costIcon = if claimable then (Art.item("itm_slot_ticket") or "@ticket") else nil,
+			name = "Community",
+			onClick = function()
+				if claimable and not busy then
+					busy = true
+					CommunityJoin.run(cb)
+					busy = false
+					render()
+				end
+			end,
+		})
+		cb.AnchorPoint = Vector2.new(1, 0.5)
+		cb.Position = UDim2.fromScale(1, 0.5)
+		cb.Parent = cr
 	end
 
 	render()

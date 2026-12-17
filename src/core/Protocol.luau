@@ -115,6 +115,9 @@ Protocol.CLIENT_COMMANDS = {
 	TutorialStep = { chapter = int(0, 99) }, -- D-372。画面で済んだチュートリアルの章
 	TutorialSkip = {}, -- D-376。チュートリアルを飛ばす
 	HintSeen = { id = str(ID) }, -- D-379。あとの案内を出し終えた（1回だけ）
+	MarkFavorite = {}, -- D-462。お気に入りを聞いた記録
+	MarkCommunity = {}, -- D-462。転生の比べる画面にコミュニティの入口を出した記録
+	ClaimCommunity = {}, -- D-462。参加のお礼。参加しているかはサーバーが確かめて ctx.inCommunity で渡す
 } :: { [string]: { [string]: Field } }
 
 -- サーバーだけが受け付けるコマンド（Game にはあるがクライアントからは受け付けない）
@@ -323,6 +326,8 @@ function Protocol.view(state: any, master: any): any
 		v.shop.receiptOrder = nil
 	end
 	v.firstRebirth = ((state.stats or {}).rebirths or 0) == 0
+	-- お気に入り・コミュニティを勧める（D-462）：聞く時・入口を出すか・お礼を受け取れるか。数えている中身は送らない
+	v.engage = Game.query.engage(state, master)
 	-- 2回目以降の接続か（勧めの窓は最初の接続では出さない：D-458）。ログインの記録は送らないので、ここで判定して渡す
 	v.returning = #(state.loginTimes or {}) > 1
 	-- パーティが持つ宝箱はランクを隠し、山ごとの数だけにする（D-087・D-302）

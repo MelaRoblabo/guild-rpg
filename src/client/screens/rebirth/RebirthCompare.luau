@@ -3,6 +3,8 @@
 --   - 今回の値に、前回の位置の縦線。右の列は加算分だけ（「+12」：D-322 ⑤）。前回との差（▲▼）と前回の表は出さない。
 --   - 右下：Choose（水色）と Reroll（金）を同じ大きさで並べる。Reroll は無料の残り → スロットチケット → 0 なら「+」。
 --   - Cancel（面の下の中央）：今回を捨てて前回に戻す（D-086）。戻したあとの引き直しは止める（雇用と同じ。HireRevert の Q）。
+--   - 無料の引き直しを使い切ったら、Choose の左（肖像の下）にコミュニティ参加の入口（1行＋茶の Join と、お礼のチケットの数。脈打つ）。
+--     参加したらお礼のチケットが入り、そのまま引き直しに使える（D-462。転生ごとに1回と数え、上限の回数まで）。
 
 local Components = require("../../ui/Components")
 local Nav = require("../../ui/Nav")
@@ -11,6 +13,12 @@ local Screen = require("../Screen")
 local Session = require("../../Session")
 local Offer = require("../../shop/Offer")
 local Loc = require("../../ui/Loc")
+local Art = require("../../ui/Art")
+local CommunityJoin = require("../../engage/CommunityJoin")
+local Motion = require("../../ui/Motion")
+local Tokens = require("../../ui/Tokens")
+local Words = require("../../ui/Words")
+local master = require("../../Master")
 
 local I = Components.icon
 
@@ -127,6 +135,74 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	reroll.LayoutOrder = 2
 	reroll.Parent = actions
+
+	-- コミュニティ参加の入口（D-462）：無料の引き直しを使い切ったときだけ
+	local engage = view.engage
+	if not showingPrevious and r.freeRerollsLeft <= 0 and type(engage) == "table" and engage.communityOffer then
+		Session.send({ type = "MarkCommunity" })
+		local reward = master.engage.communityReward
+		local n = 0
+		for _, c in reward do
+			n += c
+		end
+		-- 置き場所：右下の Choose・Reroll と同じ段の左（肖像の下）。左に1行（2行まで）、右に Join
+		local box = Instance.new("Frame")
+		box.Name = "Community"
+		box.AnchorPoint = Vector2.new(0, 1)
+		box.Position = UDim2.new(0, 40, 1, -24)
+		box.Size = UDim2.fromOffset(0, 85)
+		box.AutomaticSize = Enum.AutomaticSize.X
+		box.BackgroundTransparency = 1
+		box.ZIndex = 20
+		local list = Instance.new("UIListLayout")
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.Padding = UDim.new(0, 14)
+		list.VerticalAlignment = Enum.VerticalAlignment.Center
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Parent = box
+		local line = Components.text({
+			text = Words.engage.communityLine,
+			size = Tokens.text.caption,
+			color = Tokens.color.inkWhite,
+			font = Tokens.font.bodyStrong,
+			autoSize = false,
+		})
+		line.LayoutOrder = 1
+		line.TextWrapped = true
+		line.Size = UDim2.fromOffset(250, 60)
+		line.TextXAlignment = Enum.TextXAlignment.Right
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Tokens.color.textStroke
+		stroke.Thickness = 2
+		stroke.Parent = line
+		line.Parent = box
+		local join: GuiObject
+		join = Components.button({
+			kind = "brown",
+			width = 270,
+			height = 66,
+			icon = "@guild",
+			label = Words.engage.join,
+			cost = "+" .. tostring(n),
+			costIcon = Art.item("itm_slot_ticket") or I.ticket,
+			name = "Join",
+			onClick = function()
+				if busy then
+					return
+				end
+				busy = true
+				local got = CommunityJoin.run(join)
+				busy = false
+				if got then
+					api.replace("RebirthCompare", params) -- チケットが入った：Reroll の札と入口を描き直す
+				end
+			end,
+		})
+		join.LayoutOrder = 2
+		join.Parent = box
+		Motion.pulse(join)
+		box.Parent = frame
+	end
 	return { frame = frame, scrim = 1, locked = true }
 end
 

@@ -14,6 +14,7 @@ local HttpService = game:GetService("HttpService")
 local AnalyticsCore = require("@game/ReplicatedStorage/Core/Analytics")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Migration = require("@game/ReplicatedStorage/Core/Migration")
+local Engage = require("@game/ReplicatedStorage/Core/Engage")
 local Notify = require("@game/ReplicatedStorage/Core/Notify")
 local Analytics = require("./Analytics")
 local Config = require("./Config")
@@ -234,6 +235,7 @@ local function loadPlayer(self: any, player: Player)
 	local offlineEvents = Game.advance(state, ctx)
 	-- ログインした時刻を記録する（「いつも遊ぶ時刻」＝直近7回の中央値：D-196、11章 §8.2）。ログイン1回につきここで1回だけ
 	Notify.recordLogin(state, ctx.now, self.master)
+	Engage.onLogin(state) -- 接続の回数（お気に入りの2回目は次の接続で：D-462）
 
 	-- 届け物を受け取り箱へ（D-180）。入れたものの id だけを、保存できたあとで消す
 	local granted: { string } = {}

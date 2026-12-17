@@ -15,6 +15,7 @@ local AnalyticsCore = require("@game/ReplicatedStorage/Core/Analytics")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Protocol = require("@game/ReplicatedStorage/Core/Protocol")
 local Config = require("./Config")
+local Community = require("./Community")
 
 local Network = {}
 
@@ -139,6 +140,11 @@ function Network.start(sessions: any)
 		if not valid then
 			return { ok = false, error = "BAD_REQUEST", detail = reason }
 		end
+		-- コミュニティ参加のお礼（D-462）：参加しているかを Roblox に確かめておく（待ちが入るので、順番を取る前に）
+		local inCommunity: boolean? = nil
+		if command.type == "ClaimCommunity" then
+			inCommunity = Community.isMember(player.UserId, sessions:masterOf(session).engage.communityGroupId)
+		end
 		-- 1人のコマンドは1つずつ処理する（11章 §4.4）
 		while session.busy do
 			task.wait()
@@ -150,6 +156,7 @@ function Network.start(sessions: any)
 		local ok, resultOrErr = pcall(function()
 			-- 同じサーバーにいる友達の数を ctx.friendCount に入れる（D-157。ClaimFriendReward が読む）
 			local ctx = sessions:ctxFor(session, true)
+			ctx.inCommunity = inCommunity
 			local before = AnalyticsCore.snapshot(session.state)
 			local advanced = Game.advance(session.state, ctx)
 			local forecast = AnalyticsCore.forecastBefore(session.state, command, ctx.master, ctx.now) -- D-390 RiskyDispatch

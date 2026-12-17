@@ -304,6 +304,21 @@ Words.shop = {
 	open = "Shop", -- メイン画面の入口のボタン
 }
 
+-- お気に入り・コミュニティを勧める（D-462）
+Words.engage = {
+	favoriteLine = "Add us to Favorites to come back in one tap!", -- 受付嬢の1行（初日の慣れてきたころ）
+	favorite = "Favorite", -- お気に入りのボタン
+	favorites = "Favorites", -- 設定の行（ボタンは add）
+	add = "Add", -- 設定の行のお気に入りのボタン
+	later = "Later",
+	communityLine = "Like the game and join our community!", -- 転生の比べる画面の入口の上の1行
+	join = "Join", -- コミュニティに参加するボタン（費用の札にお礼のチケット）
+	member = "Member", -- お礼を受け取ったあと（設定の行。参加済み）
+	community = "Community", -- 設定の行
+}
+Words.reason.notJoined = "Join the community to get the gift" -- 参加の窓を閉じた・参加を確かめられない
+Words.reason.joinPending = "Waiting for the community to accept you" -- 参加が承認待ち
+
 -- ログインボーナスの画面（D-335）
 Words.login = {
 	title = "Login Bonus",

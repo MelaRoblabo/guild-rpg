@@ -188,8 +188,12 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 
 	for _, ev in events do
 		local ty = ev.type
-		if (ty == "PurchaseGranted" or ty == "VipClaimed") and type(ev.items) == "table" then
-			-- Robux で買った品・VIP の毎日の品（D-458 M9-4）：アイテムごとに入りを1つ（通貨はアイテムの ID）
+		if
+			(ty == "PurchaseGranted" or ty == "VipClaimed" or ty == "CommunityRewarded")
+			and type(ev.items) == "table"
+		then
+			-- Robux で買った品・VIP の毎日の品（D-458 M9-4）・コミュニティ参加のお礼（D-462）：
+			-- アイテムごとに入りを1つ（通貨はアイテムの ID）
 			local E = A.economy
 			local ids = {}
 			for itemId in ev.items do
@@ -203,8 +207,14 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 					currency = itemId,
 					amount = ev.items[itemId],
 					balance = (state.items or {})[itemId] or 0,
-					transaction = if ty == "PurchaseGranted" then E.purchase else E.vipDaily,
-					sku = if ty == "PurchaseGranted" then tostring(ev.productId) else E.vipSku,
+					transaction = if ty == "PurchaseGranted"
+						then E.purchase
+						elseif ty == "VipClaimed" then E.vipDaily
+						else E.community,
+					sku = if ty == "PurchaseGranted"
+						then tostring(ev.productId)
+						elseif ty == "VipClaimed" then E.vipSku
+						else E.communitySku,
 				})
 			end
 		end

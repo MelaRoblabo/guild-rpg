@@ -27,6 +27,7 @@ local Login = require("./Login")
 local MapEvent = require("./MapEvent")
 local Merchant = require("./Merchant")
 local Migration = require("./Migration")
+local Engage = require("./Engage")
 local Notify = require("./Notify")
 local Party = require("./Party")
 local Playtime = require("./Playtime")
@@ -45,7 +46,7 @@ local Visitor = require("./Visitor")
 
 local Game = {}
 
-export type Ctx = { now: number, master: any, online: boolean, friendCount: number? }
+export type Ctx = { now: number, master: any, online: boolean, friendCount: number?, inCommunity: boolean? }
 export type Result = { ok: boolean, events: { any }?, error: string? }
 
 -- 補助 -------------------------------------------------------------------
@@ -135,6 +136,7 @@ function Game.newState(master: any, seed: number, now: number, opts: { tutorial:
 		raidRank = 1, -- レイドの段位（D-412）：次に出るボスの段位。倒したら +1。version 24
 		totals = { clears = 0, rebirths = 0 }, -- 踏破・転生の回数の累計（D-414：拡張の条件）。version 24
 		shop = Shop.newState(), -- Robux の購入の記録（D-458）。version 27
+		engage = Engage.newState(), -- お気に入り・コミュニティを勧める記録（D-462）。version 28
 	}
 	for i = 1, state.expansions.partySlots do
 		state.parties[i] = { index = i, slots = Party.newSlots(), autoRepeat = nil }
@@ -443,6 +445,10 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 	bump(state, "chestsGained", #r.chests)
 	if state.stats.firstReturnAt == nil then
 		state.stats.firstReturnAt = e.returnAt
+	end
+	-- お気に入りを聞く時（初日の慣れてきたころ）を数える（D-462）
+	if online and not tutorialRun then
+		Engage.onReturn(state, master)
 	end
 
 	table.insert(events, {
@@ -2451,6 +2457,33 @@ handlers.MarkOffer = function(state, _cmd, ctx)
 	return { ok = true, events = { ev } }
 end
 
+-- お気に入りを聞いた記録（D-462。Favorite・Later のどちらでも）
+handlers.MarkFavorite = function(state, _cmd, ctx)
+	local err = Engage.markFavorite(state, ctx.master)
+	if err then
+		return fail(err)
+	end
+	return { ok = true, events = { { type = "FavoritePrompted", at = ctx.now } } }
+end
+
+-- 転生の比べる画面にコミュニティの入口を出した記録（D-462）
+handlers.MarkCommunity = function(state, _cmd, ctx)
+	local err = Engage.markCommunity(state, ctx.master)
+	if err then
+		return fail(err)
+	end
+	return { ok = true, events = {} }
+end
+
+-- コミュニティに参加したお礼（D-462）。参加しているかはサーバーが Roblox に確かめて ctx.inCommunity で渡す
+handlers.ClaimCommunity = function(state, _cmd, ctx)
+	local ev, err = Engage.claimCommunity(state, ctx.inCommunity == true, ctx.now, ctx.master)
+	if err then
+		return fail(err)
+	end
+	return { ok = true, events = { ev } }
+end
+
 -- VIP の毎日の受け取り
 handlers.ClaimVip = function(state, _cmd, ctx)
 	local ev, err = Shop.claimVip(state, ctx.now, ctx.master)
@@ -2911,6 +2944,15 @@ end
 -- 通知の許可の画面を今出すか（D-196 ③）："firstReturn" / "loginDay2" / nil
 function Game.query.notifyPromptDue(state: any): string?
 	return Notify.promptDue(state)
+end
+
+-- お気に入り・コミュニティを勧める（D-462）
+function Game.query.engage(state: any, master: any): any
+	return {
+		favoriteDue = Engage.favoriteDue(state, master),
+		communityOffer = Engage.communityOffer(state, master),
+		communityClaimable = Engage.communityClaimable(state),
+	}
 end
 
 return Game
