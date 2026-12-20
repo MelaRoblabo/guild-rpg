@@ -152,9 +152,11 @@ export type PlayerState = {
 	-- rebirthAppearance（D-230 の確定の後の見た目の選択）は D-322 で廃止。v16→v17 の移行で消す（新しい見た目のまま）
 	-- appearanceSession（見た目変更ポーションの選択中）は D-324 で廃止。v17→v18 の移行で消し、使ったポーションを1個戻す
 	settings: {
-		autoSell: { enabled: boolean, maxRarity: number, keepModified: boolean, sellWeaker: boolean }, -- sellWeaker：弱い品も売る（D-350。v21）
-		                              -- 新規の初期値は enabled = true・maxRarity = 2（コモン・アンコモン）・keepModified = true（D-167）
-		                              -- 商人で買った装備は自動売却しない（D-152。自動売却は開封時だけに働くので当たらない）
+		autoSell: { ratio: number },  -- 自動売却の線の割合（D-468。v29）：線 = ratio × 平均の装備スコア。0 は売らない
+		                              -- 0〜Constants.autoSellMaxRatio。新規の初期値は Constants.autoSellDefaultRatio（2/3。D-167：最初からオン）
+		                              -- 保護中・装備中・商人で買った品・特産品・レリックは売らない（D-152・D-411・D-444・D-468）
+		listPrefs: { advSort, advDesc, whSort, whDesc, bulkSellRatio }?,
+		                              -- 一覧の並べ方と倉庫の Bulk Sell の線の割合（D-117・D-468。保存がなければ初期値。05章 SetListPrefs）
 		notifyPrompt: { firstReturn: boolean, loginDay2: boolean },
 		                              -- 通知の許可の画面を出した記録（D-196 ③。設定と一緒にサーバーへ保存：D-117）。version 11
 		                              -- firstReturn：初めての帰還で出した / loginDay2：ログインボーナス2日目で出した。MarkNotifyPrompt で付ける
@@ -256,7 +258,7 @@ D-152〜D-168 で足す状態は、まとめて1つの版にせず、**M7b の�
 | 項目 | 旧版からの変換 | 根拠 |
 | --- | --- | --- |
 | `chests` | 鍵は dungeonId のまま宝箱の山の鍵として扱う（変換しない） | D-166, D-177 |
-| `settings.autoSell` | 初期値（StarterSet の `autoSell`：`enabled = true, maxRarity = 2, keepModified = true, sellWeaker = true`）に合わせる。v20→v21 で `sellWeaker = true` を足す | D-167, D-177, D-350 |
+| `settings.autoSell` | 初期値（オン）に合わせる。形は v28→v29 で `{ ratio }` に変えた（D-468） | D-167, D-177, D-468 |
 | `items` の売却用アイテム | 売ってゴールドにする（売却価格は今までと同じ `sellPrice × 数`）。`items` から消す | D-167, D-177 |
 
 ### version 6 → 7（M7b-3）　`Migration.CURRENT = 7`
@@ -368,8 +370,15 @@ D-152〜D-168 で足す状態は、まとめて1つの版にせず、**M7b の�
 | --- | --- | --- |
 | `shop` | `{ receipts = {}, receiptOrder = {}, firstTime = {}, passes = {} }`（買った記録はない） | D-458 |
 
+### version 28 → 29（D-468）　`Migration.CURRENT = 29`
+
+| 項目 | 旧版からの変換 | 根拠 |
+| --- | --- | --- |
+| `settings.autoSell` | 古い設定（enabled・maxRarity・keepModified・sellWeaker）は捨てて `{ ratio = Constants.autoSellDefaultRatio }`（公開前なので読み替えない：D-177 の流儀） | D-468 |
+| `settings.listPrefs` | Bulk Sell の入切（bulkSellRarityMask・bulkSellEnchantMask・bulkSellPlus・bulkSellMaxRarity・bulkSellEnchanted）を消す。`bulkSellRatio` は保存がなければ初期値（`autoSellDefaultRatio`）。並べ方はそのまま | D-468 |
+
 ### version 13 → 14 以降
 
 まだ足していない項目は今はない。次の段階で状態を足すときは、ここに表（項目・旧版からの変換・根拠・足す段階）を作ってから version を上げ、足した段階でこの表を「version n → n+1」の節に移す。
 
-新規のセーブ（`Game.newState`）は、その時点の version で足した項目を初期値で持ち、`opts.tutorial = true` のとき（サーバーの新規プレイヤー）はチュートリアルから始める（初期の冒険者は3人：D-376）。省略時（ツール・テスト）はチュートリアル済みで、戦士の Aldo（`Tutorial.skipReinforcement`）が先頭にいる（D-376 の前の初期の4人と同じ）。`settings.autoSell` は StarterSet の D-167 の初期値（オン）にする。
+新規のセーブ（`Game.newState`）は、その時点の version で足した項目を初期値で持ち、`opts.tutorial = true` のとき（サーバーの新規プレイヤー）はチュートリアルから始める（初期の冒険者は3人：D-376）。省略時（ツール・テスト）はチュートリアル済みで、戦士の Aldo（`Tutorial.skipReinforcement`）が先頭にいる（D-376 の前の初期の4人と同じ）。`settings.autoSell` は `{ ratio = Constants.autoSellDefaultRatio }`（D-167 の最初からオン、D-468 の線の割合）にする。

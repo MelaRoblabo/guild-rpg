@@ -1,45 +1,112 @@
 --!strict
--- 自動売却（06章 §6、D-167・D-350・D-351）。宝箱を開けたときに売る品を決め、今回開けた品を開封の束に記録する。
+-- 自動売却（06章 §17、D-167・D-351・D-468）。宝箱を開けたときに売る品を決め、今回開けた品を開封の束に記録する。
 -- 開封の画面で自動売却した品を押して Keep すると、その品だけ倉庫へ戻す。状態を持たない関数の集まり。
+-- 倉庫の Bulk Sell（D-468）も同じ線で決める（割合は別に保存：ListPrefs.bulkSellRatio）。
 --
--- 設定 settings.autoSell = { enabled, maxRarity, keepModified, sellWeaker }
---   enabled・maxRarity：売るレアリティの線（maxRarity 以下を売る。enabled = false なら線は一番左＝売らない）
---   keepModified      ：エンチャント装備は中ランク以上なら残す（D-313 ③：autoSellKeepEnchantMinTier）。弱い品でも残す
---   sellWeaker        ：線より上でも、付けられる冒険者全員の今の装備より弱い品は売る（D-175 の「弱い」。D-350）
+-- 装備スコア（D-468）：開封で「1/N」と出している N（ChestFx.equipScore。D-400 の凄さの数字と同じ式）
+-- 線（D-468）  ：線 = 割合 × 平均。装備スコアが線以下の品を売る。割合 0 は売らない
+--   平均       ：全パーティに入っている冒険者（待機中の人は除く）が今付けている装備の装備スコアの幾何平均。
+--               空いた枠は数えない。付けている品が1つもなければ最低値（コモン+0・アイテムレベル1 の装備スコア）
+--   割合       ：設定 settings.autoSell = { ratio }。0〜autoSellMaxRatio、初期値 autoSellDefaultRatio（Constants）
+-- 売らない品   ：保護中・装備中・商人で買った品・特産品（D-411）・レリック（D-444）
 --
 -- 開封の束 state.chestBatch = { entries = { Entry } }（結果の画面を閉じるか、次の束を開け始めるまで）
 --   Entry = { uid, item（品の写し。売った品を戻すのに使う）, price, sold }
 
+local ChestFx = require("./ChestFx")
 local Inventory = require("./Inventory")
 
 local AutoSell = {}
 
-export type Settings = { enabled: boolean, maxRarity: number, keepModified: boolean, sellWeaker: boolean }
+export type Settings = { ratio: number }
 
--- その品を売るか。保護中・装備中・商人で買った品は売らない
-function AutoSell.wants(state: any, item: any, auto: Settings, master: any): boolean
-	if item.locked or item.equippedBy ~= nil or item.fromMerchant then
+local EPS = 1e-9
+
+-- 品の装備スコア（D-468）
+function AutoSell.score(item: any, master: any): number
+	return ChestFx.equipScore(item, master)
+end
+
+-- 最低値：コモン+0・アイテムレベル1・エンチャントなしの装備スコア
+function AutoSell.floorScore(master: any): number
+	return ChestFx.equipScore({ rarity = 1, grade = 0, itemLevel = 1 }, master)
+end
+
+-- 平均：パーティに入っている人が今付けている装備の装備スコアの幾何平均（空いた枠は数えない）
+function AutoSell.average(state: any, master: any): number
+	local sum, n = 0, 0
+	for _, adv in ChestFx.members(state) do
+		for _, slot in Inventory.SLOTS do
+			local uid = adv.equipment and adv.equipment[slot]
+			local item = if uid then state.equipment[uid] else nil
+			if item then
+				sum += math.log10(AutoSell.score(item, master))
+				n += 1
+			end
+		end
+	end
+	if n == 0 then
+		return AutoSell.floorScore(master)
+	end
+	return 10 ^ (sum / n)
+end
+
+-- 線 = 割合 × 平均（割合 0 以下は 0 ＝ 売らない）
+function AutoSell.line(state: any, ratio: number, master: any): number
+	if ratio <= 0 then
+		return 0
+	end
+	return ratio * AutoSell.average(state, master)
+end
+
+-- 線にかかわらず売らない品：保護中・装備中・商人で買った品・特産品（D-411：珍しく固有の効果がある）・レリック（D-444：1つしかない）
+function AutoSell.protected(item: any): boolean
+	return item.locked == true
+		or item.equippedBy ~= nil
+		or item.fromMerchant == true
+		or item.signatureId ~= nil
+		or item.relicId ~= nil
+end
+
+-- その品を売るか（線は AutoSell.line）
+function AutoSell.wants(item: any, line: number, master: any): boolean
+	if line <= 0 or AutoSell.protected(item) then
 		return false
 	end
-	-- 特産品（D-411）は自動では売らない（珍しく、レアリティが低くても固有の効果がある）
-	if item.signatureId then
-		return false
+	return AutoSell.score(item, master) <= line + EPS
+end
+
+-- スライドバー（D-468）：左端 = 0（売らない）、右端 = autoSellMaxRatio。間は桁（log）で等間隔。
+--   左端のすぐ右（offZone の位置）が lo：最低値に当たる線の割合（最低値 ÷ 平均）。初期値がバーに乗るように初期値で頭を抑える
+function AutoSell.sliderRange(state: any, master: any): (number, number)
+	local K = master.K
+	local hi = K.autoSellMaxRatio
+	local lo = math.min(AutoSell.floorScore(master) / AutoSell.average(state, master), K.autoSellDefaultRatio, hi)
+	return lo, hi
+end
+
+-- バーの位置（0〜1）→ 割合。offZone より左は 0（売らない）
+function AutoSell.ratioAt(pos: number, lo: number, hi: number, offZone: number): number
+	if pos < offZone then
+		return 0
 	end
-	-- レリック（D-444）も売らない（1つしか手に入らない）
-	if item.relicId then
-		return false
+	if hi <= lo then
+		return hi
 	end
-	-- エンチャントが複数あれば一番上のランクで見る（D-410）
-	if auto.keepModified and Inventory.enchantTier(item, master) >= master.K.autoSellKeepEnchantMinTier then
-		return false
+	local t = math.clamp((pos - offZone) / math.max(EPS, 1 - offZone), 0, 1)
+	return lo * (hi / lo) ^ t
+end
+
+-- 割合 → バーの位置（0〜1）。0 は左端。lo より下は offZone、hi より上は右端
+function AutoSell.posOf(ratio: number, lo: number, hi: number, offZone: number): number
+	if ratio <= 0 then
+		return 0
 	end
-	if auto.enabled and item.rarity <= auto.maxRarity then
-		return true
+	if hi <= lo then
+		return 1
 	end
-	if auto.sellWeaker and Inventory.isWeakForBulkSell(state, item, master) then
-		return true
-	end
-	return false
+	local t = math.clamp(math.log(ratio / lo) / math.log(hi / lo), 0, 1)
+	return offZone + (1 - offZone) * t
 end
 
 local function snapshot(item: any): any
@@ -54,6 +121,7 @@ end
 -- 開けた品を束に入れ、設定どおりに売る。残した品の uid と、売った品の一覧・合計額を返す
 function AutoSell.apply(state: any, uids: { string }, master: any): ({ string }, { any }, number)
 	local auto: Settings = state.settings.autoSell
+	local line = AutoSell.line(state, (auto and auto.ratio) or 0, master) -- 開けた品の山ごとに1回
 	state.chestBatch = state.chestBatch or { entries = {} }
 	local kept, sold, gold = {}, {}, 0
 	for _, uid in uids do
@@ -61,7 +129,7 @@ function AutoSell.apply(state: any, uids: { string }, master: any): ({ string },
 		if item then
 			local entry =
 				{ uid = uid, item = snapshot(item), price = Inventory.equipmentSellPrice(item, master), sold = false }
-			if AutoSell.wants(state, item, auto, master) then
+			if AutoSell.wants(item, line, master) then
 				state.gold += entry.price
 				gold += entry.price
 				state.stats.goldFromSales = (state.stats.goldFromSales or 0) + entry.price

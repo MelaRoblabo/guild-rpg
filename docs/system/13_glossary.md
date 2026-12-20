@@ -70,7 +70,9 @@
 | 専用ギフト | exclusive | Gifts の印、D-165 |
 | 宝箱の山 | chestPile / pileKey | 通常は dungeonId、特別は special:xxx、D-166 |
 | 特別な宝箱 | specialChest | D-166 |
-| 一括売却 | BulkSell | D-167。倉庫の Bulk Sell はレアリティ・エンチャント・プラスの入切で選んだ品を Sell でまとめて売る（D-303） |
+| 一括売却 | BulkSell | D-167。倉庫の Bulk Sell は装備スコアの線（スライドバー1本）以下の品を Sell でまとめて売る（D-303・D-468） |
+| 装備スコア | equipScore / ChestFx.equipScore | 開封で「1/N」と出している N（凄さの数字：D-400 と同じ式）の開発上の名前。プレイヤーには名前を見せない。自動売却と倉庫の Bulk Sell の線に使う（D-468） |
+| 自動売却の線 | autoSell.ratio / AutoSell.line | 線 = 割合 × 平均（パーティの人が付けている装備の装備スコアの幾何平均）。装備スコアが線以下の品を売る。割合 0 は売らない（D-468） |
 | 日・週の番号 | dayIndex / weekIndex | UTC 0時、週は月曜、D-168 |
 | 基準のダンジョン | baseDungeon | 踏破した一番深いダンジョン。未踏破なら古い墓地（D-187）。特別な宝箱・レアダンジョン・レイド・商人・報酬のゴールドで使う |
 | 報酬のゴールド | rewardGold / rewardGoldBase / goldMult | 基準のダンジョンの rewardGoldBase × 報酬ごとの係数（D-190、06章 §22） |

@@ -1,5 +1,6 @@
 --!strict
 -- 自動売却の初期値・売却用アイテムの自動売却・一括売却（D-167, D-175, D-207、06章 §17）
+local AutoSell = require("../src/core/AutoSell")
 local Chest = require("../src/core/Chest")
 local Formulas = require("../src/core/Formulas")
 local Game = require("../src/core/Game")
@@ -43,50 +44,56 @@ return function(t)
 		return out
 	end
 
-	describe("自動売却の初期値（D-167）", function()
+	describe("自動売却の初期値（D-167・D-468）", function()
+		it("D-167 D-468 新しいセーブは自動売却がオン（線の割合は初期値 2/3）", function()
+			local s = newState()
+			expect(s.settings.autoSell).toEqual({ ratio = master.K.autoSellDefaultRatio })
+			expect(master.K.autoSellDefaultRatio).toBeCloseTo(2 / 3, 1e-9)
+			expect(master.K.autoSellMaxRatio).toBeCloseTo(1.15, 1e-9)
+		end)
 		it(
-			"D-167 D-350 新しいセーブは自動売却がオン（コモン・アンコモン、修飾語つきは残す、弱い品も売る）",
+			"D-468 初期値のまま開けると、装備スコアが平均の 2/3 以下の品だけ売り、ほかは残す",
 			function()
 				local s = newState()
-				expect(s.settings.autoSell).toEqual({
-					enabled = true,
-					maxRarity = 2,
-					keepModified = true,
-					sellWeaker = true,
-				})
-				expect(s.settings.autoSell).toEqual(master.raw.StarterSet.autoSell)
+				s.expansions.warehouseSize = 100000
+				-- 初めて開ける宝箱の確定の装備（D-246 ①）は FirstChest.spec で見る。ここは普通の宝箱の決まりだけを見る
+				s.stats.firstChestOpenedAt = T0
+				-- パーティの人の装備をレジェンダリーにして平均を上げる（線より下の品が出るように）
+				for _, e in s.equipment do
+					if e.equippedBy ~= nil then
+						e.rarity = 5
+					end
+				end
+				local line = AutoSell.average(s, master) * 2 / 3
+				Chest.add(s, "dng_ruins", 1, 60)
+				Chest.add(s, "dng_ruins", 2, 60)
+				local r = exec(s, { type = "OpenChests", pileKey = "dng_ruins", count = 120 })
+				expect(r.ok).toBeTruthy()
+				local soldCount = 0
+				for _, list in { r.events[1].normal, r.events[1].special } do
+					for _, res in list do
+						soldCount += #res.autoSold
+						for _, uid in res.equipmentUids do
+							local e = s.equipment[uid]
+							expect(AutoSell.score(e, master) > line or AutoSell.protected(e)).toBeTruthy()
+						end
+					end
+				end
+				for _, entry in s.chestBatch.entries do
+					if entry.sold then
+						expect(AutoSell.score(entry.item, master) <= line + 1e-9).toBeTruthy()
+					end
+				end
+				expect(soldCount > 0).toBeTruthy()
 			end
 		)
-		it("D-167 初期値のまま開けると、アンコモン以下は修飾語つきだけ残る", function()
-			local s = newState()
-			s.expansions.warehouseSize = 100000
-			-- 初めて開ける宝箱の確定の装備（D-246 ①）は FirstChest.spec で見る。ここは普通の宝箱の決まりだけを見る
-			s.stats.firstChestOpenedAt = T0
-			Chest.add(s, "dng_ruins", 1, 60)
-			Chest.add(s, "dng_ruins", 2, 60)
-			local r = exec(s, { type = "OpenChests", pileKey = "dng_ruins", count = 120 })
-			expect(r.ok).toBeTruthy()
-			for _, e in s.equipment do
-				-- 線（アンコモン）より上は残る（箱の格の1段上でレアになる品：D-409 ①）
-				if e.equippedBy == nil and e.rarity <= 2 then
-					expect(e.modifierIds ~= nil or e.signatureId ~= nil).toBeTruthy() -- 特産品も残す（D-411）
-				end
-			end
-			local soldCount = 0
-			for _, list in { r.events[1].normal, r.events[1].special } do
-				for _, res in list do
-					soldCount += #res.autoSold
-				end
-			end
-			expect(soldCount > 0).toBeTruthy()
-		end)
-		it("D-167 マスターデータの初期値が壊れていれば起動しない", function()
+		it("D-167 D-468 マスターデータの初期値が壊れていれば起動しない", function()
 			local MasterData = require("../src/core/MasterData")
 			local bad = Fixtures.clone(require("../src/data"))
-			bad.StarterSet.autoSell.maxRarity = 99
+			bad.Constants.autoSellDefaultRatio = 2 -- 右端（autoSellMaxRatio）より上
 			expect(function()
 				MasterData.load(bad)
-			end).toThrow("StarterSet.autoSell.maxRarity")
+			end).toThrow("autoSellDefaultRatio")
 		end)
 	end)
 
@@ -96,7 +103,7 @@ return function(t)
 			function()
 				local s = newState()
 				s.expansions.warehouseSize = 100000
-				exec(s, { type = "SetAutoSell", enabled = false })
+				exec(s, { type = "SetAutoSell", ratio = 0 }) -- D-468：線 0 ＝売らない
 				Chest.add(s, "dng_ruins", 1, 200)
 				local gold0 = s.gold
 				local r = exec(s, { type = "OpenChests", pileKey = "dng_ruins", count = 200 })
@@ -298,13 +305,13 @@ return function(t)
 			end
 		)
 		it(
-			"D-207 自動売却は修飾語つきを残し、残った修飾語つきは開封結果からの一括売却で売れる",
+			"D-207 D-468 自動売却の線より上で残った品も、「弱い」なら開封結果からの一括売却で売れる",
 			function()
 				local s = withStrongSword()
 				s.expansions.warehouseSize = 100000
-				expect(s.settings.autoSell.keepModified).toBe(true) -- 初期値のまま
 				-- 初めて開ける宝箱の確定の装備（D-246 ①）は FirstChest.spec で見る。ここは普通の宝箱の決まりだけを見る
 				s.stats.firstChestOpenedAt = T0
+				local line = AutoSell.line(s, s.settings.autoSell.ratio, master) -- 初期値のまま
 				Chest.add(s, "dng_graveyard", 1, 60)
 				local r = exec(s, { type = "OpenChests", pileKey = "dng_graveyard", count = 60 })
 				local uids = {}
@@ -312,22 +319,13 @@ return function(t)
 					for _, res in list do
 						for _, uid in res.equipmentUids do
 							local e = s.equipment[uid]
-							if e.rarity <= s.settings.autoSell.maxRarity then
-								-- 自動売却が残すのは修飾語つきと特産品（D-411）だけ
-								expect(e.modifierIds ~= nil or e.signatureId ~= nil).toBeTruthy()
-							end
+							expect(AutoSell.score(e, master) > line or AutoSell.protected(e)).toBeTruthy()
 							table.insert(uids, uid)
 						end
 					end
 				end
 				local preview = Game.query.bulkSellPreview(s, uids, master)
-				local modifiedCount = 0
-				for _, uid in preview.equipmentUids do
-					if s.equipment[uid].modifierIds ~= nil then
-						modifiedCount += 1
-					end
-				end
-				expect(modifiedCount > 0).toBeTruthy() -- 固定シードで修飾語つきのコモンの剣が出る
+				expect(preview.count > 0).toBeTruthy() -- 固定シードで戦士のレアの剣より弱い剣が出る
 				local r2 = exec(s, { type = "BulkSell", equipmentUids = uids })
 				expect(r2.ok).toBeTruthy()
 				expect(r2.events[1].equipmentUids).toEqual(preview.equipmentUids)
@@ -387,7 +385,7 @@ return function(t)
 		it("D-167 開封結果からそのまま一括売却できる", function()
 			local s = withStrongSword()
 			s.expansions.warehouseSize = 100000
-			exec(s, { type = "SetAutoSell", enabled = false })
+			exec(s, { type = "SetAutoSell", ratio = 0 }) -- D-468：線 0 ＝売らない
 			Chest.add(s, "dng_graveyard", 1, 100)
 			local r = exec(s, { type = "OpenChests", pileKey = "dng_graveyard", count = 100 })
 			local uids = {}

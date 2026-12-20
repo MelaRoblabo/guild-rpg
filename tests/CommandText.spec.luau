@@ -81,7 +81,7 @@ return function(t)
 					"expand exp_party",
 					"train adv_1",
 					"train adv_1 max",
-					"autosell on 2 keep",
+					"autosell 0.5", -- D-468：線の割合
 					"autosell off",
 				}
 				for _, line in lines do

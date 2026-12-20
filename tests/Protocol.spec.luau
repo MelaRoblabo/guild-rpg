@@ -33,7 +33,8 @@ return function(t)
 				{ type = "Sell", equipmentUids = { "eq_1", "eq_2" } },
 				{ type = "HireStart" },
 				{ type = "HireChoose", which = "previous" },
-				{ type = "SetAutoSell", enabled = true, maxRarity = 2 },
+				{ type = "SetAutoSell", ratio = 2 / 3 }, -- D-468：線の割合（小数）
+				{ type = "SetListPrefs", bulkSellRatio = 0 }, -- D-468
 				{ type = "OpenChests", pileKey = "special:rare:dng_sky_throne" }, -- D-166
 				{ type = "BulkSell", equipmentUids = { "eq_1" } }, -- D-167
 			}
@@ -60,6 +61,10 @@ return function(t)
 				{ type = "SetLock", uid = "eq_1", locked = "yes" }, -- 真偽値でない
 				{ type = "OpenChests", dungeonId = "dng_ruins" }, -- 宝箱の山は pileKey（D-166）
 				{ type = "BulkSell" }, -- 対象の装備がない
+				{ type = "SetAutoSell", enabled = true, maxRarity = 2 }, -- D-468：レアリティの線はやめた（割合だけ）
+				{ type = "SetAutoSell", ratio = 0 / 0 }, -- D-468：数でない
+				{ type = "SetAutoSell", ratio = -0.1 }, -- D-468：範囲外
+				{ type = "SetListPrefs", bulkSellRarityMask = 3 }, -- D-468：レアリティの入切はやめた
 			}
 			for _, c in bad do
 				local ok = Protocol.validateCommand(c)

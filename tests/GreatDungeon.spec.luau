@@ -391,8 +391,7 @@ return function(t)
 					s,
 					{ baseId = "eq_wpn_mace", rarity = 1, grade = 0, itemLevel = 1, relicId = "rel_mace_of_judgment" }
 				)
-				local auto = { enabled = true, maxRarity = 8, keepModified = false, sellWeaker = true }
-				expect(AutoSell.wants(s, item, auto, m)).toBe(false)
+				expect(AutoSell.wants(item, AutoSell.score(item, m) * 1000, m)).toBe(false) -- 線よりずっと下でも（D-468）
 				expect(Inventory.isWeakForBulkSell(s, item, m)).toBe(false)
 			end
 		)
@@ -463,16 +462,11 @@ return function(t)
 				s,
 				{ baseId = "eq_wpn_mace", rarity = 1, grade = 0, itemLevel = 1, relicId = "rel_mace_of_judgment" }
 			).uid
-			local on = function()
-				return true
-			end
-			local uids = Stock.bulkPlan(
-				s,
-				"weapon",
-				{ rarityOn = on, enchantOn = on, plus = true },
-				m,
-				{ value = Formulas.bulkSellValue, price = Inventory.equipmentSellPrice }
-			)
+			local AutoSell = require("../src/core/AutoSell")
+			local line = AutoSell.score(s.equipment[uid], m) * 1000 -- 線よりずっと下でも（D-468）
+			local uids = Stock.bulkPlan(s, "weapon", function(item: any): boolean
+				return AutoSell.wants(item, line, m)
+			end, m, { value = Formulas.bulkSellValue, price = Inventory.equipmentSellPrice })
 			expect(table.find(uids, uid)).toBe(nil)
 		end)
 

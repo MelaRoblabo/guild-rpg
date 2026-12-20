@@ -149,15 +149,20 @@ return function(t)
 				expect(Inventory.enchantTier(armor(), master)).toBe(0)
 			end
 		)
-		it("D-410 自動売却は一番上のランクで残すか決める", function()
-			local s = Game.newState(master, 1, T0)
-			local low = Inventory.newEquipment(s, armor("mod_str_1"))
-			local mixed = Inventory.newEquipment(s, armor("mod_str_1"))
-			mixed.modifierIds = { "mod_str_1", "mod_agi_2" }
-			local auto = { enabled = true, maxRarity = 2, keepModified = true, sellWeaker = false }
-			expect(AutoSell.wants(s, low, auto, master)).toBe(true)
-			expect(AutoSell.wants(s, mixed, auto, master)).toBe(false)
-		end)
+		it(
+			"D-410 D-468 自動売却はエンチャントの点の合計が入った装備スコアで線と比べる（ランクでは決めない）",
+			function()
+				local s = Game.newState(master, 1, T0)
+				local low = Inventory.newEquipment(s, armor("mod_str_1"))
+				local mixed = Inventory.newEquipment(s, armor("mod_str_1"))
+				mixed.modifierIds = { "mod_str_1", "mod_agi_2" }
+				local a, b = AutoSell.score(low, master), AutoSell.score(mixed, master)
+				expect(b > a).toBe(true)
+				local line = (a + b) / 2
+				expect(AutoSell.wants(low, line, master)).toBe(true)
+				expect(AutoSell.wants(mixed, line, master)).toBe(false)
+			end
+		)
 		it("D-313 防御の割合：装備の物理防御の合計に +18%", function()
 			local s = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor("mod_pdef_3") }), master)
 			local base = Formulas.memberSnapshot(def("job_warrior", nil, { armor = armor() }), master)
@@ -317,9 +322,6 @@ return function(t)
 	end)
 
 	describe("D-313 売却・セーブ", function()
-		it("D-313 自動売却は中ランク以上のエンチャント装備だけ残す", function()
-			expect(K.autoSellKeepEnchantMinTier).toBe(2)
-		end)
 		it(
 			"D-313 D-314 セーブ v15 → v16：エンチャントは低ランクへ読み替え、退魔の才は頑健へ（頑健持ちは外すだけ）",
 			function()
@@ -344,7 +346,9 @@ return function(t)
 				expect(s.equipment.eq_x.modifierValue).toBe(nil)
 				expect(s.adventurers.adv_a.giftIds).toEqual({ "gift_sturdy" })
 				expect(s.adventurers.adv_b.giftIds).toEqual({ "gift_sturdy" })
-				expect(s.settings.listPrefs.bulkSellEnchantMask).toBe(7)
+				-- D-313 ③ の bulkSellEnchantMask は v28 → v29 で捨てる（D-468：Bulk Sell は線1本）
+				expect(s.settings.listPrefs.bulkSellEnchantMask).toBe(nil)
+				expect(s.settings.listPrefs.bulkSellEnchanted).toBe(nil)
 			end
 		)
 	end)

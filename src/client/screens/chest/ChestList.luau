@@ -262,7 +262,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		end)
 		auto.LayoutOrder = 2
 		auto.Parent = header
-		if view.settings and view.settings.autoSell and view.settings.autoSell.enabled then
+		if view.settings and view.settings.autoSell and (view.settings.autoSell.ratio or 0) > 0 then -- 線が 0 でなければ（D-468）
 			new("Frame", {
 				Name = "On",
 				AnchorPoint = Vector2.new(0.5, 0.5),

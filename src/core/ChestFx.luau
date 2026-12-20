@@ -92,6 +92,12 @@ function ChestFx.odds(item: any, master: any): number
 	return math.max(1, math.floor(10 ^ digits + 0.5))
 end
 
+-- 装備スコア（D-468）：開封で「1/N」と出している N の開発上の名前（プレイヤーには名前を見せない）。式は ChestFx.odds と同じ。
+-- 自動売却・倉庫の Bulk Sell の線に使う（AutoSell）
+function ChestFx.equipScore(item: any, master: any): number
+	return ChestFx.odds(item, master)
+end
+
 -- 段を決める桁（D-402）：凄さの数字の桁からダンジョン（アイテムレベル）と土台を除いたもの。
 -- ＝ log10（その品の 1/N ÷ 同じ山の一番下の品 コモン+0・なし の 1/N）
 function ChestFx.oddsDigits(item: any, master: any): number
@@ -106,7 +112,7 @@ local function slotOf(item: any, master: any): string?
 	return if base then base.slot else nil
 end
 
--- 全パーティに入っている冒険者（冒険中の人も含む。待機中の人は含まない）
+-- 全パーティに入っている冒険者（冒険中の人も含む。待機中の人は含まない）。自動売却の線の平均（AutoSell）も同じ範囲
 local function members(state: any): { any }
 	local out = {}
 	for _, p in state.parties do
@@ -121,6 +127,8 @@ local function members(state: any): { any }
 	end
 	return out
 end
+
+ChestFx.members = members
 
 local function median(list: { number }): number
 	local n = #list

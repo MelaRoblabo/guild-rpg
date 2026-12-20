@@ -33,7 +33,7 @@ CommandText.HELP = [[
   jobchange <adv_uid> <job_id>   転職ポーションで転職する
   expand <exp_id>            拡張を買う（トレーニング場もここ）
   train <adv_uid> [回数|max] トレーニング（ゴールドで経験値。既定1回）
-  autosell <on|off> [最大レアリティ] [keep|all]  自動売却（keep＝修飾語つきは残す）
+  autosell <割合|off>        自動売却の線（D-468：装備スコアの平均に対する割合。off＝売らない）
   claim                      受け取り箱の中身をまとめて受け取る（受け取れないものは残る）
   qclaim <daily|weekly> <id> 達成したクエストの報酬を受け取る（D-286）
   qbonus <daily|weekly>      クエストを全部達成したボーナスを受け取る（D-286）
@@ -146,12 +146,7 @@ function CommandText.fromTokens(tokens: { string }): any?
 	elseif c == "leave" then
 		return { type = "LeaveMerchant", partyIndex = tonumber(tokens[2]) } -- D-274
 	elseif c == "autosell" then
-		return {
-			type = "SetAutoSell",
-			enabled = tokens[2] == "on",
-			maxRarity = tonumber(tokens[3]),
-			keepModified = tokens[4] ~= "all",
-		}
+		return { type = "SetAutoSell", ratio = if tokens[2] == "off" then 0 else tonumber(tokens[2]) }
 	end
 	return nil
 end

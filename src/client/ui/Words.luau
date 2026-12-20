@@ -240,11 +240,10 @@ Words.leftCount = "%d left" -- 開封の Next の残りの数（点を並べな�
 -- 記号の補い（D-288。13歳のプレイテストで ▲・的・レアリティの形が分からなかった）
 Words.getsHitMore = "Gets hit more" -- 編成の面の的の凡例：小さい的 ▶ 大きい的（D-284・D-288）
 
--- 倉庫の Bulk Sell（D-303）
-Words.enchanted = "Enchanted" -- エンチャント装備（修飾語つき）も売る
+-- 自動売却（S-51）と倉庫の Bulk Sell（D-468：装備スコアの線1本）。バーの横に「Sell up to」と線の 1/N、0 のときは Off
+Words.sellUpTo = "Sell up to"
+Words.sellOff = "Off"
 Words.enchant = "Enchant" -- 品名の下のエンチャントの効果の行「Enchant: STR +2%」（D-315）
-Words.enchantTier = { "Low", "Mid", "High" } -- エンチャントのランク（D-313。Bulk Sell の入切）
-Words.plusGear = "Plus (+1~)" -- プラス（+1 以上）も売る
 Words.reason.keepLocked = "Locked items stay" -- 保護中は売らない
 Words.reason.pickToSell = "Pick an item to sell" -- 倉庫で何も選ばずに Sell
 
@@ -412,7 +411,6 @@ Words.chestOpen = {
 	warehouseFull = "Inventory full. Some chests are still closed",
 	noRoom = "No room in Inventory",
 	noGold = "Not enough Gold",
-	sellWeaker = "Also sell gear weaker than all heroes'", -- 自動売却の設定（S-51）
 	rareChests = "Rare Chests!", -- 演出つきの宝箱が2つ以上：レア演出の前の知らせ（数の横）
 	rareOf = "Rare Chest %d of %d", -- レア演出の何個目か（★の列の横）
 }

@@ -119,8 +119,8 @@ function Game.newState(master: any, seed: number, now: number, opts: { tutorial:
 		clearedDungeons = {},
 		hireSession = nil,
 		rebirthSession = nil,
-		-- D-167：自動売却は最初からオン。notifyPrompt：通知の許可の画面を出した記録（D-196・D-117。version 11）
-		settings = { autoSell = table.clone(S.autoSell), notifyPrompt = Notify.newPromptState() },
+		-- D-167・D-468：自動売却は最初からオン（線の割合の初期値）。notifyPrompt：通知の許可の画面を出した記録（D-196・D-117。version 11）
+		settings = { autoSell = { ratio = master.K.autoSellDefaultRatio }, notifyPrompt = Notify.newPromptState() },
 		stats = {},
 		createdAt = now,
 		lastAdvancedAt = now,
@@ -1143,7 +1143,7 @@ handlers.OpenChests = function(state, cmd, ctx)
 		local rank = Chest.draw(state, pileKey, pickRng)
 		Chest.add(state, pileKey, rank, -1)
 		local res = Chest.open(state, { pileKey = pileKey, rank = rank }, takeRng(state), master, fx.baselines)
-		-- 自動売却（06章 §6、D-167・D-350）：レアリティの線・弱い品・エンチャントを残す。品は開封の束に記録する
+		-- 自動売却（06章 §17、D-167・D-468）：装備スコアが線以下の品を売る。品は開封の束に記録する
 		local kept, sold, soldGold = AutoSell.apply(state, res.equipmentUids, master)
 		res.equipmentUids = kept
 		res.autoSold = sold
@@ -1855,18 +1855,12 @@ handlers.UnlockDungeon = function(state, cmd, ctx)
 end
 
 handlers.SetAutoSell = function(state, cmd, ctx)
-	local r = tonumber(cmd.maxRarity) or state.settings.autoSell.maxRarity
-	if r < 1 or r > ctx.master.rarityCount then
-		return fail("INVALID_RARITY")
+	-- D-468：線の割合だけ。0（売らない）〜 autoSellMaxRatio
+	local r = cmd.ratio
+	if type(r) ~= "number" or r ~= r or r < 0 or r > ctx.master.K.autoSellMaxRatio + 1e-9 then
+		return fail("INVALID_RATIO")
 	end
-	state.settings.autoSell = {
-		enabled = cmd.enabled == true,
-		maxRarity = r,
-		keepModified = if cmd.keepModified == nil then true else cmd.keepModified == true,
-		sellWeaker = if cmd.sellWeaker == nil
-			then state.settings.autoSell.sellWeaker == true
-			else cmd.sellWeaker == true,
-	}
+	state.settings.autoSell = { ratio = math.min(r, ctx.master.K.autoSellMaxRatio) }
 	return { ok = true, events = {} }
 end
 

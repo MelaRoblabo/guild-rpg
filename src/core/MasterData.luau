@@ -441,7 +441,11 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 			c:integer(`{p}.enchantTierWeights[{i}].tier`, e.tier, 1, 3)
 		end
 	end
-	c:integer(p .. ".autoSellKeepEnchantMinTier", k.autoSellKeepEnchantMinTier, 1, 4)
+	-- 自動売却・Bulk Sell の線の割合（D-468）：右端は正、初期値は 0〜右端
+	if c:number(p .. ".autoSellMaxRatio", k.autoSellMaxRatio, 0) and k.autoSellMaxRatio <= 0 then
+		c:error(p .. ".autoSellMaxRatio", "正の数が必要")
+	end
+	c:number(p .. ".autoSellDefaultRatio", k.autoSellDefaultRatio, 0, k.autoSellMaxRatio)
 	c:weights(p .. ".potionKindWeights", k.potionKindWeights, "weight", true)
 	c:weights(p .. ".itemEventWeights", k.itemEventWeights, "weight", true)
 	for _, key in { "sellRarityMult", "equipRarityMult" } do
@@ -1063,18 +1067,6 @@ local function validateLootAndStarter(c: Checker, d: any)
 	for _, key in { "partySlots", "candidateSlots", "rosterSize", "warehouseSize", "trainingLevel" } do
 		c:integer(`StarterSet.expansions.{key}`, if type(S.expansions) == "table" then S.expansions[key] else nil, 1)
 	end
-	-- 自動売却の初期値（D-167）
-	local A = S.autoSell
-	if type(A) ~= "table" then
-		c:error("StarterSet.autoSell", "テーブルが必要")
-	else
-		for _, key in { "enabled", "keepModified", "sellWeaker" } do -- sellWeaker：D-350
-			if type(A[key]) ~= "boolean" then
-				c:error(`StarterSet.autoSell.{key}`, "真偽値が必要")
-			end
-		end
-		c:integer("StarterSet.autoSell.maxRarity", A.maxRarity, 1, rarityCount(d))
-	end
 	-- 設定の初期値（D-117・D-237 ③）
 	local PF = S.preferences
 	if type(PF) ~= "table" then
@@ -1089,7 +1081,7 @@ local function validateLootAndStarter(c: Checker, d: any)
 			end
 		end
 	end
-	-- 一覧の並べ方と一括売却の上限の初期値（D-117・D-231 ⑮）
+	-- 一覧の並べ方の初期値（D-117・D-231 ⑮）
 	local LP = S.listPrefs
 	if type(LP) ~= "table" then
 		c:error("StarterSet.listPrefs", "テーブルが必要")
@@ -1100,20 +1092,9 @@ local function validateLootAndStarter(c: Checker, d: any)
 		if table.find(ListPrefs.WH_SORTS, LP.whSort) == nil then
 			c:error("StarterSet.listPrefs.whSort", "並べ替えの種類が不正")
 		end
-		for _, key in { "advDesc", "whDesc", "bulkSellPlus" } do
+		for _, key in { "advDesc", "whDesc" } do
 			if type(LP[key]) ~= "boolean" then
 				c:error(`StarterSet.listPrefs.{key}`, "真偽値が必要")
-			end
-		end
-		-- エンチャント装備のランクごとの入切（D-313 ③）
-		if c:array("StarterSet.listPrefs.bulkSellEnchantTiers", LP.bulkSellEnchantTiers) then
-			for i, t in LP.bulkSellEnchantTiers do
-				c:integer(`StarterSet.listPrefs.bulkSellEnchantTiers[{i}]`, t, 1, 3)
-			end
-		end
-		if c:array("StarterSet.listPrefs.bulkSellRarities", LP.bulkSellRarities) then
-			for i, r in LP.bulkSellRarities do
-				c:integer(`StarterSet.listPrefs.bulkSellRarities[{i}]`, r, 1, rarityCount(d))
 			end
 		end
 	end

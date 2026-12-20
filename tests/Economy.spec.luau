@@ -368,10 +368,9 @@ return function(t)
 			local s = Migration.migrate(v5State(), master)
 			expect(s.version).toBe(Migration.CURRENT)
 		end)
-		it("D-177 自動売却の設定は初期値（オン）にする", function()
+		it("D-177 D-468 自動売却の設定は初期値（オン：線の割合の初期値）にする", function()
 			local s = Migration.migrate(v5State(), master)
-			expect(s.settings.autoSell).toEqual(master.raw.StarterSet.autoSell)
-			expect(s.settings.autoSell.enabled).toBe(true)
+			expect(s.settings.autoSell).toEqual({ ratio = master.K.autoSellDefaultRatio })
 		end)
 		it(
 			"D-177 持っている売却用アイテムは今までと同じ売却価格で売ってゴールドにする",

@@ -1,5 +1,6 @@
 --!strict
--- 倉庫の画面の純粋なモジュール（M8-6）：並べ替え・条件の一括売却・アイテムのタブ（D-119・D-120・D-167・D-231 ⑮）
+-- 倉庫の画面の純粋なモジュール（M8-6）：並べ替え・線の一括売却・アイテムのタブ（D-119・D-120・D-167・D-231 ⑮・D-468）
+local AutoSell = require("../src/core/AutoSell")
 local Formulas = require("../src/core/Formulas")
 local Game = require("../src/core/Game")
 local Inventory = require("../src/core/Inventory")
@@ -66,40 +67,37 @@ return function(t)
 		end)
 	end)
 
-	describe("D-120 D-303 一括売却（Stock.bulkPlan）", function()
-		local function upTo(n: number)
-			return function(r: number): boolean
-				return r <= n
-			end
-		end
-		local function off(_t: number): boolean
-			return false
-		end
-		local function on3(_t: number): boolean
-			return true
+	describe("D-120 D-468 一括売却（Stock.bulkPlan）：装備スコアの線1本", function()
+		local function plan(s: any, slot: string, line: number): ({ string }, number)
+			return Stock.bulkPlan(s, slot, function(item: any): boolean
+				return AutoSell.wants(item, line, master)
+			end, master, deps)
 		end
 		it(
-			"D-303 入にしたレアリティだけ。エンチャント装備は売らない設定なら売らない。保護・装備中は売らない。合計は売却額の和",
+			"D-468 今の枠の、装備スコアが線以下の品だけ（レアリティ・エンチャント・プラスを問わない）。合計は売却額の和で Sell で売れる",
 			function()
 				local s = state()
-				local a = add(s, { rarity = 2 })
-				local b = add(s, { rarity = 3 })
-				local over = add(s, { rarity = 4 })
+				local plain = add(s, { rarity = 2 })
 				local modded = add(s, { rarity = 1, modifierIds = { "mod_agi_1" } })
-				local locked = add(s, { rarity = 1 })
-				s.equipment[locked].locked = true
-				local uids, total =
-					Stock.bulkPlan(s, "weapon", { rarityOn = upTo(3), enchantOn = off, plus = true }, master, deps)
-				expect(table.find(uids, a) ~= nil).toBe(true)
-				expect(table.find(uids, b) ~= nil).toBe(true)
+				local plus = add(s, { rarity = 1, grade = 2 })
+				local over = add(s, { rarity = 6 })
+				local armor = add(s, { baseId = "eq_arm_robe" })
+				local line = math.max(
+					AutoSell.score(s.equipment[plain], master),
+					AutoSell.score(s.equipment[modded], master),
+					AutoSell.score(s.equipment[plus], master)
+				)
+				expect(AutoSell.score(s.equipment[over], master) > line).toBe(true)
+				local uids, total = plan(s, "weapon", line)
+				expect(table.find(uids, plain) ~= nil).toBe(true)
+				expect(table.find(uids, modded) ~= nil).toBe(true)
+				expect(table.find(uids, plus) ~= nil).toBe(true)
 				expect(table.find(uids, over)).toBe(nil)
-				expect(table.find(uids, modded)).toBe(nil)
-				expect(table.find(uids, locked)).toBe(nil)
+				expect(table.find(uids, armor)).toBe(nil) -- 今の枠だけ
 				for _, uid in uids do
 					expect(s.equipment[uid].equippedBy).toBe(nil)
 				end
 				expect(total).toBe(Stock.total(s, uids, master, deps))
-				-- Sell コマンドで売れる（core と同じ判定）
 				local r = Game.execute(
 					s,
 					{ type = "Sell", equipmentUids = uids },
@@ -109,45 +107,22 @@ return function(t)
 			end
 		)
 		it(
-			"D-303 レアリティは上限でなく種類ごと（Uncommon だけ入なら Common は売らない）",
+			"D-468 線より下でも、保護中・装備中・商人で買った品・特産品・レリックは入らない。線 0 なら何も入らない",
 			function()
 				local s = state()
-				local common = add(s, { rarity = 1 })
-				local unc = add(s, { rarity = 2 })
-				local uids = Stock.bulkPlan(s, "weapon", {
-					rarityOn = function(r: number): boolean
-						return r == 2
-					end,
-					enchantOn = on3,
-					plus = true,
-				}, master, deps)
-				expect(table.find(uids, unc) ~= nil).toBe(true)
-				expect(table.find(uids, common)).toBe(nil)
-			end
-		)
-		it(
-			"D-303 D-313 エンチャント装備（ランクごと）・プラスは、それぞれ入のときだけ売る",
-			function()
-				local s = state()
-				local plain = add(s, { rarity = 1 })
-				local modded = add(s, { rarity = 1, modifierIds = { "mod_agi_1" } })
-				local plus = add(s, { rarity = 1, grade = 2 })
-				local function has(f: any, uid: string): boolean
-					return table.find((Stock.bulkPlan(s, "weapon", f, master, deps)), uid) ~= nil
-				end
-				local on = upTo(6)
-				local high = add(s, { rarity = 1, modifierIds = { "mod_agi_3" } })
-				local lowOnly = function(tier: number): boolean
-					return tier == 1
-				end
-				expect(has({ rarityOn = on, enchantOn = off, plus = false }, plain)).toBe(true)
-				expect(has({ rarityOn = on, enchantOn = off, plus = false }, modded)).toBe(false)
-				expect(has({ rarityOn = on, enchantOn = off, plus = false }, plus)).toBe(false)
-				expect(has({ rarityOn = on, enchantOn = on3, plus = false }, modded)).toBe(true)
-				expect(has({ rarityOn = on, enchantOn = off, plus = true }, plus)).toBe(true)
-				-- 低ランクだけ入なら、低ランクは売り高ランクは売らない（D-313 ③）
-				expect(has({ rarityOn = on, enchantOn = lowOnly, plus = false }, modded)).toBe(true)
-				expect(has({ rarityOn = on, enchantOn = lowOnly, plus = false }, high)).toBe(false)
+				local locked = add(s, { rarity = 1 })
+				s.equipment[locked].locked = true
+				local merchant = add(s, { rarity = 1 })
+				s.equipment[merchant].fromMerchant = true
+				local sig = add(s, { rarity = 1 })
+				s.equipment[sig].signatureId = "sig_x"
+				local relic = add(s, { rarity = 1 })
+				s.equipment[relic].relicId = "rel_x"
+				local free = add(s, { rarity = 1 })
+				local line = AutoSell.score(s.equipment[free], master) * 1000
+				local uids = plan(s, "weapon", line)
+				expect(uids).toEqual({ free })
+				expect(#(plan(s, "weapon", 0))).toBe(0)
 			end
 		)
 	end)

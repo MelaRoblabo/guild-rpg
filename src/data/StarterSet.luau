@@ -12,11 +12,8 @@ return {
 		warehouseSize = 300,
 		trainingLevel = 1, -- D-077
 	},
-	-- 自動売却の初期値（D-167）：最初からオン。コモン・アンコモンを売り、修飾語つきは残す
+	-- 自動売却の初期値は Constants.autoSellDefaultRatio（D-468：装備スコアの線の割合。最初からオン）。
 	-- 売却用アイテム（素材）はこの設定にかかわらず常に自動で売る（D-167）
-	autoSell = { enabled = true, maxRarity = 2, keepModified = true, sellWeaker = true }, -- D-350：弱い品も売る（初期はオン）
-	-- 一覧の並べ方と一括売却の上限の初期値（D-117・D-119・D-231 ⑮）。前回選んだものはサーバーに保存する
-	-- 冒険者の一覧は Lv の高い順、倉庫はレアリティの高い順。条件の一括売却の上限はレア
 	-- 設定の初期値（S-61、D-117・D-237 ③）：音量は 0〜volumeSteps
 	preferences = {
 		musicVolume = 8,
@@ -28,16 +25,14 @@ return {
 		returnToast = true,
 		cutIns = true,
 	},
-	-- 一括売却の初期の入切（D-303）：Common・Uncommon・Rare を売る、プラスは売る。
-	-- エンチャント装備はランクごと（D-313 ③）：低ランク（オマケ）は売り、中・高は売らない（自動売却が残すのと同じ線）
+	-- 一覧の並べ方の初期値（D-117・D-119・D-231 ⑮）。前回選んだものはサーバーに保存する
+	-- 冒険者の一覧は Lv の高い順、倉庫はレアリティの高い順。
+	-- 倉庫の Bulk Sell の線の割合の初期値は Constants.autoSellDefaultRatio（D-468。自動売却とは別に保存する）
 	listPrefs = {
 		advSort = "level",
 		advDesc = true,
 		whSort = "rarity",
 		whDesc = true,
-		bulkSellRarities = { 1, 2, 3 },
-		bulkSellEnchantTiers = { 1 },
-		bulkSellPlus = true,
 	},
 	-- 初期の冒険者は3人（D-376）。戦士の Aldo は Tutorial.skipReinforcement へ移した（雇う前にスキップしたとき・
 	-- チュートリアルなしで作る状態（ツール・テスト）では先頭に加わる）

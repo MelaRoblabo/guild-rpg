@@ -1,13 +1,18 @@
 --!strict
--- 倉庫の画面（S-50・S-51）で共有するもの：アイコン、品の性能の札、マス、重ねる面、スイッチ。
+-- 倉庫の画面（S-50・S-51）で共有するもの：アイコン、品の性能の札、マス、重ねる面、スイッチ、線のスライドバー（D-468）。
 
+local UserInputService = game:GetService("UserInputService")
+
+local AutoSell = require("@game/ReplicatedStorage/Core/AutoSell")
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
 local ChestCommon = require("../chest/ChestCommon")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local Art = require("../../ui/Art")
+local HubState = require("../../hub/HubState")
 local Tokens = require("../../ui/Tokens")
+local Words = require("../../ui/Words")
 local master = require("../../Master")
 local Loc = require("../../ui/Loc")
 
@@ -465,30 +470,141 @@ function WarehouseCommon.switch(name: string, on: boolean, onToggle: () -> ()): 
 	return b
 end
 
--- レアリティの段（6つの形を並べ、上限まで色を付ける）。台はくぼみ、段は押せる丸札（選んだ段は金：D-395）。
--- 形の色（レアリティの色）は文字の色に残す
-function WarehouseCommon.raritySteps(maxRarity: number, width: number, onPick: (number) -> ()): Frame
-	local n = master.rarityCount
-	local outer, row = WarehouseCommon.tray("RaritySteps", 0, UDim2.fromOffset(width, 74), false, 12)
-	local w = math.floor((width - 12 - 8 * (n - 1)) / n)
-	for r = 1, n do
-		local sel = r == maxRarity
-		local b = WarehouseCommon.pillButton({
-			name = "Rarity" .. r,
-			order = r,
-			size = UDim2.fromOffset(w, 66),
-			text = ChestCommon.rarityShape(r),
-			textSize = 30,
-			color = if r <= maxRarity then ChestCommon.rarityColor(r) else C.ch45,
-			on = sel,
-			z = 13,
-			parent = row,
-		})
-		b.Activated:Connect(function()
-			onPick(r)
-		end)
+-- 線のスライドバー（D-468）：自動売却（S-51）と倉庫の Bulk Sell の同じ部品。装備スコアが線以下の品を売る。
+--   左端 = 0（売らない）、右端 = 右端の割合（autoSellMaxRatio）。間は桁（log）で等間隔（AutoSell.ratioAt・posOf）。
+--   左端のすぐ右（SLIDER_OFF_ZONE の位置）が lo（最低値の品に当たる割合）。
+--   棒の上に「Sell up to」と線の 1/N（開封の画面の 1/N と同じ書き方）、0 のときは Off。
+--   触った位置・引いた位置でつまみと数字が動き、指を離したら onPick（保存ボタンなし）
+WarehouseCommon.SLIDER_OFF_ZONE = 0.06
+
+export type LineSliderProps = {
+	name: string,
+	width: number,
+	ratio: number,
+	lo: number,
+	hi: number,
+	lineOf: (ratio: number) -> number, -- 割合 → 線（装備スコア）
+	onPick: (ratio: number) -> (),
+}
+
+function WarehouseCommon.lineSlider(p: LineSliderProps): Frame
+	local OFF = WarehouseCommon.SLIDER_OFF_ZONE
+	local frame: Frame = new("Frame", {
+		Name = p.name,
+		Size = UDim2.fromOffset(p.width, 112),
+		BackgroundTransparency = 1,
+	})
+	-- 線の語と数字（Sell up to 1/3,353。0 のときは Off）
+	local caption: Frame = new("Frame", {
+		Name = "Caption",
+		Size = UDim2.new(1, 0, 0, 40),
+		BackgroundTransparency = 1,
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 10),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = frame,
+	})
+	local word = Components.text({ text = Words.sellUpTo, size = 23, color = C.inkDark, font = Tokens.font.display })
+	word.LayoutOrder = 1
+	word.Parent = caption
+	local number = Components.text({ text = "", size = 30, color = C.inkDark, font = Tokens.font.number })
+	number.Name = "Line"
+	number.LayoutOrder = 2
+	number.Parent = caption
+	-- 棒（設定の音量の棒と同じ形：溝はくぼみの部品、中身は金の棒、つまみは丸）
+	local bar: TextButton = new("TextButton", {
+		Name = "Slider",
+		Text = "",
+		AutoButtonColor = false,
+		Position = UDim2.fromOffset(0, 44),
+		Size = UDim2.new(1, 0, 0, 66),
+		BackgroundTransparency = 1,
+		Parent = frame,
+	})
+	local track, trackFill = Components.skin("well", {
+		name = "Track",
+		position = UDim2.fromOffset(0, 20),
+		size = UDim2.new(1, 0, 0, 26),
+		material = "well",
+	})
+	track.Parent = bar
+	local level: Frame = new("Frame", {
+		Name = "Level",
+		Position = UDim2.fromOffset(3, 3),
+		BackgroundColor3 = C.barFill,
+		ZIndex = 2,
+		[CHILDREN] = { Components.corner(6) },
+		Parent = trackFill,
+	})
+	local knob: Frame = new("Frame", {
+		Name = "Knob",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(48, 48),
+		BackgroundColor3 = C.ch75,
+		ZIndex = 3,
+		[CHILDREN] = { Components.corner(24), Components.stroke(C.bronze, 3) },
+		Parent = bar,
+	})
+	local function show(ratio: number)
+		local pos = AutoSell.posOf(ratio, p.lo, p.hi, OFF)
+		level.Size = UDim2.new(pos, -6 * pos, 1, -6)
+		level.Visible = pos > 0
+		knob.Position = UDim2.new(pos, 24 - 48 * pos, 0.5, 0) -- つまみは棒の両端からはみ出さない
+		if ratio <= 0 then
+			word.Visible = false
+			number.Text = Loc.src(Words.sellOff)
+			number.TextColor3 = C.ch45
+		else
+			word.Visible = true
+			number.Text = "1/" .. HubState.formatNumber(p.lineOf(ratio))
+			number.TextColor3 = C.inkDark
+		end
 	end
-	return outer
+	local cur = p.ratio
+	show(cur)
+	local dragging = false
+	local function ratioFrom(input: InputObject): number
+		local x = (input.Position.X - bar.AbsolutePosition.X) / math.max(1, bar.AbsoluteSize.X)
+		local r = AutoSell.ratioAt(math.clamp(x, 0, 1), p.lo, p.hi, OFF)
+		return math.min(math.floor(r * 10000 + 0.5) / 10000, p.hi) -- 送る値は小数4桁まで
+	end
+	local function isPress(input: InputObject): boolean
+		local t = input.UserInputType
+		return t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch
+	end
+	bar.InputBegan:Connect(function(input)
+		if isPress(input) then
+			dragging = true
+			cur = ratioFrom(input)
+			show(cur)
+		end
+	end)
+	local moveConn = UserInputService.InputChanged:Connect(function(input)
+		local t = input.UserInputType
+		if dragging and (t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch) then
+			cur = ratioFrom(input)
+			show(cur)
+		end
+	end)
+	local upConn = UserInputService.InputEnded:Connect(function(input)
+		if dragging and isPress(input) then
+			dragging = false
+			if math.abs(cur - p.ratio) > 1e-9 then
+				p.onPick(cur)
+			end
+		end
+	end)
+	frame.Destroying:Connect(function()
+		moveConn:Disconnect()
+		upConn:Disconnect()
+	end)
+	return frame
 end
 
 return WarehouseCommon

@@ -109,8 +109,7 @@
 グレード       = gradeWeights（今のまま）
 エンチャント     = 数を enchantCountWeights[レアリティ] から引き、1つごとにランクを enchantTierWeights から引いて、    -- D-410
                そのランクの系統のうち、まだ付いていない系統から等確率で1つ（同じ系統は重ねない）
-               効果は全部足す。価値点・凄さの数字はエンチャントの点の合計。名前の前の語・演出は一番ランクの高いもの
-               自動売却の「中ランク以上を残す」は一番上のランクで見る
+               効果は全部足す。価値点・凄さの数字（＝装備スコア：§17b）はエンチャントの点の合計。名前の前の語・演出は一番ランクの高いもの
 天井（D-409 ②）：
   開けるたびに、その箱に「今より強くなる品」（開封の演出の門：§25 の ChestFx.passes）があれば state.loot.dry = 0、なければ +1
   開ける前に dry ≥ lootPityChests なら、装備の1つ目を寄せた品に替える：
@@ -350,10 +349,28 @@ rng = Rng.new(Rng.derive(calendarSeed, dayIndex))                       -- 全�
 - その枠が空いている冒険者が1人でもいれば「弱い」としない（売らない）。
 - 補助（盾・アクセサリー）は目的が分かれるので対象外（D-120 の自動装備と同じ考え）。
 - 保護中・装備中・商人で買ったもの（`fromMerchant`）は売らない。対象は開封結果に出た装備。
-- 修飾語つきも「弱い」なら売る（D-207。D-175 の「修飾語つきは売らない」を変更）。自動売却が残すのは中ランク以上のエンチャント装備（`keepModified` かつランク ≥ `autoSellKeepEnchantMinTier`：D-313）。
+- 修飾語つきも「弱い」なら売る（D-207。D-175 の「修飾語つきは売らない」を変更）。
 - 確認は出さず、ボタンに売る数と合計額を出す（D-207）。数と合計額は `Game.query.bulkSellPreview`（count・gold・equipmentUids）で、`BulkSell` と同じ判定で出す。
-- 倉庫からの一括売却（D-120：条件でまとめて選び、合計額を見せて確認してから売る）とは別の扱い。こちらは `Sell` で売る。実装は `Inventory.isWeakForBulkSell`・`Inventory.bulkSellTargets`。
-- D-350：結果の画面からの一括売却（`BulkSell`）はやめ、「弱い品」は自動売却の条件 `sellWeaker` に移す。開けたときに売る品は次のとおり（`AutoSell.wants`）：保護中・装備中・商人で買った品は売らない → `keepModified` かつエンチャントのランク ≥ `autoSellKeepEnchantMinTier` なら残す（弱くても残す）→ `enabled` かつレアリティ ≤ `maxRarity` なら売る（売る線）→ `sellWeaker` かつ上の「弱い」なら売る。開けた品は開封の束（`state.chestBatch`）に記録し、開封の画面で自動売却の品を押して Keep すると `KeepAutoSold` でその品だけ倉庫へ戻す（倉庫の空き1つと売値ぶんの所持金が要る：D-351）。設定は宝箱の一覧の Auto Sell の画面（D-303）。手動でまとめて売るのは倉庫の Bulk Sell（D-303）だけ。
+- 倉庫からの一括売却（倉庫の Bulk Sell：§17b の線で選び、合計額を見せて売る）とは別の扱い。こちらは `Sell` で売る。実装は `Inventory.isWeakForBulkSell`・`Inventory.bulkSellTargets`。
+- 自動売却は「弱い」を見ない（§17b の線だけで決める：D-468）。
+
+## 17b. 自動売却と倉庫の Bulk Sell の線（D-468）
+
+```
+装備スコア(x) = 開封で「1/N」と出している N（ChestFx.equipScore ＝ §25c の凄さの数字と同じ式）。プレイヤーには名前を見せない
+平均         = 全パーティに入っている冒険者（冒険中の人も含む。待機中の人は除く）が今付けている装備の装備スコアの幾何平均
+             = 10 ^ ( Σ log10(装備スコア) ÷ 付けている品の数 )。空いた枠は数えない
+               付けている品が1つもなければ 最低値 ＝ 装備スコア（コモン+0・アイテムレベル1・エンチャントなし）
+線           = 割合 × 平均（割合 0 なら線 0 ＝ 売らない）
+売る品       = 装備スコア(x) ≤ 線 の品。ただし 保護中・装備中・商人で買った品・特産品（D-411）・レリック（D-444）は売らない
+割合         = 0 〜 autoSellMaxRatio（1.15：平均の15%上。仮）。初期値 autoSellDefaultRatio（2/3）
+```
+
+- 割合で保存するので、装備が育てば同じ設定でも線が上がる。自動売却（`settings.autoSell.ratio`、`SetAutoSell`）と倉庫の Bulk Sell（`settings.listPrefs.bulkSellRatio`、`SetListPrefs`）は割合を別に保存し、初期値はどちらも 2/3。
+- 自動売却は宝箱を開けたときに働く（開けた品の山ごとに線を出す）。売却用アイテム（素材）は線にかかわらず常に売る（D-167）。開けた品は開封の束（`state.chestBatch`）に記録し、開封の画面で自動売却の品を押して Keep すると `KeepAutoSold` でその品だけ倉庫へ戻す（倉庫の空き1つと売値ぶんの所持金が要る：D-351）。設定は宝箱の一覧の Auto Sell の画面（S-51）。
+- 倉庫の Bulk Sell は今の枠（武器・防具・補助）の倉庫の品のうち、上の「売る品」の数と合計額を見せて `Sell` で売る。
+- スライドバー（S-51 と Bulk Sell で同じ部品）：左端 = 0（売らない）、右端 = `autoSellMaxRatio`。間は桁（log）で等間隔。左端のすぐ右は 最低値 ÷ 平均 の割合（最低値の品に当たる線）。ただし初期値がバーに乗るよう、初期値より上にはしない（`AutoSell.sliderRange`・`ratioAt`・`posOf`）。バーの上に今の線を「Sell up to 1/N」（開封の 1/N と同じ書き方）、0 のときは「Off」で出す。
+- 実装は `AutoSell.score`・`average`・`line`・`wants`（core）と `Stock.bulkPlan`（倉庫の画面）。
 
 ## 18. 今週の訪問者（D-158, D-170）
 

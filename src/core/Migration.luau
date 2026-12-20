@@ -9,7 +9,7 @@ local Growth = require("./Growth")
 
 local Migration = {}
 
-Migration.CURRENT = 28
+Migration.CURRENT = 29
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -52,7 +52,8 @@ local STEPS: { [number]: (any, any) -> () } = {
 	[5] = function(state, master)
 		assert(master, "version 5 → 6 の移行には master が要る")
 		state.settings = state.settings or {}
-		state.settings.autoSell = table.clone(master.raw.StarterSet.autoSell)
+		-- 自動売却の形は v28 → v29 で装備スコアの線（D-468）に変えたので、ここでは初期値の割合を置く（v29 で置き直す）
+		state.settings.autoSell = { ratio = master.K.autoSellDefaultRatio }
 		local items = state.items or {}
 		local ids = {}
 		for itemId in items do
@@ -406,6 +407,29 @@ local STEPS: { [number]: (any, any) -> () } = {
 			}
 		end
 		state.version = 28
+	end,
+	-- v28 → v29：自動売却と倉庫の Bulk Sell を装備スコアの線1本にする（D-468）。公開前なので古い設定は捨てて初期値にする（D-177 の流儀）
+	--   settings.autoSell = { ratio }、listPrefs の Bulk Sell はレアリティ・エンチャント・プラスの入切をやめて bulkSellRatio
+	[28] = function(state, master)
+		assert(master, "version 28 → 29 の移行には master が要る")
+		state.settings = state.settings or {}
+		state.settings.autoSell = { ratio = master.K.autoSellDefaultRatio }
+		local lp = state.settings.listPrefs
+		if type(lp) == "table" then
+			for _, key in
+				{
+					"bulkSellRarityMask",
+					"bulkSellEnchantMask",
+					"bulkSellPlus",
+					"bulkSellMaxRarity",
+					"bulkSellEnchanted",
+				}
+			do
+				lp[key] = nil
+			end
+			lp.bulkSellRatio = nil -- 保存がなければ初期値（ListPrefs.get）
+		end
+		state.version = 29
 	end,
 }
 

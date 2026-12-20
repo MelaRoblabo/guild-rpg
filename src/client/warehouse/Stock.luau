@@ -3,8 +3,8 @@
 --   - 一覧は倉庫の品だけ（装備中の品は出さない）。枠（武器・防具・補助）ごと。
 --   - 並べ替え：rarity（レアリティ→グレード→性能）・power（一括売却の比べる値。補助は売却額）・sell（売却額）・new（新しい順）。
 --     desc＝高い順（新しい順）。同じなら新しい品を先に。
---   - 一括売却（Bulk Sell）：今の枠の、入にしたレアリティの品。エンチャント装備（修飾語つき）は「エンチャントも売る」が入のときだけ、
---     プラス（+1 以上）は「プラスも売る」が入のときだけ。保護中・装備中は売らない（D-120・D-231 ⑮・D-303）。
+--   - 一括売却（Bulk Sell）：今の枠の、装備スコアが線以下の品（D-468：自動売却と同じ判定 AutoSell.wants を呼び出し側から渡す）。
+--     保護中・装備中・商人で買った品・特産品・レリックは売らない（D-120・D-231 ⑮・D-468）。
 --   - core の関数は呼び出し側から deps で受け取る（Roblox と Lune で require の道が違うため）。
 
 export type Deps = {
@@ -72,37 +72,18 @@ function Stock.list(state: any, slot: string, prefs: any, master: any, deps: Dep
 	return out
 end
 
--- エンチャントのランク（1〜3。D-313）。複数あれば一番上（D-410）。エンチャントがなければ 0
-local function enchantTier(item: any, master: any): number
-	local top = 0
-	for _, id in item.modifierIds or {} do
-		local mod = master.modifiers[id]
-		if mod and mod.tier > top then
-			top = mod.tier
-		end
-	end
-	return top
-end
-
-export type BulkFilter = {
-	rarityOn: (rank: number) -> boolean, -- そのレアリティを売るか
-	enchantOn: (tier: number) -> boolean, -- そのランク（1〜3）のエンチャント装備を売るか（D-313 ③）
-	plus: boolean, -- プラス（+1 以上）も売るか
-}
-
--- 一括売却の対象（今の枠、入切に合う品。保護中・装備中・レリックを除く）と合計額（D-303）
-function Stock.bulkPlan(state: any, slot: string, filter: BulkFilter, master: any, deps: Deps): ({ string }, number)
+-- 一括売却の対象（今の枠で sells が真の品。装備中は倉庫の一覧に出ないので除く）と合計額（D-468）。
+-- sells は AutoSell.wants（装備スコアが線以下で、保護中・商人で買った品・特産品・レリックでない）
+function Stock.bulkPlan(
+	state: any,
+	slot: string,
+	sells: (item: any) -> boolean,
+	master: any,
+	deps: Deps
+): ({ string }, number)
 	local out, total = {}, 0
 	for uid, item in state.equipment do
-		if
-			item.equippedBy == nil
-			and not item.locked
-			and item.relicId == nil -- レリックは一括売却に入れない（D-444）
-			and (enchantTier(item, master) == 0 or filter.enchantOn(enchantTier(item, master)))
-			and (filter.plus or (item.grade or 0) == 0)
-			and filter.rarityOn(item.rarity)
-			and slotOf(item, master) == slot
-		then
+		if item.equippedBy == nil and slotOf(item, master) == slot and sells(item) then
 			table.insert(out, uid)
 			total += deps.price(item, master)
 		end

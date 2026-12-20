@@ -1,8 +1,7 @@
 --!strict
+local AutoSell = require("../src/core/AutoSell")
 local Chest = require("../src/core/Chest")
 local Game = require("../src/core/Game")
-local Inventory = require("../src/core/Inventory")
-local ListPrefs = require("../src/core/ListPrefs")
 local Protocol = require("../src/core/Protocol")
 local Fixtures = require("./helpers/Fixtures")
 
@@ -104,41 +103,63 @@ return function(t)
 		end)
 	end)
 
-	describe("自動売却（06章 §6）", function()
+	describe("D-468 自動売却（06章 §17）", function()
 		local function withChests(n: number, rank: number)
 			local s = Game.newState(master, 1, T0)
+			s.expansions.warehouseSize = 100000
 			for _ = 1, n do
 				Chest.add(s, "dng_ruins", rank, 1)
 			end
 			-- 初めて開ける宝箱の確定の装備（D-246 ①）は FirstChest.spec で見る。ここは普通の宝箱の決まりだけを見る
 			s.stats.firstChestOpenedAt = T0
-			return s
-		end
-		it("指定レアリティ以下の装備は開封時に売る（修飾語つきは残す）", function()
-			local s = withChests(50, 1)
-			exec(s, { type = "SetAutoSell", enabled = true, maxRarity = 1, keepModified = true })
-			local gold0 = s.gold
-			exec(s, { type = "OpenChests", pileKey = "dng_ruins" })
+			-- パーティの人の装備をレジェンダリーにして平均を上げる（線より下の品が出るように）
 			for _, e in s.equipment do
-				-- 線より上（箱の格の1段上：D-409 ①）は残る
-				if e.equippedBy == nil and e.rarity <= 1 then
-					expect(e.modifierIds ~= nil or e.signatureId ~= nil).toBeTruthy() -- 特産品も残す（D-411）
+				if e.equippedBy ~= nil then
+					e.rarity = 5
 				end
 			end
+			return s
+		end
+		it("D-468 装備スコアが線以下の装備は開封時に売り、線より上は残す", function()
+			local s = withChests(50, 1)
+			expect(exec(s, { type = "SetAutoSell", ratio = master.K.autoSellMaxRatio }).ok).toBe(true)
+			local line = AutoSell.line(s, s.settings.autoSell.ratio, master)
+			local gold0 = s.gold
+			exec(s, { type = "OpenChests", pileKey = "dng_ruins" })
+			local sold, kept = 0, 0
+			for _, entry in s.chestBatch.entries do
+				if entry.sold then
+					sold += 1
+					expect(AutoSell.score(entry.item, master) <= line).toBe(true)
+				else
+					kept += 1
+					local e = entry.item
+					expect(AutoSell.score(e, master) > line or AutoSell.protected(e)).toBe(true)
+				end
+			end
+			expect(sold > 0).toBe(true)
 			expect(s.gold > gold0).toBeTruthy()
 		end)
-		it("指定より高いレアリティは売らない", function()
-			local s = withChests(10, 3)
-			exec(s, { type = "SetAutoSell", enabled = true, maxRarity = 2, keepModified = false })
-			exec(s, { type = "OpenChests", pileKey = "dng_ruins" })
-			expect(Inventory.warehouseUsage(s) > 0).toBeTruthy()
-		end)
-		it("無効なら売らない", function()
+		it("D-468 割合 0 なら売らない", function()
 			local s = withChests(10, 1)
-			exec(s, { type = "SetAutoSell", enabled = false }) -- 初期値はオン（D-167）なので切る
+			expect(exec(s, { type = "SetAutoSell", ratio = 0 }).ok).toBe(true)
 			exec(s, { type = "OpenChests", pileKey = "dng_ruins" })
-			expect(Inventory.warehouseUsage(s) >= 10).toBeTruthy()
+			for _, entry in s.chestBatch.entries do
+				expect(entry.sold).toBe(false)
+			end
 		end)
+		it(
+			"D-468 割合は 0〜右端（autoSellMaxRatio）。外れた値は断り、設定を変えない",
+			function()
+				local s = withChests(1, 1)
+				local before = s.settings.autoSell.ratio
+				expect(exec(s, { type = "SetAutoSell", ratio = master.K.autoSellMaxRatio + 0.01 }).error).toBe(
+					"INVALID_RATIO"
+				)
+				expect(exec(s, { type = "SetAutoSell", ratio = -0.5 }).error).toBe("INVALID_RATIO")
+				expect(s.settings.autoSell.ratio).toBe(before)
+			end
+		)
 	end)
 
 	describe("設定（D-117・D-237 ③）", function()
@@ -196,56 +217,46 @@ return function(t)
 		end)
 	end)
 
-	describe("一覧の並べ方と一括売却の上限（D-117・D-231 ⑮）", function()
+	describe("一覧の並べ方と Bulk Sell の線（D-117・D-231 ⑮・D-468）", function()
 		it(
-			"D-231 ⑮ D-303 D-313 保存がなければ初期値（Lv の高い順・レアリティの高い順・一括売却は Common〜Rare、エンチャントは低ランクだけ売りプラスは売る）",
+			"D-231 ⑮ D-468 保存がなければ初期値（Lv の高い順・レアリティの高い順・Bulk Sell の線は自動売却と同じ初期値の割合）",
 			function()
 				local s = Game.newState(master, 1, T0)
 				local p = Game.query.listPrefs(s, master)
 				expect(p.advSort).toBe("level")
 				expect(p.advDesc).toBe(true)
 				expect(p.whSort).toBe("rarity")
-				for r = 1, master.rarityCount do
-					expect(ListPrefs.rarityOn(p.bulkSellRarityMask, r)).toBe(r <= 3)
-				end
-				-- D-313 ③：エンチャント装備はランクごと。初期は低ランクだけ売る
-				expect(p.bulkSellEnchantMask).toBe(ListPrefs.maskOf({ 1 }))
-				expect(p.bulkSellPlus).toBe(true)
+				expect(p.bulkSellRatio).toBe(master.K.autoSellDefaultRatio)
 			end
 		)
+		it("D-468 前の版の入切（レアリティ・エンチャント・プラス）は読まない", function()
+			local s = Game.newState(master, 1, T0)
+			s.settings = { listPrefs = { bulkSellMaxRarity = 2, bulkSellRarityMask = 3, bulkSellPlus = false } }
+			local p = Game.query.listPrefs(s, master)
+			expect(p.bulkSellRatio).toBe(master.K.autoSellDefaultRatio)
+			expect(p.bulkSellRarityMask).toBe(nil)
+			expect(p.bulkSellPlus).toBe(nil)
+		end)
 		it(
-			"D-303 前の版で「上限のレアリティ」だけ保存されていたら、上限以下を入にする",
+			"D-117 D-468 送った項目だけ変わり、保存される。Bulk Sell の割合は自動売却と別",
 			function()
 				local s = Game.newState(master, 1, T0)
-				s.settings = { listPrefs = { bulkSellMaxRarity = 2 } }
+				expect(exec(s, { type = "SetListPrefs", advSort = "attack", advDesc = false }).ok).toBe(true)
+				expect(exec(s, { type = "SetListPrefs", bulkSellRatio = 0.5 }).ok).toBe(true)
 				local p = Game.query.listPrefs(s, master)
-				expect(p.bulkSellRarityMask).toBe(ListPrefs.maskOf({ 1, 2 }))
+				expect(p.advSort).toBe("attack")
+				expect(p.advDesc).toBe(false)
+				expect(p.whSort).toBe("rarity")
+				expect(p.bulkSellRatio).toBe(0.5)
+				expect(s.settings.listPrefs.bulkSellRatio).toBe(0.5)
+				expect(s.settings.autoSell.ratio).toBe(master.K.autoSellDefaultRatio)
 			end
 		)
-		it("D-117 送った項目だけ変わり、保存される", function()
-			local s = Game.newState(master, 1, T0)
-			expect(exec(s, { type = "SetListPrefs", advSort = "attack", advDesc = false }).ok).toBe(true)
-			local mask = ListPrefs.maskOf({ 2, 4 })
-			expect(
-				exec(
-					s,
-					{ type = "SetListPrefs", bulkSellRarityMask = mask, bulkSellEnchantMask = 6, bulkSellPlus = false }
-				).ok
-			).toBe(true)
-			local p = Game.query.listPrefs(s, master)
-			expect(p.advSort).toBe("attack")
-			expect(p.advDesc).toBe(false)
-			expect(p.whSort).toBe("rarity")
-			expect(p.bulkSellRarityMask).toBe(mask)
-			expect(p.bulkSellEnchantMask).toBe(6)
-			expect(p.bulkSellPlus).toBe(false)
-			expect(s.settings.listPrefs.bulkSellRarityMask).toBe(mask)
-		end)
-		it("不正な並べ替え・レアリティは断る", function()
+		it("不正な並べ替え・割合は断る", function()
 			local s = Game.newState(master, 1, T0)
 			expect(exec(s, { type = "SetListPrefs", whSort = "level" }).error).toBe("INVALID_SORT")
-			expect(exec(s, { type = "SetListPrefs", bulkSellRarityMask = bit32.lshift(1, master.rarityCount) }).error).toBe(
-				"INVALID_RARITY"
+			expect(exec(s, { type = "SetListPrefs", bulkSellRatio = master.K.autoSellMaxRatio + 1 }).error).toBe(
+				"INVALID_RATIO"
 			)
 			expect(s.settings.listPrefs).toBe(nil)
 		end)

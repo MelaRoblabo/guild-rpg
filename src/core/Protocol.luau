@@ -19,6 +19,10 @@ type Field = { kind: string, optional: boolean?, min: number?, max: number?, max
 local function int(min: number, max: number, optional: boolean?): Field
 	return { kind = "int", min = min, max = max, optional = optional }
 end
+-- 有限の数（小数を許す。D-468 の線の割合）
+local function num(min: number, max: number, optional: boolean?): Field
+	return { kind = "num", min = min, max = max, optional = optional }
+end
 local function str(maxLen: number, optional: boolean?): Field
 	return { kind = "str", maxLen = maxLen, optional = optional }
 end
@@ -64,12 +68,7 @@ Protocol.CLIENT_COMMANDS = {
 	ChangeJob = { adventurerUid = str(ID), jobId = str(ID) },
 	BuyExpansion = { expansionId = str(ID) },
 	UnlockDungeon = { dungeonId = str(ID) }, -- D-279。ゴールドでダンジョンを先に解放する
-	SetAutoSell = {
-		enabled = bool(),
-		maxRarity = int(1, 100, true),
-		keepModified = bool(true),
-		sellWeaker = bool(true),
-	},
+	SetAutoSell = { ratio = num(0, 100) }, -- D-468：線の割合（細かい範囲 0〜autoSellMaxRatio は Game が見る）
 	-- 開封の画面：自動売却した品を1つ倉庫へ戻す・閉じる（D-351）
 	KeepAutoSold = { equipmentUid = str(ID) },
 	CloseChestBatch = {},
@@ -85,15 +84,13 @@ Protocol.CLIENT_COMMANDS = {
 		end
 		return f
 	end)(),
-	-- 一覧の並べ方と一括売却の上限（D-117・D-119・D-231 ⑮）。送った項目だけ変わる
+	-- 一覧の並べ方と倉庫の Bulk Sell の線（D-117・D-119・D-231 ⑮・D-468）。送った項目だけ変わる
 	SetListPrefs = {
 		advSort = enum(ListPrefs.ADV_SORTS, true),
 		advDesc = bool(true),
 		whSort = enum(ListPrefs.WH_SORTS, true),
 		whDesc = bool(true),
-		bulkSellRarityMask = int(0, 2 ^ 20, true), -- D-303：一括売却で売るレアリティ（rank r の入＝ 2^(r-1) の位）
-		bulkSellEnchantMask = int(0, 7, true), -- D-313 ③：売るエンチャント装備のランク（ランク t の入＝ 2^(t-1) の位）
-		bulkSellPlus = bool(true), -- D-303：プラス（+1 以上）も売るか
+		bulkSellRatio = num(0, 100, true), -- D-468：Bulk Sell の線の割合（細かい範囲は ListPrefs が見る）
 	},
 	Train = { adventurerUid = str(ID), sessions = int(1, 100000), useTicket = bool(true) }, -- useTicket：トレーニングチケット（D-458）
 	ClaimVip = {}, -- D-458：VIP の毎日の受け取り
@@ -132,6 +129,13 @@ local function checkField(name: string, f: Field, v: any): string?
 	if f.kind == "int" then
 		if type(v) ~= "number" or v ~= v or v ~= math.floor(v) then
 			return `{name} は整数`
+		end
+		if v < (f.min :: number) or v > (f.max :: number) then
+			return `{name} が範囲外`
+		end
+	elseif f.kind == "num" then
+		if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then
+			return `{name} は数`
 		end
 		if v < (f.min :: number) or v > (f.max :: number) then
 			return `{name} が範囲外`

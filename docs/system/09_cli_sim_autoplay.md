@@ -43,7 +43,7 @@ lune run tools/cli -- --save out/save.json < tools/cli/scenarios/one_hour.txt   
 | `hire` / `candidates` / `pick <n>` / `reroll` / `choose prev\|cur` / `cancel` | Hire 系（M3） |
 | `dismiss <uid>` | Dismiss（M3。名前の変更は D-324 で廃止） |
 | `rebirth <uid> [keep]` / `rb-relook` / `rb-look` / `jobchange <uid> <job>` | M4（見た目の変更は転生だけ：D-324） |
-| `expansions` / `expand <exp_id>` / `autosell <on\|off> [レアリティ] [keep\|all]` | M5 |
+| `expansions` / `expand <exp_id>` / `autosell <割合\|off>`（D-468：線の割合。off＝0） | M5 |
 | `train <uid> [回数\|max]` / `trainquote <uid> <Lv>` | Train（D-076）／見積もり |
 | `log` | 直近のイベントを表示 |
 

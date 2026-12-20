@@ -236,7 +236,7 @@ return function(t)
 			)
 			expect(ChestFx.odds(item, master) > ChestFx.odds(plain, master)).toBe(true)
 		end)
-		it("D-411 特産品は自動売却で売らない", function()
+		it("D-411 D-468 特産品は線より下でも自動売却で売らない", function()
 			local s = newState()
 			local sig = sigOf("chestRankUp")
 			local item = Inventory.newEquipment(
@@ -244,10 +244,10 @@ return function(t)
 				{ baseId = sig.baseId, rarity = 1, grade = 0, itemLevel = 1, signatureId = sig.id }
 			)
 			local plain = Inventory.newEquipment(s, { baseId = sig.baseId, rarity = 1, grade = 0, itemLevel = 1 })
-			local auto = { enabled = true, maxRarity = 1, keepModified = true, sellWeaker = false }
+			local line = AutoSell.score(item, master) * 10 -- 両方とも線より下
 			expect(item.signatureId).toBe(sig.id)
-			expect(AutoSell.wants(s, item, auto :: any, master)).toBe(false)
-			expect(AutoSell.wants(s, plain, auto :: any, master)).toBe(true)
+			expect(AutoSell.wants(item, line, master)).toBe(false)
+			expect(AutoSell.wants(plain, line, master)).toBe(true)
 		end)
 	end)
 end

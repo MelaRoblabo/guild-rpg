@@ -353,7 +353,7 @@ return function(t)
 			"D-317 パーティがとても強い装備なら、普通の宝箱は演出なしの一覧だけ",
 			function()
 				local s = Game.newState(master, 3, T0)
-				s.settings.autoSell.enabled = false
+				s.settings.autoSell.ratio = 0
 				s.stats.firstChestOpenedAt = T0 -- 初回の確定の装備を入れない
 				for _, uid in s.parties[1].slots do
 					local adv = s.adventurers[uid]
@@ -447,7 +447,7 @@ return function(t)
 			"D-321 開封の結果：演出つきの箱は段の合った台本を持ち、束には先読み・群予告が付く",
 			function()
 				local s = Game.newState(master, 5, T0)
-				s.settings.autoSell.enabled = false
+				s.settings.autoSell.ratio = 0
 				Chest.add(s, "dng_castle", 4, 30)
 				local r = Game.execute(s, { type = "OpenChests", pileKey = "dng_castle" }, ctx())
 				local ev = r.events[1]
@@ -468,7 +468,7 @@ return function(t)
 			function()
 				local function openWith(m: any): { any }
 					local s = Game.newState(m, 9, T0)
-					s.settings.autoSell.enabled = false
+					s.settings.autoSell.ratio = 0
 					Chest.add(s, "dng_castle", 3, 10)
 					local r = Game.execute(
 						s,
@@ -523,7 +523,7 @@ return function(t)
 				local seen = 0
 				for seed = 1, 6 do
 					local s = Game.newState(master, seed, T0)
-					s.settings.autoSell.enabled = false
+					s.settings.autoSell.ratio = 0
 					s.stats.firstChestOpenedAt = T0 -- 初回の確定の装備を入れない
 					Chest.add(s, "dng_castle", 2, 100)
 					local r = Game.execute(s, { type = "OpenChests", pileKey = "dng_castle" }, ctx())

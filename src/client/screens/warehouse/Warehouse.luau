@@ -3,17 +3,17 @@
 --   - 上の並んだタブ＝武器・防具・補助・アイテム。左に格子（倉庫の品だけ。装備中は出さない）、右に幅320の要約、右下に Sell。
 --   - マスを押すと選ぶ／外す（1つずつ。複数は選べない：D-303）。選んだマスは白い外の縁。要約は品の中身と保護のピン。
 --   - Sell＝右下の金（語あり＋合計額）。要約と合計額が確認を兼ねる（D-231 ①）。保護中の品は売らない。
---   - サブ（茶）＝Bulk Sell（まとめて売るのはここだけ：D-303）：レアリティ（種類ごと）・エンチャント装備も売るか・プラスも売るか、
---     を入切で選び（前回の入切を保存）、対象と合計を見て Sell。レアリティはその色の文字の名前で出す。
+--   - サブ（茶）＝Bulk Sell（まとめて売るのはここだけ：D-303）：装備スコアの線のスライドバー1本（D-468。自動売却と同じ部品、
+--     割合は別に保存）で、線以下の品の数と合計を見て Sell。
 --   - 並べ替えの面（D-119）：並べ方と向き。前回の並べ方はサーバーに保存（D-117、SetListPrefs）。
 --   - 容量は止まりそうなときだけ右上に倉庫＋⚠＋棒の札（D-218 ⑥）。自動売却の設定 S-51 は宝箱の一覧から開く（D-303）。
 --   - 1つ選んだ装備は、要約の大きな枠に装備の絵（D-268 ⑥）。茶の Equip で付けられる人の顔と差（▲▼）が並び、
 --     選ぶと装備がその人の顔へ飛ぶ（D-265 ⑤）。付けられる人がいなければ灰色で、押すと理由を出す（D-264 ②）。
 
+local AutoSell = require("@game/ReplicatedStorage/Core/AutoSell")
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
-local ListPrefs = require("@game/ReplicatedStorage/Core/ListPrefs")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local EquipChoice = require("../../adventurers/EquipChoice")
 local Motion = require("../../ui/Motion")
@@ -946,22 +946,16 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end)
 		end
 
-		-- Bulk Sell の面（D-120・D-231 ①⑮・D-303）：売るものを3つの入切で選び、対象と合計を見て Sell。
-		--   レアリティ＝種類ごとの入切（その色の文字で名前）、Enchanted＝エンチャント装備をランク（Low・Mid・High）ごとに売るか（D-313 ③）、Plus＝+1 以上も売る。
-		--   入切は押すたびに保存（前回の入切：SetListPrefs）。保護中・装備中は売らない
+		-- Bulk Sell の面（D-120・D-231 ①⑮・D-468）：線のスライドバー1本（自動売却 S-51 と同じ部品）。
+		--   今の枠の、装備スコアが線以下の品（保護中・装備中・商人で買った品・特産品・レリックは除く）の数と合計を見て Sell。
+		--   線の割合は自動売却とは別に保存（SetListPrefs の bulkSellRatio。触るたびに保存）
 		if overlay == "bulk" and isGear then
-			local mask = prefs.bulkSellRarityMask
-			local filter = {
-				rarityOn = function(r: number): boolean
-					return ListPrefs.rarityOn(mask, r)
-				end,
-				enchantOn = function(tier: number): boolean
-					return ListPrefs.rarityOn(prefs.bulkSellEnchantMask, tier)
-				end,
-				plus = prefs.bulkSellPlus,
-			}
-			local uids, total = Stock.bulkPlan(view, tab, filter, master, deps)
-			local _, content = sheet(body, "BulkSheet", UDim2.fromOffset(940, 470), function()
+			local ratio = prefs.bulkSellRatio
+			local line = AutoSell.line(view, ratio, master)
+			local uids, total = Stock.bulkPlan(view, tab, function(item: any): boolean
+				return AutoSell.wants(item, line, master)
+			end, master, deps)
+			local _, content = sheet(body, "BulkSheet", UDim2.fromOffset(760, 400), function()
 				overlay = nil
 				render()
 			end)
@@ -971,134 +965,26 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				Parent = content,
 			})
-			local function save(cmd: any)
-				if busy then
-					return
-				end
-				cmd.type = "SetListPrefs"
-				send(cmd)
-				render()
-			end
-			-- 1段目：レアリティ（種類ごとの入切。入はその色の文字と縁、切は暗い文字）
-			local rarRow: Frame = new("Frame", {
-				Name = "Rarities",
-				LayoutOrder = 1,
-				Size = UDim2.new(1, 0, 0, 66),
-				BackgroundTransparency = 1,
-				ZIndex = 32,
-				[CHILDREN] = {
-					new("UIListLayout", {
-						FillDirection = Enum.FillDirection.Horizontal,
-						HorizontalAlignment = Enum.HorizontalAlignment.Center,
-						Padding = UDim.new(0, 6),
-						SortOrder = Enum.SortOrder.LayoutOrder,
-					}),
-				},
-				Parent = content,
+			local lo, hi = AutoSell.sliderRange(view, master)
+			local slider = WarehouseCommon.lineSlider({
+				name = "Line",
+				width = 640,
+				ratio = ratio,
+				lo = lo,
+				hi = hi,
+				lineOf = function(r: number): number
+					return AutoSell.line(view, r, master)
+				end,
+				onPick = function(r: number)
+					if busy then
+						return
+					end
+					send({ type = "SetListPrefs", bulkSellRatio = r })
+					render()
+				end,
 			})
-			local n = master.rarityCount
-			local w = math.floor((780 - 6 * (n - 1)) / n)
-			for r = 1, n do
-				local on = ListPrefs.rarityOn(mask, r)
-				local rr = master.raw.Rarities[r]
-				-- 入＝カードの部品にその色の文字と細い輪。切＝沈んだくぼみ（半透明）に薄い文字・輪なし
-				-- （Common の灰色でも入切が分かるように。レアリティの色は文字と輪に残す：D-395）
-				local b = Components.skin(if on then "card" else "well", {
-					name = "Rarity" .. r,
-					button = true,
-					size = UDim2.fromOffset(w, 66),
-					material = if on then "card" else "well",
-					grain = if on then 0.55 else nil,
-					fillTransparency = if on then 0 else 0.45,
-				}) :: TextButton
-				b.LayoutOrder = r
-				b.ZIndex = 33
-				b.Parent = rarRow
-				if on then
-					ChestCommon.ring(b, ChestCommon.rarityColor(r), 3)
-				end
-				local bt = Components.text({
-					text = if rr then rr.nameEn else tostring(r),
-					size = 21,
-					color = if on then ChestCommon.rarityColor(r) else C.ch45,
-					font = Tokens.font.display,
-				})
-				bt.AutomaticSize = Enum.AutomaticSize.None
-				bt.Size = UDim2.fromScale(1, 1)
-				bt.TextTransparency = if on then 0 else 0.35
-				bt.ZIndex = 4
-				bt.Parent = b
-				b.Activated:Connect(function()
-					save({ bulkSellRarityMask = bit32.bxor(mask, bit32.lshift(1, r - 1)) })
-				end)
-			end
-			-- 2段目：Enchanted と Plus の入切（語＋スイッチ）
-			local opts: Frame = new("Frame", {
-				Name = "Options",
-				LayoutOrder = 2,
-				Size = UDim2.new(1, 0, 0, 66),
-				BackgroundTransparency = 1,
-				ZIndex = 32,
-				[CHILDREN] = {
-					new("UIListLayout", {
-						FillDirection = Enum.FillDirection.Horizontal,
-						HorizontalAlignment = Enum.HorizontalAlignment.Center,
-						VerticalAlignment = Enum.VerticalAlignment.Center,
-						Padding = UDim.new(0, 18),
-						SortOrder = Enum.SortOrder.LayoutOrder,
-					}),
-				},
-				Parent = content,
-			})
-			local function option(order: number, word: string, on: boolean, cmd: any)
-				local f: Frame = new("Frame", {
-					Name = "Opt" .. order,
-					LayoutOrder = order,
-					Size = UDim2.fromOffset(0, 66),
-					AutomaticSize = Enum.AutomaticSize.X,
-					BackgroundTransparency = 1,
-					ZIndex = 32,
-					[CHILDREN] = {
-						new("UIListLayout", {
-							FillDirection = Enum.FillDirection.Horizontal,
-							VerticalAlignment = Enum.VerticalAlignment.Center,
-							Padding = UDim.new(0, 10),
-							SortOrder = Enum.SortOrder.LayoutOrder,
-						}),
-					},
-					Parent = opts,
-				})
-				local t = Components.text({ text = word, size = 23, color = C.inkDark, font = Tokens.font.display })
-				t.LayoutOrder = 1
-				t.ZIndex = 33
-				t.Parent = f
-				local sw = WarehouseCommon.switch("Switch", on, function()
-					save(cmd)
-				end)
-				sw.LayoutOrder = 2
-				sw.Parent = f
-			end
-			-- Enchanted：ランクごとの入切（D-313 ③）
-			local enchHead = Components.text({
-				text = Words.enchanted,
-				size = 23,
-				color = C.specialPurple,
-				font = Tokens.font.display,
-			})
-			enchHead.Name = "EnchantedHead"
-			enchHead.LayoutOrder = 0
-			enchHead.ZIndex = 33
-			enchHead.Parent = opts
-			local emask = prefs.bulkSellEnchantMask
-			for tier = 1, 3 do
-				option(
-					tier,
-					Words.enchantTier[tier],
-					ListPrefs.rarityOn(emask, tier),
-					{ bulkSellEnchantMask = bit32.bxor(emask, bit32.lshift(1, tier - 1)) }
-				)
-			end
-			option(4, Words.plusGear, prefs.bulkSellPlus, { bulkSellPlus = not prefs.bulkSellPlus })
+			slider.LayoutOrder = 1
+			slider.Parent = content
 			-- 保護中・装備中は売らない（固定の札）
 			local keep = WarehouseCommon.pill(I.pin, Words.reason.keepLocked, 21, nil, "tag")
 			keep.LayoutOrder = 3

@@ -205,8 +205,11 @@ return {
 	signatureChance = 0.005,
 	-- 特産品の固有の効果の開封演出の点（エンチャントの点 chestFxEnchantScore に足す：D-318・D-411）。仮（高ランクのエンチャント1つ分）
 	chestFxSignatureScore = 30,
-	-- 自動売却が残すエンチャント装備のランクの下限（D-313 ③：中ランク以上を残す）
-	autoSellKeepEnchantMinTier = 2,
+	-- 自動売却と倉庫の Bulk Sell の線（D-468）：線 = 割合 × 平均（パーティの人が付けている装備の装備スコアの幾何平均）。
+	-- 装備スコアが線以下の品を売る。割合 0 は売らない。自動売却と Bulk Sell は割合を別に保存し、初期値はどちらもこれ
+	autoSellDefaultRatio = 2 / 3,
+	-- スライドバーの右端の割合（平均の15%上）。仮：あとで調整する前提
+	autoSellMaxRatio = 1.15,
 	potionKindWeights = { -- D-330：手鏡・ロケットは宝箱から出さない（D-329）
 		{ id = "job_change", weight = 1 },
 	},
