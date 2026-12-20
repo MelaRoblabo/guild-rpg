@@ -4,6 +4,7 @@
 --   - 戦闘のフロア：1ターン replaySecondsPerTurn 秒。そのターンの行動（与えたダメージ・回復）と被弾を当てた後の HP、
 --     モンスターの HP の割合（D-236 ①）。
 --   - イベントのフロア：イベントの種類と、フロアの前後の HP の差（罠・泉の増減：D-236 ③）。
+--     宝箱を増やす効果で増えた箱（フロアのログの chestBonus：D-471）も、拾った瞬間に数へ入れて見せる。
 --   - 帰り道：残り時間と持ち帰る宝箱の数（D-236 ④）。
 --   メンバーは input.members の順（隊列順の詰め）。memberSlots[i] がその人の隊列番号（行動の slot・target と合わせる）。
 local Fmt = require("../ui/Fmt")
@@ -23,6 +24,7 @@ export type State = {
 	hit: { index: number, amount: number, thorns: number?, undying: boolean? }?, -- 今のターンの被弾（反撃・不屈：D-313）
 	event: string?, -- イベントの種類
 	deltas: { { index: number, amount: number } }, -- イベントの HP の増減
+	chestBonus: { { kind: string, giftId: string?, count: number } }?, -- このフロアで効果により増えた箱（D-471）
 	hp: { number }, -- メンバーの今の HP
 	chests: number, -- ここまでに確保した宝箱
 	remaining: number, -- 帰還までの秒
@@ -35,7 +37,7 @@ local function indexOfSlot(memberSlots: { number }, slot: number?): number?
 	return table.find(memberSlots, slot)
 end
 
--- 確保した宝箱の数（終わったフロアの gained の範囲の合計）
+-- 確保した宝箱の数（終わったフロアの gained の範囲の合計。効果で増えた箱も範囲に入っている：D-471）
 local function chestsBefore(log: any, uptoFloor: number): number
 	local n = 0
 	for i = 1, uptoFloor do
@@ -121,6 +123,7 @@ function Replay.at(log: any, memberSlots: { number }, maxHp: { number }, now: nu
 				end
 			else
 				s.event = f.event
+				s.chestBonus = f.chestBonus
 				hp = table.clone(f.hpAfter)
 				for idx, v in f.hpAfter do
 					local d = v - (prev[idx] or v)
@@ -149,6 +152,7 @@ export type LogWords = {
 	heals: string,
 	monsterHits: string,
 	chest: string,
+	chestBonus: string, -- 宝箱を増やす効果（D-471）。%s は効果の名前、%d は増えた数
 	item: string,
 	trap: string,
 	trapAll: string,
@@ -188,11 +192,20 @@ function Replay.battleLines(
 end
 
 -- イベントのフロアの行：宝箱・道具・罠（受けたダメージを人ごと）・泉（回復を人ごと）・何もない
-function Replay.eventLines(st: State, names: { string }, w: LogWords): { string }
+-- 宝箱を増やす効果で増えたときは、効果ごとに1行（D-471）。bonusName は効果の名前を返す（呼び出し側が渡す）
+function Replay.eventLines(
+	st: State,
+	names: { string },
+	w: LogWords,
+	bonusName: ((b: { kind: string, giftId: string?, count: number }) -> string)?
+): { string }
 	local out = {}
 	local e = st.event
 	if e == "chest" then
 		table.insert(out, w.chest)
+		for _, b in st.chestBonus or {} do
+			table.insert(out, Fmt.format(w.chestBonus, if bonusName then bonusName(b) else b.kind, b.count))
+		end
 	elseif e == "item" then
 		table.insert(out, w.item)
 	elseif e == "trap" then

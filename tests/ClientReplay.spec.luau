@@ -1,5 +1,6 @@
 --!strict
 -- 探索ウィンドウの再生（D-026・D-115・D-236）：core の探索ログから見せる中身を作る
+local Expedition = require("../src/core/Expedition")
 local Game = require("../src/core/Game")
 local Party = require("../src/core/Party")
 local Replay = require("../src/client/party/Replay")
@@ -79,6 +80,39 @@ return function(t)
 			expect(st.chests).toBe(n)
 			expect(Replay.at(e.log, slots, maxHp, e.returnAt + 1, K).phase).toBe("returned")
 		end)
+		it(
+			"D-471 宝箱を増やす効果で増えた箱は、拾ったフロアでその場で数え、そのフロアの効果を渡す",
+			function()
+				local s, e, slots, maxHp = expedition()
+				-- 同じパーティをレアダンジョンの倍率（×3）で計算し、宝箱のフロアのある探索を選ぶ
+				local log: any, f: any, idx = nil, nil, 0
+				for seed = 1, 50 do
+					log = Expedition.simulate({
+						seed = seed,
+						departAt = e.departAt,
+						dungeonId = "dng_graveyard",
+						members = Party.snapshots(s, 1, master),
+						chestMult = 3,
+					}, master)
+					for i, x in log.floors do
+						if x.event == "chest" then
+							f, idx = x, i
+							break
+						end
+					end
+					if f then
+						break
+					end
+				end
+				assert(f, "宝箱のフロアがない")
+				expect(f.chestBonus).toEqual({ { kind = "event", count = 2 } })
+				local before = Replay.at(log, slots, maxHp, log.departAt + f.startOffset - 0.01, K)
+				local at = Replay.at(log, slots, maxHp, log.departAt + f.startOffset + 0.1, K)
+				expect(at.floorIndex).toBe(idx)
+				expect(at.chests).toBe(before.chests + 3) -- 元の箱1個と増えた箱2個
+				expect(at.chestBonus).toEqual(f.chestBonus)
+			end
+		)
 	end)
 
 	describe("D-336 テキストのログ（Replay.battleLines・eventLines）", function()
@@ -89,6 +123,7 @@ return function(t)
 			heals = "%s heals %s for %d",
 			monsterHits = "%s hits %s for %d",
 			chest = "Found a treasure chest!",
+			chestBonus = "%s! Chests +%d",
 			item = "Found an item!",
 			trap = "Trap! %s takes %d",
 			trapAll = "A trap went off!",
@@ -148,5 +183,22 @@ return function(t)
 			).toEqual({ "Healing spring! Aldo +4", "Healing spring! Lyra +6" })
 			expect(Replay.eventLines(st({ event = "none" }), names, W)).toEqual({ "Nothing here" })
 		end)
+		it(
+			"D-471 宝箱を増やす効果で増えたときは、効果ごとに名前と増えた数の行",
+			function()
+				local bonus = {
+					{ kind = "trait", count = 1 },
+					{ kind = "party", giftId = "gift_x", count = 2 },
+				}
+				local function bonusName(b: any): string
+					return if b.giftId then "Gift " .. b.giftId else "Daily Bonus"
+				end
+				expect(Replay.eventLines(st({ event = "chest", chestBonus = bonus }), names, W, bonusName)).toEqual({
+					"Found a treasure chest!",
+					"Daily Bonus! Chests +1",
+					"Gift gift_x! Chests +2",
+				})
+			end
+		)
 	end)
 end

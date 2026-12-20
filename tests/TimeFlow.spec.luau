@@ -9,6 +9,7 @@ local Growth = require("../src/core/Growth")
 local Inventory = require("../src/core/Inventory")
 local Migration = require("../src/core/Migration")
 local Party = require("../src/core/Party")
+local ChestBonus = require("./helpers/ChestBonus")
 local Fixtures = require("./helpers/Fixtures")
 
 local T0 = 1767225600 -- 2026-01-01 00:00 UTC
@@ -267,15 +268,15 @@ return function(t)
 			expect(play("dt_exp") > play(nil)).toBeTruthy()
 		end)
 		it(
-			"D-173 D-174 D-152 D-313 D-314 D-408 D-425 D-449 乱数の消費順を変えたので engineVersion は 8（暗殺者の一撃の判定を足した）",
+			"D-173 D-174 D-152 D-313 D-314 D-408 D-425 D-449 D-471 乱数の消費順を変えたので engineVersion は 9（宝箱を増やす効果を拾ったときに掛ける）",
 			function()
-				expect(Expedition.ENGINE_VERSION).toBe(8)
+				expect(Expedition.ENGINE_VERSION).toBe(9)
 				local s = newState()
 				local log = Expedition.simulate(
 					{ seed = 1, departAt = T0, dungeonId = "dng_graveyard", members = snapsOf(s) },
 					master
 				)
-				expect(log.engineVersion).toBe(8)
+				expect(log.engineVersion).toBe(9)
 			end
 		)
 	end)
@@ -595,7 +596,7 @@ return function(t)
 			expect(part.rewards).toEqual(log.rewards)
 			local _ = s
 		end)
-		it("D-186 日替わりで増えた宝箱は、元の宝箱を持ち帰るときだけ", function()
+		it("D-186 D-471 日替わりで増えた宝箱は、元の宝箱を持ち帰るときだけ", function()
 			local s = newState()
 			local snaps = snapsOf(s)
 			for seed = 1, 40 do
@@ -609,17 +610,24 @@ return function(t)
 				local k = #log.floors // 2
 				local f = log.floors[k]
 				local part = Expedition.rewardsAt(log, f.startOffset + f.duration, K)
+				-- 持ち帰るのは、終わったフロアの範囲の中の元の宝箱と、その直後に並ぶ増えた箱（D-471）
+				local upto = log.floors[k].gained.chestTo
 				local base = 0
-				for i = 1, k do
-					base += log.floors[i].gained.chestTo - log.floors[i].gained.chestFrom + 1
+				for _, i in ChestBonus.originals(log) do
+					if i <= upto then
+						base += 1
+					end
 				end
 				local extra = 0
 				for _, src in log.traitChestSources do
-					if src <= base then
+					if src <= upto then
 						extra += 1
 					end
 				end
 				expect(#part.rewards.chests).toBe(base + extra)
+				for i = 1, upto do
+					expect(part.rewards.chests[i].rank).toBe(log.rewards.chests[i].rank)
+				end
 			end
 		end)
 	end)

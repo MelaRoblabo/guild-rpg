@@ -423,7 +423,7 @@ return function(t)
 			})
 		end)
 		it(
-			"D-174 D-173 移動は片道秒に掛け、宝箱は数に掛ける（途中ログインでも元の宝箱と一緒に持ち帰る）",
+			"D-174 D-173 D-471 移動は片道秒に掛け、宝箱は数に掛ける（途中ログインでも元の宝箱と一緒に持ち帰る）",
 			function()
 				local s = newState(1, exMaster)
 				local base = Party.snapshots(s, 1, exMaster)
@@ -451,6 +451,23 @@ return function(t)
 				expect(b.partyEffectGiftIds).toEqual({ "gift_test_ex_chest" })
 				expect(a.partyChests).toBe(nil)
 				expect(b.engineVersion).toBe(Expedition.ENGINE_VERSION)
+				-- 増えた箱は元の箱の直後に同じランクで並ぶ（D-471）。元の箱の番号（partyChestSources）はその前の番号
+				for k, c in a.rewards.chests do
+					expect(b.rewards.chests[2 * k - 1].rank).toBe(c.rank)
+					expect(b.rewards.chests[2 * k].rank).toBe(c.rank)
+					expect(b.partyChestSources[k]).toBe(2 * k - 1)
+				end
+				-- 増えた箱は、元の箱を拾ったフロアの範囲に入る（探索の再生の宝箱の数にその場で出る：D-471）
+				for k, f in a.floors do
+					local fb = b.floors[k]
+					local n = f.gained.chestTo - f.gained.chestFrom + 1
+					expect(fb.gained.chestTo - fb.gained.chestFrom + 1).toBe(2 * n)
+					if n > 0 then
+						expect(fb.chestBonus).toEqual({ { kind = "party", giftId = "gift_test_ex_chest", count = n } })
+					else
+						expect(fb.chestBonus).toBe(nil)
+					end
+				end
 				-- 途中ログイン（D-186）：持ち帰る元の宝箱の分だけ、増えた宝箱も持ち帰る
 				for k = 1, #a.floors - 1 do
 					local f = a.floors[k]

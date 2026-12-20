@@ -16,7 +16,14 @@ local Expedition = {}
 -- v5：2回攻撃の判定（エンチャント：D-313）と宝探しの判定（ギフト：D-314）を足した（持つ者がいるときだけ引く。07章 §3）
 -- v6：幸運（D-408）は箱の格を上げるだけになり、当たったときのランクの抽選（追加の箱）を引かなくなった
 -- v7：連続行動の判定（D-425）を足した（確率が 0 より大きい者だけ、行動のあとに引く）
-Expedition.ENGINE_VERSION = 8 -- 8：一撃の判定（D-449。暗殺者がいるときだけ）
+-- v8：一撃の判定（D-449。暗殺者がいるときだけ）
+-- v9：宝箱を増やす効果を、探索の最後でなく箱を確保した瞬間に掛ける。判定は別の乱数の流れ（CHEST_BONUS_STREAM）で引き、
+--     増えた箱は元の箱の直後（同じフロアの chestFrom..chestTo の中）に並ぶ（07章 §3 の 4〜6、D-471）
+Expedition.ENGINE_VERSION = 9
+
+-- 宝箱を増やす効果（D-471）の乱数：探索の seed から Rng.derive(seed, この番号) で作る別の流れ（本体の乱数の消費順を変えない）
+-- 1 はレアドロップ（Game）、2 は大型ダンジョンの指南書（GreatDungeon）が使っている
+local CHEST_BONUS_STREAM = 3
 
 export type Input = {
 	seed: number,
@@ -42,6 +49,10 @@ export type LayerInput = {
 	reviveUsed: boolean?, -- これまでの層で「起こす」を使ったか（大型ダンジョンの挑戦1回に1度：D-449）
 }
 
+-- 宝箱を増やす効果で、そのフロア（または踏破の確定宝箱）で増えた箱（D-471。探索の再生で見せる）
+-- kind：trait＝日替わりの特性、party＝専用ギフトのパーティ効果（giftId）、event＝レアダンジョンの倍率
+export type ChestBonus = { kind: string, giftId: string?, count: number }
+
 export type FloorLog = {
 	floor: number,
 	kind: "battle" | "event",
@@ -56,6 +67,7 @@ export type FloorLog = {
 	hpAfter: { number }, -- メンバー順（input.members の順）のフロア終了時のHP
 	revive: { by: number, target: number, hp: number }?, -- 聖者が起こした（D-449。隊列番号と起きたときの HP）
 	giftTriggers: { { uid: string, giftId: string } },
+	chestBonus: { ChestBonus }?, -- このフロアで宝箱を増やす効果により増えた箱（D-471。増えた箱は gained の範囲に入る）
 	-- このフロアで得た報酬（途中ログインで、進んだフロアの分だけ持ち帰るため：D-186）
 	-- 宝箱はランクを持たず、rewards.chests の何番目からかの範囲だけ（ランクを隠すため：D-087）
 	gained: {
@@ -80,15 +92,18 @@ export type Log = {
 	replaySeconds: number,
 	totalSeconds: number,
 	floors: { FloorLog },
-	clearChestRanks: { number }?,
+	clearChestRanks: { number }?, -- 踏破の確定宝箱の元の箱のランク（増えた箱は含めない）
+	clearChestBonus: { ChestBonus }?, -- 踏破の確定宝箱で増えた箱（D-471）
 	travelGiftId: string?,
 	dailyTraitId: string?,
-	traitChests: number?, -- 日替わりの特性 chestMult で増えた宝箱の数（rewards.chests に含む）
+	-- 宝箱を増やす効果で増えた箱（rewards.chests に含む）。v9 から、増えた箱は元の箱の直後に
+	-- 「日替わり → 専用ギフト → レアダンジョン」の順で並ぶ（D-471）。v8 までは rewards.chests の後ろにこの順でまとめて並んだ
+	traitChests: number?, -- 日替わりの特性 chestMult で増えた宝箱の数
 	traitChestSources: { number }?, -- 増えた宝箱それぞれの元の宝箱の番号（rewards.chests の何番目か）
-	partyChests: number?, -- 専用ギフトのパーティ効果 chestMult で増えた宝箱の数（rewards.chests に含む。日替わりの分の後ろ：D-174）
+	partyChests: number?, -- 専用ギフトのパーティ効果 chestMult で増えた宝箱の数（D-174）
 	partyChestSources: { number }?, -- その元の宝箱の番号
 	partyEffectGiftIds: { string }?, -- 効いた専用ギフトのパーティ効果（演出用）
-	eventChests: number?, -- レアダンジョンの倍率（input.chestMult）で増えた宝箱の数（rewards.chests に含む。専用ギフトの分の後ろ：D-152）
+	eventChests: number?, -- レアダンジョンの倍率（input.chestMult）で増えた宝箱の数（D-152）
 	eventChestSources: { number }?, -- その元の宝箱の番号
 	chestMult: number?,
 	timeMult: number?,
@@ -175,6 +190,54 @@ function Expedition.simulate(input: Input, master: any): Log
 		travel, travelGiftId = dungeon.travelSeconds, nil
 	end
 	local rewards: Events.Rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0 }
+	-- 宝箱の数を増やす効果（D-173, D-174, D-152, D-187, D-471）：箱を確保した瞬間に、元の箱1個ごとに整数部ぶん増やし、
+	-- 端数は確率で +1。どの効果も元の箱に掛けて足し合わせる（掛け合わせない）。増えた箱は元の箱の直後に、この順で並べる
+	local chestMult = input.chestMult
+	local bonuses: { { kind: string, value: number, giftId: string?, count: number, sources: { number } } } = {}
+	if trait and trait.effect == "chestMult" then
+		table.insert(bonuses, { kind = "trait", value = trait.value, count = 0, sources = {} }) -- 07章 §3 の 4
+	end
+	if party.chestMult > 1 then
+		table.insert(
+			bonuses,
+			{ kind = "party", value = party.chestMult, giftId = party.chestGiftId, count = 0, sources = {} }
+		) -- 5
+	end
+	if chestMult and chestMult > 1 then
+		table.insert(bonuses, { kind = "event", value = chestMult, count = 0, sources = {} }) -- 6
+	end
+	local bonusRng = Rng.new(Rng.derive(input.seed, CHEST_BONUS_STREAM))
+	local tally: { ChestBonus } = {} -- 今のフロア（または踏破の確定宝箱）で増えた箱
+	local function onChest(index: number)
+		local rank = rewards.chests[index].rank
+		for _, b in bonuses do
+			local whole = math.floor(b.value - 1)
+			local frac = (b.value - 1) - whole
+			local extra = whole
+			if frac > 0 and bonusRng:chance(frac) then
+				extra += 1
+			end
+			for _ = 1, extra do
+				table.insert(rewards.chests, { rank = rank })
+				table.insert(b.sources, index)
+			end
+			b.count += extra
+			if extra > 0 then
+				local row: ChestBonus? = nil
+				for _, r in tally do
+					if r.kind == b.kind then
+						row = r
+					end
+				end
+				if row then
+					row.count += extra
+				else
+					table.insert(tally, { kind = b.kind, giftId = b.giftId, count = extra })
+				end
+			end
+		end
+	end
+	local chestHook = if #bonuses > 0 then onChest else nil
 	-- 目利き（D-314）：パーティで一番大きい値だけ（重ならない）。帰還で素材を売るときに掛ける
 	for _, snap in input.members do
 		rewards.materialSell = math.max(rewards.materialSell or 0, snap.materialSell or 0)
@@ -199,6 +262,7 @@ function Expedition.simulate(input: Input, master: any): Log
 	for floor = floorFrom, floorTo do
 		reached = floor
 		local triggers = {}
+		tally = {}
 		-- このフロアの報酬の差分を取るための、フロア前の値（D-186）
 		local before = {
 			exp = table.clone(rewards.exp),
@@ -304,6 +368,7 @@ function Expedition.simulate(input: Input, master: any): Log
 				K = K,
 				rewards = rewards,
 				giftTriggers = triggers,
+				onChest = chestHook,
 			}
 			-- チュートリアルの洞窟は決まったイベント（共通の表を引かない：D-373 ②）
 			local kind, detail, wiped = Events.run(ctx, if dungeon.floorEvents then dungeon.floorEvents[floor] else nil)
@@ -343,6 +408,9 @@ function Expedition.simulate(input: Input, master: any): Log
 			chestFrom = before.chests + 1,
 			chestTo = #rewards.chests,
 		}
+		if #tally > 0 then
+			entry.chestBonus = tally
+		end
 		table.insert(floors, entry)
 		offset += entry.duration
 		if result == "retreat" then
@@ -351,9 +419,11 @@ function Expedition.simulate(input: Input, master: any): Log
 	end
 
 	local clearChestRanks = nil
+	local clearChestBonus = nil
 	if result == "clear" then
 		rewards.floorsCleared = floorTo
-		-- 踏破報酬の確定宝箱（D-019）
+		-- 踏破報酬の確定宝箱（D-019）。増やす効果もその場で掛ける（D-471）
+		tally = {}
 		clearChestRanks = Events.secureChest({
 			members = members,
 			dungeon = dungeon,
@@ -361,42 +431,25 @@ function Expedition.simulate(input: Input, master: any): Log
 			K = K,
 			rewards = rewards,
 			giftTriggers = floors[#floors].giftTriggers,
+			onChest = chestHook,
 		})
+		if #tally > 0 then
+			clearChestBonus = tally
+		end
 	else
 		rewards.floorsCleared = reached - 1
 	end
 	local hpEnd = hpSnapshot(members)
-	-- 宝箱の数を増やす効果（D-173）：元の宝箱1個ごとに、整数部ぶん増やし、端数は確率で +1
-	-- どの効果も「探索で得た元の宝箱」（base）に掛ける。増えた宝箱は rewards.chests の後ろに足す
-	local base = table.clone(rewards.chests)
-	local function multiplyChests(value: number): (number, { number })
-		local added, sources = 0, {}
-		local whole = math.floor(value - 1)
-		local frac = (value - 1) - whole
-		for i, c in base do
-			local extra = whole
-			if frac > 0 and rng:chance(frac) then
-				extra += 1
-			end
-			for _ = 1, extra do
-				table.insert(rewards.chests, { rank = c.rank })
-				table.insert(sources, i)
-			end
-			added += extra
+	-- 宝箱を増やす効果の数と元の箱の番号（効果がないものは nil）
+	local traitChests, traitChestSources, partyChests, partyChestSources, eventChests, eventChestSources
+	for _, b in bonuses do
+		if b.kind == "trait" then
+			traitChests, traitChestSources = b.count, b.sources
+		elseif b.kind == "party" then
+			partyChests, partyChestSources = b.count, b.sources
+		else
+			eventChests, eventChestSources = b.count, b.sources
 		end
-		return added, sources
-	end
-	-- 日替わりの特性 chestMult（07章 §3 の 4）
-	local traitChests = nil
-	local traitChestSources = nil -- 増えた宝箱それぞれの元の宝箱が rewards.chests の何番目か（D-186）
-	if trait and trait.effect == "chestMult" then
-		traitChests, traitChestSources = multiplyChests(trait.value)
-	end
-	-- 専用ギフトのパーティ効果 chestMult（07章 §3 の 5、D-174）
-	local partyChests = nil
-	local partyChestSources = nil
-	if party.chestMult > 1 then
-		partyChests, partyChestSources = multiplyChests(party.chestMult)
 	end
 	local partyEffectGiftIds = nil
 	if party.travelGiftId or party.chestGiftId then
@@ -406,13 +459,6 @@ function Expedition.simulate(input: Input, master: any): Log
 				table.insert(partyEffectGiftIds, id)
 			end
 		end
-	end
-	-- レアダンジョンの宝箱の倍率 input.chestMult（07章 §3 の 6、D-152, D-173）。専用ギフトの分の後ろに足す
-	local eventChests = nil
-	local eventChestSources = nil
-	local chestMult = input.chestMult
-	if chestMult and chestMult > 1 then
-		eventChests, eventChestSources = multiplyChests(chestMult)
 	end
 	local replay = offset - travel
 	local camp = dungeon.campSeconds or 0 -- D-344：travel に含まれている
@@ -441,6 +487,7 @@ function Expedition.simulate(input: Input, master: any): Log
 		totalSeconds = travel * 2 + replay, -- D-026
 		floors = floors,
 		clearChestRanks = clearChestRanks,
+		clearChestBonus = clearChestBonus,
 		travelGiftId = travelGiftId,
 		dailyTraitId = input.dailyTraitId,
 		traitChests = traitChests,
@@ -493,7 +540,7 @@ function Expedition.rewardsAt(log: Log, elapsed: number, _K: any): any
 	local chests = {}
 	for k = 1, done do
 		local g = log.floors[k].gained
-		if g then
+		if g then -- v9 から、増えた箱は元の箱と同じフロアの範囲に入っている（D-471）
 			for uid, v in g.exp do
 				exp[uid] = (exp[uid] or 0) + v
 			end
@@ -507,12 +554,17 @@ function Expedition.rewardsAt(log: Log, elapsed: number, _K: any): any
 			end
 		end
 	end
-	-- 日替わりの特性・専用ギフトのパーティ効果・レアダンジョンの倍率で増えた宝箱は、元の宝箱を持ち帰るときだけ
-	-- （この順に rewards.chests の後ろに並ぶ：07章 §3 の 4〜6）
+	-- v8 までのログ：日替わりの特性・専用ギフトのパーティ効果・レアダンジョンの倍率で増えた宝箱は
+	-- rewards.chests の後ろにこの順で並ぶので、元の宝箱を持ち帰るときだけ持ち帰る
+	local legacy = (log.engineVersion or 0) < 9
 	local sourceLists = { log.traitChestSources or {}, log.partyChestSources or {}, log.eventChestSources or {} }
 	local addedCount = 0
-	for _, list in sourceLists do
-		addedCount += #list
+	if legacy then
+		for _, list in sourceLists do
+			addedCount += #list
+		end
+	else
+		sourceLists = {}
 	end
 	local at = #full.chests - addedCount
 	for _, list in sourceLists do

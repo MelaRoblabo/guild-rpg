@@ -20,6 +20,7 @@ local Party = require("../src/core/Party")
 local Protocol = require("../src/core/Protocol")
 local Raid = require("../src/core/Raid")
 local Data = require("../src/data")
+local ChestBonus = require("./helpers/ChestBonus")
 local Fixtures = require("./helpers/Fixtures")
 
 local T0 = 1767225600 -- 2026-01-01 00:00 UTC
@@ -294,7 +295,7 @@ return function(t)
 			expect(Chest.pileTotal(s, "dng_graveyard")).toBe(0)
 		end)
 		it(
-			"D-152 D-173 宝箱の数は rareDungeonChestMult 倍（端数は確率で切り上げ）。倍率がなければ乱数の消費は今までと同じ",
+			"D-152 D-173 D-471 宝箱の数は rareDungeonChestMult 倍（端数は確率で切り上げ）。倍率があってもなくても元の箱と本体の乱数は同じ",
 			function()
 				local s = newState()
 				local snaps = Party.snapshots(s, 1, master)
@@ -305,9 +306,19 @@ return function(t)
 					local withMult = table.clone(input)
 					withMult.chestMult = 1.5
 					local rare = Expedition.simulate(withMult, master)
-					-- 増やす前の宝箱は同じ（倍率の判定は最後）
-					for i, c in plain.rewards.chests do
-						expect(rare.rewards.chests[i].rank).toBe(c.rank)
+					-- 増やす前の宝箱は同じ（倍率の判定は別の乱数の流れ：D-471）。増えた箱は元の箱の直後で同じランク
+					local ranks = {}
+					for _, c in plain.rewards.chests do
+						table.insert(ranks, c.rank)
+					end
+					expect(ChestBonus.originalRanks(rare)).toEqual(ranks)
+					expect(rare.result).toBe(plain.result)
+					expect(rare.rewards.exp).toEqual(plain.rewards.exp)
+					local extra = ChestBonus.extraBySource(rare)
+					for src, n in extra do
+						for k = 1, n do
+							expect(rare.rewards.chests[src + k].rank).toBe(rare.rewards.chests[src].rank)
+						end
 					end
 					expect(#rare.rewards.chests).toBe(#plain.rewards.chests + (rare.eventChests or 0))
 					expect(#rare.eventChestSources).toBe(rare.eventChests)
@@ -1157,7 +1168,7 @@ return function(t)
 			}, m)
 		end
 		it(
-			"D-187 ① 3つの倍率（日替わり→専用ギフト→レアダンジョン）は元の宝箱に掛けて足し合わせる（掛け合わせない）",
+			"D-187 ① D-471 3つの倍率（日替わり→専用ギフト→レアダンジョン）は元の宝箱に掛けて足し合わせる（掛け合わせない）",
 			function()
 				local m = chestMaster(2, 2)
 				local seed = 1
@@ -1172,17 +1183,20 @@ return function(t)
 				expect(all.partyChests).toBe(base)
 				expect(all.eventChests).toBe(base)
 				expect(#all.rewards.chests).toBe(4 * base)
-				-- 増える前の宝箱は同じ。増えた分は「日替わり → 専用ギフト → レアダンジョン」の順に後ろへ並び、元の宝箱を指す
-				for i, c in plain.rewards.chests do
-					expect(all.rewards.chests[i].rank).toBe(c.rank)
-				end
-				local at = base
-				for _, list in { all.traitChestSources, all.partyChestSources, all.eventChestSources } do
-					for _, src in list do
-						at += 1
-						expect(src >= 1 and src <= base).toBe(true)
-						expect(all.rewards.chests[at].rank).toBe(plain.rewards.chests[src].rank)
+				-- 増える前の宝箱は同じ。増えた分は元の宝箱の直後に「日替わり → 専用ギフト → レアダンジョン」の順で並び、
+				-- 元の宝箱（rewards.chests の何番目か）を指す（D-471）
+				local originals = ChestBonus.originals(all)
+				expect(#originals).toBe(base)
+				for k, i in originals do
+					expect(all.rewards.chests[i].rank).toBe(plain.rewards.chests[k].rank)
+					-- ×2 が3つなので、元の箱 i の直後の3個は i から増えた箱（日替わり・専用ギフト・レアダンジョンの順）
+					expect(all.traitChestSources[k]).toBe(i)
+					expect(all.partyChestSources[k]).toBe(i)
+					expect(all.eventChestSources[k]).toBe(i)
+					for j = 1, 3 do
+						expect(all.rewards.chests[i + j].rank).toBe(plain.rewards.chests[k].rank)
 					end
+					expect(originals[k + 1] or (#all.rewards.chests + 1)).toBe(i + 4)
 				end
 				-- 端数（1.5）でも、増えた分の期待値は 0.5 + 0.5 + 0.5（どれも元の宝箱に掛ける）
 				local m2 = chestMaster(1.5, 1.5)
@@ -1200,7 +1214,7 @@ return function(t)
 			end
 		)
 		it(
-			"D-187 D-186 3つの倍率を同時に掛けても、途中ログイン（rewardsAt）では元の宝箱を持ち帰るときだけ増えた分も持ち帰る",
+			"D-187 D-186 D-471 3つの倍率を同時に掛けても、途中ログイン（rewardsAt）では元の宝箱を持ち帰るときだけ増えた分も持ち帰る",
 			function()
 				local m = chestMaster(2, 2)
 				local seed = 1
@@ -1237,6 +1251,106 @@ return function(t)
 				local full = Expedition.rewardsAt(all, last.startOffset + last.duration, K)
 				expect(full.interrupted).toBe(false)
 				expect(#full.rewards.chests).toBe(#all.rewards.chests)
+			end
+		)
+		it(
+			"D-471 増えた箱は拾ったフロアの範囲に入り、フロアのログに効果ごとの数（専用ギフトは giftId）を残す",
+			function()
+				local m = chestMaster(1.5, 2)
+				local checked, clears = 0, 0
+				for seed = 1, 60 do
+					local plain = simulate(m, seed, {})
+					local all = simulate(m, seed, { trait = true, gift = true, event = 1.5 })
+					local extra = ChestBonus.extraBySource(all)
+					local sum = { trait = 0, party = 0, event = 0 }
+					for k, f in all.floors do
+						local p = plain.floors[k].gained
+						local g = f.gained
+						-- 元の箱の数は同じ。範囲の中の増えた箱の数 ＝ フロアのログの数の合計
+						local originals, extras = 0, 0
+						local i = g.chestFrom
+						while i <= g.chestTo do
+							originals += 1
+							extras += extra[i] or 0
+							i += 1 + (extra[i] or 0)
+						end
+						expect(i).toBe(g.chestTo + 1) -- 増えた箱がフロアの範囲をはみ出さない
+						expect(originals).toBe(p.chestTo - p.chestFrom + 1)
+						local logged = 0
+						local order = {}
+						for _, b in f.chestBonus or {} do
+							expect(b.count > 0).toBe(true)
+							expect(b.giftId).toBe(if b.kind == "party" then "gift_test_ex_chest" else nil)
+							logged += b.count
+							sum[b.kind] += b.count
+							table.insert(order, b.kind)
+						end
+						expect(logged).toBe(extras)
+						-- 効果の並びは「日替わり → 専用ギフト → レアダンジョン」の順（出てきたものだけ）
+						local rankOf = { trait = 1, party = 2, event = 3 }
+						for j = 2, #order do
+							expect(rankOf[order[j - 1]] < rankOf[order[j]]).toBe(true)
+						end
+						if extras > 0 then
+							checked += 1
+						end
+					end
+					-- 踏破の確定宝箱から増えた箱は、最後のフロアの範囲の後ろ（確定宝箱の直後）で clearChestBonus に残す
+					if all.result == "clear" then
+						clears += 1
+						local clearAt = all.floors[#all.floors].gained.chestTo + 1
+						local n = 0
+						for _, b in all.clearChestBonus or {} do
+							sum[b.kind] += b.count
+							n += b.count
+						end
+						expect(extra[clearAt] or 0).toBe(n)
+						expect(#all.rewards.chests).toBe(clearAt + n)
+					else
+						expect(all.clearChestBonus).toBe(nil)
+					end
+					-- フロアと確定宝箱のログの合計は、探索全体の数（traitChests など）と同じ
+					expect(sum.trait).toBe(all.traitChests)
+					expect(sum.party).toBe(all.partyChests)
+					expect(sum.event).toBe(all.eventChests)
+				end
+				expect(checked > 0).toBe(true)
+				expect(clears > 0).toBe(true)
+			end
+		)
+		it(
+			"D-471 D-186 v8 までのログ（増えた箱が rewards.chests の後ろにまとまる）も、途中ログインで元の箱と一緒に持ち帰る",
+			function()
+				local function floor(at: number, from: number, to: number): any
+					return {
+						floor = at,
+						kind = "event",
+						startOffset = (at - 1) * 10,
+						duration = 10,
+						hpAfter = {},
+						giftTriggers = {},
+						gained = { exp = {}, gold = 0, items = {}, chestFrom = from, chestTo = to },
+					}
+				end
+				local log: any = {
+					engineVersion = 8,
+					result = "clear",
+					reachedFloor = 2,
+					floors = { floor(1, 1, 1), floor(2, 2, 2) },
+					-- 元の箱 2 個（ランク 3・5）の後ろに、日替わりで増えた箱（元は 1）とレアダンジョンで増えた箱（元は 2）
+					rewards = {
+						exp = {},
+						gold = 0,
+						items = {},
+						floorsCleared = 2,
+						chests = { { rank = 3 }, { rank = 5 }, { rank = 3 }, { rank = 5 } },
+					},
+					traitChestSources = { 1 },
+					eventChestSources = { 2 },
+				}
+				local part = Expedition.rewardsAt(log, 10, K)
+				expect(part.interrupted).toBe(true)
+				expect(part.rewards.chests).toEqual({ { rank = 3 }, { rank = 3 } })
 			end
 		)
 		it(

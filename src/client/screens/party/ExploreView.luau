@@ -5,6 +5,8 @@
 --     右上に確保した宝箱の数、左に敵（右を向くよう左右反転）とその足もとに名前と HP の棒（数字なし：D-236 ①）、
 --     右下にメンバーの顔・名前・HP の棒（先頭＝並びの左の人が敵にいちばん近い）。
 --   - 宝箱は上から宝箱の絵が落ちてきて弾み、右上の数へ飛ぶ（共通の絵。レアリティは見せない：D-087）。
+--     宝箱を増やす効果（日替わり・専用ギフト・レアダンジョン）で増えた箱も一緒に落ち、数に入るときに「Bonus +N」が浮かび、
+--     ログに効果の名前と増えた数の行が出る（D-471）。
 --     罠・回復の泉は床に馴染む絵（Images.events）、道具はその絵。
 --   - 背景の下にテキストのログ（新しい行が下、古い行は薄く）。
 --   - 下の右に小さな Auto Repeat のスイッチだけ（使えない Edit Party は出さない）。
@@ -82,6 +84,17 @@ end
 local function plainName(s: string): string
 	return (string.gsub(s, "[<>&]", ""))
 end
+-- 宝箱を増やす効果の名前（D-471）：専用ギフトはギフト名、日替わりの特性は Daily Bonus、レアダンジョンは Rare Dungeon
+local function bonusName(b: any): string
+	if b.kind == "party" then
+		local g = if b.giftId then master.gifts[b.giftId] else nil
+		return plainName(if g then Loc.src(g.nameEn or g.name) else (b.giftId or ""))
+	elseif b.kind == "trait" then
+		return Loc.words("explore.dailyBonus")
+	end
+	return Loc.words("rareDungeon")
+end
+
 local function plainNames(names: { string }): { string }
 	local out = {}
 	for i, n in names do
@@ -1343,7 +1356,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 					else nil
 				prop.Visible = img ~= nil
 				local function writeLog()
-					for _, line in Replay.eventLines(st, plainNames(info.names), logWords()) do
+					for _, line in Replay.eventLines(st, plainNames(info.names), logWords(), bonusName) do
 						-- 罠の行は数字だけ赤（行全体は普通の色）。泉は今までどおり行を緑
 						addLog(line, if st.event == "fountain" then C.okGreen else nil)
 					end
@@ -1454,15 +1467,24 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 		end
 		lastHp = table.clone(st.hp)
 		-- 宝箱が増えた：落ちてくる（3つまで絵を落とし、数はまとめて合わせる）
+		-- 効果で増えた箱（D-471）は、最後の1個が数に入るときに「Bonus +N」を浮かべる
 		if st.chests > shownChests then
 			local gained = st.chests - shownChests
 			local target = st.chests
 			shownChests = target
+			local bonus = 0
+			for _, b in st.chestBonus or {} do
+				bonus += b.count
+			end
 			if animate then
-				for k = 1, math.min(gained, 3) do
+				local drops = math.min(gained, 3)
+				for k = 1, drops do
 					dropChest((k - 1) * 0.25 + (if st.kind == "battle" then 0.8 else 0.2), function()
 						chestN.Text = tostring(target)
 						Motion.bump(chestChip)
+						if k == drops and bonus > 0 then
+							Motion.floatText(chestChip, Loc.words("explore.bonusChests", bonus), C.rewardGlow)
+						end
 					end)
 				end
 			else

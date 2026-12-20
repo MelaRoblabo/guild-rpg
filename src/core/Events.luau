@@ -24,6 +24,8 @@ export type EventContext = {
 	K: any,
 	rewards: Rewards,
 	giftTriggers: { { uid: string, giftId: string } },
+	-- 宝箱を1個確保した直後に呼ぶ（引数は rewards.chests の何番目か）。宝箱の数を増やす効果をその場で掛ける（D-471）
+	onChest: ((index: number) -> ())?,
 }
 
 local function weightOf(e: any): number
@@ -96,6 +98,9 @@ function Events.secureChest(ctx: EventContext): { number }
 	local ranks = { first }
 	for _, r in ranks do
 		table.insert(ctx.rewards.chests, { rank = r })
+		if ctx.onChest then
+			ctx.onChest(#ctx.rewards.chests) -- 増えた箱は元の箱の直後に並ぶ（D-471）
+		end
 	end
 	return ranks
 end
