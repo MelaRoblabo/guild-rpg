@@ -19,7 +19,11 @@ local MapCamera = {}
 
 -- 画面の動きの値（ゲームの数値ではない）
 local PITCH_MIN, PITCH_MAX = math.rad(22), math.rad(85)
-local DIST_MIN, DIST_MAX = 18, 170
+local DIST_MIN, DIST_MAX = 18, 140
+-- カメラは机の上から出さない（引いたり回したりしても机の下・床が見えないように）。机の天板の縁からこの分だけ内側、
+-- 天板からこの高さまで
+local ROOM_MARGIN = 8
+local CAM_MAX_HEIGHT = 115
 local FOCUS_DIST = 26 -- 物へ寄ったときの距離
 local FOCUS_PITCH = math.rad(50)
 local FOCUS_TIME = 0.8 -- 物へ移る秒
@@ -50,6 +54,8 @@ local DIVE_OPEN = 0.72 -- 寄りきるまでの割合（この時に画面を切
 local focus = Vector3.zero
 local yaw, pitch, dist = math.rad(200), math.rad(58), 130
 local bounds = { minX = -90, maxX = 90, minZ = -90, maxZ = 90, y = 5 }
+-- カメラが動ける範囲（机の天板の上）。setBounds で Workspace.Table のいちばん大きい部品から取る
+local camBox = { minX = -120, maxX = 120, minZ = -120, maxZ = 120, maxY = 120 }
 local orbiting = false
 local orbitVel = 0 -- 今の旋回の速さ。物へ移る間・面を開いた間も止めない（自分で動かしたときだけ 0 に）
 type Pose = { f: Vector3, d: number, p: number, y: number? }
@@ -108,6 +114,47 @@ function MapCamera.setBounds(mapPart: BasePart)
 		y = c.Y + half.Y,
 	}
 	focus = Vector3.new(c.X, bounds.y, c.Z)
+	-- 机（Studio に置いた Workspace.Table）の天板。なければ地図の外 30 まで
+	local top: BasePart? = nil
+	local tbl = Workspace:FindFirstChild("Table")
+	if tbl then
+		for _, d in tbl:GetDescendants() do
+			if
+				d:IsA("BasePart")
+				and (top == nil or d.Size.X * d.Size.Z > (top :: BasePart).Size.X * (top :: BasePart).Size.Z)
+			then
+				top = d
+			end
+		end
+	end
+	if top then
+		local th = top.Size / 2
+		local tc = top.Position
+		camBox = {
+			minX = tc.X - th.X + ROOM_MARGIN,
+			maxX = tc.X + th.X - ROOM_MARGIN,
+			minZ = tc.Z - th.Z + ROOM_MARGIN,
+			maxZ = tc.Z + th.Z - ROOM_MARGIN,
+			maxY = bounds.y + CAM_MAX_HEIGHT,
+		}
+	else
+		camBox = {
+			minX = bounds.minX - 26,
+			maxX = bounds.maxX + 26,
+			minZ = bounds.minZ - 26,
+			maxZ = bounds.maxZ + 26,
+			maxY = bounds.y + CAM_MAX_HEIGHT,
+		}
+	end
+end
+
+-- カメラの位置を机の上の範囲に収める（向きは注目点を見たまま）
+local function clampCam(p: Vector3): Vector3
+	return Vector3.new(
+		math.clamp(p.X, camBox.minX, camBox.maxX),
+		math.min(p.Y, camBox.maxY),
+		math.clamp(p.Z, camBox.minZ, camBox.maxZ)
+	)
 end
 
 -- その物へ移って旋回する。getPos を渡すと、移ったあともその位置を追う（動く馬車）。
@@ -467,7 +514,7 @@ RunService:BindToRenderStep("GuildMapCamera", Enum.RenderPriority.Camera.Value +
 	end
 	cam.CameraType = Enum.CameraType.Scriptable
 	local offset = Vector3.new(math.cos(pitch) * math.sin(yaw), math.sin(pitch), math.cos(pitch) * math.cos(yaw)) * dist
-	cam.CFrame = CFrame.lookAt(focus + offset, focus)
+	cam.CFrame = CFrame.lookAt(clampCam(focus + offset), focus)
 end)
 
 return MapCamera
