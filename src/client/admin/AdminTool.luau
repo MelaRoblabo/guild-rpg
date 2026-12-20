@@ -456,6 +456,10 @@ function AdminTool.mount()
 			if i == 2 and sc and sc.hold > 1 then
 				sc.lineup = 1 -- 確変の見本：並ぶ場面では弱い光
 			end
+			if i == rares and rares >= 3 and sc then
+				-- 強さ4の見本：並ぶ場面で光の柱まで出す（明かす舞台も同じ強さの光で始める）
+				sc.hold, sc.holdFrom, sc.lineup = 4, 4, 4
+			end
 			table.insert(special, {
 				rank = math.min(6, 2 + i // 2),
 				order = 100 + i,

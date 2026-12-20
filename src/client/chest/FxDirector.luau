@@ -1595,6 +1595,95 @@ local function lineupPedestal(folder: Instance, at: CFrame)
 	disc("PedestalRim", 0.08, 4.35, LINEUP_PED - 0.05, Color3.fromRGB(196, 158, 80), Enum.Material.Metal)
 end
 
+-- 閉じたふたの隙間から漏れる光（D-470）。ふたと胴の合わせ目（胴の上の縁：手前の辺と左右の辺）に光る線を引き、
+-- そこから光の刃を手前と外へ短く広げる（上へ立てるとたてがみのように見えた。中央の目印 Gap は奥にあるので使わない）
+local function seamLight(folder: Instance, body: BasePart, base: CFrame, color: Color3, lv: number)
+	local img = Art.fx("beam")
+	-- 合わせ目の高さの台の向きの座標（X が宝箱の幅＝画面の左右、-Z が手前）。胴は台座の上に底を置いている
+	local seam = base * CFrame.new(0, LINEUP_PED + body.Size.Y, 0)
+	local hw = body.Size.X / 2 * 0.98
+	local hd = body.Size.Z / 2 * 0.96
+	local edges = {
+		{ name = "SeamFront", size = Vector3.new(hw * 2, 0.06, 0.06), at = Vector3.new(0, 0, -hd) },
+		{ name = "SeamLeft", size = Vector3.new(0.06, 0.06, hd * 2), at = Vector3.new(hw, 0, 0) },
+		{ name = "SeamRight", size = Vector3.new(0.06, 0.06, hd * 2), at = Vector3.new(-hw, 0, 0) },
+	}
+	local front: BasePart? = nil
+	for _, e in edges do
+		local line = part(folder, {
+			Name = e.name,
+			Size = e.size,
+			CFrame = seam * CFrame.new(e.at),
+			Color = color,
+			Material = Enum.Material.Neon,
+			Transparency = 1,
+		})
+		tween(line, 0.25, { Transparency = 0.05 })
+		if e.name == "SeamFront" then
+			front = line
+		end
+	end
+	-- 合わせ目の手前の真ん中に小さな点の光（胴の前の面を照らす。横長の光の絵は芯が丸い塊に見えたので使わない）
+	if front then
+		local l = Instance.new("PointLight")
+		l.Range = 4 + lv
+		l.Brightness = 2
+		l.Color = color
+		l.Shadows = false
+		l.Parent = front
+	end
+	if img == nil then
+		return
+	end
+	local holder = FxVfx.anchor(folder, seam)
+	local beams = {}
+	local function blade(from: Vector3, dir: Vector3)
+		local a0 = Instance.new("Attachment")
+		a0.Position = from
+		a0.Parent = holder
+		local a1 = Instance.new("Attachment")
+		a1.Position = from + dir * (0.8 + lv * 0.22 + math.random() * 0.35)
+		a1.Parent = holder
+		local b = Instance.new("Beam")
+		b.Attachment0 = a0
+		b.Attachment1 = a1
+		b.Texture = img
+		b.TextureSpeed = 1.5
+		b.Width0 = 0.12
+		b.Width1 = 0.7 + lv * 0.15
+		b.FaceCamera = true
+		b.LightEmission = 1
+		b.LightInfluence = 0
+		b.Brightness = 3
+		b.Color = ColorSequence.new(color)
+		b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+		b.Parent = holder
+		table.insert(beams, b)
+	end
+	-- 手前の辺：手前へ、端ほど外へ、少しだけ上
+	local n = 3 + lv
+	for j = 1, n do
+		local u = (j - 0.5) / n * 2 - 1
+		blade(Vector3.new(u * hw, 0, -hd), Vector3.new(u * 0.5, 0.18 + math.random() * 0.12, -1).Unit)
+	end
+	-- 左右の辺：外へ（少し手前・少し上）
+	for _, side in { 1, -1 } do
+		for j = 1, 2 do
+			local w = (j - 0.5) / 2 * 2 - 1
+			blade(Vector3.new(side * hw, 0, w * hd), Vector3.new(side, 0.2 + math.random() * 0.1, -0.3).Unit)
+		end
+	end
+	-- 漏れる光がちらつく
+	task.spawn(function()
+		while holder.Parent do
+			for _, b in beams do
+				b.Width1 = (0.7 + lv * 0.15) * (0.75 + math.random() * 0.5)
+			end
+			task.wait(0.06)
+		end
+	end)
+end
+
 -- 光の段ごとの見せ方（D-470）。炎のように揺らぐ粒は使わず、足もとの魔法陣・後ろの光の玉・立ちのぼる小さな星で光らせる。
 -- 1 白：魔法陣と光の玉だけ（確変の箱もこれ）／2：はねて星がはじける／3：ふたの隙間から光線・輪・揺れ／4：光の柱と閃光
 local function lineupLight(
@@ -1655,9 +1744,7 @@ local function lineupLight(
 	end
 	if lv >= 3 then
 		sfx("chest_lineup_hot") -- 強い光で期待を煽る
-		local gap = body:FindFirstChild("Gap") :: Attachment?
-		local at = if gap then CFrame.new(gap.WorldPosition) else body.CFrame * CFrame.new(0, body.Size.Y / 2, 0)
-		FxVfx.lidRays(folder, at, color, 3 + lv, 2.2 + lv * 0.4)
+		seamLight(folder, body, base, color, lv)
 		FxVfx.ringUp(folder, foot, color, 2.5 + lv, 0.5)
 		FxCamera.shake(0.08 * lv)
 	end
