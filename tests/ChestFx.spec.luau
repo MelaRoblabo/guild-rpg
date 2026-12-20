@@ -504,6 +504,46 @@ return function(t)
 		)
 	end)
 
+	describe("D-470 宝箱が並ぶ場面の光と確変", function()
+		it(
+			"D-470 並ぶ場面の光はふつう holdFrom、確変なら弱い光 1。本当の光 hold・段は変えない",
+			function()
+				local seen = {}
+				for lv = ChestFx.SMALL, ChestFx.maxLevel(K) do
+					local sleepers, n = 0, 400
+					for seed = 1, n do
+						local sc = ChestFx.script(lv, 4, 0, ChestFx.scriptRng(seed, lv), master) :: any
+						expect(sc.lineup == sc.holdFrom or sc.lineup == 1).toBe(true)
+						expect(sc.lineup <= sc.holdFrom).toBe(true) -- 実際より強くは見せない（D-141）
+						expect(sc.level).toBe(lv)
+						if sc.lineup ~= sc.holdFrom then
+							sleepers += 1
+							expect(sc.hold > 1).toBe(true)
+						end
+					end
+					seen[lv] = sleepers / n
+				end
+				local rows = master.chestFxScripts.levels
+				expect(seen[ChestFx.SMALL]).toBe(0) -- 小では確変しない
+				expect(seen[ChestFx.maxLevel(K)] > 0).toBe(true)
+				expect(seen[ChestFx.maxLevel(K)] < (rows[ChestFx.maxLevel(K)].sleeper or 0) + 0.06).toBe(true)
+			end
+		)
+		it("D-470 確変の確率が 0 なら、並ぶ場面の光は必ず holdFrom", function()
+			local m = Fixtures.master(function(d)
+				for _, row in d.ChestFxScripts.levels do
+					row.sleeper = 0
+				end
+			end)
+			for lv = ChestFx.SMALL, ChestFx.maxLevel(m.K) do
+				for seed = 1, 100 do
+					local sc = ChestFx.script(lv, 3, 0, ChestFx.scriptRng(seed, lv), m) :: any
+					expect(sc.lineup).toBe(sc.holdFrom)
+				end
+			end
+		end)
+	end)
+
 	describe("D-363 一覧の段（宝箱一覧の GUI だけ。3D の舞台へ行かない）", function()
 		it("D-363 一覧の段は 3D を使わず、台本も束の先読み・群予告も出ない", function()
 			expect(ChestFx.uses3D(ChestFx.NONE)).toBe(false)

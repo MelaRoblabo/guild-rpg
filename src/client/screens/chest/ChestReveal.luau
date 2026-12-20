@@ -470,7 +470,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local view0 = Session.view
 	local prefs = if view0 then Game.query.preferences(view0, master) else nil
 	local fxUid = res.fxUid or res.equipmentUids[1]
-	FxStages.play({
+	local stageCtx = {
+		lineup = p.lineup ~= nil or p.lineupShown == true, -- 宝箱が並ぶ場面（D-470）の光から上げる
 		holder = buildUp,
 		band = band,
 		res = res,
@@ -486,7 +487,25 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		alive = function(): boolean
 			return alive
 		end,
-	}, showReveal)
+	}
+	-- この回の最初の宝箱なら、先に明かす宝箱（最大5つ）が並ぶ場面を見せる（D-470）
+	if p.lineup then
+		pips.Visible = false
+		FxStages.lineup({
+			holder = buildUp,
+			results = p.lineup,
+			speed = stageCtx.speed,
+			skipped = stageCtx.skipped,
+			alive = stageCtx.alive,
+		}, function()
+			if alive then
+				pips.Visible = true
+				FxStages.play(stageCtx :: any, showReveal)
+			end
+		end)
+	else
+		FxStages.play(stageCtx :: any, showReveal)
+	end
 
 	return {
 		frame = frame,

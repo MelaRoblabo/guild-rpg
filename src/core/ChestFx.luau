@@ -313,6 +313,7 @@ export type Script = {
 	lock: boolean, -- 確定演出
 	hold: number, -- 取り置きの箱の光（0〜4）
 	holdFrom: number, -- 開封中の最初の光（hold より1段下なら保留変化）
+	lineup: number, -- レア演出の前に宝箱が並ぶ場面の光（D-470）。ふつうは holdFrom、確変なら 1（弱い光）
 	seconds: number, -- 長さの目安
 }
 
@@ -342,6 +343,11 @@ function ChestFx.script(level: number, rank: number, enchantTier: number, rng: R
 	if hold > 0 and rng:chance(row.holdChange) then
 		holdFrom = hold - 1
 	end
+	-- 確変（D-470）：並ぶ場面では弱い光（1）に見せ、明かす舞台で本当の光まで上げる。乱数は最後に引く（ほかの語彙の並びを変えない）
+	local lineup = holdFrom
+	if hold > 1 and (row.sleeper or 0) > 0 and rng:chance(row.sleeper) then
+		lineup = 1
+	end
 	return {
 		level = level,
 		rank = rank,
@@ -355,6 +361,7 @@ function ChestFx.script(level: number, rank: number, enchantTier: number, rng: R
 		lock = lock,
 		hold = hold,
 		holdFrom = holdFrom,
+		lineup = lineup,
 		seconds = row.seconds,
 	}
 end

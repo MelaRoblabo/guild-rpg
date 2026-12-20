@@ -393,6 +393,112 @@ function AdminTool.mount()
 	end)
 	welcomeBtn.LayoutOrder = 100
 	welcomeBtn.Parent = fxRow
+	-- 開封の画面の見本（D-469・D-470）：作り物の束で、宝箱がゴールドのマスに変わる流れと、レア演出の前に宝箱が並ぶ場面を再生する。
+	-- 倉庫の品を見せるだけで、サーバーへは何も送らない（ChestOpening の preview）
+	local fxRow2: Frame = new("Frame", {
+		LayoutOrder = 5,
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 40),
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				Padding = UDim.new(0, 8),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = panel,
+	})
+	local function sampleOpen(rares: number)
+		local view = Session.view
+		local items = {}
+		if view then
+			for _, e in view.equipment do
+				table.insert(items, e)
+			end
+		end
+		table.sort(items, function(a, b)
+			return a.rarity > b.rarity
+		end)
+		local item = items[1]
+		if item == nil and rares > 0 then
+			say("No equipment to show", false)
+			return
+		end
+		local rng = Rng.new(math.floor(os.clock() * 1000))
+		local normal = {}
+		local entries = {}
+		for i = 1, 12 do
+			local r: any = {
+				rank = 1 + (i - 1) // 5,
+				order = i,
+				gold = 20 + i * 3,
+				soldItemsGold = 0,
+				autoSoldGold = 0,
+				autoSold = {},
+				equipmentUids = {},
+				items = {},
+				effect = false,
+				fxLevel = 0,
+			}
+			if i % 2 == 0 and item then
+				local copy = table.clone(item)
+				copy.uid, copy.rarity, copy.grade, copy.equippedBy = "preview" .. i, r.rank, 0, nil
+				r.autoSold = { { uid = copy.uid, baseId = item.baseId, rarity = r.rank, grade = 0 } }
+				r.autoSoldGold = 40 + i * 5
+				entries[copy.uid] = { uid = copy.uid, item = copy, price = r.autoSoldGold, sold = true }
+			end
+			table.insert(normal, r)
+		end
+		local special = {}
+		for i = 1, rares do
+			local lv = ChestFx.SMALL + (i * 3) % (ChestFx.maxLevel(master.K) - 1)
+			local sc = ChestFx.script(lv, item.rarity, 0, rng, master) :: any
+			if i == 2 and sc and sc.hold > 1 then
+				sc.lineup = 1 -- 確変の見本：並ぶ場面では弱い光
+			end
+			table.insert(special, {
+				rank = math.min(6, 2 + i // 2),
+				order = 100 + i,
+				equipmentUids = { item.uid },
+				fxUid = item.uid,
+				fxLevel = lv,
+				fxMargin = 0,
+				fxScript = sc,
+				effect = true,
+				gold = 0,
+				items = {},
+				soldItemsGold = 0,
+				autoSoldGold = 0,
+				autoSold = {},
+			})
+		end
+		panel.Visible = false
+		Nav.open("ChestOpening", {
+			preview = true,
+			previewEntries = entries,
+			batch = {
+				piles = {},
+				all = false,
+				normal = normal,
+				special = special,
+				opened = #normal + #special,
+				gold = 0,
+				autoSold = 6,
+				itemUids = {},
+				plan = {},
+				upgradeItems = 0,
+				haulGold = 250,
+				haulItems = {},
+			},
+		})
+	end
+	for i, n in { 0, 4 } do
+		local b = plainButton(if n == 0 then "FX Open" else "FX Row", C.bronze, 90, function()
+			sampleOpen(n)
+		end)
+		b.LayoutOrder = i
+		b.Parent = fxRow2
+	end
 
 	open.Activated:Connect(function()
 		panel.Visible = not panel.Visible

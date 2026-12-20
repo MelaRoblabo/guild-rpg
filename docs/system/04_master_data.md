@@ -365,7 +365,7 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 
 | 項目 | 内容 |
 | --- | --- |
-| `levels[段]` | 段（1 一覧・2 小〜5 最大。`chestFxLevelDigits` の線の数＋1）ごとの行。1 一覧は 3D の台本を使わない空の語彙（D-363）：`omen`（予告の確率）・`seals`（封印の数 1〜4 の重み）・`falseStarts`（擬似連の回数の重み）・`cutIn`（none・bronze・silver・gold の重み）・`chanceButton`・`lock`（確定演出の確率）・`climb`（昇格で上がる段数）・`hold`（取り置きの光 0〜4 の重み）・`holdChange`（保留変化の確率）・`seconds`（長さの目安） |
+| `levels[段]` | 段（1 一覧・2 小〜5 最大。`chestFxLevelDigits` の線の数＋1）ごとの行。1 一覧は 3D の台本を使わない空の語彙（D-363）：`omen`（予告の確率）・`seals`（封印の数 1〜4 の重み）・`falseStarts`（擬似連の回数の重み）・`cutIn`（none・bronze・silver・gold の重み）・`chanceButton`・`lock`（確定演出の確率）・`climb`（昇格で上がる段数）・`hold`（取り置きの光 0〜4 の重み）・`holdChange`（保留変化の確率）・`sleeper`（確変：宝箱が並ぶ場面で本当の光を隠して弱い光 1 で見せる確率。D-470）・`seconds`（長さの目安） |
 | `batch.foreshadow` / `batch.swarm` | 束で一番良い段ごとの、先読み・群予告の確率 |
 
 - 値はすべて仮（M8-FX で自動プレイと実機で調整する）。

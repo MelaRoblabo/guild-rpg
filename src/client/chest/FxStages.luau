@@ -27,6 +27,7 @@ export type StageCtx = {
 	band: number, -- 上の帯の下端（Root.bandBottom）
 	res: any, -- 開封の結果（rank・fxLevel・fxMargin・fxUid・equipmentUids）
 	item: any?, -- 見せる品（res.fxUid の装備。なければ nil）
+	lineup: boolean?, -- 前に宝箱が並ぶ場面（D-470）を見せたか（3D の舞台はその光から上げる）
 	level: number, -- 段（ChestFx.SMALL〜ChestFx.MAX。一覧の段は宝箱一覧の GUI で見せ、ここへは来ない：D-363）
 	full: boolean, -- フル（true）か短い版（false）
 	speed: () -> number,
@@ -108,6 +109,15 @@ end
 -- 3D の舞台で台本を演じる（D-321）
 function FxStages.stage3D(ctx: StageCtx, done: () -> ())
 	FxDirector.play(ctx :: any, done)
+end
+
+-- レア演出の前に宝箱が並ぶ場面（D-470）。3D の舞台がなければ何もせず done
+function FxStages.lineup(ctx: any, done: () -> ())
+	if not FxDirector.available() then
+		done()
+		return
+	end
+	task.spawn(FxDirector.lineup, ctx, done)
 end
 
 -- 3D で見せるか（明かす画面が背景を透かすのに使う）

@@ -11,6 +11,8 @@
 --   climb        昇格で上がる段数（実際の格 − climb から上がり、実際の格で止まる。コモンより下にはしない）
 --   hold         取り置きの箱の光（0 なし・1 白・2 淡い金・3 金・4 強い金）の重み
 --   holdChange   開封中に光が1段上がる瞬間を見せる確率（保留変化）
+--   sleeper      確変（D-470）：レア演出の前に宝箱が並ぶ場面で、本当の光（hold）を隠して弱い光（1 白）で見せる確率。
+--                明かす舞台の始めに、弱い光から本当の光まで一気に上がる。弱く見せるだけで、実際より強くは見せない（D-141）
 --   seconds      長さの目安（秒。再生の部品が合わせる）
 -- batch：束ごとの語彙。[段] ＝ その束でいちばん良い箱の段のときの確率
 --   foreshadow 先読み（取り置きの箱が揺れる） / swarm 群予告（金の羽根）
@@ -35,6 +37,7 @@ return {
 			climb = 0,
 			hold = w({ { 0, 1 } }),
 			holdChange = 0,
+			sleeper = 0,
 			seconds = 0,
 		},
 		{ -- 小
@@ -47,6 +50,7 @@ return {
 			climb = 0,
 			hold = w({ { 0, 70 }, { 1, 30 } }),
 			holdChange = 0.05,
+			sleeper = 0,
 			seconds = 1.2,
 		},
 		{ -- 中
@@ -59,6 +63,7 @@ return {
 			climb = 1,
 			hold = w({ { 1, 50 }, { 2, 40 }, { 3, 10 } }),
 			holdChange = 0.25,
+			sleeper = 0.05,
 			seconds = 2.5,
 		},
 		{ -- 大
@@ -71,6 +76,7 @@ return {
 			climb = 2,
 			hold = w({ { 2, 20 }, { 3, 60 }, { 4, 20 } }),
 			holdChange = 0.5,
+			sleeper = 0.10,
 			seconds = 4.5,
 		},
 		{ -- 最大
@@ -83,6 +89,7 @@ return {
 			climb = 3,
 			hold = w({ { 3, 30 }, { 4, 70 } }),
 			holdChange = 0.7,
+			sleeper = 0.15,
 			seconds = 10,
 		},
 	},

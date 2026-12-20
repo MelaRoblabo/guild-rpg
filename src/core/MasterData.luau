@@ -2566,6 +2566,7 @@ local function validateChestFxScripts(c: Checker, d: any)
 			c:probability(p .. ".omen", row.omen)
 			c:probability(p .. ".lock", row.lock)
 			c:probability(p .. ".holdChange", row.holdChange)
+			c:probability(p .. ".sleeper", row.sleeper or 0) -- 確変（D-470）
 			c:integer(p .. ".climb", row.climb, 0)
 			c:number(p .. ".seconds", row.seconds, 0)
 			if type(row.chanceButton) ~= "boolean" then
