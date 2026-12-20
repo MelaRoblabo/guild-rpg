@@ -33,6 +33,7 @@ export type Input = {
 	dailyTraitId: string?, -- 出発時刻の日に当たっている日替わりの特性（D-156、06章 §16）
 	timeMult: number?, -- 所要秒の倍率。留守番は offlineTimeMult、それ以外は 1（D-161）
 	chestMult: number?, -- 宝箱の数の倍率。レアダンジョンは rareDungeonChestMult（D-152）。端数は確率で切り上げ（D-173）
+	noChestBonus: boolean?, -- 宝箱を増やす効果を掛けない。留守番の探索（AFK 報酬：D-472）
 	bossMult: number?, -- ボスの HP・攻撃力の倍率。チュートリアルの洞窟の回ごとの強さだけ（D-374）
 	passTravelMult: number?, -- 片道の秒の倍率。速度2倍のゲームパス（D-458 ⑥。ダンジョンへの行き帰りだけ。マップイベントには渡さない）
 	travelDistance: number?, -- 片道の距離をダンジョンの distance の代わりに使う。レアダンジョンは水晶の祠の場所の距離で、キャンプしない（D-399）
@@ -194,16 +195,17 @@ function Expedition.simulate(input: Input, master: any): Log
 	-- 端数は確率で +1。どの効果も元の箱に掛けて足し合わせる（掛け合わせない）。増えた箱は元の箱の直後に、この順で並べる
 	local chestMult = input.chestMult
 	local bonuses: { { kind: string, value: number, giftId: string?, count: number, sources: { number } } } = {}
-	if trait and trait.effect == "chestMult" then
+	local bonusOk = not input.noChestBonus -- 留守番の探索では増やさない（D-472）
+	if bonusOk and trait and trait.effect == "chestMult" then
 		table.insert(bonuses, { kind = "trait", value = trait.value, count = 0, sources = {} }) -- 07章 §3 の 4
 	end
-	if party.chestMult > 1 then
+	if bonusOk and party.chestMult > 1 then
 		table.insert(
 			bonuses,
 			{ kind = "party", value = party.chestMult, giftId = party.chestGiftId, count = 0, sources = {} }
 		) -- 5
 	end
-	if chestMult and chestMult > 1 then
+	if bonusOk and chestMult and chestMult > 1 then
 		table.insert(bonuses, { kind = "event", value = chestMult, count = 0, sources = {} }) -- 6
 	end
 	local bonusRng = Rng.new(Rng.derive(input.seed, CHEST_BONUS_STREAM))

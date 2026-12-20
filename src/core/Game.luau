@@ -211,6 +211,7 @@ local function planExpedition(
 		dailyTraitId = traitId,
 		timeMult = if offline then master.K.offlineTimeMult else nil,
 		chestMult = if rare then master.K.rareDungeonChestMult else nil, -- D-152
+		noChestBonus = if offline then true else nil, -- 留守番（AFK 報酬）は宝箱を増やす効果を掛けない（D-472）
 		bossMult = if attemptRow then attemptRow.bossMult else nil, -- D-374
 		travelDistance = if rare then rare.travelDistance else nil, -- 水晶の祠の場所までの道のり（D-399）
 		passTravelMult = if rare then nil else Shop.travelMult(state, master), -- 速度2倍はダンジョンへの行き帰りだけ（D-458 ⑥）
@@ -784,7 +785,7 @@ local function offlineDest(state: any, party: any, master: any): string?
 	return id
 end
 
--- 留守番の探索に出す（出せたら true）。6時間の枠を越える探索は出さず、乱数も使わなかったことにする
+-- 留守番の探索に出す（出せたら true）。留守番の枠（offlineMaxSeconds）を越える探索は出さず、乱数も使わなかったことにする
 local function offlineDispatch(
 	state: any,
 	partyIndex: number,
@@ -817,7 +818,7 @@ local function advanceOffline(state: any, ctx: Ctx, events: { any })
 	local master = ctx.master
 	local K = master.K
 	local start = Game.offlineStart(state)
-	local finish = start + K.offlineMaxSeconds -- 6時間までに最後の探索を帰還させる
+	local finish = start + K.offlineMaxSeconds -- 4時間までに最後の探索を帰還させる（D-472）
 	-- ログアウトの前に出発したレイドのダメージは入れる（結果は出発時に決まる：D-152）。留守中は新しく参加しない（D-161）
 	-- 受け取らずにゲームを離れたレイドの報酬（受け取り待ち）は受け取り箱へ（D-356）
 	raidPendingToInbox(state, ctx.now, master)
@@ -865,7 +866,7 @@ local function advanceOffline(state: any, ctx: Ctx, events: { any })
 		end
 	end
 
-	-- 6時間より前にログインしたら、帰っていない留守番の探索はログインの時点で帰還させる（D-172）。全員ギルドで待機
+	-- 留守番の終わり（4時間）より前にログインしたら、帰っていない留守番の探索はログインの時点で帰還させる（D-172）。全員ギルドで待機
 	-- 持ち帰るのはその時点までに進んだフロアの分だけ（その時点で撤退したのと同じ：D-186）
 	local pending = {}
 	for _, e in state.expeditions do

@@ -291,7 +291,7 @@ return function(t)
 			return s
 		end
 		it(
-			"D-161 自動再派遣のパーティは探索時間10倍で続き、6時間までに全員帰還して終わる",
+			"D-161 D-472 自動再派遣のパーティは探索時間10倍で続き、4時間までに全員帰還して終わる",
 			function()
 				local s = loggedOutWithRepeat()
 				local events = Game.advance(s, ctx(T0 + 10 * 3600, false))

@@ -1049,7 +1049,15 @@ return function(t)
 				expect(r.ok).toBe(true)
 				expect(r.events[1].minutes).toEqual({ 5, 10, 20, 30 })
 				expect(s.playtime.claimedSteps).toBe(4)
-				expect(Chest.pileTotal(s, "special:playtime") > 0).toBeTruthy()
+				-- D-472：プレイ時間の宝箱は表の数ちょうど（宝箱を増やす効果は掛けない）
+				local want = 0
+				for i = 1, 4 do
+					for _, c in master.playtimeRewards[i].rewards.chests or {} do
+						want += c.count
+					end
+				end
+				expect(want > 0).toBeTruthy()
+				expect(Chest.pileTotal(s, "special:playtime")).toBe(want)
 				expect(#s.inbox).toBe(0)
 				expect(Game.execute(s, { type = "ClaimPlaytime" }, ctx(T0 + 31 * 60)).error).toBe("NOTHING_TO_CLAIM")
 			end

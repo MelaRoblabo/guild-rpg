@@ -120,7 +120,7 @@
 | `chestOdds` | `{ baseDigits = 1, perItemLevel = 0.3, perRarity = 0.4, perGrade = 0.3, perEnchantPoint = 0.02 }`（凄さの数字 1/N の桁の点。仮） | D-400 |
 | `chestFxMaxReveal` | 5（1回の開封でレア演出を見せる最大の数。一番派手な5つを低い順に。山をまたいだ All でも全体で5つ。残りは演出なしの一覧へ） | D-340 |
 | `offlineTimeMult` | 10.5（留守番の探索1回の時間の倍率。D-348 で 10 から：レイド・商人などオンラインだけの行動の分、オンラインの効率が10倍を少し割っていた） | D-161, D-348 |
-| `offlineMaxSeconds` | 21600（1回の留守で6時間まで。拡張しない） | D-161 |
+| `offlineMaxSeconds` | 14400（1回の留守で4時間まで。拡張しない） | D-161・D-472 |
 | （休息ボーナス） | なし（旧 `restBonusRate`・`restBonusMaxSeconds`・`restBonusExpMult` は廃止） | D-280 |
 | `pinchHpRatio` | 0.3（ピンチの印：探索の今の時点で、メンバーの HP の合計／最大 HP の合計がこれより低い。見るための印で結果は変えない。仮） | D-212, D-229 |
 | `statGoodRatio` | 0.75（能力の「良い値」の演出の線。雇用は範囲、転生は加算分の上限に対する割合。見せ方だけ） | D-220, D-224 |

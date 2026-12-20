@@ -483,6 +483,34 @@ return function(t)
 				expect(d.travelSeconds).toBe(c.travelSeconds) -- 重ねない
 			end
 		)
+		it("D-472 留守番の探索（noChestBonus）は宝箱を増やす効果を掛けない", function()
+			local s = newState(1, exMaster)
+			local members = Game._deepClone(Party.snapshots(s, 1, exMaster))
+			table.insert(members[1].giftIds, "gift_test_ex_chest")
+			local function simulate(seed: number, noBonus: boolean?, gift: boolean): any
+				return Expedition.simulate({
+					seed = seed,
+					departAt = T0,
+					dungeonId = "dng_graveyard",
+					members = if gift then members else Party.snapshots(s, 1, exMaster),
+					noChestBonus = noBonus,
+				}, exMaster)
+			end
+			local seed = 1
+			while #simulate(seed, nil, false).rewards.chests == 0 do
+				seed += 1
+			end
+			local plain = simulate(seed, nil, false)
+			local offline = simulate(seed, true, true)
+			expect(#offline.rewards.chests).toBe(#plain.rewards.chests)
+			expect(offline.partyChests).toBe(nil)
+			for k, f in offline.floors do
+				expect(f.chestBonus).toBe(nil)
+				expect(f.gained.chestTo).toBe(plain.floors[k].gained.chestTo)
+			end
+			-- 効果は掛かる探索（オンライン）では増える
+			expect(#simulate(seed, nil, true).rewards.chests).toBe(2 * #plain.rewards.chests)
+		end)
 	end)
 
 	describe("フレンドの宝箱（D-157, D-430、06章 §20）", function()
