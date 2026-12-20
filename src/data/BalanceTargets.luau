@@ -265,7 +265,7 @@ return {
 			profiles = { "light", "core", "heavy" },
 		},
 
-		-- オンラインと留守番（D-292：経験値は外し、留守番が動く6時間までの分で割る）
+		-- オンラインと留守番（D-292：経験値は外し、留守番が動く上限（offlineMaxSeconds）までの分で割る）
 		{
 			id = "bal_online_ratio_gold",
 			decision = "D-161・D-292",

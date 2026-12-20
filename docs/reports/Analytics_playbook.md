@@ -40,7 +40,7 @@
 | --- | --- | --- | --- | --- |
 | 片道の秒（距離あたり 10 秒・速さの幅 0.8〜1.4） | Constants.travelSecondsPerDistance・travelSpeedMin/Max | B | 全体（宝箱の数／時間が変わる） | 5分〜 |
 | 再生の秒（1ターン 1 秒・1イベント 2 秒） | Constants.replaySecondsPerTurn/Event | B | 全体 | 5分〜 |
-| 留守番の倍率（10.5）・上限（6時間） | Constants.offlineTimeMult・offlineMaxSeconds | B | 全体（オンライン÷留守番 10倍の目標：D-161） | 1日〜 |
+| 留守番の倍率（10.5）・上限（4時間：D-472） | Constants.offlineTimeMult・offlineMaxSeconds | B | 全体（オンライン÷留守番 10倍の目標：D-161） | 1日〜 |
 | マップイベントの間隔（5分）・窓（3分） | Constants.mapEvent* | A | 中 | 5〜30分 |
 
 ### 1.3 育ち（経験値・レベル・転生）

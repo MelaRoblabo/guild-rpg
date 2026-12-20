@@ -11,7 +11,7 @@ local Metrics = {}
 local DAY = 86400
 local FINAL_REBIRTH = "初めて最後の転生（上限レベル最大）に到達"
 
--- 1時間あたりの価値のオンライン÷留守番。留守は「留守番が動く6時間までの分」で割る（D-292）
+-- 1時間あたりの価値のオンライン÷留守番。留守は「留守番が動く上限（offlineMaxSeconds）までの分」で割る（D-292）
 local function onlineRatio(r: any, key: string, extra: string?): number?
 	local on, off = r.ledger.value.online, r.ledger.value.offline
 	local hOn = r.time.online / 3600

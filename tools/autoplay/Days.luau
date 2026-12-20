@@ -572,12 +572,12 @@ function Days.report(r: any, opts: any, elapsed: number): (string, string)
 	table.insert(lines, "")
 	table.insert(
 		lines,
-		"## 1時間あたりの価値：オンライン／留守番（D-292：ゴールドと宝箱が「6時間まで」で10倍以上）"
+		"## 1時間あたりの価値：オンライン／留守番（D-292：ゴールドと宝箱が「留守番が動く上限まで」で10倍以上）"
 	)
 	table.insert(lines, "")
 	table.insert(
 		lines,
-		`オンライン {string.format("%.1f", hOn)}時間、留守 {string.format("%.1f", hOff)}時間（うち留守番が動く6時間までの分 {string.format(
+		`オンライン {string.format("%.1f", hOn)}時間、留守 {string.format("%.1f", hOff)}時間（うち留守番が動く上限までの分 {string.format(
 			"%.1f",
 			hAct
 		)}時間）。`
@@ -589,7 +589,7 @@ function Days.report(r: any, opts: any, elapsed: number): (string, string)
 	table.insert(lines, "")
 	table.insert(
 		lines,
-		"| 価値 | オンライン/時 | 留守/時（留守の全時間） | 比 | 留守/時（6時間まで） | 比 |"
+		"| 価値 | オンライン/時 | 留守/時（留守の全時間） | 比 | 留守/時（上限まで） | 比 |"
 	)
 	table.insert(lines, "| --- | --- | --- | --- | --- | --- |")
 	-- 宝箱はレイドの宝箱を含めて数える（D-200）。レイドはオンラインでだけ出せる派遣で、宝箱は帰還ではなく受け取り箱に届く
