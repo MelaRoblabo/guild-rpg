@@ -41,13 +41,13 @@ return {
 	notifyBatch = 20, -- 仮。1回に取り出す予約の数（GetRangeAsync の上限は 200）
 	notifyMinAwaySeconds = 6 * 3600, -- 仮。退出からこれだけ空けた最初の「いつも遊ぶ時刻」に送る
 	notifyQueueExpirationSeconds = 3 * 24 * 3600, -- 仮。予約の寿命（送られなかった予約は消える。上限 45 日）
-	-- 登録した通知の文面の id（Creator Dashboard の Notification strings の asset id）。空なら、その種類は送らない（仮。公開前に登録する）
+	-- 登録した通知の文面の id（Creator Dashboard の Notification strings の asset id）。空なら、その種類は送らない。2026-12-20 に5つ登録した
 	-- 文面の差し込み名は count（宝箱の数・冒険者の数）だけ。launchData は "notify:<種類>"（M8 で画面へつなぐ）
 	notifyMessageIds = {
-		loginUnique = "", -- ① あと1日でログインボーナスのユニーク
-		offlineDone = "", -- ② 全パーティ帰還・宝箱 {count} 個（留守番の終わり）
-		dailyTrait = "", -- ③ 今日の日替わりが得意なダンジョン
-		rebirthReady = "", -- ④ 転生できる冒険者 {count} 人
-		dailyReset = "", -- ⑤ デイリー更新
+		loginUnique = "bc101bfc-6fa9-7c4d-a30e-79d52453086a", -- ① あと1日でログインボーナスのユニーク
+		offlineDone = "5cb352da-d3d7-154d-9576-34f45ad0f5c9", -- ② 全パーティ帰還・宝箱 {count} 個（留守番の終わり）
+		dailyTrait = "e9e303c3-4623-3948-9db8-9b526c5c8596", -- ③ 今日の日替わりが得意なダンジョン
+		rebirthReady = "8ecbed1d-87c9-ca4b-873d-ac98ea030670", -- ④ 転生できる冒険者 {count} 人
+		dailyReset = "eced4921-b45f-f34f-9c3c-5d1699dc31c6", -- ⑤ デイリー更新
 	},
 }
