@@ -1484,6 +1484,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 						Motion.bump(chestChip)
 						if k == drops and bonus > 0 then
 							Motion.floatText(chestChip, Loc.words("explore.bonusChests", bonus), C.rewardGlow)
+							Sfx.play("explore_chest_bonus") -- 効果で宝箱が増えた（D-471）
 						end
 					end)
 				end

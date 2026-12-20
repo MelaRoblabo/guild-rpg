@@ -511,6 +511,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		table.insert(soldCells, c)
 		if not skip then
 			Motion.bump(c.frame, 0.12)
+			if amount > 0 then
+				Sfx.play("chest_to_gold") -- 開いた宝箱がゴールドのマスに変わる（D-469）
+			end
 		end
 	end
 	local function settleOpened()

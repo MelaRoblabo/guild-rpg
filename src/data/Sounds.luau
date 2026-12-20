@@ -234,6 +234,14 @@ return {
 			gap = 0.08,
 			jitter = 0.06,
 		}, -- 宝箱が上から落ちて床に当たる
+		explore_chest_bonus = {
+			asset = "rbxassetid://71802192579635",
+			by = "group 377268203",
+			file = "assets/se/explore_chest_bonus.ogg",
+			volume = 1,
+			gap = 0.2,
+			jitter = 0,
+		}, -- 探索の再生：効果で宝箱が増えて「Bonus +N」（D-471）
 		map_battle = {
 			asset = "rbxassetid://135328294455255",
 			by = "group 377268203",
@@ -262,7 +270,46 @@ return {
 			gap = 0.1,
 			jitter = 0,
 		}, -- 宝箱が1つ開く（演出なし。連打）
-		chest_hold = { volume = 1, gap = 0.1, jitter = 0 }, -- 演出つきの箱が取り置きの列へ
+		chest_hold = {
+			asset = "rbxassetid://132783020987191",
+			by = "group 377268203",
+			file = "assets/se/chest_hold.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 演出つきの箱が取り置きの列へ・並ぶ場面で弱い光（D-470）
+		chest_lineup_land = {
+			asset = "rbxassetid://112679966515446",
+			by = "group 377268203",
+			file = "assets/se/chest_lineup_land.ogg",
+			volume = 1,
+			gap = 0.08,
+			jitter = 0.06,
+		}, -- 並ぶ場面：宝箱が木の台に落ちて弾む（D-470）
+		chest_lineup_hot = {
+			asset = "rbxassetid://126789151628291",
+			by = "group 377268203",
+			file = "assets/se/chest_lineup_hot.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 並ぶ場面：強い光（3・4）で期待を煽る（D-470）
+		chest_sleeper = {
+			asset = "rbxassetid://94827102448831",
+			by = "group 377268203",
+			file = "assets/se/chest_sleeper.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 確変：明かす舞台で本当の光まで上がり切った一打（D-470）
+		chest_to_gold = {
+			asset = "rbxassetid://105035027453602",
+			by = "group 377268203",
+			file = "assets/se/chest_to_gold.ogg",
+			volume = 1,
+			gap = 0.06,
+			jitter = 0.05,
+		}, -- 開封の一覧：開いた宝箱がゴールドのマスに変わる（D-469）
 		chest_hold_up = {
 			asset = "rbxassetid://108826059477733",
 			by = "group 377268203",

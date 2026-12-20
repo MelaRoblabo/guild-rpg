@@ -1434,6 +1434,7 @@ function FxDirector.play(ctx: Ctx, done: () -> ())
 			FxVfx.ringUp(st.folder, st.root * CFrame.new(0, 1.6, 0), glow(lv), if jump then 4 + lv * 2 else 6, 0.4)
 			p.impact(if jump then 0.35 + 0.12 * lv else 0.3, glow(lv))
 			if jump and lv == hold then
+				p.sfx("chest_sleeper") -- 確変：弱い光から本当の光まで上がり切った一打
 				FxLighting.flash(0.6)
 				FxVfx.screenFlash(ctx.holder, glow(lv), 0.5)
 			end
@@ -1609,7 +1610,7 @@ function FxDirector.lineup(ctx: LineupCtx, done: () -> ())
 					FxVfx.burst(folder, rest * CFrame.new(0, 0.3, 0), Color3.fromRGB(200, 180, 150), 10, 4, 0.4)
 				end
 			end)
-			sfx("explore_chest_land")
+			sfx("chest_lineup_land")
 		end
 		wait(0.22)
 	end
@@ -1637,6 +1638,7 @@ function FxDirector.lineup(ctx: LineupCtx, done: () -> ())
 				sfx("chest_hold")
 			end
 			if lv >= 3 then
+				sfx("chest_lineup_hot") -- 強い光で期待を煽る
 				FxVfx.ringUp(folder, body.CFrame * CFrame.new(0, -0.8, 0), color, 2 + lv, 0.5)
 				FxCamera.shake(0.1 * lv)
 			end
