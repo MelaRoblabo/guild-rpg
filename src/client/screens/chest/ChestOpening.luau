@@ -16,6 +16,7 @@
 --   右下の Done：下の Warehouse と Gold の数字を数え上げてから閉じる（ゴールドはサーバーで先に入っているが、ここまで見せない）。
 --   触ると速まる・長押しで飛ばす（D-218 ④）。開いている間の × は残りを一気に開ける。
 
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local ChestFx = require("@game/ReplicatedStorage/Core/ChestFx")
@@ -49,8 +50,9 @@ local new = Create.new
 local CHILDREN = Create.Children
 
 -- 画面の動きの秒（ゲームの数値ではない）
-local FAST = 0.06 -- 自動売却だけの宝箱1つ
-local FAST_TOTAL = 3 -- 速い宝箱を全部開ける秒の上限
+local FAST = 0.11 -- 自動売却だけの宝箱1つ（速すぎて何が起きたか見えなかったので少し待つ）
+local FAST_MIN = 0.05 -- 数が多くても、宝箱1つにこれだけは待つ
+local FAST_TOTAL = 5 -- 速い宝箱を全部開ける秒の目安（FAST_MIN より短くはしない）
 local SLOW = 0.5 -- 倉庫へ行く品が出た宝箱1つ
 local HOLD_SKIP = 0.6 -- 長押しで飛ばすまで
 local CELL = 76
@@ -533,17 +535,31 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		return c
 	end
 
-	-- 開いているマスが見えるように、一覧を送る（多いとき：D-351）
+	-- 開いているマスが見えるように、一覧を送る（多いとき：D-351）。開けていく宝箱に合わせて、
+	-- マスが見える範囲の下の方へ来たら、滑らかに送って上の方へ置く
+	local scrollTween: Tween? = nil
 	local function scrollTo(cell: Cell)
 		local abs = cell.frame.AbsoluteSize.X
-		if abs <= 0 then
+		if abs <= 0 or not cell.frame.Parent then
 			return
 		end
 		local scale = abs / CELL
 		local y = (cell.frame.AbsolutePosition.Y - scroll.AbsolutePosition.Y) / scale + scroll.CanvasPosition.Y
 		local view = scroll.AbsoluteSize.Y / scale
-		if y < scroll.CanvasPosition.Y or y + CELL > scroll.CanvasPosition.Y + view then
-			scroll.CanvasPosition = Vector2.new(0, math.max(0, y - view / 2))
+		local shown = scroll.CanvasPosition.Y
+		if y < shown or y + CELL > shown + view * 0.75 then
+			local maxY = math.max(0, scroll.AbsoluteCanvasSize.Y / scale - view)
+			local target = math.clamp(y - view * 0.3, 0, maxY)
+			if scrollTween then
+				(scrollTween :: Tween):Cancel()
+			end
+			local t = TweenService:Create(
+				scroll,
+				TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ CanvasPosition = Vector2.new(0, target) }
+			)
+			scrollTween = t
+			t:Play()
 		end
 	end
 
@@ -558,8 +574,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			(feedHead :: TextLabel).Text = Loc.fmt(W.opening, k, total)
 		end
 		-- 一覧の段（D-363）：門を通ったが 3D の舞台へ行かない品が出た宝箱は、マスが光って開いてから中身に分かれる
+		if c and not skip then
+			scrollTo(c) -- 開ける宝箱へ一覧を送る（多いときに見えない所まで進まない）
+		end
 		if c and r.fxLevel == ChestFx.LIST and not skip then
-			scrollTo(c)
 			ListGlint.play(c.frame, function()
 				cellImage(c, Art.chest(r.rank, true), 4)
 			end, frame)
@@ -592,17 +610,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if c then
 			prevOpened = { cell = c, r = r }
 		end
-		local last = cells[#cells]
-		if last and not skip then
-			task.defer(scrollTo, last)
-		end
 		for id, n in r.items or {} do
 			if n > 0 then
 				addItem(id, n)
 			end
 		end
 		if not skip then
-			task.wait((if slow then SLOW else math.min(FAST, FAST_TOTAL / math.max(1, total))) / speed)
+			task.wait((if slow then SLOW else math.clamp(FAST_TOTAL / math.max(1, total), FAST_MIN, FAST)) / speed)
 		end
 	end
 

@@ -1579,7 +1579,8 @@ function FxDirector.lineup(ctx: LineupCtx, done: () -> ())
 	-- 1. 宝箱が左から順に落ちてきて並ぶ
 	local bodies: { BasePart } = {}
 	for i = 1, n do
-		local x = (i - (n + 1) / 2) * LINEUP_GAP
+		-- 1番目が画面の左（カメラは台の -Z から見るので、台の +X が画面の左）
+		local x = ((n + 1) / 2 - i) * LINEUP_GAP
 		local rest = origin * CFrame.new(x, 0, 0)
 		local m, body = lineupChest(folder, rest * CFrame.new(0, 14, 0))
 		bodies[i] = body
