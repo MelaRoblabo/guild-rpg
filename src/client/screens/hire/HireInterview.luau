@@ -164,7 +164,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		Sfx.play(if tier == "amazing" then "hire_total_amazing" else "hire_total_great")
 		Motion.bump(panel.total, if tier == "amazing" then 0.25 else 0.15)
 		stopPulse = Motion.pulse(panel.total)
-		local word = string.upper(if tier == "amazing" then Words.amazing else Words.great) .. "!"
+		local word = string.upper(if tier == "amazing" then Words.amazing else Words.greatTier) .. "!"
 		Motion.stamp(portrait, word, fx.color, fx.stamp)
 	end
 	task.spawn(function()

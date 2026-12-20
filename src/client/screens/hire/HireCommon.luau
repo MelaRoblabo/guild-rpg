@@ -238,7 +238,7 @@ function HireCommon.paintTotal(row: Frame, total: number?, tierOverride: (string
 		if word and tier then
 			Components.setParts(
 				word,
-				if tier == "amazing" then { Components.icon.star, Words.amazing } else { Words.great }
+				if tier == "amazing" then { Components.icon.star, Words.amazing } else { Words.greatTier }
 			)
 		end
 	end

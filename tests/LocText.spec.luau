@@ -82,6 +82,30 @@ end
 return function(t)
 	local describe, it, expect = t.describe, t.it, t.expect
 
+	describe("Words の名前", function()
+		it(
+			"D-322 Words の同じ名前を2度定義しない（後の定義が前の語を消し、転生・雇用の Great で画面が落ちた）",
+			function()
+				local seen: { [string]: number } = {}
+				local n = 0
+				for line in string.gmatch(fs.readFile("src/client/ui/Words.luau"), "[^\n]+") do
+					n += 1
+					local name = string.match(line, "^Words%.([%w_]+)%s*=")
+					if name then
+						if seen[name] then
+							error(`Words.{name} が {seen[name]} 行目と {n} 行目で2度定義されている`)
+						end
+						seen[name] = n
+					end
+				end
+			end
+		)
+		it("D-322 Total の段の語（Great・Amazing）は文字", function()
+			expect(type(Words.greatTier)).toBe("string")
+			expect(type(Words.amazing)).toBe("string")
+		end)
+	end)
+
 	describe("D-437 Words の型を表の型に直す", function()
 		it("D-437 %s・%d を出てくる順に {1}{2} にし、値を文字にする", function()
 			local template, args = LocText.fromPrintf("%s hits %s for %d", { "Aldo", "Slime", 12 })

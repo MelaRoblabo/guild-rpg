@@ -215,7 +215,7 @@ Words.statHelp = {
 }
 Words.growth = "Growth" -- 求人票の職業を押すと出る伸びやすさの見出し（D-046・D-269 ④）
 Words.total = "Total" -- 面接の最後の合計（HP を含む5項目：D-404）
-Words.great = "Great" -- Total が hireTotalGreat 以上
+Words.greatTier = "Great" -- Total が hireTotalGreat 以上（Words.great は大型ダンジョンの語の表なので別の名前）
 Words.amazing = "Amazing" -- Total が hireTotalAmazing 以上
 -- 転生（D-322・D-370）
 Words.statsHalved = "Stats are halved." -- 確認：能力の面の1行（加算分は出さない：D-370 ⑤）

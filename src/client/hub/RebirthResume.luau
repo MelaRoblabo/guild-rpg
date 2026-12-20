@@ -13,7 +13,6 @@ local Words = require("../ui/Words")
 local RebirthResume = {}
 
 local STEADY = 0.6 -- 画面が空いてから移すまでの秒（ログインの流れの画面の切り替わりで空いた一瞬を拾わない）
-local GIVE_UP = 120 -- これだけ待っても空かなければやめる（秒）
 
 local started = false
 
@@ -23,10 +22,10 @@ function RebirthResume.mount()
 	end
 	started = true
 	task.spawn(function()
-		local waited, free = 0, 0
-		while waited < GIVE_UP do
+		-- 画面が空くまで待ち続ける（ログインの流れの画面を長く開いたままでも、閉じたら移す）
+		local free = 0
+		while true do
 			local dt = task.wait(0.2)
-			waited += dt
 			if Session.view ~= nil and LoginSequence.idle() and Nav.depth() == 0 then
 				free += dt
 			else
