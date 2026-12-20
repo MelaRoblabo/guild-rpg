@@ -492,7 +492,7 @@ function AdminTool.mount()
 			},
 		})
 	end
-	for i, n in { 0, 4 } do
+	for i, n in { 0, 5 } do -- FX Row は並ぶ場面の最大の5つ（画角の確かめ）
 		local b = plainButton(if n == 0 then "FX Open" else "FX Row", C.bronze, 90, function()
 			sampleOpen(n)
 		end)

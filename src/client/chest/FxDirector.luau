@@ -1419,7 +1419,18 @@ function FxDirector.play(ctx: Ctx, done: () -> ())
 	end
 	st.spot.Brightness = 1.5
 	FxLighting.scene("dim", 0.4)
-	p.shot("wide", 0.8, "inOut")
+	-- 並ぶ場面から来たとき：暗転の間に引きの絵へ切り替え、暗転を明ける（寄った絵から舞台の宝箱が大写しにならない）
+	local dip = ctx.holder:FindFirstChild("LineupDip")
+	if dip and dip:IsA("Frame") then
+		local cf, fov = shotCFrame(st, "wide")
+		FxCamera.cut(cf, fov)
+		tween(dip, 0.3, { BackgroundTransparency = 1 })
+		task.delay(0.35, function()
+			dip:Destroy()
+		end)
+	else
+		p.shot("wide", 0.8, "inOut")
+	end
 	p.sfx("fx_stage_in")
 	p.wait(0.8)
 	if hold > 0 and from < hold and (ctx.full or ctx.lineup) then
@@ -1484,8 +1495,59 @@ export type LineupCtx = {
 	skipped: () -> boolean,
 	alive: () -> boolean,
 }
-local LINEUP_GAP = 7.5 -- 宝箱の間（台の幅 40 に5つ）
-local LINEUP_SCALE = 0.55 -- 明かす舞台の宝箱に対する大きさ（5つが台に並ぶ）
+local LINEUP_GAP = 6.4 -- 宝箱の間（台座の直径 4.4 ＋ すき間）
+local LINEUP_ARC = 0.9 -- 外の宝箱ほど奥へ下げる量（真ん中から k 個目で k² × これ。弧に並べて舞台らしく）
+local LINEUP_SCALE = 0.55 -- 明かす舞台の宝箱に対する大きさ
+local LINEUP_FOV = 38 -- 縦の画角（度）。横に入りきらないときはカメラを引く（画角は変えない＝ゆがまない）
+local LINEUP_PED = 1.0 -- 台座の高さ（宝箱はこの上に乗る）
+local LINEUP_TILT = 0.3 -- カメラの見下ろし（高さ ÷ 距離）
+
+-- i 番目の宝箱の台の上の位置（台の座標。+X が画面の左、+Z が奥）
+local function lineupSlot(i: number, n: number): Vector3
+	local k = (n + 1) / 2 - i
+	return Vector3.new(k * LINEUP_GAP, 0, k * k * LINEUP_ARC)
+end
+
+-- 列の全体が入るカメラ（D-470）。端末の画面の縦横比で横の画角が変わるので、毎回 ViewportSize から距離を決める。
+-- いちばん横に狭いのはタブレット（4:3）。上下は黒帯（letterbox 12%）で隠れるが、列は横に長いので横で決まる。
+-- 台座の四隅と宝箱の上を実際に画面へ投げ、いちばん外の点が横の半分の LINEUP_FILL に来る距離にする
+local LINEUP_FILL = 0.8 -- 端の台座が横の半分のどこまで来てよいか（光の玉・光線の広がりの分を残す）
+local function lineupCamera(origin: CFrame, n: number, closer: number): CFrame
+	local cam = Workspace.CurrentCamera
+	local vp = if cam then cam.ViewportSize else Vector2.new(1280, 720)
+	local aspect = math.max(1, vp.X / math.max(1, vp.Y))
+	local tanH = math.tan(math.rad(LINEUP_FOV / 2)) * aspect
+	local edgeBack = ((n - 1) / 2) ^ 2 * LINEUP_ARC
+	local look = Vector3.new(0, LINEUP_PED + 1.4, edgeBack * 0.35)
+	local function at(dist: number): CFrame
+		return CFrame.lookAt(look + Vector3.new(0, dist * LINEUP_TILT, -dist), look)
+	end
+	-- 画面の横の半分に対して、いちばん外の点がどこに来るか（1 で端）
+	local function worst(cf: CFrame): number
+		local w = 0
+		for i = 1, n do
+			local c = lineupSlot(i, n)
+			for _, dx in { -2.4, 2.4 } do
+				for _, dz in { -2.4, 2.4 } do
+					for _, y in { 0, LINEUP_PED + 1.8 } do
+						local q = cf:PointToObjectSpace(c + Vector3.new(dx, y, dz))
+						if q.Z < -0.1 then
+							w = math.max(w, math.abs(q.X) / -q.Z / tanH)
+						end
+					end
+				end
+			end
+		end
+		return w
+	end
+	local dist = 14
+	for _ = 1, 4 do -- 外の点の位置は距離にほぼ反比例するので、数回で合う
+		dist = math.max(dist * worst(at(dist)) / LINEUP_FILL, 12)
+	end
+	local cf = at(dist * closer)
+	return origin * cf
+end
+
 local function lineupChest(folder: Instance, cf: CFrame): (Model, BasePart)
 	local assets = ReplicatedStorage:FindFirstChild("FxAssets")
 	local template = if assets then assets:FindFirstChild("Chest") else nil
@@ -1506,21 +1568,104 @@ local function lineupChest(folder: Instance, cf: CFrame): (Model, BasePart)
 	m.Name = "Chest"
 	local body = part(m, {
 		Name = "Body",
-		Size = Vector3.new(4, 2.3, 2.7),
-		CFrame = cf * CFrame.new(0, 1.15, 0),
-		Color = Color3.fromRGB(110, 70, 38),
-		Material = Enum.Material.WoodPlanks,
-	})
-	part(m, {
-		Name = "Lid",
-		Size = Vector3.new(4.1, 0.9, 2.8),
-		CFrame = cf * CFrame.new(0, 2.75, 0),
+		Size = Vector3.new(2.2, 1.3, 1.5),
+		CFrame = cf * CFrame.new(0, 0.65, 0),
 		Color = Color3.fromRGB(110, 70, 38),
 		Material = Enum.Material.WoodPlanks,
 	})
 	m.PrimaryPart = body
 	m.Parent = folder
 	return m, body
+end
+
+-- 宝箱1つ分の台座（明かす舞台の台座を小さくした形：石の2段と金の縁）
+local function lineupPedestal(folder: Instance, at: CFrame)
+	local function disc(name: string, h: number, d: number, y: number, color: Color3, mat: Enum.Material)
+		part(folder, {
+			Name = name,
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(h, d, d),
+			CFrame = at * CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = color,
+			Material = mat,
+		})
+	end
+	disc("PedestalBase", 0.5, 4.8, 0.25, Color3.fromRGB(78, 74, 70), Enum.Material.Basalt)
+	disc("Pedestal", 0.5, 4.2, 0.75, Color3.fromRGB(112, 104, 96), Enum.Material.Marble)
+	disc("PedestalRim", 0.08, 4.35, LINEUP_PED - 0.05, Color3.fromRGB(196, 158, 80), Enum.Material.Metal)
+end
+
+-- 光の段ごとの見せ方（D-470）。炎のように揺らぐ粒は使わず、足もとの魔法陣・後ろの光の玉・立ちのぼる小さな星で光らせる。
+-- 1 白：魔法陣と光の玉だけ（確変の箱もこれ）／2：はねて星がはじける／3：ふたの隙間から光線・輪・揺れ／4：光の柱と閃光
+local function lineupLight(
+	folder: Instance,
+	body: BasePart,
+	base: CFrame,
+	lv: number,
+	spot: SpotLight,
+	sfx: (string) -> ()
+)
+	local color = glow(lv)
+	local foot = base * CFrame.new(0, LINEUP_PED + 0.03, 0)
+	local rune, runeDecal = FxVfx.spinFloor(folder, foot, "rune", color, 3.2 + lv * 0.5, 30 + lv * 12, 1)
+	if runeDecal then
+		tween(runeDecal, 0.35, { Transparency = 0.22 - lv * 0.05 })
+	end
+	if rune then
+		rune.Size = Vector3.new(0.5, 0.05, 0.5)
+		tween(rune, 0.35, { Size = Vector3.new(3.2 + lv * 0.5, 0.05, 3.2 + lv * 0.5) }, Enum.EasingStyle.Back)
+	end
+	FxVfx.glow(folder, body, "orb", color, 4 + lv * 1.6, {
+		offset = Vector3.new(0, 0.4, 0),
+		front = -1.2, -- 宝箱の後ろに
+		alpha = 0.2 - lv * 0.04,
+		grow = 0.35,
+	})
+	local light = Instance.new("PointLight")
+	light.Range = 7 + lv * 3
+	light.Color = color
+	light.Brightness = 0
+	light.Shadows = false
+	light.Parent = body
+	tween(light, 0.35, { Brightness = 1.2 + lv * 1.4 })
+	-- 上からの光も光の色と強さに（光らない箱は暗いまま残り、差が見える）
+	tween(spot, 0.35, { Brightness = 2 + lv * 0.8, Color = color:Lerp(Color3.fromRGB(255, 230, 190), 0.4) })
+	local motes = FxVfx.emitter(FxVfx.anchor(folder, foot * CFrame.new(0, 0.6, 0)), "sparkle", {
+		Shape = Enum.ParticleEmitterShape.Disc,
+		ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
+		Color = ColorSequence.new(color),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.4, 0.22 + lv * 0.05),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+		Lifetime = NumberRange.new(1.2, 2),
+		Speed = NumberRange.new(0.8, 1.6 + lv * 0.5),
+		EmissionDirection = Enum.NormalId.Top,
+		SpreadAngle = Vector2.new(15, 15),
+		Rate = 4 + lv * 5,
+		LightEmission = 1,
+	})
+	motes.Enabled = true
+	if lv >= 2 then
+		FxVfx.burst(folder, body.CFrame * CFrame.new(0, 0.8, 0), color, 10 * lv, 5 + lv * 2, 0.35)
+		sfx("chest_hold_up")
+	else
+		sfx("chest_hold")
+	end
+	if lv >= 3 then
+		sfx("chest_lineup_hot") -- 強い光で期待を煽る
+		local gap = body:FindFirstChild("Gap") :: Attachment?
+		local at = if gap then CFrame.new(gap.WorldPosition) else body.CFrame * CFrame.new(0, body.Size.Y / 2, 0)
+		FxVfx.lidRays(folder, at, color, 3 + lv, 2.2 + lv * 0.4)
+		FxVfx.ringUp(folder, foot, color, 2.5 + lv, 0.5)
+		FxCamera.shake(0.08 * lv)
+	end
+	if lv >= 4 then
+		FxVfx.pillar(folder, foot.Position, 30, 2.6, color)
+		FxVfx.glow(folder, body, "flare", color, 9, { spin = 40, offset = Vector3.new(0, 1, 0), front = 1, dur = 0.8 })
+		FxLighting.flash(0.3)
+	end
 end
 
 function FxDirector.lineup(ctx: LineupCtx, done: () -> ())
@@ -1533,6 +1678,7 @@ function FxDirector.lineup(ctx: LineupCtx, done: () -> ())
 	if lineupFolder then
 		(lineupFolder :: Folder):Destroy()
 	end
+	local n = #ctx.results
 	local top, size = mapTop()
 	local origin = CFrame.new(top + Vector3.new(size.X / 2 + STAGE_OFFSET, 2.2, 0)) * CFrame.Angles(0, math.rad(90), 0)
 	local folder = Instance.new("Folder")
@@ -1540,20 +1686,28 @@ function FxDirector.lineup(ctx: LineupCtx, done: () -> ())
 	lineupFolder = folder
 	part(folder, {
 		Name = "Table",
-		Size = Vector3.new(40, 2, 40),
-		CFrame = origin * CFrame.new(0, -3.2, 0),
+		Size = Vector3.new(60, 2, 40),
+		CFrame = origin * CFrame.new(0, -1.2, 6),
 		Color = Color3.fromRGB(70, 44, 28),
 		Material = Enum.Material.WoodPlanks,
 	})
-	FxVfx.ambient(folder, origin * CFrame.new(0, 5, 0), Color3.fromRGB(255, 200, 120))
-	local spotHolder = FxVfx.anchor(folder, origin * CFrame.new(0, 20, -8) * CFrame.Angles(math.rad(-70), 0, 0))
-	local spot = Instance.new("SpotLight")
-	spot.Face = Enum.NormalId.Front
-	spot.Angle = 60
-	spot.Range = 40
-	spot.Brightness = 3
-	spot.Color = Color3.fromRGB(255, 236, 200)
-	spot.Parent = spotHolder
+	-- 列の下に深い赤の布（宝物を並べる台らしく。弧の奥まで覆う）
+	part(folder, {
+		Name = "Runner",
+		Size = Vector3.new(n * LINEUP_GAP + 6, 0.12, 9 + ((n - 1) / 2) ^ 2 * LINEUP_ARC),
+		CFrame = origin * CFrame.new(0, -0.14, ((n - 1) / 2) ^ 2 * LINEUP_ARC / 2),
+		Color = Color3.fromRGB(92, 22, 28),
+		Material = Enum.Material.Fabric,
+	})
+	-- 後ろに深い色の幕（部屋の暖炉や壁がぼやけて濁らないように。舞台の奥を閉じる）
+	part(folder, {
+		Name = "Curtain",
+		Size = Vector3.new(120, 60, 1),
+		CFrame = origin * CFrame.new(0, 10, ((n - 1) / 2) ^ 2 * LINEUP_ARC + 9),
+		Color = Color3.fromRGB(34, 9, 12),
+		Material = Enum.Material.Fabric,
+	})
+	FxVfx.ambient(folder, origin * CFrame.new(0, 5, 4), Color3.fromRGB(255, 200, 120))
 	folder.Parent = Workspace
 	FxCamera.begin()
 	FxLighting.begin()
@@ -1570,23 +1724,32 @@ function FxDirector.lineup(ctx: LineupCtx, done: () -> ())
 			Sfx.play(key)
 		end
 	end
-	local n = #ctx.results
-	local wideCf = CFrame.lookAt(
-		origin:PointToWorldSpace(Vector3.new(0, 6.5, -9 - n * 2.2)),
-		origin:PointToWorldSpace(Vector3.new(0, 1.4, 0))
-	)
-	FxCamera.cut(wideCf, 44)
-	FxLighting.focus((wideCf.Position - origin.Position).Magnitude, 18) -- ピントは列の全体に
-	-- 1. 宝箱が左から順に落ちてきて並ぶ
+	local wideCf = lineupCamera(origin, n, 1)
+	FxCamera.cut(wideCf, LINEUP_FOV)
+	FxLighting.focus((wideCf.Position - origin.Position).Magnitude, 22) -- ピントは列の全体に
+	-- 1. 台座の上へ、宝箱が左から順に落ちてきて、落ちたところに上から光が差す
 	local bodies: { BasePart } = {}
+	local bases: { CFrame } = {}
+	local spots: { SpotLight } = {}
 	for i = 1, n do
-		-- 1番目が画面の左（カメラは台の -Z から見るので、台の +X が画面の左）
-		local x = ((n + 1) / 2 - i) * LINEUP_GAP
-		local rest = origin * CFrame.new(x, 0, 0)
+		local base = origin * CFrame.new(lineupSlot(i, n))
+		bases[i] = base
+		lineupPedestal(folder, base)
+		local rest = base * CFrame.new(0, LINEUP_PED, 0)
 		local m, body = lineupChest(folder, rest * CFrame.new(0, 14, 0))
 		bodies[i] = body
+		local spotHolder = FxVfx.anchor(folder, base * CFrame.new(0, 14, -4) * CFrame.Angles(math.rad(-74), 0, 0))
+		local spot = Instance.new("SpotLight")
+		spot.Face = Enum.NormalId.Front
+		spot.Angle = 28
+		spot.Range = 22
+		spot.Brightness = 0
+		spot.Color = Color3.fromRGB(255, 230, 190)
+		spot.Parent = spotHolder
+		spots[i] = spot
 		if ctx.skipped() then
 			m:PivotTo(rest)
+			spot.Brightness = 1.1
 		else
 			local v = Instance.new("CFrameValue")
 			v.Value = rest * CFrame.new(0, 14, 0)
@@ -1606,62 +1769,49 @@ function FxDirector.lineup(ctx: LineupCtx, done: () -> ())
 			end)
 			task.delay(0.12 / math.max(1, ctx.speed()), function()
 				if ctx.alive() then
-					FxCamera.shake(0.12)
-					FxVfx.burst(folder, rest * CFrame.new(0, 0.3, 0), Color3.fromRGB(200, 180, 150), 10, 4, 0.4)
+					FxCamera.shake(0.1)
+					FxVfx.burst(folder, rest * CFrame.new(0, 0.2, 0), Color3.fromRGB(200, 180, 150), 8, 4, 0.35)
+					tween(spot, 0.25, { Brightness = 1.1 }) -- 光るまでは控えめ
 				end
 			end)
 			sfx("chest_lineup_land")
 		end
 		wait(0.22)
 	end
-	wait(0.45)
-	-- 2. 左から順に、それぞれの光（lineup）で光る。光らない箱もある
+	wait(0.4)
+	-- 2. 左から順に、それぞれの光（lineup）で光る。光らない箱もある。光っている間、カメラはゆっくり寄る
+	if not ctx.skipped() then
+		FxCamera.move(lineupCamera(origin, n, 0.93), (0.5 * n + 1.4) / math.max(1, ctx.speed()), "inOut", LINEUP_FOV)
+	end
 	for i, res in ctx.results do
 		local sc = res.fxScript
 		local lv = if sc then (sc.lineup or sc.holdFrom or 0) else 0
 		local body = bodies[i]
 		if lv > 0 and body then
-			local at = body.CFrame * CFrame.new(0, 1, 0)
-			local color = glow(lv)
-			local light = Instance.new("PointLight")
-			light.Range = 8 + lv * 3
-			light.Color = color
-			light.Brightness = 0
-			light.Shadows = false
-			light.Parent = body
-			tween(light, 0.3, { Brightness = 1 + lv * 1.2 })
-			FxVfx.aura(folder, body.CFrame * CFrame.new(0, 0.5, 0), color, Vector3.new(3.4, 1, 2.4), 6 * lv)
-			if lv >= 2 then
-				FxVfx.burst(folder, at, color, 12 * lv, 6 + lv * 2, 0.4)
-				sfx("chest_hold_up")
-			else
-				sfx("chest_hold")
-			end
-			if lv >= 3 then
-				sfx("chest_lineup_hot") -- 強い光で期待を煽る
-				FxVfx.ringUp(folder, body.CFrame * CFrame.new(0, -0.8, 0), color, 2 + lv, 0.5)
-				FxCamera.shake(0.1 * lv)
-			end
-			if lv >= 4 then
-				FxVfx.pillar(folder, body.Position - Vector3.new(0, 1, 0), 26, 3, color)
-				FxLighting.flash(0.35)
-			end
-			wait(0.28 + 0.06 * lv)
+			lineupLight(folder, body, bases[i], lv, spots[i], sfx)
+			wait(0.3 + 0.07 * lv)
 		else
-			wait(0.18)
+			wait(0.2)
 		end
 	end
 	wait(1.1)
-	-- 3. 最初に明かす宝箱へ寄る（明かす舞台は台の真ん中に作り直す）
+	-- 3. 最初に明かす宝箱へ寄り、暗転して明かす舞台へ（舞台は作り直すので、寄った絵から切り替えずに暗転でつなぐ）
 	local first = bodies[1]
 	if first and not ctx.skipped() and ctx.alive() then
-		FxCamera.move(
-			CFrame.lookAt(first.Position + origin:VectorToWorldSpace(Vector3.new(0, 4, -9)), first.Position),
-			0.45 / math.max(1, ctx.speed()),
-			"in",
-			44
-		)
-		task.wait(0.45 / math.max(1, ctx.speed()))
+		local to = CFrame.lookAt(first.Position + origin:VectorToWorldSpace(Vector3.new(0, 3, -7)), first.Position)
+		FxCamera.move(to, 0.5 / math.max(1, ctx.speed()), "inn", LINEUP_FOV - 6)
+		task.wait(0.25 / math.max(1, ctx.speed()))
+		local dip: Frame = new("Frame", {
+			Name = "LineupDip",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 6,
+			Parent = ctx.holder,
+		})
+		tween(dip, 0.25 / math.max(1, ctx.speed()), { BackgroundTransparency = 0 })
+		task.wait(0.27 / math.max(1, ctx.speed()))
 	end
 	if ctx.alive() then
 		done()
