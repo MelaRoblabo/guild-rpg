@@ -494,14 +494,14 @@ return {
 		gender = "m",
 		looks = "nor",
 		outfitClass = "mag",
-		imageId = "rbxassetid://123408091060324",
+		imageId = "rbxassetid://116390123421516", -- 2026-12-21 手（腕）を描き直した版（前は 123408091060324）
 	},
 	{
 		id = "chr_m_nor_mag_22",
 		gender = "m",
 		looks = "nor",
 		outfitClass = "mag",
-		imageId = "rbxassetid://84300178491489",
+		imageId = "rbxassetid://135472755500401", -- 2026-12-21 手（腕）を描き直した版（前は 84300178491489）
 	},
 	{
 		id = "chr_m_ugl_phy_01",
@@ -634,7 +634,7 @@ return {
 		gender = "m",
 		looks = "ugl",
 		outfitClass = "phy",
-		imageId = "rbxassetid://98230680439907",
+		imageId = "rbxassetid://129717083373495", -- 2026-12-21 手（腕）を描き直した版（前は 98230680439907）
 	},
 	{
 		id = "chr_m_ugl_mag_01",
@@ -1630,7 +1630,7 @@ return {
 		gender = "f",
 		looks = "ugl",
 		outfitClass = "phy",
-		imageId = "rbxassetid://97487375850034",
+		imageId = "rbxassetid://126255318232898", -- 2026-12-21 手（腕）を描き直した版（前は 97487375850034）
 	},
 	{
 		id = "chr_f_ugl_phy_20",
@@ -1770,14 +1770,14 @@ return {
 		gender = "f",
 		looks = "ugl",
 		outfitClass = "mag",
-		imageId = "rbxassetid://117521986031184",
+		imageId = "rbxassetid://87452996917075", -- 2026-12-21 手（腕）を描き直した版（前は 117521986031184）
 	},
 	{
 		id = "chr_f_ugl_mag_19",
 		gender = "f",
 		looks = "ugl",
 		outfitClass = "mag",
-		imageId = "rbxassetid://102866957132511",
+		imageId = "rbxassetid://117575016791248", -- 2026-12-21 手（腕）を描き直した版（前は 102866957132511）
 	},
 	{
 		id = "chr_f_ugl_mag_20",
