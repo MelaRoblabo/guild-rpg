@@ -30,7 +30,7 @@ export type Line = {
 	text: string,
 	face: string,
 	advance: string, -- "tap" | "action" | "auto"
-	dock: string?, -- "bottom" | "top" | "compact"（左下の小さい枠。大きな絵の代わりに顔だけ・Skip なし）
+	dock: string?, -- "bottom" | "top" | "compact"（左下の小さい枠。大きな絵の代わりに顔だけ・Skip なし）| "side"（右の中ほどの小さい枠）
 	art: boolean?, -- 受付嬢の絵を出すか（既定は出す）
 	voice: string?, -- 声のアセット（なければ読み上げない）
 	autoSeconds: number?,
@@ -50,14 +50,21 @@ local DOCK = {
 	-- 雇用・編成・開封の画面（16:9 では上の札と下のボタンの間が 65px しかない）：絵を出さず、左下に低く細く置く。
 	-- 幅は右下のボタンの列（左端 約 590）に届かない 560、高さ 96
 	compact = { x = 16, y = -16, skipY = 22 },
+	-- 左の面（パーティの面：左端 276・幅 460・閉じる×まで 約 750）を開いたまま、下の Depart を押させるとき：
+	-- 小さい枠を右の端に寄せ、縦は中ほど（右上の時計・ショップと右下の宝箱の間）に置く。16:9 で左端 764
+	side = { x = -16, y = 48, skipY = 22 },
 }
 local COMPACT_W, COMPACT_H = 560, 96
+local SIDE_W = 500
 local FACE = 68 -- 小さい枠の顔（羊皮紙の左に正方形で切り抜く）
 
 -- 置き場所（縦に長い画面でも下の端・上の帯の下に付ける）
 local function dockPos(dock: string, lift: number): UDim2
 	if dock == "top" then
 		return UDim2.fromOffset(DOCK.top.x, Root.bandBottom() + DOCK.top.y + lift)
+	end
+	if dock == "side" then
+		return UDim2.new(1, DOCK.side.x - SIDE_W, 0.5, DOCK.side.y - AREA_H + lift)
 	end
 	local d = DOCK[dock] or DOCK.bottom
 	return UDim2.new(0, d.x, 1, d.y - AREA_H + lift)
@@ -421,7 +428,7 @@ function NoraTalk.show(line: Line, key: string)
 	root.Visible = true
 	local dock = line.dock or "bottom"
 	place(dock)
-	local compact = dock == "compact"
+	local compact = dock == "compact" or dock == "side" -- side も小さい枠（顔だけ・Skip なし）
 	artFrame.Visible = line.art ~= false and not compact
 	-- 行の表情（D-380）。顔の位置は4枚とも同じなので、絵を替えるだけでよい
 	local faceArt = Lines.faceImage(line.face)
@@ -438,7 +445,10 @@ function NoraTalk.show(line: Line, key: string)
 	compactNow = compact
 	applySkip()
 	boxButton.Position = UDim2.new(0, if compact then 0 else 196, 1, 0)
-	boxButton.Size = if compact then UDim2.fromOffset(COMPACT_W, COMPACT_H) else UDim2.fromOffset(BOX_W, BOX_H)
+	boxButton.Size = if dock == "side"
+		then UDim2.fromOffset(SIDE_W, COMPACT_H)
+		elseif compact then UDim2.fromOffset(COMPACT_W, COMPACT_H)
+		else UDim2.fromOffset(BOX_W, BOX_H)
 	paperFrame.Size = boxButton.Size - UDim2.fromOffset(20, 20)
 	-- 小さい枠は顔の右から（顔 68 ＋ 余白）
 	local textX = if compact then FACE + 18 else 26

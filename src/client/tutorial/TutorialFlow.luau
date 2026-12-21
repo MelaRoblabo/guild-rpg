@@ -37,7 +37,10 @@ end
 local HUB = "hub"
 --   dockOn：画面ごとの置き場所（ギルドの広間は受付嬢の絵と札が上にあるので下のカウンターに置く）
 local SHOW: { [string]: { dock: string?, dockOn: { [string]: string }?, on: { [string]: boolean }? } } = {
-	tut_07 = { on = { [HUB] = true, PartyPanel = true, DungeonPick = true, DungeonPanel = true } },
+	tut_07 = {
+		dockOn = { PartyPanel = "side" }, -- パーティの面は下に Depart があるので、右の中ほどの小さい枠
+		on = { [HUB] = true, PartyPanel = true, DungeonPick = true, DungeonPanel = true },
+	},
 	tut_10 = { on = { [HUB] = true } },
 	tut_11 = { on = { [HUB] = true } },
 	tut_12 = { dock = "compact", on = { ChestOpening = true, ChestReveal = true } },
@@ -53,7 +56,7 @@ local SHOW: { [string]: { dock: string?, dockOn: { [string]: string }?, on: { [s
 	tut_18 = { dock = "compact", on = { HireReroll = true } },
 	tut_19 = { dock = "top", dockOn = { HireDone = "compact" }, on = { [HUB] = true, HireDone = true } },
 	tut_20 = {
-		dockOn = { PartyMenu = "compact" }, -- 編成の画面は上に4人の札・左下に控えの列
+		dockOn = { PartyMenu = "compact", PartyPanel = "side" }, -- 編成の画面は上に4人の札・左下に控えの列
 		on = { [HUB] = true, PartyPanel = true, DungeonPick = true, DungeonPanel = true, PartyMenu = true },
 	},
 	tut_23 = { on = { [HUB] = true } },
