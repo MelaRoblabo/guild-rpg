@@ -71,7 +71,7 @@ local function addToBag(bag: any, r: any)
 		bag.items[id] = (bag.items[id] or 0) + v
 	end
 	for _, c in r.chests do
-		table.insert(bag.chests, { rank = c.rank })
+		table.insert(bag.chests, { rank = c.rank, n = c.n }) -- n：v29 までの古い記録（Migration v29 → v30）
 	end
 	bag.materialSell = math.max(bag.materialSell or 0, r.materialSell or 0)
 end

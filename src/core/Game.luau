@@ -314,7 +314,7 @@ local function addHaul(state: any, e: any, gold: number, chests: { any }, pileKe
 				byRank[r] = 0
 			end
 		end
-		byRank[c.rank] = (byRank[c.rank] or 0) + 1
+		byRank[c.rank] = (byRank[c.rank] or 0) + (c.n or 1)
 		h.chests[pileKey] = byRank
 	end
 	p.haul = h
@@ -360,6 +360,9 @@ local function haulToInbox(state: any, partyIndex: number, now: number, master: 
 	end
 	if #list == 0 then
 		return
+	end
+	for _, c in list do
+		c.exact = true -- もう1箱＝装備1つの数なので、受け取り箱で格ごとの数に増やさない
 	end
 	local entry = Inbox.push(state, "expedition", now, { chests = list }, function(): Rng.Rng
 		error("haulToInbox: ランクの決まった宝箱しか入れない")
@@ -413,7 +416,7 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 	local toPile = not online or (party ~= nil and party.autoRepeat ~= nil)
 	if toPile then
 		for _, c in r.chests do
-			Chest.add(state, pileKey, c.rank, 1)
+			Chest.add(state, pileKey, c.rank, c.n or 1) -- n：v29 までの古い記録の1箱（格ごとの数の箱にする：Migration v29 → v30）
 		end
 	end
 
@@ -1152,18 +1155,25 @@ handlers.OpenChests = function(state, cmd, ctx)
 		local rank = Chest.draw(state, pileKey, pickRng)
 		Chest.add(state, pileKey, rank, -1)
 		local res = Chest.open(state, { pileKey = pileKey, rank = rank }, takeRng(state), master, fx.baselines)
+		-- 初めて開ける宝箱は、中身をパーティの誰かが強くなる装備に差し替える（D-246 ①。宝箱1つ＝装備1つなので足さずに替える。自動売却しない）
+		local first: any = nil
+		if opened == 0 and state.stats.firstChestOpenedAt == nil then
+			first = Chest.firstUpgrade(state, source.dungeon, takeRng(state), master)
+			if first then
+				for _, uid in res.equipmentUids do
+					state.equipment[uid] = nil
+				end
+				res.equipmentUids = {}
+			end
+		end
 		-- 自動売却（06章 §17、D-167・D-468）：装備スコアが線以下の品を売る。品は開封の束に記録する
 		local kept, sold, soldGold = AutoSell.apply(state, res.equipmentUids, master)
 		res.equipmentUids = kept
 		res.autoSold = sold
 		res.autoSoldGold = soldGold
-		-- 初めて開ける宝箱には、パーティの誰かが強くなる装備を1つ必ず入れる（D-246 ①。自動売却しない）
-		if opened == 0 and state.stats.firstChestOpenedAt == nil then
-			local extra = Chest.firstUpgrade(state, source.dungeon, takeRng(state), master)
-			if extra then
-				table.insert(res.equipmentUids, extra.uid)
-				res.firstUpgrade = extra.uid
-			end
+		if first then
+			table.insert(res.equipmentUids, first.uid)
+			res.firstUpgrade = first.uid
 		end
 		opened += 1
 		res.order = opened

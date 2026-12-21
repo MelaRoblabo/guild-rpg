@@ -1,6 +1,7 @@
 --!strict
 -- イベントフロア1回分と宝箱の確保（docs/system/07_expedition_engine.md、D-014〜D-019）
 -- 乱数の消費順（07章 §3）：イベント種別 → 種別ごとの抽選 → 宝探しの判定（持つ者がいるときだけ。当たればランクをもう1回）→ 幸運判定（持つ者がいるときだけ）
+--   → 特産品の格上げ → 宝箱のイベントのその場の品（売却用/ゴールド → 売却用の種類 → 指南書の判定 → 種類 → 職業）
 
 local Combat = require("./Combat")
 local Formulas = require("./Formulas")
@@ -26,6 +27,8 @@ export type EventContext = {
 	giftTriggers: { { uid: string, giftId: string } },
 	-- 宝箱を1個確保した直後に呼ぶ（引数は rewards.chests の何番目か）。宝箱の数を増やす効果をその場で掛ける（D-471）
 	onChest: ((index: number) -> ())?,
+	-- 宝箱の表（LootTables.chest）。落ちる箱の数とその場の品に使う。省くと箱1つ・その場の品なし（テスト用）
+	loot: any?,
 }
 
 local function weightOf(e: any): number
@@ -37,7 +40,40 @@ function Events.rollChestRank(ctx: EventContext): number
 	return ctx.rng:pickWeighted(ctx.dungeon.chestRarityTable, weightOf).rank
 end
 
--- 宝箱を1個確保し、幸運の判定を行う（D-019）。確保したランクの一覧を返す（1個。D-408 で幸運は追加の箱ではなく格を上げる）
+-- 宝箱のイベントのその場の品（宝箱1つ＝装備1つにしたので、箱の外へ出した分）。
+--   売却用アイテム（帰還で売る：D-167）か ゴールド ＝ floor(戦闘ゴールド × goldMult × sellRarityMult[ランク])。
+--   大型ダンジョン（jobPotionTargets を持つ）は、ランクが potionMinRank 以上なら jobPotionChance で指南書（D-446・D-448）
+function Events.rollExtras(ctx: EventContext, rank: number)
+	local L = ctx.loot
+	if L == nil then
+		return
+	end
+	local K, rng, dungeon, rewards = ctx.K, ctx.rng, ctx.dungeon, ctx.rewards
+	local extra = rng:pickWeighted(L.extraWeights, weightOf).id
+	if extra == "sellable" then
+		local itemId = rng:pickWeighted(dungeon.sellableItems, weightOf).id
+		rewards.items[itemId] = (rewards.items[itemId] or 0) + 1
+	else
+		rewards.gold += math.floor(dungeon.battleReward.gold * L.goldMult * K.sellRarityMult[rank])
+	end
+	local targets = dungeon.jobPotionTargets
+	if targets and #targets > 0 and rank >= L.potionMinRank and rng:chance(dungeon.jobPotionChance) then
+		local kind = rng:pickWeighted(K.potionKindWeights, weightOf).id
+		local itemId
+		if kind == "job_change" then
+			local jobId = rng:pickWeighted(targets, weightOf).id
+			itemId = "itm_potion_job_" .. string.gsub(jobId, "^job_", "")
+		elseif kind == "appearance_change" then
+			itemId = "itm_potion_appearance_change"
+		else
+			itemId = "itm_potion_appearance_keep"
+		end
+		rewards.items[itemId] = (rewards.items[itemId] or 0) + 1
+	end
+end
+
+-- 宝箱を確保し、幸運の判定を行う（D-019）。確保したランクの一覧を返す。
+-- 格（ランク）ごとの数（LootTables.chest.dropCountByRank）だけ同じランクの箱が落ちる。1箱に装備1つ（D-408 で幸運は追加の箱ではなく格を上げる）
 function Events.secureChest(ctx: EventContext): { number }
 	local first = Events.rollChestRank(ctx)
 	-- 宝探し（D-314）：1人あたりの確率（上限あり）で、ランクをもう一度引いて高い方。表の外のランクは出ない
@@ -95,7 +131,11 @@ function Events.secureChest(ctx: EventContext): { number }
 			first += 1
 		end
 	end
-	local ranks = { first }
+	Events.rollExtras(ctx, first)
+	local ranks = {}
+	for _ = 1, if ctx.loot then ctx.loot.dropCountByRank[first] or 1 else 1 do
+		table.insert(ranks, first)
+	end
 	for _, r in ranks do
 		table.insert(ctx.rewards.chests, { rank = r })
 		if ctx.onChest then

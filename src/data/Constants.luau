@@ -199,7 +199,7 @@ return {
 	},
 	-- 天井（D-409 ②）：今より強くなる品（開封の演出の門：ChestFx.passes）が lootPityChests 箱続けて出なければ、
 	-- 次の箱の装備を1つ、パーティの誰かが付けられる種類に寄せ、門を通るまでグレード・エンチャントを引き直す（最大 lootPityRerolls 回）。仮
-	lootPityChests = 30,
+	lootPityChests = 90, -- 宝箱1つ＝装備1つにしたので、品の数で同じ意味になるよう 30 → 90（箱の数は約3倍）
 	lootPityRerolls = 20,
 	-- 特産品（D-411。src/data/Signatures）：そのダンジョンの普通の山の箱の装備1個ごとに、この確率で特産品になる。仮
 	signatureChance = 0.005,
@@ -228,7 +228,7 @@ return {
 	equipLookVariants = 3, -- 同じ段の見た目の種類の数（D-426）。種類は品の通し番号で決まる（EquipmentLook.variant）
 	equipLookNamedMinRarity = 4, -- エピック以上は銘入り
 	-- 宝箱の保管は上限なし（D-084。旧 chestStorageMax は廃止）
-	chestBatchOpen = 100, -- D-089：「まとめて開く」の個数（残りが少なければその数）
+	chestBatchOpen = 300, -- D-089：「まとめて開く」の個数（残りが少なければその数）。宝箱1つ＝装備1つで箱が約3倍になったので 100 → 300
 	-- 開封演出の出し分け（D-317・D-318、06章 §25）。値はすべて仮
 	--   価値点 = chestFxScorePerTier × log(性能の倍率) / log(equipTierMult) + エンチャントの点
 	chestFxScorePerTier = 10, -- 強さの点：アイテムレベル1つ分（×equipTierMult）を何点にするか

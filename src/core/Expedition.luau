@@ -19,7 +19,9 @@ local Expedition = {}
 -- v8：一撃の判定（D-449。暗殺者がいるときだけ）
 -- v9：宝箱を増やす効果を、探索の最後でなく箱を確保した瞬間に掛ける。判定は別の乱数の流れ（CHEST_BONUS_STREAM）で引き、
 --     増えた箱は元の箱の直後（同じフロアの chestFrom..chestTo の中）に並ぶ（07章 §3 の 4〜6、D-471）
-Expedition.ENGINE_VERSION = 9
+-- v10：宝箱1つ＝装備1つ。宝箱のイベントで格ごとの数（LootTables.chest.dropCountByRank）の箱が落ち、
+--     売却用/ゴールド・指南書は箱に入れずイベントのその場で入る（開封の乱数から探索の乱数へ移った）
+Expedition.ENGINE_VERSION = 10
 
 -- 宝箱を増やす効果（D-471）の乱数：探索の seed から Rng.derive(seed, この番号) で作る別の流れ（本体の乱数の消費順を変えない）
 -- 1 はレアドロップ（Game）、2 は大型ダンジョンの指南書（GreatDungeon）が使っている
@@ -240,6 +242,15 @@ function Expedition.simulate(input: Input, master: any): Log
 		end
 	end
 	local chestHook = if #bonuses > 0 then onChest else nil
+	-- フロアのログの効果の並びは「日替わり → 専用ギフト → レアダンジョン」（効果の表の順）。
+	-- 宝箱のイベントで箱が何個も落ちると、後の箱で先の種類が初めて出ることがあるので、最後に並べ直す
+	local kindOrder = { trait = 1, party = 2, event = 3 }
+	local function sortedTally(): { ChestBonus }
+		table.sort(tally, function(a, b)
+			return (kindOrder[a.kind] or 99) < (kindOrder[b.kind] or 99)
+		end)
+		return tally
+	end
 	-- 目利き（D-314）：パーティで一番大きい値だけ（重ならない）。帰還で素材を売るときに掛ける
 	for _, snap in input.members do
 		rewards.materialSell = math.max(rewards.materialSell or 0, snap.materialSell or 0)
@@ -371,6 +382,7 @@ function Expedition.simulate(input: Input, master: any): Log
 				rewards = rewards,
 				giftTriggers = triggers,
 				onChest = chestHook,
+				loot = master.raw.LootTables.chest,
 			}
 			-- チュートリアルの洞窟は決まったイベント（共通の表を引かない：D-373 ②）
 			local kind, detail, wiped = Events.run(ctx, if dungeon.floorEvents then dungeon.floorEvents[floor] else nil)
@@ -411,7 +423,7 @@ function Expedition.simulate(input: Input, master: any): Log
 			chestTo = #rewards.chests,
 		}
 		if #tally > 0 then
-			entry.chestBonus = tally
+			entry.chestBonus = sortedTally()
 		end
 		table.insert(floors, entry)
 		offset += entry.duration
@@ -434,9 +446,10 @@ function Expedition.simulate(input: Input, master: any): Log
 			rewards = rewards,
 			giftTriggers = floors[#floors].giftTriggers,
 			onChest = chestHook,
+			loot = master.raw.LootTables.chest,
 		})
 		if #tally > 0 then
-			clearChestBonus = tally
+			clearChestBonus = sortedTally()
 		end
 	else
 		rewards.floorsCleared = reached - 1

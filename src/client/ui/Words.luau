@@ -357,6 +357,7 @@ Words.explore = {
 	defeated = "%s is defeated!",
 	down = "%s is down!",
 	chest = "Found a treasure chest!",
+	chests = "Found %d treasure chests!", -- 宝箱のイベントで2個以上落ちたとき（宝箱1つ＝装備1つ。格ごとの数）
 	chestBonus = "%s! Chests +%d", -- 宝箱を増やす効果で増えた（D-471）。%s は効果の名前（ギフト名・Daily Bonus・Rare Dungeon）
 	bonusChests = "Bonus +%d", -- 増えた箱が右上の数に入るときに浮かぶ文字（D-471）
 	dailyBonus = "Daily Bonus", -- 日替わりの特性で増えた（D-471 の行の効果の名前）

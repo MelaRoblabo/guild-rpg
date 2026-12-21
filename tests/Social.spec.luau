@@ -514,10 +514,13 @@ return function(t)
 	end)
 
 	describe("フレンドの宝箱（D-157, D-430、06章 §20）", function()
+		-- フレンドの宝箱が報酬の何箱分か。宝箱1つ＝装備1つ（D-479）なので、1箱は格ごとの数の箱で届く
 		local function friendChests(s: any): number
+			local drop = master.raw.LootTables.chest.dropCountByRank
 			local n = 0
-			for _, c in s.chests[Friend.PILE] or {} do
-				n += c
+			for rank, c in s.chests[Friend.PILE] or {} do
+				expect(c % drop[rank]).toBe(0)
+				n += c // drop[rank]
 			end
 			return n
 		end

@@ -1038,11 +1038,11 @@ local function validateLootAndStarter(c: Checker, d: any)
 	else
 		-- 箱の格（D-409 ①）：レアリティの数だけ並べる
 		local n = rarityCount(d)
-		if type(L.equipmentCountByRank) ~= "table" or #L.equipmentCountByRank ~= n then
-			c:error("LootTables.chest.equipmentCountByRank", `レアリティの数（{n}）だけ並べる`)
+		if type(L.dropCountByRank) ~= "table" or #L.dropCountByRank ~= n then
+			c:error("LootTables.chest.dropCountByRank", `レアリティの数（{n}）だけ並べる`)
 		else
-			for r, v in L.equipmentCountByRank do
-				c:integer(`LootTables.chest.equipmentCountByRank[{r}]`, v, 1)
+			for r, v in L.dropCountByRank do
+				c:integer(`LootTables.chest.dropCountByRank[{r}]`, v, 1)
 			end
 		end
 		if type(L.rarityUpChanceByRank) ~= "table" or #L.rarityUpChanceByRank ~= n then

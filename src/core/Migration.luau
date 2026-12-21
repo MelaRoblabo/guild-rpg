@@ -4,12 +4,13 @@
 -- M7b は段階ごとに version を上げる（v5→v6 は M7b-2、以降の段階は v6→v7 …）。
 -- マスターデータが要る手順（売却価格・初期値）があるので、migrate には master を渡す。
 
+local Chest = require("./Chest")
 local ExclusiveGift = require("./ExclusiveGift")
 local Growth = require("./Growth")
 
 local Migration = {}
 
-Migration.CURRENT = 29
+Migration.CURRENT = 30
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -430,6 +431,52 @@ local STEPS: { [number]: (any, any) -> () } = {
 			lp.bulkSellRatio = nil -- 保存がなければ初期値（ListPrefs.get）
 		end
 		state.version = 29
+	end,
+	-- v29 → v30：宝箱1つ＝装備1つ（D-409 ①の格ごとの数を、落ちる箱の数に置き換えた）。
+	--   今ある宝箱は1箱に装備が格ごとの数だけ入っていたので、同じ価値になるよう格ごとの数の箱にする：
+	--   宝箱の山・受け取り箱・パーティの宝箱（haul）は数を掛ける。出発済みの探索の記録（e.log・大型ダンジョンの背負い袋）は
+	--   1箱ごとに n を書き、帰還で n 箱として入れる（記録の並び・フロアの範囲は変えない）
+	[29] = function(state, master)
+		assert(master, "version 29 → 30 の移行には master が要る")
+		local function n(rank: any): number
+			local r = tonumber(rank)
+			return if r then Chest.dropCount(r, master) else 1
+		end
+		for _, row in state.chests or {} do
+			for rank, c in row do
+				row[rank] = c * n(rank)
+			end
+		end
+		for _, entry in state.inbox or {} do
+			local r = entry.rewards
+			for _, c in (r and r.chests) or {} do
+				c.count *= n(c.rank)
+			end
+		end
+		for _, p in state.parties or {} do
+			local h = type(p) == "table" and p.haul
+			if type(h) == "table" and type(h.chests) == "table" then
+				for _, byRank in h.chests do
+					for rank, c in byRank do
+						byRank[rank] = c * n(rank)
+					end
+				end
+			end
+		end
+		local function mark(list: any)
+			for _, c in list or {} do
+				c.n = n(c.rank)
+			end
+		end
+		for _, e in state.expeditions or {} do
+			if e.log and e.log.rewards then
+				mark(e.log.rewards.chests)
+			end
+			if e.great and e.great.bag then
+				mark(e.great.bag.chests)
+			end
+		end
+		state.version = 30
 	end,
 }
 

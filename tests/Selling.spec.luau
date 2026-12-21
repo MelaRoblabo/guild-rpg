@@ -99,7 +99,7 @@ return function(t)
 
 	describe("売却用アイテムは常に自動で売る（D-167）", function()
 		it(
-			"D-167 開封で出た売却用アイテムは、自動売却を切っていても売ってゴールドになる",
+			"D-167 D-479 宝箱の中に売却用アイテム・ゴールドは入らない（宝箱のイベントのその場で入り、帰還で売る）。開封で素材は items に入らない",
 			function()
 				local s = newState()
 				s.expansions.warehouseSize = 100000
@@ -107,22 +107,18 @@ return function(t)
 				Chest.add(s, "dng_ruins", 1, 200)
 				local gold0 = s.gold
 				local r = exec(s, { type = "OpenChests", pileKey = "dng_ruins", count = 200 })
-				local fromMaterials, fromGold, materials = 0, 0, 0
+				local opened = 0
 				for _, list in { r.events[1].normal, r.events[1].special } do
 					for _, res in list do
-						fromMaterials += res.soldItemsGold
-						fromGold += res.gold
-						for id, n in res.soldItems do
-							expect(master.items[id].kind).toBe("sellable")
-							materials += n
-						end
-						for id in res.items do
-							expect(master.items[id].kind ~= "sellable").toBeTruthy()
-						end
+						opened += 1
+						expect(res.soldItemsGold).toBe(0)
+						expect(res.gold).toBe(0)
+						expect(next(res.soldItems)).toBe(nil)
+						expect(next(res.items)).toBe(nil)
 					end
 				end
-				expect(materials > 0).toBeTruthy()
-				expect(s.gold).toBe(gold0 + fromMaterials + fromGold)
+				expect(opened).toBe(200)
+				expect(s.gold).toBe(gold0) -- 自動売却を切っているので、開封ではゴールドは増えない
 				local sellable = sellableIds()
 				for id in s.items do
 					expect(sellable[id]).toBe(nil) -- items に入れない（03章）

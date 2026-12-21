@@ -3,14 +3,14 @@
 --   左：獲得物の一覧（スクロール）。先頭に Gold（パーティが持ち帰った分を含む）と道具、続いて宝箱をレアリティごとに閉じた絵で並べる
 --       （開ける前からレアリティを見せる：D-087 を変更）。
 --   開く順：レアリティの低い宝箱から。中身が自動売却だけの宝箱は速く開き、右の詳細に品の名前だけ流す（絵は読まない）。
---       倉庫へ行く品が出た宝箱は遅くし、右に絵つきで出し、マスもその装備の絵に変わる。1箱の中身の数だけマスが分かれる。
+--       倉庫へ行く品が出た宝箱は遅くし、右に絵つきで出し、マスもその装備の絵に変わる。宝箱1つ＝装備1つ（D-479）。
 --       演出つき（D-317 の門を通った品）の宝箱は最後に回し、レア演出（ChestReveal）を1つずつ見せてから戻る。ここでは Equip を出さない。
 --       演出つきが2つ以上なら、最初のレア演出の前に、明かす宝箱（最大5つ）が 3D の台に並んで光る場面を挟む（D-470）。
 --       明かす順は一覧の開封順（一番派手な箱が最後とは限らない。並んだときに弱い光なのに実は超レアの確変もある）。
 --       一覧の段（D-363）の品が出た宝箱は、開く番にそのマスが光って揺れながら大きくなり、開いた絵に変わって画面が揺れる（chest/ListGlint）。
---   開いた宝箱のマスは、次の宝箱を開けるときにゴールドのマス（その宝箱のゴールド＋売った品の売値の合計）に変わる（D-469）。
+--   開いた宝箱のマスは、次の宝箱を開けるときにゴールドのマス（売った品の売値）に変わる（D-469）。
 --       中身がなかった宝箱のマスは消える。先頭の Gold のマスはパーティが持ち帰った分だけで、宝箱の分は足さない。
---       宝箱のゴールドのマスを押すと右に売った品が並び、品ごとに Keep で倉庫へ戻せる（マスの金額が減り、装備のマスが増える）。
+--       宝箱のゴールドのマスを押すと、右にゴールドに変わる前の装備の札と Keep。Keep で倉庫へ戻せる（マスが消え、装備のマスが増える）。
 --       所持金に入るのは Done を押したとき。
 --       付けると強くなる装備のマスには ▲ の印。装備のマスを押すと右に詳細と Equip。Equip で「だれに付けるか」（ChestEquip）。
 --   右下の Done：下の Warehouse と Gold の数字を数え上げてから閉じる（ゴールドはサーバーで先に入っているが、ここまで見せない）。
@@ -63,8 +63,6 @@ local COMPARE_H = 40 -- 詳細の比べる棒の行（棒 32 が入る高さ）
 local STRONGER_H = 22 -- その上の「Stronger for 名前」の1行（文字の余白は上の行の間に入る）
 local ODDS_H = 40 -- 札の下の凄さの数字「1/N」の行（D-400）
 local FEED_LINES = 8
-local SOLD_ROW_H = 56 -- 宝箱のゴールドのマスの詳細：売った品の1行（名前・売値・Keep）
-local KEEP_W = 120
 local GOLD_FLY_COINS = 5 -- Done で Gold のマスから所持金へ飛ばす金貨の数
 local SOLD_FLY_MAX = 40 -- Done で見えている売却のマスから飛ばす金貨の上限（それより多いマスは飛ばさずに空にする）
 local SLOT_WORD = { weapon = "Weapon", armor = "Armor", sub = "Accessory" }
@@ -489,7 +487,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	-- 開いた宝箱（次の宝箱を開けるときにゴールドのマスへ：D-469）と、宝箱のゴールドのマスの中身
 	local prevOpened: { cell: Cell, r: any }? = nil
 	local chestGold: { [Cell]: ChestGold } = {}
-	local selectedSold: { [Cell]: string } = {} -- 宝箱のゴールドのマスで、札を出している売った品
 	local soldCells: { Cell } = {} -- 宝箱のゴールドのマス（Done で金貨が所持金へ飛ぶ）
 	local function toChestGold(c: Cell, r: any)
 		local found = (r.gold or 0) + (r.soldItemsGold or 0)
@@ -850,7 +847,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Guide.mark(equip, true, 18, true) -- 初回の誘導：Equip（D-244 ①・D-246 ①）
 			end
 		elseif cell.kind == "chestGold" and chestGold[cell] then
-			-- 宝箱のゴールドのマス（D-469）：金額と、売った品の一覧。押した品の札を上に出し、品ごとに Keep で倉庫へ戻す
+			-- 宝箱のゴールドのマス（D-469）：宝箱1つ＝装備1つ（D-479）なので、ゴールドに変わる前の装備の札と「残す」だけを出す。
+			-- ほかの品を見たいときは左の一覧のマスを押す（詳細に一覧は出さない）
 			local info = chestGold[cell]
 			lineText(detail, 0, "+" .. HubState.formatNumber(info.amount) .. " " .. Fmt.src(W.gold), C.numHi, T.title)
 			local y = 48
@@ -858,111 +856,60 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				lineText(detail, y, Loc.fmt(Words.chestResult.found, HubState.formatNumber(info.found)), C.inkLight)
 				y += 30
 			end
-			if #info.uids == 0 then
+			local uid = info.uids[1]
+			local e = if uid then entryOf(uid) else nil
+			if uid == nil or e == nil then
 				return
 			end
-			local picked = selectedSold[cell]
-			if picked == nil or not table.find(info.uids, picked) then
-				picked = info.uids[1]
+			local soldUid: string = uid
+			bigCard(detail, e.item, y)
+			y += CARD_H + 4
+			if oddsLine(detail, y - 6, e.item) then
+				y += ODDS_H - 6
 			end
-			local pe = entryOf(picked)
-			if pe then
-				bigCard(detail, pe.item, y)
-				y += CARD_H + 4
-				if oddsLine(detail, y - 6, pe.item) then
-					y += ODDS_H - 6
-				end
-			end
-			local box, push = stackAt(y, 0)
+			local box, push = stackAt(y, 74) -- 下の「残す」（高さ 66）と重ならないよう空ける
+			placeEnchant(push, e.item)
 			push(lineText(box, 0, W.autoSoldNote, C.inkMid, 17))
-			for _, uid in info.uids do
-				local e = entryOf(uid)
-				if e then
-					local row: Frame = new("Frame", {
-						Name = "Sold",
-						Size = UDim2.new(1, -8, 0, SOLD_ROW_H),
-						BackgroundColor3 = if uid == picked then C.ch28 else C.ch16,
-						[CHILDREN] = { Components.corner(8) },
-					})
-					local nm = Components.text({
-						text = ChestCommon.itemName(e.item),
-						size = 17,
-						color = ChestCommon.rarityColor(e.item.rarity),
-						font = Tokens.font.bodyStrong,
-						xAlign = Enum.TextXAlignment.Left,
-					})
-					nm.AutomaticSize = Enum.AutomaticSize.None
-					nm.Position = UDim2.fromOffset(10, 4)
-					nm.Size = UDim2.new(1, -(KEEP_W + 20), 0, 24)
-					nm.TextTruncate = Enum.TextTruncate.AtEnd
-					nm.Parent = row
-					local pr = Components.text({
-						text = "+" .. HubState.formatNumber(e.price),
-						size = 17,
-						color = C.numHi,
-						font = Tokens.font.number,
-						xAlign = Enum.TextXAlignment.Left,
-					})
-					pr.Position = UDim2.fromOffset(10, 28)
-					pr.Parent = row
-					local pick: TextButton = new("TextButton", {
-						Text = "",
-						BackgroundTransparency = 1,
-						Size = UDim2.new(1, -(KEEP_W + 10), 1, 0),
-						Parent = row,
-					})
-					pick.Activated:Connect(function()
-						selectedSold[cell] = uid
-						showDetail(cell)
-					end)
-					local keep = Components.button({
-						kind = "gold",
-						width = KEEP_W,
-						height = SOLD_ROW_H - 8,
-						label = W.keep,
-						name = "Keep",
-					})
-					keep.AnchorPoint = Vector2.new(1, 0.5)
-					keep.Position = UDim2.new(1, -4, 0.5, 0)
-					keep.Parent = row
-					push(row)
-					local face = keep:FindFirstChild("Face") :: GuiButton?
-					if face then
-						face.Activated:Connect(function()
-							local res = Session.sendAndWait({ type = "KeepAutoSold", equipmentUid = uid })
-							if not (res and res.ok) then
-								Motion.reason(
-									keep,
-									if res and res.error == "NOT_ENOUGH_GOLD" then W.noGold else W.noRoom
-								)
-								return
-							end
-							-- 金額から売値を引き、宝箱のマスの後ろにその装備のマスを出す
-							local i = table.find(info.uids, uid)
-							if i then
-								table.remove(info.uids, i)
-							end
-							info.amount -= e.price
-							local ec = equipCell(uid, info.order + 9)
-							if ec then
-								Motion.bump(ec.frame, 0.2)
-							end
-							if info.amount <= 0 and #info.uids == 0 then
-								local j = table.find(soldCells, cell)
-								if j then
-									table.remove(soldCells, j)
-								end
-								chestGold[cell] = nil
-								removeCell(cell)
-							else
-								cell.top.Text = "+" .. HubState.formatShort(info.amount)
-							end
-							refreshBadges()
-							showDetail(ec)
-						end)
+			local keep: Frame
+			keep = Components.button({
+				kind = "gold",
+				width = DETAIL_W - 60,
+				height = 66,
+				label = W.keep,
+				name = "Keep",
+				onClick = function()
+					local res = Session.sendAndWait({ type = "KeepAutoSold", equipmentUid = soldUid })
+					if not (res and res.ok) then
+						Motion.reason(keep, if res and res.error == "NOT_ENOUGH_GOLD" then W.noGold else W.noRoom)
+						return
 					end
-				end
-			end
+					-- 金額から売値を引き、宝箱のマスの後ろにその装備のマスを出す
+					local i = table.find(info.uids, soldUid)
+					if i then
+						table.remove(info.uids, i)
+					end
+					info.amount -= e.price
+					local ec = equipCell(soldUid, info.order + 9)
+					if ec then
+						Motion.bump(ec.frame, 0.2)
+					end
+					if info.amount <= 0 and #info.uids == 0 then
+						local j = table.find(soldCells, cell)
+						if j then
+							table.remove(soldCells, j)
+						end
+						chestGold[cell] = nil
+						removeCell(cell)
+					else
+						cell.top.Text = "+" .. HubState.formatShort(info.amount)
+					end
+					refreshBadges()
+					showDetail(ec)
+				end,
+			})
+			keep.AnchorPoint = Vector2.new(0.5, 1)
+			keep.Position = UDim2.new(0.5, 0, 1, -4)
+			keep.Parent = detail
 		elseif cell.kind == "gold" then
 			-- 先頭の Gold のマス：パーティが持ち帰った分だけ（D-469）
 			lineText(detail, 0, "+" .. HubState.formatNumber(goldCash) .. " " .. Fmt.src(W.gold), C.numHi, T.title)

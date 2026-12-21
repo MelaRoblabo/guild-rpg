@@ -1,7 +1,7 @@
 --!strict
 -- 消費アイテムの入手先（D-328 商人のチケットの在庫、D-329 手鏡・ロケットの入手先、D-330 指南書は宝箱だけ）とセーブの移行（v19 → v20）
 local Calendar = require("../src/core/Calendar")
-local Chest = require("../src/core/Chest")
+local Events = require("../src/core/Events")
 local Game = require("../src/core/Game")
 local MapEvent = require("../src/core/MapEvent")
 local MasterData = require("../src/core/MasterData")
@@ -18,6 +18,20 @@ local LOCKET = "itm_potion_appearance_keep"
 return function(t)
 	local describe, it, expect = t.describe, t.it, t.expect
 	local master = Fixtures.master()
+	-- 宝箱のイベント1回のその場の品（宝箱1つ＝装備1つにしたので、指南書・売却用は箱の外で入る：Events.rollExtras）
+	local function eventItems(d: any, rng: any): any
+		local rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0 }
+		Events.rollExtras({
+			members = {},
+			dungeon = d,
+			rng = rng,
+			K = master.K,
+			rewards = rewards,
+			giftTriggers = {},
+			loot = master.raw.LootTables.chest,
+		}, master.rarityCount)
+		return rewards
+	end
 	local K = master.K
 
 	local function ctx(now: number, m: any?): any
@@ -191,12 +205,12 @@ return function(t)
 				expect(hasMirrorOrLocket(master.raw.LoginBonus.fallback.items)).toBe(false)
 			end
 		)
-		it("D-329 D-330 宝箱から手鏡・ロケットは出ない（指南書だけ）", function()
+		it("D-329 D-330 宝箱のイベントから手鏡・ロケットは出ない（指南書だけ）", function()
 			local d = master.dungeons.gdg_azure_tomb -- 指南書がまれに出るのは蒼き大墳墓（D-446）
 			local rng = Rng.new(7)
 			local manuals = 0
 			for _ = 1, 20000 do
-				local c = Chest.rollContents(master.rarityCount, d, rng, master)
+				local c = eventItems(d, rng)
 				for itemId, n in c.items do
 					expect(itemId ~= MIRROR and itemId ~= LOCKET).toBe(true)
 					if string.sub(itemId, 1, 15) == "itm_potion_job_" then
@@ -207,12 +221,12 @@ return function(t)
 			expect(manuals > 0).toBe(true)
 		end)
 		it(
-			"D-446 職業の指南書は大型ダンジョンの宝箱だけから出る（通常のダンジョンの箱からは出ない）",
+			"D-446 職業の指南書は大型ダンジョンの宝箱のイベントだけから出る（通常のダンジョンからは出ない）",
 			function()
 				local rng = Rng.new(11)
 				for _, d in master.dungeonList do
 					for _ = 1, 3000 do
-						local c = Chest.rollContents(master.rarityCount, d, rng, master)
+						local c = eventItems(d, rng)
 						for itemId in c.items do
 							expect(string.sub(itemId, 1, 15) == "itm_potion_job_").toBe(false)
 						end
@@ -223,7 +237,7 @@ return function(t)
 				local tomb = master.dungeons.gdg_azure_tomb
 				local seen: { [string]: boolean } = {}
 				for _ = 1, 40000 do
-					local c = Chest.rollContents(master.rarityCount, tomb, rng, master)
+					local c = eventItems(tomb, rng)
 					for itemId in c.items do
 						seen[itemId] = true
 					end
@@ -235,7 +249,7 @@ return function(t)
 				end
 				for _, id in { "gdg_cursed_world_tree", "gdg_fallen_angel_tower", "gdg_rift_of_time" } do
 					for _ = 1, 3000 do
-						local c = Chest.rollContents(master.rarityCount, master.dungeons[id], rng, master)
+						local c = eventItems(master.dungeons[id], rng)
 						for itemId in c.items do
 							expect(string.sub(itemId, 1, 15) == "itm_potion_job_").toBe(false)
 						end
@@ -244,14 +258,14 @@ return function(t)
 			end
 		)
 		it(
-			"D-448 蒼き大墳墓の宝箱の指南書は、基本職（重み3）がレア職（重み1）より出やすい",
+			"D-448 蒼き大墳墓の宝箱のイベントの指南書は、基本職（重み3）がレア職（重み1）より出やすい",
 			function()
 				local tomb = master.dungeons.gdg_azure_tomb
 				local basic = { warrior = true, thief = true, mage = true, priest = true }
 				local rng = Rng.new(23)
 				local nBasic, nRare = 0, 0
 				for _ = 1, 60000 do
-					local c = Chest.rollContents(master.rarityCount, tomb, rng, master)
+					local c = eventItems(tomb, rng)
 					for itemId, n in c.items do
 						local job = string.match(itemId, "^itm_potion_job_(.+)$")
 						if job then

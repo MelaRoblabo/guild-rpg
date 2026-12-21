@@ -268,15 +268,15 @@ return function(t)
 			expect(play("dt_exp") > play(nil)).toBeTruthy()
 		end)
 		it(
-			"D-173 D-174 D-152 D-313 D-314 D-408 D-425 D-449 D-471 乱数の消費順を変えたので engineVersion は 9（宝箱を増やす効果を拾ったときに掛ける）",
+			"D-173 D-174 D-152 D-313 D-314 D-408 D-425 D-449 D-471 D-409 D-479 乱数の消費順を変えたので engineVersion は 10（宝箱1つ＝装備1つ。宝箱のイベントのその場の品を探索の乱数で引く）",
 			function()
-				expect(Expedition.ENGINE_VERSION).toBe(9)
+				expect(Expedition.ENGINE_VERSION).toBe(10)
 				local s = newState()
 				local log = Expedition.simulate(
 					{ seed = 1, departAt = T0, dungeonId = "dng_graveyard", members = snapsOf(s) },
 					master
 				)
-				expect(log.engineVersion).toBe(9)
+				expect(log.engineVersion).toBe(10)
 			end
 		)
 	end)
@@ -735,6 +735,12 @@ return function(t)
 				s.restBonusSeconds = nil
 				s.lastAdvancedAt = T0 + 77
 				local before = Fixtures.clone(s.expeditions)
+				-- v29 → v30（宝箱1つ＝装備1つ）：出発済みの記録の箱には、帰還で何箱にするか（n）だけを書く
+				for _, e in before do
+					for _, c in e.log.rewards.chests do
+						c.n = master.raw.LootTables.chest.dropCountByRank[c.rank]
+					end
+				end
 				Migration.migrate(s, master)
 				expect(s.version).toBe(Migration.CURRENT) -- 6 → 7 → 8（v7 → 8 は Rewards.spec）
 				expect(s.lastSavedAt).toBe(T0 + 77)

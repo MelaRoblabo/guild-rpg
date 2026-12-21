@@ -2,7 +2,7 @@
 -- レアリティ（ゲーム仕様書06章、D-085）。rank は 1 からの連番。
 -- ゲームを拡張するときは末尾に行を足す（D-085）。足したら次も合わせて伸ばす：
 --   Constants.equipRarityMult / sellRarityMult / enchantCountWeights（D-410）、
---   LootTables.chest.equipmentCountByRank / rarityUpChanceByRank（D-409）、各ダンジョンの chestRarityWeights（tools/sim/DungeonTemplates）
+--   LootTables.chest.dropCountByRank / rarityUpChanceByRank（D-409）、各ダンジョンの chestRarityWeights（tools/sim/DungeonTemplates）
 --   画面：Tokens の色・ChestCommon の形（RARITY_COLOR・RARITY_SHAPE）・Images.chests の絵（なければ一番上の絵）
 --   開封演出の判定（D-317）は equipRarityMult から自動で付いてくる
 -- 7・8段目（エンシェント・ディバイン）は13番目以降のダンジョン（深層）とレイドの段位だけで出る（D-407）。名前は仮

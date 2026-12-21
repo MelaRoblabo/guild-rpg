@@ -1466,7 +1466,7 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 			end
 		end
 		lastHp = table.clone(st.hp)
-		-- 宝箱が増えた：落ちてくる（3つまで絵を落とし、数はまとめて合わせる）
+		-- 宝箱が増えた：落ちてくる（宝箱1つ＝装備1つなので1回で何個も落ちる。8つまで絵を落とし、数はまとめて合わせる）
 		-- 効果で増えた箱（D-471）は、最後の1個が数に入るときに「Bonus +N」を浮かべる
 		if st.chests > shownChests then
 			local gained = st.chests - shownChests
@@ -1477,9 +1477,9 @@ function ExploreView.new(parent: Frame, args: { band: number, title: string, onC
 				bonus += b.count
 			end
 			if animate then
-				local drops = math.min(gained, 3)
+				local drops = math.min(gained, 8)
 				for k = 1, drops do
-					dropChest((k - 1) * 0.25 + (if st.kind == "battle" then 0.8 else 0.2), function()
+					dropChest((k - 1) * 0.15 + (if st.kind == "battle" then 0.8 else 0.2), function()
 						chestN.Text = tostring(target)
 						Motion.bump(chestChip)
 						if k == drops and bonus > 0 then

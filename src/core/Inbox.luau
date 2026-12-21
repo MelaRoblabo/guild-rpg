@@ -65,9 +65,14 @@ local function resolve(state: any, spec: any, takeRng: () -> Rng.Rng, master: an
 	if spec.chests and #spec.chests > 0 then
 		local chests = {}
 		local rng: Rng.Rng? = nil
+		-- 宝箱1つ＝装備1つ（D-409 ①）：報酬の表の1箱は、格ごとの数（LootTables.chest.dropCountByRank）の箱にして渡す。
+		-- exact の行（パーティの宝箱を受け取り箱へ移すとき）は、もう箱の数なのでそのまま
+		local function boxes(c: any, rank: number, n: number): number
+			return if c.exact then n else n * Chest.dropCount(rank, master)
+		end
 		for _, c in spec.chests do
 			if c.rank then
-				table.insert(chests, { pileKey = c.pileKey, rank = c.rank, count = c.count })
+				table.insert(chests, { pileKey = c.pileKey, rank = c.rank, count = boxes(c, c.rank, c.count) })
 			else
 				if rng == nil then
 					rng = takeRng()
@@ -81,7 +86,7 @@ local function resolve(state: any, spec: any, takeRng: () -> Rng.Rng, master: an
 				end
 				for rank = 1, master.rarityCount do
 					if byRank[rank] then
-						table.insert(chests, { pileKey = c.pileKey, rank = rank, count = byRank[rank] })
+						table.insert(chests, { pileKey = c.pileKey, rank = rank, count = boxes(c, rank, byRank[rank]) })
 					end
 				end
 			end

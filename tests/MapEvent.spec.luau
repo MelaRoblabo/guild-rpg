@@ -28,6 +28,16 @@ local T0 = 1767225600 -- 2026-01-01 00:00 UTC
 
 return function(t)
 	local describe, it, expect = t.describe, t.it, t.expect
+	-- 報酬の1箱が、格ごとの数の箱（宝箱1つ＝装備1つ：D-479）で何箱分入ったか。各ランクの数は格ごとの数で割り切れる
+	local function oldBoxes(s: any, pileKey: string): number
+		local drop = Fixtures.master().raw.LootTables.chest.dropCountByRank
+		local n = 0
+		for rank, c in s.chests[pileKey] or {} do
+			expect(c % drop[rank]).toBe(0)
+			n += c // drop[rank]
+		end
+		return n
+	end
 	local master = Fixtures.master()
 	local K = master.K
 
@@ -553,7 +563,7 @@ return function(t)
 				expect(s.raidPending.count).toBe(2)
 				local claimed = exec(s, { type = "ClaimRaidReward" }, at + 200, m)
 				expect(claimed.ok).toBe(true)
-				expect(Chest.pileTotal(s, "special:raid")).toBe(2)
+				expect(oldBoxes(s, "special:raid")).toBe(2) -- 1パーティ1箱分（格ごとの数の箱：宝箱1つ＝装備1つ）
 				expect(s.raidPending).toBe(nil)
 				expect(exec(s, { type = "ClaimRaidReward" }, at + 201, m).error).toBe("NOTHING_TO_CLAIM")
 			end
@@ -591,7 +601,7 @@ return function(t)
 				expect(s.raidRank).toBe(11)
 				expect(s.raidPending.rank).toBe(10)
 				expect(exec(s, { type = "ClaimRaidReward" }, at + 200, m).ok).toBe(true)
-				expect(Chest.pileTotal(s, "special:raid")).toBe(1)
+				expect(oldBoxes(s, "special:raid")).toBe(1)
 				-- 倒せない：据え置き
 				local hard = raidMaster(1000)
 				local slot2 = findSlot("raid", hard)
@@ -1342,14 +1352,23 @@ return function(t)
 					-- 踏破の確定宝箱から増えた箱は、最後のフロアの範囲の後ろ（確定宝箱の直後）で clearChestBonus に残す
 					if all.result == "clear" then
 						clears += 1
+						-- 確定宝箱も格ごとの数の箱が落ちる（宝箱1つ＝装備1つ）。元の箱ごとに、その直後に増えた箱が並ぶ
 						local clearAt = all.floors[#all.floors].gained.chestTo + 1
 						local n = 0
 						for _, b in all.clearChestBonus or {} do
 							sum[b.kind] += b.count
 							n += b.count
 						end
-						expect(extra[clearAt] or 0).toBe(n)
-						expect(#all.rewards.chests).toBe(clearAt + n)
+						local originals, extras = 0, 0
+						local i = clearAt
+						while i <= #all.rewards.chests do
+							originals += 1
+							extras += extra[i] or 0
+							i += 1 + (extra[i] or 0)
+						end
+						expect(i).toBe(#all.rewards.chests + 1)
+						expect(originals).toBe(#plain.rewards.chests - plain.floors[#plain.floors].gained.chestTo)
+						expect(extras).toBe(n)
 					else
 						expect(all.clearChestBonus).toBe(nil)
 					end

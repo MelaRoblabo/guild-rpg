@@ -54,7 +54,7 @@ return {
 		period = "daily",
 		kind = "chestsOpened",
 		nameEn = "Open chests", -- D-233 ①
-		amountPerParty = 40, -- D-434：10 → 40（留守番の宝箱も開ければ数える）
+		amountPerParty = 120, -- D-434：10 → 40（留守番の宝箱も開ければ数える）。宝箱1つ＝装備1つで箱が約3倍になったので 40 → 120
 		rewards = DAILY_REWARDS,
 	},
 	{
@@ -106,7 +106,7 @@ return {
 		period = "weekly",
 		kind = "chestsOpened",
 		nameEn = "Open chests", -- D-233 ①
-		amountPerParty = 400, -- D-434：50 → 400（留守番の宝箱を含めたライトの約6日分）
+		amountPerParty = 1200, -- D-434：50 → 400（留守番の宝箱を含めたライトの約6日分）。宝箱1つ＝装備1つで 400 → 1200
 		rewards = WEEKLY_REWARDS,
 	},
 	{

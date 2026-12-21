@@ -157,12 +157,13 @@ return function(t)
 			expect(master.expansions.exp_unlock).toBe(nil)
 		end)
 		it("D-089 まとめ開きは既定で chestBatchOpen 個。残りが少なければその数", function()
-			local s = pile("dng_ruins", { 150, 50 })
+			local total = K.chestBatchOpen + 100 -- 既定の数より多く置く
+			local s = pile("dng_ruins", { total - 50, 50 })
 			local r = ev(exec(s, { type = "OpenChests", pileKey = "dng_ruins" }))
 			expect(r.opened).toBe(K.chestBatchOpen)
-			expect(r.remaining).toBe(200 - K.chestBatchOpen)
+			expect(r.remaining).toBe(total - K.chestBatchOpen)
 			local r2 = ev(exec(s, { type = "OpenChests", pileKey = "dng_ruins" }))
-			expect(r2.opened).toBe(200 - K.chestBatchOpen)
+			expect(r2.opened).toBe(total - K.chestBatchOpen)
 			expect(Chest.total(s)).toBe(0)
 		end)
 		it(
@@ -186,7 +187,7 @@ return function(t)
 				local d = master.dungeons.dng_castle
 				local s = pile(d.id, { 20, 20, 20, 20, 20, 20 })
 				local r = ev(exec(s, { type = "OpenChests", pileKey = d.id }))
-				expect(#r.normal + #r.special).toBe(100)
+				expect(#r.normal + #r.special).toBe(math.min(120, K.chestBatchOpen))
 				local ChestFx = require("../src/core/ChestFx")
 				for _, x in r.normal do
 					expect(x.effect).toBe(false)
@@ -269,8 +270,10 @@ return function(t)
 				}
 				Migration.migrate(old, master)
 				expect(old.version).toBe(Migration.CURRENT)
-				expect(old.chests.dng_ruins).toEqual({ 0, 0, 2, 0, 0 })
-				expect(old.chests.dng_tower).toEqual({ 1, 0, 0, 0, 0 })
+				-- v29 → v30（宝箱1つ＝装備1つ）で、1箱は格ごとの数の箱になる
+				local drop = master.raw.LootTables.chest.dropCountByRank
+				expect(old.chests.dng_ruins).toEqual({ 0, 0, 2 * drop[3], 0, 0 })
+				expect(old.chests.dng_tower).toEqual({ drop[1], 0, 0, 0, 0 })
 				expect(old.expansions.unlockTier).toBe(nil) -- D-091 で廃止
 				expect(old.expansions.unlockRank).toBe(nil)
 			end
@@ -385,7 +388,8 @@ return function(t)
 		)
 		it("D-177 宝箱の鍵は dungeonId のまま宝箱の山の鍵として使う", function()
 			local s = Migration.migrate(v5State(), master)
-			expect(s.chests).toEqual({ dng_ruins = { 2, 1 }, dng_castle = { 0, 0, 5 } })
+			local drop = master.raw.LootTables.chest.dropCountByRank -- v29 → v30：1箱は格ごとの数の箱に
+			expect(s.chests).toEqual({ dng_ruins = { 2 * drop[1], 1 * drop[2] }, dng_castle = { 0, 0, 5 * drop[3] } })
 			expect(exec(s, { type = "OpenChests", pileKey = "dng_castle" }).ok).toBeTruthy()
 		end)
 		it("D-177 移行には master が要る（無ければ何も変えずに失敗する）", function()

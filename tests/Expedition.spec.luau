@@ -78,7 +78,17 @@ return function(t)
 			for n = 1, 4 do
 				expectedGold += math.floor(d.battleReward.gold * Formulas.monsterScale(n, K))
 			end
-			expect(log.rewards.gold).toBe(expectedGold)
+			-- 戦闘のフロアのゴールドの合計。宝箱のイベントのその場のゴールド（宝箱1つ＝装備1つ：D-479）は別に足される
+			local battleGold, total = 0, 0
+			for _, f in log.floors do
+				local g = if f.gained then f.gained.gold else 0
+				total += g
+				if f.kind == "battle" then
+					battleGold += g
+				end
+			end
+			expect(battleGold).toBe(expectedGold)
+			expect(log.rewards.gold >= total).toBeTruthy()
 			local first = log.rewards.exp.m1
 			for _, uid in { "m2", "m3", "m4" } do
 				expect(log.rewards.exp[uid]).toBe(first)

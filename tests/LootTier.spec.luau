@@ -1,6 +1,7 @@
 --!strict
 -- 宝箱を少なく・重く（D-408）と、宝箱のレア度の考え方（D-409）：箱の格・天井。基本は等確率（D-439・D-440）
 local Chest = require("../src/core/Chest")
+local Events = require("../src/core/Events")
 local ChestFx = require("../src/core/ChestFx")
 local Game = require("../src/core/Game")
 local Inventory = require("../src/core/Inventory")
@@ -39,17 +40,86 @@ return function(t)
 	end
 
 	describe("箱の格（D-409 ①）", function()
-		it("D-409 箱の格ごとに装備の数が決まる", function()
-			local d = master.dungeons.dng_graveyard
+		it("D-409 D-479 宝箱1つに装備1つ。箱の中にゴールド・アイテムは入らない", function()
+			local d = master.dungeons.gdg_azure_tomb -- 指南書が出る大型ダンジョンでも箱には入らない
 			local rng = Rng.new(1)
 			for rank = 1, master.rarityCount do
 				for _ = 1, 20 do
 					local c = Chest.rollContents(rank, d, rng, master)
-					expect(#c.equipment).toBe(L.equipmentCountByRank[rank])
+					expect(#c.equipment).toBe(1)
+					expect(c.gold).toBe(0)
+					expect(next(c.items)).toBe(nil)
 				end
 			end
-			expect(Chest.maxEquipmentPerChest(master)).toBe(math.max(table.unpack(L.equipmentCountByRank)))
+			expect(Chest.maxEquipmentPerChest(master)).toBe(1)
 		end)
+		it(
+			"D-409 D-479 宝箱のイベント1回で、格ごとの数（dropCountByRank）の同じランクの箱が落ちる",
+			function()
+				local d = master.dungeons.dng_graveyard
+				for rank = 1, master.rarityCount do
+					local rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0 }
+					local calls = 0
+					local ranks = Events.secureChest({
+						members = {},
+						dungeon = {
+							chestRarityTable = { { rank = rank, weight = 1 } },
+							battleReward = d.battleReward,
+							sellableItems = d.sellableItems,
+						},
+						rng = Rng.new(rank),
+						K = K,
+						rewards = rewards,
+						giftTriggers = {},
+						onChest = function()
+							calls += 1
+						end,
+						loot = L,
+					})
+					expect(#ranks).toBe(L.dropCountByRank[rank])
+					expect(#rewards.chests).toBe(L.dropCountByRank[rank])
+					expect(calls).toBe(L.dropCountByRank[rank]) -- 増やす効果（D-471）は落ちた箱1つごとに掛かる
+					for _, c in rewards.chests do
+						expect(c.rank).toBe(rank)
+					end
+				end
+			end
+		)
+		it(
+			"D-409 D-479 宝箱のイベントのその場で、売却用アイテムかゴールドが1つ入る（箱の外）",
+			function()
+				local d = master.dungeons.dng_ruins
+				local rng = Rng.new(5)
+				local golds, materials = 0, 0
+				for _ = 1, 4000 do
+					local rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0 }
+					Events.rollExtras(
+						{ members = {}, dungeon = d, rng = rng, K = K, rewards = rewards, giftTriggers = {}, loot = L },
+						2
+					)
+					local n = 0
+					for id, c in rewards.items do
+						expect(master.items[id].kind).toBe("sellable")
+						n += c
+					end
+					if rewards.gold > 0 then
+						expect(rewards.gold).toBe(math.floor(d.battleReward.gold * L.goldMult * K.sellRarityMult[2]))
+						golds += 1
+					end
+					expect(n + (if rewards.gold > 0 then 1 else 0)).toBe(1)
+					materials += n
+				end
+				local total, wGold = 0, 0
+				for _, w in L.extraWeights do
+					total += w.weight
+					if w.id == "gold" then
+						wGold += w.weight
+					end
+				end
+				expect(golds / 4000).toBeCloseTo(wGold / total, 0.03)
+				expect(materials / 4000).toBeCloseTo(1 - wGold / total, 0.03)
+			end
+		)
 		it("D-409 統計: 装備1個ごとに確率どおり1段上のレアリティになる", function()
 			local d = master.dungeons.dng_graveyard
 			local rng = Rng.new(2)

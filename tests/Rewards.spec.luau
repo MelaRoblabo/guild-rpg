@@ -23,6 +23,17 @@ local DAY = 86400
 return function(t)
 	local describe, it, expect = t.describe, t.it, t.expect
 	local master = Fixtures.master()
+	-- 宝箱1つ＝装備1つ（D-479）：報酬の表の1箱は、格ごとの数（dropCountByRank）の箱で届く
+	local drop = master.raw.LootTables.chest.dropCountByRank
+	-- 山の箱が、報酬の表の何箱分か（各ランクの数は格ごとの数で割り切れる）
+	local function oldBoxes(s: any, pileKey: string): number
+		local n = 0
+		for rank, c in s.chests[pileKey] or {} do
+			expect(c % drop[rank]).toBe(0)
+			n += c // drop[rank]
+		end
+		return n
+	end
 	local K = master.K
 
 	local function ctx(now: number, online: boolean?, m: any?)
@@ -132,15 +143,15 @@ return function(t)
 				expect(r.ok).toBeTruthy()
 				expect(s.gold).toBe(gold0 + 100)
 				expect(s.items.itm_slot_ticket).toBe(2)
-				expect(Chest.count(s, "special:quest", 2)).toBe(3)
-				expect(Chest.pileTotal(s, "special:playtime")).toBe(4)
+				expect(Chest.count(s, "special:quest", 2)).toBe(3 * drop[2])
+				expect(oldBoxes(s, "special:playtime")).toBe(4)
 				expect(#s.inbox).toBe(0)
 				local ev = r.events[1]
 				expect(ev.type).toBe("InboxClaimed")
 				expect(ev.gold).toBe(100)
 				expect(ev.chests).toEqual({
-					{ pileKey = "special:quest", count = 3 },
-					{ pileKey = "special:playtime", count = 4 },
+					{ pileKey = "special:quest", count = 3 * drop[2] },
+					{ pileKey = "special:playtime", count = Chest.pileTotal(s, "special:playtime") },
 				})
 				expect(ev.remaining).toBe(0)
 			end
@@ -170,7 +181,8 @@ return function(t)
 					expect(c.rank > prev).toBeTruthy() -- ランクの低い順・重複なし
 					expect(master.specialChests["special:quest"].rarityWeights[c.rank] > 0).toBeTruthy()
 					prev = c.rank
-					total += c.count
+					expect(c.count % drop[c.rank]).toBe(0)
+					total += c.count // drop[c.rank]
 				end
 				expect(total).toBe(50)
 				-- 同じ乱数なら同じ結果
@@ -201,7 +213,8 @@ return function(t)
 				local total = 0
 				for _, c in e.rewards.chests do
 					expect(c.rank == 3 or c.rank == 4).toBe(true)
-					total += c.count
+					expect(c.count % drop[c.rank]).toBe(0)
+					total += c.count // drop[c.rank]
 				end
 				expect(total).toBe(60)
 				-- 本番データ：後の段ほど一番出やすいレアリティが上がる（10分 < 30分 < 1時間 < 2時間）
@@ -266,7 +279,7 @@ return function(t)
 				master
 			)
 			local sum = Game.query.inbox(s)
-			expect(sum[1].chests).toEqual({ { pileKey = "special:quest", count = 2 } })
+			expect(sum[1].chests).toEqual({ { pileKey = "special:quest", count = 2 * drop[3] } })
 			local v = Protocol.view(s, master)
 			expect(string.find(serde.encode("json", v.inbox), "rank", 1, true)).toBe(nil)
 			expect(Protocol.validateCommand({ type = "ClaimInbox" })).toBe(true)
@@ -887,7 +900,7 @@ return function(t)
 				local fb = master.loginBonus.fallback.chests[1]
 				expect(fb.pileKey).toBe("special:login")
 				expect(fb.rank).toBe(3) -- レアな宝箱（D-155）
-				expect(Chest.count(s, "special:login", 3)).toBe(fb.count)
+				expect(Chest.count(s, "special:login", 3)).toBe(fb.count * drop[3])
 				-- ログイン用のユニークが2人いても、配るのは1人目だけ。7日目より後はもう配らない（D-332）
 				local m = masterWithLoginUniques(2)
 				local s2 = newState(1, m)
@@ -1057,7 +1070,7 @@ return function(t)
 					end
 				end
 				expect(want > 0).toBeTruthy()
-				expect(Chest.pileTotal(s, "special:playtime")).toBe(want)
+				expect(oldBoxes(s, "special:playtime")).toBe(want)
 				expect(#s.inbox).toBe(0)
 				expect(Game.execute(s, { type = "ClaimPlaytime" }, ctx(T0 + 31 * 60)).error).toBe("NOTHING_TO_CLAIM")
 			end

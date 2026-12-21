@@ -1,5 +1,6 @@
 --!strict
 -- 探索ウィンドウの再生（D-026・D-115・D-236）：core の探索ログから見せる中身を作る
+local Chest = require("../src/core/Chest")
 local Expedition = require("../src/core/Expedition")
 local Game = require("../src/core/Game")
 local Party = require("../src/core/Party")
@@ -105,11 +106,13 @@ return function(t)
 					end
 				end
 				assert(f, "宝箱のフロアがない")
-				expect(f.chestBonus).toEqual({ { kind = "event", count = 2 } })
+				-- 宝箱のイベントは格ごとの数の箱を落とし（宝箱1つ＝装備1つ）、元の箱1個ごとに2個増える
+				local k = Chest.dropCount(log.rewards.chests[f.gained.chestFrom].rank, master)
+				expect(f.chestBonus).toEqual({ { kind = "event", count = 2 * k } })
 				local before = Replay.at(log, slots, maxHp, log.departAt + f.startOffset - 0.01, K)
 				local at = Replay.at(log, slots, maxHp, log.departAt + f.startOffset + 0.1, K)
 				expect(at.floorIndex).toBe(idx)
-				expect(at.chests).toBe(before.chests + 3) -- 元の箱1個と増えた箱2個
+				expect(at.chests).toBe(before.chests + 3 * k) -- 元の箱 k 個と増えた箱 2k 個
 				expect(at.chestBonus).toEqual(f.chestBonus)
 			end
 		)
@@ -123,6 +126,7 @@ return function(t)
 			heals = "%s heals %s for %d",
 			monsterHits = "%s hits %s for %d",
 			chest = "Found a treasure chest!",
+			chests = "Found %d treasure chests!",
 			chestBonus = "%s! Chests +%d",
 			item = "Found an item!",
 			trap = "Trap! %s takes %d",
@@ -169,6 +173,10 @@ return function(t)
 		)
 		it("D-336 イベント：宝箱・道具・罠（人ごと）・泉（人ごと）・何もない", function()
 			expect(Replay.eventLines(st({ event = "chest" }), names, W)).toEqual({ "Found a treasure chest!" })
+			-- 宝箱1つ＝装備1つ（D-479）：1回で何個も落ちたら数を出す
+			expect(Replay.eventLines(st({ event = "chest", eventChests = 3 }), names, W)).toEqual({
+				"Found 3 treasure chests!",
+			})
 			expect(Replay.eventLines(st({ event = "item" }), names, W)).toEqual({ "Found an item!" })
 			expect(Replay.eventLines(st({ event = "trap", deltas = { { index = 3, amount = -8 } } }), names, W)).toEqual({
 				"Trap! Bran takes 8",

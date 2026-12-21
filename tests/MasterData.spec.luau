@@ -99,7 +99,7 @@ return function(t)
 			table.insert(d.Constants.equipRarityMult, 5)
 			table.insert(d.Constants.sellRarityMult, 20)
 			expect(#errorsOf(d) > 0).toBeTruthy() -- 箱の格の表（D-409 ①）も伸ばす
-			table.insert(d.LootTables.chest.equipmentCountByRank, 5)
+			table.insert(d.LootTables.chest.dropCountByRank, 5)
 			table.insert(d.LootTables.chest.rarityUpChanceByRank, 0)
 			expect(#errorsOf(d) > 0).toBeTruthy() -- エンチャントの数の表（D-410）も伸ばす
 			table.insert(d.Constants.enchantCountWeights, { { count = 3, weight = 1 } })

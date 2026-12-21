@@ -2,6 +2,7 @@
 local serde = require("@lune/serde")
 
 local Chest = require("../src/core/Chest")
+local Events = require("../src/core/Events")
 local Game = require("../src/core/Game")
 local Growth = require("../src/core/Growth")
 local Inventory = require("../src/core/Inventory")
@@ -249,24 +250,42 @@ return function(t)
 		)
 		it("Q-020 倉庫の空きが足りなければ開けられない", function()
 			local s = withChests(1, 1)
-			s.expansions.warehouseSize = 1
+			s.expansions.warehouseSize -= Inventory.warehouseFree(s) -- 空き 0（宝箱1つ＝装備1つなので、空きが1つあれば開けられる）
 			expect(Game.execute(s, { type = "OpenChests", pileKey = "dng_castle", count = 100000 }, ctx(T0)).error).toBe(
 				"WAREHOUSE_FULL"
 			)
 		end)
 		it(
-			"D-058 D-446 D-448 統計: 大型ダンジョンのレア以上の箱から指南書がそのダンジョンの jobPotionChance で出る",
+			"D-058 D-446 D-448 D-479 統計: 大型ダンジョンのレア以上の宝箱のイベントで、指南書がそのダンジョンの jobPotionChance でその場で出る（箱には入らない）",
 			function()
-				local s = withChests(3, 2000, "gdg_azure_tomb")
-				s.expansions.warehouseSize = 100000
-				Game.execute(s, { type = "OpenChests", pileKey = "gdg_azure_tomb", count = 100000 }, ctx(T0))
-				local potions = 0
-				for id, n in s.items do
-					if string.find(id, "potion") then
-						potions += n
+				local d = master.dungeons.gdg_azure_tomb
+				local rng = Rng.new(31)
+				local potions, n = 0, 6000
+				for _ = 1, n do
+					local rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0 }
+					Events.rollExtras({
+						members = {},
+						dungeon = d,
+						rng = rng,
+						K = master.K,
+						rewards = rewards,
+						giftTriggers = {},
+						loot = master.raw.LootTables.chest,
+					}, 3)
+					for id, c in rewards.items do
+						if string.find(id, "potion") then
+							potions += c
+						end
 					end
 				end
-				expect(potions / 2000).toBeCloseTo(master.dungeons.gdg_azure_tomb.jobPotionChance, 0.015)
+				expect(potions / n).toBeCloseTo(d.jobPotionChance, 0.01)
+				-- 開けた箱からは出ない
+				local s = withChests(3, 300, "gdg_azure_tomb")
+				s.expansions.warehouseSize = 100000
+				Game.execute(s, { type = "OpenChests", pileKey = "gdg_azure_tomb", count = 100000 }, ctx(T0))
+				for id in s.items do
+					expect(string.find(id, "potion_job") == nil).toBe(true)
+				end
 			end
 		)
 	end)

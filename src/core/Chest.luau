@@ -1,9 +1,9 @@
 --!strict
 -- 宝箱の中身の抽選と開封（ゲーム仕様書06章 §3、D-015、D-058、Q-011、Q-020、D-408・D-409）
--- 中身は開封時に抽選する（D-015）。装備の数は箱の格（ランク）で決まる（D-409 ①）。乱数の消費順：
---   各装備（1段上の判定：上げられるときだけ → 基本 → グレード → エンチャントの数 → 1つごとにランク・種類：D-313・D-410）
---   → 追加（売却用/ゴールド）→ 売却用の種類 → ポーション判定 → ポーションの種類 → 転職ポーションの職業
---   → （天井のときだけ）寄せる品の基本 → グレード・エンチャントの引き直し（D-409 ②）
+-- 中身は開封時に抽選する（D-015）。宝箱1つ＝装備1つ（格ごとの数は、宝箱のイベントで落ちる箱の数：Events.secureChest）。
+-- 乱数の消費順：装備（1段上の判定：上げられるときだけ → 基本 → グレード → エンチャントの数 → 1つごとにランク・種類：
+--   D-313・D-410 → 特産品の判定）→ （天井のときだけ）寄せる品の基本 → グレード・エンチャントの引き直し（D-409 ②）
+-- 売却用アイテム・ゴールド・指南書は箱に入れず、宝箱のイベントのその場で入る（Events.secureChest）
 
 local ChestFx = require("./ChestFx")
 local Formulas = require("./Formulas")
@@ -85,54 +85,33 @@ export type RollOptions = {
 	signatures: { any }?, -- そのダンジョンの特産品（D-411）。普通の山の箱だけ。省くと出ない
 }
 
--- 1箱の中身を抽選する。装備の数とレアリティは箱の格（rank）で決まる（D-409 ①）：
---   数 ＝ equipmentCountByRank[rank]、各装備のレアリティ ＝ rank か、rarityUpChanceByRank[rank] の確率で rank + 1（maxRank まで）
+-- 1箱の中身を抽選する。宝箱1つ＝装備1つ。レアリティ ＝ rank か、rarityUpChanceByRank[rank] の確率で rank + 1（maxRank まで）
 function Chest.rollContents(rank: number, dungeon: any, rng: Rng.Rng, master: any, opts: RollOptions?): any
 	local K = master.K
 	local L = master.raw.LootTables.chest
 	local o: RollOptions = opts or {}
 	local maxRank = o.maxRank or rank
 	local contents = { equipment = {}, items = {}, gold = 0 }
-	local count = L.equipmentCountByRank[rank]
 	local upChance = L.rarityUpChanceByRank[rank]
-	for _ = 1, count do
-		local rarity = rank
-		if rank < maxRank and upChance > 0 and rng:chance(upChance) then
-			rarity = rank + 1
-		end
-		local item = Chest.rollEquipment(rarity, dungeon, rng, master)
-		-- 特産品（D-411）：1個ごとに signatureChance で、ふつうの品の代わりに特産品（基本だけ替える。レアリティ・グレード・エンチャントはそのまま）
-		local sigs = o.signatures
-		if sigs and #sigs > 0 and K.signatureChance > 0 and rng:chance(K.signatureChance) then
-			local sig = rng:pickWeighted(sigs, uniform)
-			item.baseId = sig.baseId
-			item.signatureId = sig.id
-		end
-		table.insert(contents.equipment, item)
+	local rarity = rank
+	if rank < maxRank and upChance > 0 and rng:chance(upChance) then
+		rarity = rank + 1
 	end
-	local extra = rng:pickWeighted(L.extraWeights, weightOf).id
-	if extra == "sellable" then
-		local itemId = rng:pickWeighted(dungeon.sellableItems, weightOf).id
-		contents.items[itemId] = (contents.items[itemId] or 0) + 1
-	else
-		contents.gold = math.floor(dungeon.battleReward.gold * L.goldMult * K.sellRarityMult[rank])
+	local item = Chest.rollEquipment(rarity, dungeon, rng, master)
+	-- 特産品（D-411）：signatureChance で、ふつうの品の代わりに特産品（基本だけ替える。レアリティ・グレード・エンチャントはそのまま）
+	local sigs = o.signatures
+	if sigs and #sigs > 0 and K.signatureChance > 0 and rng:chance(K.signatureChance) then
+		local sig = rng:pickWeighted(sigs, uniform)
+		item.baseId = sig.baseId
+		item.signatureId = sig.id
 	end
-	-- 職業の指南書は大型ダンジョン（jobPotionTargets を持つ）の箱だけから出る（D-446）。確率と職の重みはダンジョンごと（D-448）
-	local targets = dungeon.jobPotionTargets
-	if targets and #targets > 0 and rank >= L.potionMinRank and rng:chance(dungeon.jobPotionChance) then
-		local kind = rng:pickWeighted(K.potionKindWeights, weightOf).id
-		local itemId
-		if kind == "job_change" then
-			local jobId = rng:pickWeighted(targets, weightOf).id
-			itemId = "itm_potion_job_" .. string.gsub(jobId, "^job_", "")
-		elseif kind == "appearance_change" then
-			itemId = "itm_potion_appearance_change"
-		else
-			itemId = "itm_potion_appearance_keep"
-		end
-		contents.items[itemId] = (contents.items[itemId] or 0) + 1
-	end
+	table.insert(contents.equipment, item)
 	return contents
+end
+
+-- 宝箱のイベント1回で落ちる箱の数（D-409 ①の格ごとの数。1箱に装備1つ）
+function Chest.dropCount(rank: number, master: any): number
+	return master.raw.LootTables.chest.dropCountByRank[rank] or 1
 end
 
 -- 天井（D-409 ②）で寄せる品を作る（倉庫には入れない）。
@@ -436,13 +415,9 @@ function Chest.firstUpgrade(state: any, dungeon: any, rng: Rng.Rng, master: any)
 	return Inventory.newEquipment(state, pick)
 end
 
--- 1箱で増えうる装備の最大数（倉庫の空き確認用。箱の格ごとの数の最大：D-409 ①）
-function Chest.maxEquipmentPerChest(master: any): number
-	local m = 0
-	for _, n in master.raw.LootTables.chest.equipmentCountByRank do
-		m = math.max(m, n)
-	end
-	return m
+-- 1箱で増える装備の数（倉庫の空き確認用）。宝箱1つ＝装備1つ
+function Chest.maxEquipmentPerChest(_master: any): number
+	return 1
 end
 
 return Chest

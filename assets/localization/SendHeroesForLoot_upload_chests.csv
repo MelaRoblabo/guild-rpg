@@ -1,0 +1,2 @@
+Key,Source,Context,Example,ar,de,es,fr,hi,id,it,ja,ko,nl,pl,pt,th,vi
+UI.explore.chests,Found {1} treasure chests!,,UI text (explore.chests). Explore log line when one chest event drops several chests (one item per chest). {1} is the number of chests,عُثر على {1} صناديق كنز!,{1} Schatztruhen gefunden!,¡{1} cofres del tesoro!,{1} coffres au trésor !,{1} ख़ज़ाने के चेस्ट मिले!,Menemukan {1} peti harta!,Trovati {1} forzieri!,宝箱を{1}個見つけた！,보물상자 {1}개 발견!,{1} schatkisten gevonden!,Znaleziono skrzynie: {1}!,Achou {1} baús do tesouro!,พบหีบสมบัติ {1} ใบ!,Tìm thấy {1} rương báu!

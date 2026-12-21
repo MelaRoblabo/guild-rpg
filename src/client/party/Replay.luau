@@ -25,6 +25,7 @@ export type State = {
 	event: string?, -- イベントの種類
 	deltas: { { index: number, amount: number } }, -- イベントの HP の増減
 	chestBonus: { { kind: string, giftId: string?, count: number } }?, -- このフロアで効果により増えた箱（D-471）
+	eventChests: number?, -- このフロアの宝箱のイベントで落ちた箱（効果で増えた箱を除く。宝箱1つ＝装備1つで格ごとの数）
 	hp: { number }, -- メンバーの今の HP
 	chests: number, -- ここまでに確保した宝箱
 	remaining: number, -- 帰還までの秒
@@ -134,7 +135,13 @@ function Replay.at(log: any, memberSlots: { number }, maxHp: { number }, now: nu
 				-- 宝箱は増える瞬間から数える
 				local g = f.gained
 				if g and g.chestTo >= g.chestFrom then
-					s.chests += g.chestTo - g.chestFrom + 1
+					local n = g.chestTo - g.chestFrom + 1
+					s.chests += n
+					local bonus = 0
+					for _, b in f.chestBonus or {} do
+						bonus += b.count
+					end
+					s.eventChests = n - bonus
 				end
 			end
 			s.hp = hp
@@ -152,6 +159,7 @@ export type LogWords = {
 	heals: string,
 	monsterHits: string,
 	chest: string,
+	chests: string, -- 宝箱のイベントで2個以上落ちたとき。%d は数
 	chestBonus: string, -- 宝箱を増やす効果（D-471）。%s は効果の名前、%d は増えた数
 	item: string,
 	trap: string,
@@ -202,7 +210,8 @@ function Replay.eventLines(
 	local out = {}
 	local e = st.event
 	if e == "chest" then
-		table.insert(out, w.chest)
+		local n = st.eventChests or 1
+		table.insert(out, if n > 1 then Fmt.format(w.chests, n) else w.chest)
 		for _, b in st.chestBonus or {} do
 			table.insert(out, Fmt.format(w.chestBonus, if bonusName then bonusName(b) else b.kind, b.count))
 		end
