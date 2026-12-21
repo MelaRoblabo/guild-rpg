@@ -77,7 +77,7 @@ local rows: {
 	{}
 local newFaceBoard: BillboardGui? = nil -- ギルドの上の、全員が冒険中に雇った人の NEW の顔（D-265 ②）
 local chestCount: TextLabel
-local levelUpBadge: TextLabel? = nil -- Adventurers のボタンの ▲（D-269 ③）
+local levelUpBadge: Frame? = nil -- Adventurers のボタンの赤い丸（D-269 ③・D-357）
 local guildBadge: Frame? = nil -- Guild のボタンの赤い丸（買える Upgrades があるとき：D-366）
 local lastChestTotal: number? = nil -- 前に見た宝箱の数（増えたら馬車から宝箱が飛ぶ：D-268 ①）
 local claimingHaul = false -- 帰還の宝箱を受け取ってすぐ開けている間（宝箱ボタンへは飛ばさない：D-351）
@@ -1070,23 +1070,18 @@ local function buildEdges(parent: Frame)
 			b.Activated:Connect(function()
 				Nav.open("AdvList")
 			end)
-			-- Lv が上がった人がいれば ▲ の札（一覧を開くまで残す：D-269 ③）
-			local up: TextLabel = new("TextLabel", {
+			-- 一覧のカードに印（もっと良い装備の ▲・転生できる !）が付く人がいれば赤い丸（ほかのボタンの知らせと同じ赤。数字・記号は入れない：D-357・D-366。2026-12-21 に緑の ▲ から変えた）
+			local up: Frame = new("Frame", {
 				Name = "LevelUp",
-				Text = "",
-				TextSize = 21,
-				FontFace = Tokens.font.number,
-				TextColor3 = C.inkDark,
-				BackgroundColor3 = C.okGreen,
+				BackgroundColor3 = C.notice,
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = CORNER_ON_BUTTON,
-				Size = UDim2.fromOffset(32, 32),
+				Size = UDim2.fromOffset(28, 28),
 				Visible = false,
 				ZIndex = 22,
-				[CHILDREN] = { Components.corner(16), Components.stroke(C.ch13, 2) },
+				[CHILDREN] = { Components.corner(14), Components.stroke(C.ch75, 2) },
 				Parent = marksOf(b),
 			})
-			Components.setText(up, "@up")
 			levelUpBadge = up
 		end
 	end
