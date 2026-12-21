@@ -6,6 +6,8 @@
 --   atkMult           ：武器の攻撃力に掛ける倍率（「高い攻撃力」）
 --   effects           ：固有の効果（ふつうのエンチャントの型。個体補正の上限 personalBonusCap の外で足す）
 --   descEn            ：画面に出す効果の1行。名前（nameEn）は品の名前の代わりに出す
+--   descRev           ：効果の1行の英語を変えた回数（省くと 0）。訳の表の Key は Relics.<id>.desc<descRev>（0 なら .desc）。
+--                       Roblox の訳の表は、ある行の英語（Source）を上げ直しで変えられないため、英語を変えたら Key を変える
 -- 強さは、その大型ダンジョンが出る時点の最上位の装備（最前線のダンジョンの最大レアリティ +0）から約2段上に抑える（D-478）。
 --   自動の探索で踏破率50%になる敵の強さで測った：メイス 2段（戦士の武器に換算。僧侶の武器の攻撃力は戦闘にほぼ効かない）・
 --   ユグドラシル 約2.5段・短剣 約2.1段・レラスクリース 約2.2段。前の値（メイス 回復+60% など）は 3.4〜6段だった。
@@ -24,6 +26,7 @@ return {
 		atkMult = 1.0,
 		effects = { { kind = "healPct", value = 0.2 } },
 		descEn = "Healing +20%",
+		descRev = 2, -- D-478 で +60% → +20%（訳の表の Key は Relics.rel_mace_of_judgment.desc2）
 	},
 	{
 		id = "rel_yggdrasil",
@@ -37,6 +40,7 @@ return {
 		atkMult = 1.0,
 		effects = { { kind = "lifesteal", value = 0.005 } },
 		descEn = "Drain 0.5% of damage as HP",
+		descRev = 2, -- D-478 で 15% → 0.5%（訳の表の Key は Relics.rel_yggdrasil.desc2）
 	},
 	{
 		id = "rel_lucifers_dagger",

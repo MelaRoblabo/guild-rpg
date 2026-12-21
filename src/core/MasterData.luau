@@ -1994,6 +1994,9 @@ local function validateGreatDungeons(c: Checker, d: any)
 		c:string(p .. ".name", r.name)
 		c:string(p .. ".nameEn", r.nameEn)
 		c:string(p .. ".descEn", r.descEn)
+		if r.descRev ~= nil then
+			c:integer(p .. ".descRev", r.descRev, 1)
+		end
 		c:ref(p .. ".dungeonId", r.dungeonId, greatIds)
 		c:ref(p .. ".baseId", r.baseId, baseIds)
 		c:integer(p .. ".rarity", r.rarity, 1, nRarity)

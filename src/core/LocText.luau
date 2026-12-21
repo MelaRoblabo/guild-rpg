@@ -121,7 +121,9 @@ end
 
 -- レリックの効果の1行（D-444）
 function LocText.relicDescKey(relic: any): string
-	return "Relics." .. relic.id .. ".desc"
+	-- 効果の英語を変えたレリックは Key の末尾に版の数を付ける（訳の表は既存の行の英語を上げ直しで変えられない）
+	local rev = relic.descRev or 0
+	return "Relics." .. relic.id .. ".desc" .. (if rev > 0 then tostring(rev) else "")
 end
 
 -- 品名の型（修飾語＋装備名）の Key と英語の型（{1}＝修飾語、{2}＝装備名）
