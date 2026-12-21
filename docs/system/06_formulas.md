@@ -101,7 +101,7 @@
 ## 6b. 宝箱の中身（D-015, D-408, D-409, D-439）
 
 ```
-装備の数       = LootTables.chest.equipmentCountByRank[箱の格]                                 -- D-409 ①
+装備の数       = 1（宝箱1つ＝装備1つ。宝箱のイベント1回で LootTables.chest.dropCountByRank[箱の格] 個の箱が落ちる）  -- D-409 ①・D-479
 各装備のレアリティ = 箱の格。ただし rarityUpChanceByRank[箱の格] の確率で 箱の格 + 1                -- D-409 ①
                （その山のレアリティの表にある一番上の格まで。表の外のレアリティは出ない：D-407）
 各装備の基本     = 箱の格で出る基本（minRarity ≤ レアリティ）から等確率                                -- D-439
