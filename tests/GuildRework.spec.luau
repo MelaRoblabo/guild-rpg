@@ -15,7 +15,7 @@ local T0 = 1767225600
 
 return function(t)
 	local describe, it, expect = t.describe, t.it, t.expect
-	local master = Fixtures.master()
+	local master = Fixtures.master(Fixtures.ungateEvents) -- 商人・レイドの動きは解放の条件なしで見る
 	local K = master.K
 
 	local function exec(s: any, cmd: any, now: number): any

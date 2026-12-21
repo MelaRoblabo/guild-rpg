@@ -1,6 +1,8 @@
 --!strict
 -- マップイベント（D-152、docs/system/04_master_data.md §12、06章 §12）
 -- kinds：種類（割合は Constants.mapEventKindWeights）。kind は処理の種類
+--   unlockAfterDungeon：このダンジョンを踏破するまで、そのプレイヤーにはこの種類が出ない（その時間帯はイベントなし）。
+--   序盤の学びの邪魔をしないため（D-480）：商人は2つ目の朽ちた遺跡、レイドは4つ目の騎士の古城の踏破から
 -- places：出る場所の一覧。どこに出るかは時間帯ごとに全員共通で抽選する（calendarSeed）
 --   マップ上の位置は Studio の EventPlace01〜（並び順）。distance はギルドの街からの距離（D-274：商人への片道秒 =
 --   ceil(distance × travelSecondsPerDistance)）。3D の地図の距離（スタッド）÷ 16 を目安にした（ダンジョン01：約24スタッド ≒ 1.5）
@@ -8,8 +10,8 @@
 return {
 	kinds = {
 		{ id = "mev_rare_dungeon", kind = "rareDungeon" }, -- レアダンジョン（DispatchEvent）
-		{ id = "mev_raid", kind = "raid" }, -- レイドボス（DispatchEvent。まず自分専用）
-		{ id = "mev_merchant", kind = "merchant" }, -- 旅の商人（BuyFromMerchant）
+		{ id = "mev_raid", kind = "raid", unlockAfterDungeon = "dng_castle" }, -- レイドボス（DispatchEvent。まず自分専用）
+		{ id = "mev_merchant", kind = "merchant", unlockAfterDungeon = "dng_ruins" }, -- 旅の商人（BuyFromMerchant）
 	},
 	-- 地図の草地に散らした14か所（D-276。毎回この中から等確率で1つ）。並び順が EventPlace01〜14
 	places = {

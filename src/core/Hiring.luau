@@ -64,6 +64,31 @@ function Hiring.rollCandidates(state: any, rng: Rng.Rng, master: any, now: numbe
 		takenNames[c.name] = true
 		table.insert(out, c)
 	end
+	-- チュートリアルの求人（D-481）：候補に美形（tutorialHireLooks）が1人もいなければ、
+	-- 一般の候補の1人目の見た目を美形に引き直す（性別・職業はそのまま。名前は引き直す）
+	local t = state.tutorial
+	local want = master.K.tutorialHireLooks
+	if t and not t.done and want then
+		local has = false
+		for _, c in out do
+			if Appearance.looksOf(c.appearanceId, master) == want then
+				has = true
+			end
+		end
+		if not has then
+			for _, c in out do
+				if c.kind == "general" then
+					local job = master.jobs[c.jobId]
+					local look = Appearance.roll(c.gender, job.outfitClass, rng, master, nil, want)
+					takenNames[c.name] = nil
+					c.appearanceId = look.appearanceId
+					c.name = Appearance.rollName(look.gender, look.looks, rng, master, takenNames)
+					takenNames[c.name] = true
+					break
+				end
+			end
+		end
+	end
 	return out
 end
 

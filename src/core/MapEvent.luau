@@ -46,6 +46,7 @@ local function weightOf(e: any): number
 end
 
 -- その時間帯のイベント（全員共通）：{ eventSlot, kindId, kind, placeId, startAt, closeAt }
+--   state を渡すと、まだ解放していない種類（MapEvents.kinds の unlockAfterDungeon）は kind = "none"（イベントなし）
 -- 乱数：Rng.new(Rng.derive(calendarSeed, eventSlot)) で種類 → 場所の順に引く
 -- state に管理者が出したイベント（D-306）があり、時間帯が同じならそれを返す
 function MapEvent.eventAt(slot: number, master: any, state: any?): any
@@ -65,6 +66,20 @@ function MapEvent.eventAt(slot: number, master: any, state: any?): any
 	local rng = Rng.new(Rng.derive(K.calendarSeed, slot))
 	local kindId = rng:pickWeighted(K.mapEventKindWeights, weightOf).id
 	local place = rng:pickWeighted(master.mapEventPlaces, uniform)
+	-- まだ解放していない種類（unlockAfterDungeon のダンジョンを踏破していない）は、そのプレイヤーには出さない（D-480）。
+	-- 引き直さずに「イベントなし」（kind = "none"）にする（ほかの種類の割合を序盤だけ変えないため）
+	local need = master.mapEventKinds[kindId].unlockAfterDungeon
+	if need and state and not (state.clearedDungeons and state.clearedDungeons[need]) then
+		return {
+			eventSlot = slot,
+			kindId = kindId,
+			kind = "none",
+			locked = true,
+			placeId = place.id,
+			startAt = MapEvent.startOf(slot, K),
+			closeAt = MapEvent.closeOf(slot, K),
+		}
+	end
 	return {
 		eventSlot = slot,
 		kindId = kindId,
@@ -145,7 +160,7 @@ function MapEvent.status(now: number, master: any, state: any?): any
 	local nextAt = MapEvent.startOf(slot + 1, K)
 	local nxt = nil
 	if now >= nextAt - K.mapEventNoticeSeconds then
-		nxt = MapEvent.eventAt(slot + 1, master)
+		nxt = MapEvent.eventAt(slot + 1, master, state)
 		nxt.startsIn = nextAt - now
 	end
 	return { current = cur, next = nxt, nextAt = nextAt }

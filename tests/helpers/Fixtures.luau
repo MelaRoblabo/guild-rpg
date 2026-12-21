@@ -27,6 +27,14 @@ function Fixtures.master(mutate: ((any) -> ())?): any
 	return MasterData.load(d)
 end
 
+-- マップイベントの解放の条件（MapEvents.kinds の unlockAfterDungeon）を外す。
+-- 商人・レイドそのものの動きを、踏破の段に関係なく確かめるテスト用（解放の条件は MapEvent.spec の別のテストで見る）
+function Fixtures.ungateEvents(d: any)
+	for _, k in d.MapEvents.kinds do
+		k.unlockAfterDungeon = nil
+	end
+end
+
 -- 戦闘テスト用のメンバー状態を直接作る
 function Fixtures.snap(overrides: any): any
 	local s = {

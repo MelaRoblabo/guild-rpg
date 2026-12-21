@@ -17,7 +17,7 @@ local LOCKET = "itm_potion_appearance_keep"
 
 return function(t)
 	local describe, it, expect = t.describe, t.it, t.expect
-	local master = Fixtures.master()
+	local master = Fixtures.master(Fixtures.ungateEvents) -- 商人・レイドの動きは解放の条件なしで見る
 	-- 宝箱のイベント1回のその場の品（宝箱1つ＝装備1つにしたので、指南書・売却用は箱の外で入る：Events.rollExtras）
 	local function eventItems(d: any, rng: any): any
 		local rewards = { exp = {}, gold = 0, chests = {}, items = {}, floorsCleared = 0 }

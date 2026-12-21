@@ -417,6 +417,20 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	-- 見た目
 	c:weights(p .. ".appearanceGenderWeights", k.appearanceGenderWeights, "weight", true)
 	c:weights(p .. ".appearanceLooksWeights", k.appearanceLooksWeights, "weight", true)
+	if k.tutorialHireLooks ~= nil then
+		local ok = false
+		for _, w in k.appearanceLooksWeights or {} do
+			if w.id == k.tutorialHireLooks then
+				ok = true
+			end
+		end
+		if not ok then
+			c:error(
+				p .. ".tutorialHireLooks",
+				`appearanceLooksWeights にないタイプ: {tostring(k.tutorialHireLooks)}`
+			)
+		end
+	end
 
 	-- 宝箱の中身・売却
 	if c:weights(p .. ".gradeWeights", k.gradeWeights, "weight", true) then
@@ -2321,6 +2335,18 @@ local function validateMapEvents(c: Checker, d: any)
 		for i, r in M.kinds do
 			local p = `MapEvents.kinds[{i}].kind`
 			oneOf(c, p, r.kind, MAP_EVENT_KINDS)
+			if r.unlockAfterDungeon ~= nil then
+				local q = `MapEvents.kinds[{i}].unlockAfterDungeon`
+				local found = false
+				for _, dg in d.Dungeons or {} do
+					if dg.id == r.unlockAfterDungeon then
+						found = true
+					end
+				end
+				if not found then
+					c:error(q, `知らないダンジョン: {tostring(r.unlockAfterDungeon)}`)
+				end
+			end
 			if type(r.kind) == "string" then
 				if seenKind[r.kind] then
 					c:error(p, `kind が重複: {r.kind}`)

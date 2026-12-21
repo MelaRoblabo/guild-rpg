@@ -22,10 +22,18 @@ end
 -- 見た目を抽選する
 --   gender: 指定すれば固定（転生・見た目変更：D-051）。nil なら抽選（雇用：D-050）
 --   excludeId: 直前と同じ見た目を除外（D-051）
-function Appearance.roll(gender: string?, outfitClass: string, rng: Rng.Rng, master: any, excludeId: string?)
+--   looks: 指定すればそのタイプに固定（チュートリアルの求人の美形の枠）。nil なら抽選
+function Appearance.roll(
+	gender: string?,
+	outfitClass: string,
+	rng: Rng.Rng,
+	master: any,
+	excludeId: string?,
+	looksFixed: string?
+)
 	local K = master.K
 	local g = gender or rng:pickWeighted(K.appearanceGenderWeights, weightOf).id
-	local looks = rng:pickWeighted(K.appearanceLooksWeights, weightOf).id
+	local looks = looksFixed or rng:pickWeighted(K.appearanceLooksWeights, weightOf).id
 	local candidates = {}
 	for _, a in master.raw.Appearances do
 		if a.gender == g and a.looks == looks and a.outfitClass == outfitClass and a.id ~= excludeId then

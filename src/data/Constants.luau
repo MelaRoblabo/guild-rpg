@@ -160,6 +160,7 @@ return {
 		{ id = "m", weight = 0.5 },
 		{ id = "f", weight = 0.5 },
 	},
+	tutorialHireLooks = "bea", -- チュートリアルの求人には、このタイプ（美形）を必ず1人入れる（D-481）
 	appearanceLooksWeights = {
 		{ id = "bea", weight = 0.12 },
 		{ id = "nor", weight = 0.53 },

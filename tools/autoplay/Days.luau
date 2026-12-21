@@ -211,7 +211,7 @@ function Days.run(opts: any, master: any): any
 		local idle = Policy.hasIdleParty(state)
 		local slot = MapEvent.slotOf(now, K) + 1
 		while MapEvent.startOf(slot, K) < t do
-			local kind = MapEvent.eventAt(slot, master).kind
+			local kind = MapEvent.eventAt(slot, master, state).kind
 			if
 				(kind == "merchant" and idle and Schedule.behavior.merchant)
 				or ((kind == "rareDungeon" or kind == "raid") and idle and Schedule.behavior.mapEvents)

@@ -38,7 +38,7 @@ return function(t)
 		end
 		return n
 	end
-	local master = Fixtures.master()
+	local master = Fixtures.master(Fixtures.ungateEvents) -- 商人・レイドの動きは解放の条件なしで見る
 	local K = master.K
 
 	local function ctx(now: number, online: boolean?, m: any?)
@@ -143,6 +143,80 @@ return function(t)
 		return Game.query.expeditionOf(s, partyIndex)
 	end
 
+	describe("D-480 商人・レイドの解放（序盤は出さない）", function()
+		local gated = Fixtures.master()
+		local function firstSlot(kind: string): number
+			local slot = MapEvent.slotOf(T0, gated.K)
+			while MapEvent.eventAt(slot, gated).kind ~= kind do
+				slot += 1
+			end
+			return slot
+		end
+		local function gateOf(kind: string): string
+			for _, k in gated.raw.MapEvents.kinds do
+				if k.kind == kind then
+					return k.unlockAfterDungeon
+				end
+			end
+			error(kind)
+		end
+		it("D-480 商人は朽ちた遺跡、レイドは騎士の古城の踏破から（データ）", function()
+			expect(gateOf("merchant")).toBe("dng_ruins")
+			expect(gateOf("raid")).toBe("dng_castle")
+			expect(gated.dungeons.dng_ruins.tier).toBe(2)
+			expect(gated.dungeons.dng_castle.tier).toBe(4)
+		end)
+		for _, kind in { "merchant", "raid" } do
+			it(
+				`D-480 {kind}：解放のダンジョンを踏破するまではその時間帯はイベントなし。出発・購入もできない`,
+				function()
+					local slot = firstSlot(kind)
+					local s = Game.newState(gated, 1, T0)
+					local ev = MapEvent.eventAt(slot, gated, s)
+					expect(ev.kind).toBe("none")
+					expect(MapEvent.check(slot, kind, MapEvent.startOf(slot, gated.K) + 1, gated, s)).toBe(
+						"EVENT_NOT_ACTIVE"
+					)
+					local r = Game.execute(
+						s,
+						{ type = "DispatchEvent", partyIndex = 1, eventSlot = slot },
+						{ now = MapEvent.startOf(slot, gated.K) + 1, master = gated, online = true }
+					)
+					expect(r.ok).toBe(false)
+					-- 1つ手前のダンジョンまででは、まだ出ない
+					local need = gated.dungeons[gateOf(kind)]
+					for _, d in gated.dungeonList do
+						if d.tier < need.tier then
+							s.clearedDungeons[d.id] = true
+						end
+					end
+					expect(MapEvent.eventAt(slot, gated, s).kind).toBe("none")
+					s.clearedDungeons[need.id] = true
+					expect(MapEvent.eventAt(slot, gated, s).kind).toBe(kind)
+					expect(MapEvent.check(slot, kind, MapEvent.startOf(slot, gated.K) + 1, gated, s)).toBe(nil)
+				end
+			)
+		end
+		it(
+			"D-480 レアダンジョンは最初から出る。管理者が出したイベント（D-306）は解放に関係なく出る",
+			function()
+				local s = Game.newState(gated, 1, T0)
+				local slot = firstSlot("rareDungeon")
+				expect(MapEvent.eventAt(slot, gated, s).kind).toBe("rareDungeon")
+				local now = MapEvent.startOf(firstSlot("raid"), gated.K) + 5
+				local ev = MapEvent.force(s, "mev_merchant", now, gated)
+				expect(ev.kind).toBe("merchant")
+			end
+		)
+		it("D-480 予告（status.next）も解放していない種類は出さない", function()
+			local s = Game.newState(gated, 1, T0)
+			local slot = firstSlot("merchant")
+			local now = MapEvent.startOf(slot, gated.K) - 30
+			local st = MapEvent.status(now, gated, s)
+			expect(st.next.kind).toBe("none")
+		end)
+	end)
+
 	describe("マップイベントの時間帯（D-152、06章 §12）", function()
 		it("D-152 5分ごとに1つ。出発できるのは出てから3分間、1分前に予告", function()
 			local slot = MapEvent.slotOf(T0 + 10, K)
@@ -175,6 +249,7 @@ return function(t)
 				end
 				-- calendarSeed を変えると並びが変わる
 				local other = Fixtures.master(function(d)
+					Fixtures.ungateEvents(d)
 					d.Constants.calendarSeed = 12345
 				end)
 				local same = 0
@@ -198,6 +273,7 @@ return function(t)
 		end)
 		it("D-152 種類の割合が 0 の種類は出ない", function()
 			local m = Fixtures.master(function(d)
+				Fixtures.ungateEvents(d)
 				for _, e in d.Constants.mapEventKindWeights do
 					e.weight = if e.id == "mev_merchant" then 1 else 0
 				end
@@ -432,6 +508,7 @@ return function(t)
 			function()
 				-- 強さのダンジョン（古い墓地）に遠い距離とキャンプを持たせても、片道は祠の場所の距離のまま
 				local m = Fixtures.master(function(d)
+					Fixtures.ungateEvents(d)
 					d.Dungeons[1].distance = 20
 					d.Dungeons[1].campSeconds = 30
 				end)
@@ -472,6 +549,7 @@ return function(t)
 		-- HP を決めやすくしたマスターデータ
 		local function raidMaster(hpMult: number): any
 			return Fixtures.master(function(d)
+				Fixtures.ungateEvents(d)
 				d.Constants.raidHpMult = hpMult
 				d.Constants.raidHpSpread = { min = 1, max = 1 }
 			end)
@@ -543,6 +621,7 @@ return function(t)
 				-- 1パーティでは届かず、2パーティで超える HP にする
 				local hp = math.max(d1, d2) + 1
 				local m = Fixtures.master(function(d)
+					Fixtures.ungateEvents(d)
 					d.Constants.raidHpMult = hp / d.Dungeons[1].base.hp
 					d.Constants.raidHpSpread = { min = 1, max = 1 }
 				end)
@@ -945,6 +1024,7 @@ return function(t)
 		it("D-202 merchantDungeonCount は1以上の整数（検証）", function()
 			local ok = pcall(function()
 				Fixtures.master(function(d)
+					Fixtures.ungateEvents(d)
 					d.Constants.merchantDungeonCount = 0
 				end)
 			end)
@@ -1227,6 +1307,7 @@ return function(t)
 		-- 日替わり chestMult・専用ギフトのパーティ効果 chestMult を置いたマスターデータ（専用ギフトは本番に置かない：D-165）
 		local function chestMaster(traitValue: number, giftValue: number): any
 			return Fixtures.master(function(d)
+				Fixtures.ungateEvents(d)
 				for _, row in d.DailyTraits do
 					if row.id == "dt_chest" then
 						row.value = traitValue
@@ -1491,6 +1572,7 @@ return function(t)
 					pileKey = "special:rare:dng_graveyard",
 				})
 				local m = Fixtures.master(function(d)
+					Fixtures.ungateEvents(d)
 					d.Constants.raidHpSpread = { min = 1, max = 1 }
 				end)
 				expect(Raid.hp(newState(1, m), findSlot("raid", m), m)).toBe(
@@ -1568,6 +1650,7 @@ return function(t)
 		end)
 		it("D-191 レイドはクエストの「踏破」に数えない", function()
 			local m = Fixtures.master(function(d)
+				Fixtures.ungateEvents(d)
 				d.Constants.raidHpMult = 0.01 -- 討伐する
 			end)
 			local slot = findSlot("raid", m)
@@ -1621,6 +1704,7 @@ return function(t)
 			expect(K.merchantRarityBias >= 1).toBe(true)
 			-- 倍率 1 なら宝箱の表（コモン抜き）と同じ重み
 			local m1 = Fixtures.master(function(d)
+				Fixtures.ungateEvents(d)
 				d.Constants.merchantRarityBias = 1
 			end)
 			expect(Merchant.rarityTable(m1.dungeons.dng_tower, m1.K)).toEqual({
@@ -1655,6 +1739,7 @@ return function(t)
 			-- 1 未満は検証で止める（下位を重くしない）
 			local ok = pcall(function()
 				Fixtures.master(function(d)
+					Fixtures.ungateEvents(d)
 					d.Constants.merchantRarityBias = 0.5
 				end)
 			end)

@@ -663,4 +663,59 @@ return function(t)
 			expect(Tutorial.stateTriggers(s, master).upperJobAvailable).toBe(nil) -- 指南書がない
 		end)
 	end)
+	describe("D-481 チュートリアルの求人には美形を1人入れる", function()
+		local Appearance = require("../src/core/Appearance")
+		local Rng = require("../src/core/Rng")
+		local function beaCount(cands: { any }): number
+			local n = 0
+			for _, c in cands do
+				if Appearance.looksOf(c.appearanceId, master) == K.tutorialHireLooks then
+					n += 1
+				end
+			end
+			return n
+		end
+		it(
+			"D-481 チュートリアル中は、どの種でも候補に美形が1人以上いる。名前は重ならない",
+			function()
+				for seed = 1, 200 do
+					local s = newPlayer(seed)
+					local cands = Hiring.rollCandidates(s, Rng.new(seed), master, T0)
+					expect(beaCount(cands) >= 1).toBe(true)
+					local names = {}
+					for _, c in cands do
+						expect(names[c.name]).toBe(nil)
+						names[c.name] = true
+						local a = master.appearances[c.appearanceId] or nil
+						if c.kind == "general" and a then
+							expect(a.gender).toBe(c.gender)
+							expect(a.outfitClass).toBe(master.jobs[c.jobId].outfitClass)
+						end
+					end
+				end
+			end
+		)
+		it(
+			"D-481 チュートリアルが済んだ後は、美形を足さない（ふつうの割合のまま）",
+			function()
+				local without = 0
+				for seed = 1, 200 do
+					local s = Game.newState(master, seed, T0)
+					if beaCount(Hiring.rollCandidates(s, Rng.new(seed), master, T0)) == 0 then
+						without += 1
+					end
+				end
+				expect(without > 0).toBe(true)
+			end
+		)
+		it("D-481 雇用の開始（HireStart）でも、チュートリアル中は美形が1人以上", function()
+			for seed = 1, 30 do
+				local s = newPlayer(seed)
+				s.gold = 10_000
+				local r = run(s, { type = "HireStart" })
+				expect(r.ok).toBe(true)
+				expect(beaCount(s.hireSession.candidates) >= 1).toBe(true)
+			end
+		end)
+	end)
 end
