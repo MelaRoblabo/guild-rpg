@@ -80,6 +80,11 @@ end
 local function modeRank(rewards: any): number?
 	local best: number?, bestW = nil, -1
 	for _, c in rewards.chests or {} do
+		if c.rank then -- 届いたときに決めた箱（D-479）：数の一番多いランク
+			if c.count > bestW then
+				best, bestW = c.rank, c.count
+			end
+		end
 		for rank, w in c.rarityWeights or {} do
 			if w > bestW then
 				best, bestW = rank, w

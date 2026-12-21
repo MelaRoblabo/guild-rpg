@@ -173,9 +173,9 @@ end
 
 local function build(params: any?, _api: Nav.Api): Nav.Built
 	local view = Session.view
-	local steps = master.playtimeRewards
-	local n = #steps
 	local q = if view then Game.query.playtime(view, master) else nil
+	local steps = if q then q.steps else master.playtimeRewards -- 宝箱は届く箱の数（D-479）
+	local n = #steps
 	local claimed = if q then q.claimedSteps else 0
 	local reached = if q then q.reachedSteps else 0
 	local base = if view then Chest.baseDungeon(view, master) else nil

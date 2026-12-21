@@ -626,6 +626,10 @@ local function raidPendingToInbox(state: any, now: number, master: any): { strin
 		return uids
 	end
 	state.raidPending = nil
+	if p.chests then -- 届いたときに決めた箱（D-479）は1件にまとめて入れる
+		table.insert(uids, Inbox.push(state, "raid", now, { chests = p.chests }, rngTaker(state), master).uid)
+		return uids
+	end
 	local take = rngTaker(state)
 	for _ = 1, p.count do
 		local entry = Inbox.push(state, "raid", now, Raid.chestSpec(p.rank or 1, 1, master), take, master)
@@ -777,7 +781,7 @@ local function advanceOnline(state: any, ctx: Ctx, events: { any })
 	Quest.refresh(state, ctx.now, master, take) -- D-153：日・週が変わったら入れ替える（引き直しなし）。受け取り残しは破棄（D-356）
 	Login.advance(state, ctx.now, master, events) -- D-155・D-356：その日の最初のオンラインの advance で受け取れることを知らせる
 	-- プレイ時間：前回の advance からのオンラインの経過秒を足す（D-154。留守番の時間は数えない）。届いた段は画面で受け取る（D-356）
-	Playtime.advance(state, t0, ctx.now, master, events)
+	Playtime.advance(state, t0, ctx.now, master, events, rngTaker(state))
 	-- フレンドの宝箱：同じサーバーにフレンドがいる間だけ時計を進める（D-430。人数はサーバーが数えて ctx.friendCount）
 	Friend.advance(state, t0, ctx.now, ctx.friendCount or 0, master, events)
 end
@@ -2424,7 +2428,8 @@ handlers.ClaimRaidReward = function(state, _cmd, ctx)
 		return fail("NOTHING_TO_CLAIM")
 	end
 	state.raidPending = nil
-	local got = Inbox.grant(state, Raid.chestSpec(p.rank or 1, p.count, ctx.master), rngTaker(state), ctx.master)
+	local spec = if p.chests then { chests = p.chests } else Raid.chestSpec(p.rank or 1, p.count, ctx.master)
+	local got = Inbox.grant(state, spec, rngTaker(state), ctx.master)
 	return {
 		ok = true,
 		events = { { type = "RaidRewardClaimed", at = ctx.now, eventSlot = p.eventSlot, rewards = got } },
@@ -2803,6 +2808,7 @@ function Game.query.playtime(state: any, master: any): any
 		claimable = Playtime.claimable(state), -- 届いていてまだ受け取っていない段の数（D-356：プレイ時間の画面で受け取る）
 		nextMinutes = if nextStep then nextStep.minutes else nil,
 		nextRewards = if nextStep then nextStep.rewards else nil, -- 次の段の報酬（D-331 ①：あと何分で何がもらえるか）
+		steps = Playtime.steps(state, master), -- 今日の段の一覧。宝箱は届く箱の数（D-479）
 	}
 end
 

@@ -17,6 +17,7 @@ local UserInputService = game:GetService("UserInputService")
 local Chest = require("@game/ReplicatedStorage/Core/Chest")
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Game = require("@game/ReplicatedStorage/Core/Game")
+local Inbox = require("@game/ReplicatedStorage/Core/Inbox")
 local Art = require("../../ui/Art")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
@@ -233,7 +234,7 @@ local function build(params: any?, _api: Nav.Api): Nav.Built
 	-- その日の主な中身（D-332：1日に1種類）
 	local function mainLine(day: number): LoginFlow.RewardLine?
 		local spec = if day < DAYS then master.loginBonus.days[day] else master.loginBonus.fallback
-		return LoginFlow.dayRewards(spec, goldOf)[1]
+		return LoginFlow.dayRewards(Inbox.preview(spec, master), goldOf)[1] -- 宝箱は届く箱の数（D-479）
 	end
 	local function pictureOf(l: LoginFlow.RewardLine?): string?
 		if l == nil then

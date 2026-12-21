@@ -364,6 +364,44 @@ function Protocol.view(state: any, master: any): any
 			e.great = g
 		end
 	end
+	-- 届いたときに決めた宝箱（D-479：プレイ時間の今日の段・レイドの受け取り待ち）はランクを隠し、山ごとの数だけにする（D-087）。
+	-- プレイ時間の段は絵を選ぶためにマスターデータの rarityWeights を添える（ランクの確率の表で、引いた結果ではない）
+	local function countsOnly(rows: { any }?, weightsOf: ((string) -> any)?): { any }
+		local out, byPile = {}, {}
+		for _, c in rows or {} do
+			local row = byPile[c.pileKey]
+			if row == nil then
+				row = {
+					pileKey = c.pileKey,
+					count = 0,
+					exact = true,
+					rarityWeights = if weightsOf then weightsOf(c.pileKey) else nil,
+				}
+				byPile[c.pileKey] = row
+				table.insert(out, row)
+			end
+			row.count += c.count
+		end
+		return out
+	end
+	if type(v.playtime) == "table" and type(v.playtime.chests) == "table" then
+		local hidden = {}
+		for i, rows in v.playtime.chests do
+			local step = master.playtimeRewards[i]
+			hidden[i] = countsOnly(rows, function(pileKey: string): any
+				for _, c in (step and step.rewards.chests) or {} do
+					if c.pileKey == pileKey then
+						return c.rarityWeights
+					end
+				end
+				return nil
+			end)
+		end
+		v.playtime.chests = hidden
+	end
+	if type(v.raidPending) == "table" and v.raidPending.chests then
+		v.raidPending.chests = countsOnly(v.raidPending.chests)
+	end
 	return v
 end
 

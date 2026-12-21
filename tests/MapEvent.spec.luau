@@ -122,6 +122,13 @@ return function(t)
 			s.unlockedDungeons[master.dungeonList[i].id] = true
 		end
 	end
+	local function pileTotal(s: any, pileKey: string): number
+		local n = 0
+		for _, c in s.chests[pileKey] or {} do
+			n += c
+		end
+		return n
+	end
 	-- 受け取り箱のうちレイドの件（ログインボーナスなども届くので分ける）
 	local function raidInbox(s: any): { any }
 		local out = {}
@@ -566,6 +573,39 @@ return function(t)
 				expect(oldBoxes(s, "special:raid")).toBe(2) -- 1パーティ1箱分（格ごとの数の箱：宝箱1つ＝装備1つ）
 				expect(s.raidPending).toBe(nil)
 				expect(exec(s, { type = "ClaimRaidReward" }, at + 201, m).error).toBe("NOTHING_TO_CLAIM")
+			end
+		)
+		it(
+			"D-479 レイドの宝箱は届いたときにランクと箱の数を決め、ウィンドウに出す数と受け取る箱の数が同じ（ランクは要約に出さない）",
+			function()
+				for _, claim in { true, false } do
+					local m = raidMaster(0.01)
+					local slot = findSlot("raid", m)
+					local s = newState(1, m)
+					local p2 = addParty(s, m)
+					local at = startOf(slot)
+					exec(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, at, m)
+					exec(s, { type = "DispatchEvent", partyIndex = p2, eventSlot = slot }, at + 30, m)
+					Game.advance(s, ctx(hitBy(at + 30, m), true, m))
+					expect(s.raidPending.count).toBe(2)
+					local v = Protocol.view(s, m)
+					expect(string.find(serde.encode("json", v.raidPending.chests), '"rank"', 1, true)).toBe(nil)
+					local shown = 0
+					for _, c in v.raidPending.chests do
+						shown += c.count
+					end
+					expect(oldBoxes(s, "special:raid")).toBe(0)
+					local before = pileTotal(s, "special:raid")
+					if claim then
+						expect(exec(s, { type = "ClaimRaidReward" }, at + 200, m).ok).toBe(true)
+					else
+						expect(exec(s, { type = "DismissRaidReward" }, at + 200, m).ok).toBe(true)
+						expect(#raidInbox(s)).toBe(1) -- 決めた箱は1件にまとめる
+						exec(s, { type = "ClaimInbox" }, at + 201, m)
+					end
+					expect(pileTotal(s, "special:raid") - before).toBe(shown)
+					expect(oldBoxes(s, "special:raid")).toBe(2)
+				end
 			end
 		)
 		it("D-179 討伐の後に到着したパーティにも宝箱が1つ", function()

@@ -96,6 +96,43 @@ local function resolve(state: any, spec: any, takeRng: () -> Rng.Rng, master: an
 	return out
 end
 
+-- 宝箱の行（マスターデータの rewards.chests の形）のランクと箱の数を、届いたときに決める（D-479）。
+-- 決めた行は exact（rank と count がもう箱の数）にして返す。受け取るときに resolve へ渡しても数は変わらない。
+-- 受け取る前の画面でも、届く箱の数をそのまま見せられる
+function Inbox.rollChests(chests: { any }?, takeRng: () -> Rng.Rng, master: any): { any }
+	if chests == nil or #chests == 0 then
+		return {}
+	end
+	local r = resolve({}, { chests = chests }, takeRng, master)
+	for _, c in r.chests do
+		c.exact = true
+	end
+	return r.chests
+end
+
+-- 画面に出す前の報酬の形（D-479）：ランクの決まっている宝箱の行は、届く箱の数（格ごとの数を掛けた数）に直す。
+-- ランクを引く行はそのまま（届いたときに Inbox.rollChests で決める）
+function Inbox.preview(spec: any?, master: any): any?
+	if spec == nil or spec.chests == nil then
+		return spec
+	end
+	local out = table.clone(spec)
+	out.chests = {}
+	for _, c in spec.chests do
+		if c.rank and not c.exact then
+			table.insert(out.chests, {
+				pileKey = c.pileKey,
+				rank = c.rank,
+				count = c.count * Chest.dropCount(c.rank, master),
+				exact = true,
+			})
+		else
+			table.insert(out.chests, c)
+		end
+	end
+	return out
+end
+
 -- 受け取り箱に1件入れる。spec はマスターデータの rewards の形、uniqueId はログインボーナス7日目のユニーク（D-155）
 -- takeRng は宝箱のランクを引くときだけ呼ぶ（1件につき最大1本）
 function Inbox.push(

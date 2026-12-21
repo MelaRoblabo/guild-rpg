@@ -36,6 +36,13 @@ local CLOSED_CHEST = 1 -- 閉じた宝箱の絵
 local function pendingCount(): number
 	local v = Session.view
 	local p = v and v.raidPending
+	if p and p.chests then -- 届いたときに決めた箱の数（D-479）
+		local n = 0
+		for _, c in p.chests do
+			n += c.count
+		end
+		return n
+	end
 	return if p then p.count or 0 else 0
 end
 

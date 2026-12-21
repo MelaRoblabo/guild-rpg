@@ -204,6 +204,22 @@ function Raid.arrive(state: any, e: any, takeRng: () -> Rng.Rng, master: any, ev
 		p.eventSlot = e.eventSlot
 		p.rank = rank -- 倒した段位（D-412：宝箱の表）
 		p.count += chests
+		-- 届いたときにランクと箱の数を決める（D-479）。受け取りのウィンドウはこの箱の数を出す
+		local rolled = Inbox.rollChests(Raid.chestSpec(rank, chests, master).chests, takeRng, master)
+		p.chests = p.chests or {}
+		for _, c in rolled do
+			local same = nil
+			for _, have in p.chests do
+				if have.pileKey == c.pileKey and have.rank == c.rank then
+					same = have
+				end
+			end
+			if same then
+				same.count += c.count
+			else
+				table.insert(p.chests, c)
+			end
+		end
 		table.insert(
 			events,
 			{ type = "RaidReward", at = at, eventSlot = e.eventSlot, count = chests, pending = p.count }

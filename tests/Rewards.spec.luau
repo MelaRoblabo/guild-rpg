@@ -35,6 +35,13 @@ return function(t)
 		return n
 	end
 	local K = master.K
+	local function pileTotal(s: any, pileKey: string): number
+		local n = 0
+		for _, c in s.chests[pileKey] or {} do
+			n += c
+		end
+		return n
+	end
 
 	local function ctx(now: number, online: boolean?, m: any?)
 		return { now = now, master = m or master, online = if online == nil then true else online }
@@ -802,6 +809,25 @@ return function(t)
 	end)
 
 	describe("ログインボーナス（D-155, D-169）", function()
+		it(
+			"D-479 7日目の代わりの宝箱は、画面に出す数（Inbox.preview）と受け取る箱の数が同じ",
+			function()
+				local spec = master.loginBonus.fallback
+				local shown = 0
+				for _, c in Inbox.preview(spec, master).chests do
+					shown += c.count
+				end
+				local want = 0
+				for _, c in spec.chests do
+					want += c.count * drop[c.rank]
+				end
+				expect(shown).toBe(want)
+				local s = newState()
+				local before = pileTotal(s, spec.chests[1].pileKey)
+				Inbox.grant(s, spec, rngOf(1), master)
+				expect(pileTotal(s, spec.chests[1].pileKey) - before).toBe(shown)
+			end
+		)
 		local function claimLogin(s: any, now: number, m: any?): any
 			return Game.execute(s, { type = "ClaimLogin" }, { now = now, master = m or master, online = true })
 		end
@@ -1073,6 +1099,49 @@ return function(t)
 				expect(oldBoxes(s, "special:playtime")).toBe(want)
 				expect(#s.inbox).toBe(0)
 				expect(Game.execute(s, { type = "ClaimPlaytime" }, ctx(T0 + 31 * 60)).error).toBe("NOTHING_TO_CLAIM")
+			end
+		)
+		it(
+			"D-479 プレイ時間の宝箱は日の区切りでランクと箱の数を決め、画面に出す数（要約の steps）と受け取る箱の数が同じ",
+			function()
+				local s = newState()
+				Game.advance(s, ctx(T0))
+				Game.advance(s, ctx(T0 + 60))
+				expect(s.playtime.chestsDay).toBe(s.playtime.dayIndex)
+				-- 画面は要約（ランクを隠した形：D-087）で数を出す
+				local v = Protocol.view(s, master)
+				expect(string.find(serde.encode("json", v.playtime), '"rank"', 1, true)).toBe(nil)
+				local shown = 0
+				for i = 1, 4 do
+					for _, c in Game.query.playtime(v, master).steps[i].rewards.chests or {} do
+						shown += c.count
+					end
+				end
+				-- 表の数ではなく、格ごとの数を掛けた届く箱の数
+				local rolled, old, want = 0, 0, 0
+				for i = 1, 4 do
+					for _, c in s.playtime.chests[i] do
+						rolled += c.count
+						expect(c.count % drop[c.rank]).toBe(0)
+						old += c.count // drop[c.rank]
+					end
+					for _, c in master.playtimeRewards[i].rewards.chests or {} do
+						want += c.count
+					end
+				end
+				expect(shown).toBe(rolled)
+				expect(old).toBe(want)
+				expect(shown > want).toBe(true)
+				local before = pileTotal(s, "special:playtime")
+				Game.advance(s, ctx(T0 + 31 * 60))
+				expect(Game.execute(s, { type = "ClaimPlaytime" }, ctx(T0 + 31 * 60)).ok).toBe(true)
+				expect(pileTotal(s, "special:playtime") - before).toBe(shown)
+				-- 同じ日は決め直さない・次の日に決め直す
+				local saved = serde.encode("json", s.playtime.chests)
+				Game.advance(s, ctx(T0 + 40 * 60))
+				expect(serde.encode("json", s.playtime.chests)).toBe(saved)
+				Game.advance(s, ctx(T0 + DAY + 60))
+				expect(s.playtime.chestsDay).toBe(Calendar.dayIndex(T0 + DAY))
 			end
 		)
 		it("D-154 1日2時間まで。それより先の段階はない", function()
