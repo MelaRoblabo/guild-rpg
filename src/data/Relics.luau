@@ -6,6 +6,9 @@
 --   atkMult           ：武器の攻撃力に掛ける倍率（「高い攻撃力」）
 --   effects           ：固有の効果（ふつうのエンチャントの型。個体補正の上限 personalBonusCap の外で足す）
 --   descEn            ：画面に出す効果の1行。名前（nameEn）は品の名前の代わりに出す
+-- 強さは、その大型ダンジョンが出る時点の最上位の装備（最前線のダンジョンの最大レアリティ +0）から約2段上に抑える（D-478）。
+--   自動の探索で踏破率50%になる敵の強さで測った：メイス 2段（戦士の武器に換算。僧侶の武器の攻撃力は戦闘にほぼ効かない）・
+--   ユグドラシル 約2.5段・短剣 約2.1段・レラスクリース 約2.2段。前の値（メイス 回復+60% など）は 3.4〜6段だった。
 -- 値はすべて仮（シミュレーションで決める）。レラスクリースは造語の固有名で、どの言語でも訳さない
 
 return {
@@ -15,12 +18,12 @@ return {
 		nameEn = "Mace of Judgment",
 		dungeonId = "gdg_azure_tomb",
 		baseId = "eq_wpn_mace",
-		rarity = 6,
-		grade = 3,
+		rarity = 7,
+		grade = 0,
 		itemLevel = 6,
-		atkMult = 1.2,
-		effects = { { kind = "healPct", value = 0.6 } },
-		descEn = "Healing +60%",
+		atkMult = 1.0,
+		effects = { { kind = "healPct", value = 0.2 } },
+		descEn = "Healing +20%",
 	},
 	{
 		id = "rel_yggdrasil",
@@ -29,11 +32,11 @@ return {
 		dungeonId = "gdg_cursed_world_tree",
 		baseId = "eq_wpn_staff",
 		rarity = 7,
-		grade = 3,
+		grade = 0,
 		itemLevel = 10,
-		atkMult = 1.2,
-		effects = { { kind = "lifesteal", value = 0.15 } },
-		descEn = "Drain 15% of damage as HP",
+		atkMult = 1.0,
+		effects = { { kind = "lifesteal", value = 0.005 } },
+		descEn = "Drain 0.5% of damage as HP",
 	},
 	{
 		id = "rel_lucifers_dagger",
@@ -42,9 +45,9 @@ return {
 		dungeonId = "gdg_fallen_angel_tower",
 		baseId = "eq_wpn_dagger",
 		rarity = 8,
-		grade = 3,
+		grade = 0,
 		itemLevel = 14,
-		atkMult = 1.0,
+		atkMult = 0.95,
 		effects = { { kind = "doubleHit", value = 1 } },
 		descEn = "Always strikes twice",
 	},
@@ -57,7 +60,7 @@ return {
 		rarity = 8,
 		grade = 3,
 		itemLevel = 17,
-		atkMult = 1.3,
+		atkMult = 1.0,
 		effects = {
 			{ kind = "defPct", def = "pdef", value = 0.3 },
 			{ kind = "defPct", def = "mdef", value = 0.3 },

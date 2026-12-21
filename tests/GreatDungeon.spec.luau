@@ -327,33 +327,48 @@ return function(t)
 			expect(r2.error).toBe("GREAT_NO_REPEAT")
 		end)
 
-		it("D-444 レリックの回復は個体補正の上限の外、必ず2回攻撃、防御の割合", function()
-			local m = weak
-			local K = m.K
-			local function snapWith(relicId: string, jobId: string)
-				local relic = m.relics[relicId]
-				return Formulas.memberSnapshot({
-					uid = "a",
-					slot = 1,
-					jobId = jobId,
-					level = 1,
-					baseStats = { str = 10, mag = 10, agi = 10, dex = 10, hp = 100 },
-					giftIds = {},
-					equipment = {
-						weapon = {
-							baseId = relic.baseId,
-							rarity = relic.rarity,
-							grade = relic.grade,
-							itemLevel = relic.itemLevel,
-							relicId = relicId,
+		it(
+			"D-444・D-478 レリックの回復は個体補正の上限の外、必ず2回攻撃、防御の割合",
+			function()
+				local K = weak.K
+				local function snapWith(relicId: string, jobId: string, mm: any?)
+					local m = mm or weak
+					local relic = m.relics[relicId]
+					return Formulas.memberSnapshot({
+						uid = "a",
+						slot = 1,
+						jobId = jobId,
+						level = 1,
+						baseStats = { str = 10, mag = 10, agi = 10, dex = 10, hp = 100 },
+						giftIds = {},
+						equipment = {
+							weapon = {
+								baseId = relic.baseId,
+								rarity = relic.rarity,
+								grade = relic.grade,
+								itemLevel = relic.itemLevel,
+								relicId = relicId,
+							},
 						},
-					},
-				}, m)
+					}, m)
+				end
+				-- 上限の外：レリックの回復を上限より大きくした表で、上限で切られないこと（本番の値は上限より小さい）
+				local over = Fixtures.master(function(d)
+					for _, r in d.Relics do
+						if r.id == "rel_mace_of_judgment" then
+							r.effects = { { kind = "healPct", value = K.personalBonusCap + 0.1 } }
+						end
+					end
+				end)
+				expect(snapWith("rel_mace_of_judgment", "job_priest", over).healRate > K.personalBonusCap).toBe(true)
+				local mace = weak.relics.rel_mace_of_judgment
+				expect(math.abs(snapWith("rel_mace_of_judgment", "job_priest").healRate - mace.effects[1].value) < 1e-9).toBe(
+					true
+				)
+				expect(snapWith("rel_lucifers_dagger", "job_thief").doubleHit).toBe(1)
+				expect(snapWith("rel_yggdrasil", "job_mage").lifesteal).toBe(weak.relics.rel_yggdrasil.effects[1].value)
 			end
-			expect(snapWith("rel_mace_of_judgment", "job_priest").healRate > K.personalBonusCap).toBe(true)
-			expect(snapWith("rel_lucifers_dagger", "job_thief").doubleHit).toBe(1)
-			expect(snapWith("rel_yggdrasil", "job_mage").lifesteal).toBe(0.15)
-		end)
+		)
 
 		it(
 			"D-441 ④ 層の中もキャンプの間も、再生は行き先にいる（帰り道にならない）",

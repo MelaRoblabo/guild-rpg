@@ -251,7 +251,7 @@
 ## 7c. 大型ダンジョン（GreatDungeons.luau、D-441）とレリック（Relics.luau、D-444）
 
 - **GreatDungeons**：Dungeons と同じ項目に、`layerFloors`（1層のフロア数。奇数）・`midBosses`（層の最後の中ボス）・`layerChestRarityWeights`（層ごとの宝箱の重み。層の数と同じ数）・`unlockAfterClear`（踏破で解放する通常のダンジョン）・`unlockClears`（何回目の踏破で開くか。1 か 2、省略は 1。2 は初回踏破のあともう一度踏破したとき。初回踏破で次の通常のダンジョンも開く所の見せ場を重ねないため：D-456）を足す。`floors` は `layerFloors` で割り切れる数。ID の表（`master.dungeons`）には入れ、深さの順の一覧（`dungeonList`）には入れない（`master.greatDungeonList`）。calibrate が作る Dungeons.luau とは別に手で持つ。数値は仮。
-- **Relics**：`dungeonId`（大型ダンジョン）・`baseId`（元の武器）・`rarity`・`grade`・`itemLevel`・`atkMult`（武器の攻撃力の倍率）・`effects`（`healPct`・`lifesteal`・`doubleHit`・`defPct`。個体補正の上限の外）・`descEn`。装備の個体は `relicId` を持つ。
+- **Relics**：`dungeonId`（大型ダンジョン）・`baseId`（元の武器）・`rarity`・`grade`・`itemLevel`・`atkMult`（武器の攻撃力の倍率）・`effects`（`healPct`・`lifesteal`・`doubleHit`・`defPct`。個体補正の上限の外）・`descEn`。装備の個体は `relicId` を持つ。強さは、その大型ダンジョンが出る時点の最上位の装備（最前線のダンジョンの最大レアリティ +0）から約2段上に抑える（自動の探索で測る。D-478）。
 
 ## 7b. 特産品（Signatures.luau、D-411）
 
