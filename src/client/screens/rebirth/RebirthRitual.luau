@@ -930,6 +930,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		frame = frame,
 		scrim = 1,
 		noGold = true, -- 演出（D-365）
+		refreshOnPurchase = true, -- 顔を残すロケットを買えたら作り直す
 		destroy = function()
 			stopAll(loops)
 			stopAll(askLoops)

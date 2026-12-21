@@ -203,7 +203,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		Motion.pulse(join)
 		box.Parent = frame
 	end
-	return { frame = frame, scrim = 1, locked = true }
+	return { frame = frame, scrim = 1, locked = true, refreshOnPurchase = true }
 end
 
 Nav.register("RebirthCompare", build)

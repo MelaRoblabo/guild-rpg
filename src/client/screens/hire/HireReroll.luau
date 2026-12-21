@@ -118,7 +118,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	reroll.LayoutOrder = 2
 	reroll.Parent = actions
-	return { frame = frame, scrim = 1 }
+	return { frame = frame, scrim = 1, refreshOnPurchase = true }
 end
 
 Nav.register("HireReroll", build)

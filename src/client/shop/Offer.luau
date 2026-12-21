@@ -14,6 +14,7 @@ local Calendar = require("@game/ReplicatedStorage/Core/Calendar")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
 local Motion = require("../ui/Motion")
+local Nav = require("../ui/Nav")
 local RewardBurst = require("../ui/RewardBurst")
 local Root = require("../ui/Root")
 local Session = require("../Session")
@@ -274,8 +275,19 @@ local function burst(items: { [string]: number })
 end
 
 function Offer.start()
+	-- 買えた品の数は、出来事より後に届く要約で増える。要約が変わってから、開いている画面を作り直す
+	local purchased = false
+	Session.changed:connect(function()
+		if purchased then
+			purchased = false
+			Nav.refreshOnPurchase()
+		end
+	end)
 	Session.events:connect(function(_reason: string, events: { any })
 		for _, ev in events do
+			if ev.type == "PurchaseGranted" then
+				purchased = true
+			end
 			if
 				(ev.type == "PurchaseGranted" or ev.type == "VipClaimed" or ev.type == "CommunityRewarded")
 				and type(ev.items) == "table"

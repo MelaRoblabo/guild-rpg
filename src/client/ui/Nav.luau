@@ -33,6 +33,9 @@ export type Built = {
 	passThrough: boolean?,
 	locked: boolean?,
 	noGold: boolean?,
+	-- Robux で品を買えたら、この画面を作り直す（開いたときの品の数で「買う」ボタンを出している画面。
+	-- 作り直さないと、買えた品を使えず「買う」ボタンのままになる）
+	refreshOnPurchase: boolean?,
 }
 export type Builder = (params: any?, api: Api) -> Built
 
@@ -261,6 +264,18 @@ function Nav.replace(id: string, params: any?)
 	end
 	table.insert(layers, makeLayer(id, params))
 	Nav.changed:fire(Nav.topId())
+end
+
+-- 品を買えたとき（shop/Offer）：いちばん上の画面が refreshOnPurchase なら、同じ引数で作り直す
+function Nav.refreshOnPurchase()
+	local top = layers[#layers]
+	local entry = stack.entries[#stack.entries]
+	if top == nil or entry == nil or not top.built.refreshOnPurchase then
+		return
+	end
+	table.remove(layers)
+	destroyLayer(top)
+	table.insert(layers, makeLayer(entry.id, entry.params))
 end
 
 function Nav.close()

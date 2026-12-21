@@ -250,7 +250,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	})
 	nice.LayoutOrder = 2
 	nice.Parent = actions
-	return { frame = frame, scrim = 1, locked = true }
+	return { frame = frame, scrim = 1, locked = true, refreshOnPurchase = true }
 end
 
 Nav.register("RebirthFace", build)
