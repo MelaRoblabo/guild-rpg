@@ -23,6 +23,7 @@ return {
 	-- ServerScriptService にあるので端末からは見えない
 	adminUserIds = {
 		[3407099658] = true,
+		[5138611155] = true, -- 2026-12-21 追加
 	} :: { [number]: boolean },
 
 	-- サーバー権限・通信（M7-3 で使う）
