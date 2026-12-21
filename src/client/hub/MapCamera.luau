@@ -1,6 +1,7 @@
 --!strict
 -- 3D マップのカメラ（D-270 ④⑤）。
---   1本指／右ドラッグ＝注目点の周りを回る、2本指／左ドラッグ＝地図の上を滑らせる、ピンチ／ホイール＝寄る。地図の外へは出ない。
+--   右ドラッグ＝注目点の周りを回る、左ドラッグ＝地図の上を滑らせる、ホイール＝寄る。地図の外へは出ない。
+--   タッチは Roblox の標準に合わせる：左半分＝その場に出るスティックで動く、右半分のドラッグ＝回る、ピンチ＝寄る（2026-12-21）。
 --   右ドラッグで向きを変えるのは Shift+P のフリーカメラに合わせた（D-270 ④）。
 --   MapCamera.focus(pos) でその物へ移り、移ったあとは俯瞰でゆっくり旋回する。自分で動かしたら旋回をやめる。
 --   タップ（動かさずに離した）は onTap に画面の位置を渡す（3D の物を選ぶのは World3D）。
@@ -320,18 +321,101 @@ UserInputService.WindowFocusReleased:Connect(function()
 	end
 end)
 
--- タッチ（1本＝回る、2本＝ピンチで寄る・滑らせる）
-local touches: { [InputObject]: Vector2 } = {}
-local touchStart: { at: Vector2, time: number, moved: number }? = nil
+-- タッチ（Roblox の標準のカメラに合わせる：2026-12-21）
+--   画面の左半分で始めた指＝その場に出るスティック（ダイナミックサムスティック）で地図の上を動く。倒した量で速さ。
+--   右半分で始めた指＝ドラッグで回る。2本指＝ピンチで寄る・離れる（滑らせない）。
+--   動かさずに離した指はタップ（左右どちらでも onTap）。スティックは指が少し動いてから出す（タップで一瞬出ないように）
+type TouchRec = { pos: Vector2, start: Vector2, time: number, moved: number, role: string }
+local touches: { [InputObject]: TouchRec } = {}
 local lastPinch: number? = nil
-local lastMid: Vector2? = nil
+local pinching = false
+local STICK_RADIUS = 70 -- スティックを倒しきる距離（画素。画面の動きの値）
+local stickInput: InputObject? = nil
+local stickVec = Vector2.zero -- 今の倒し具合（-1〜1。上が負）
+local stickGui: ScreenGui? = nil
 
-local function touchList(): { Vector2 }
-	local out = {}
-	for _, p in touches do
-		table.insert(out, p)
+local function round(f: GuiObject)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0.5, 0)
+	c.Parent = f
+end
+
+local function stickParts(): (Frame, Frame)
+	local g = stickGui
+	if g == nil or g.Parent == nil then
+		local player = game:GetService("Players").LocalPlayer
+		local ng = Instance.new("ScreenGui")
+		ng.AutoLocalize = false
+		ng.Name = "MapThumbstick"
+		ng.IgnoreGuiInset = true
+		ng.ScreenInsets = Enum.ScreenInsets.None
+		ng.ResetOnSpawn = false
+		ng.DisplayOrder = 5
+		local ring = Instance.new("Frame")
+		ring.Name = "Ring"
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.Size = UDim2.fromOffset(STICK_RADIUS * 2, STICK_RADIUS * 2)
+		ring.BackgroundColor3 = Color3.new(0, 0, 0)
+		ring.BackgroundTransparency = 0.6
+		ring.Visible = false
+		round(ring)
+		local rs = Instance.new("UIStroke")
+		rs.Color = Color3.new(1, 1, 1)
+		rs.Transparency = 0.5
+		rs.Thickness = 3
+		rs.Parent = ring
+		ring.Parent = ng
+		local knob = Instance.new("Frame")
+		knob.Name = "Knob"
+		knob.AnchorPoint = Vector2.new(0.5, 0.5)
+		knob.Size = UDim2.fromOffset(60, 60)
+		knob.BackgroundColor3 = Color3.new(1, 1, 1)
+		knob.BackgroundTransparency = 0.35
+		knob.Visible = false
+		round(knob)
+		knob.Parent = ng
+		ng.Parent = player:WaitForChild("PlayerGui")
+		stickGui = ng
+		g = ng
 	end
-	return out
+	local gg = g :: ScreenGui
+	return gg:FindFirstChild("Ring") :: Frame, gg:FindFirstChild("Knob") :: Frame
+end
+
+-- 画面の点（InputObject.Position は上の帯の下から数える）を、帯を含めた画面の点に直す
+local function screenPoint(p: Vector2): Vector2
+	local inset = GuiService:GetGuiInset()
+	return p + inset
+end
+
+local function hideStick()
+	stickInput = nil
+	stickVec = Vector2.zero
+	if stickGui and stickGui.Parent then
+		local ring, knob = stickParts()
+		ring.Visible = false
+		knob.Visible = false
+	end
+end
+
+local function touchCount(): number
+	local n = 0
+	for _ in touches do
+		n += 1
+	end
+	return n
+end
+
+local function twoTouches(): (Vector2?, Vector2?)
+	local a, b = nil, nil
+	for _, r in touches do
+		if a == nil then
+			a = r.pos
+		elseif b == nil then
+			b = r.pos
+		end
+	end
+	return a, b
 end
 
 UserInputService.TouchStarted:Connect(function(input, gp)
@@ -339,63 +423,84 @@ UserInputService.TouchStarted:Connect(function(input, gp)
 		return
 	end
 	local p = Vector2.new(input.Position.X, input.Position.Y)
-	touches[input] = p
-	local n = 0
-	for _ in touches do
-		n += 1
-	end
-	if n == 1 then
-		touchStart = { at = p, time = os.clock(), moved = 0 }
-	else
-		touchStart = nil
-		lastPinch, lastMid = nil, nil
+	local cam = Workspace.CurrentCamera
+	local half = if cam then cam.ViewportSize.X / 2 else math.huge
+	touches[input] = {
+		pos = p,
+		start = p,
+		time = os.clock(),
+		moved = 0,
+		role = if screenPoint(p).X < half then "move" else "look",
+	}
+	if touchCount() >= 2 then
+		-- 2本目が来たらピンチだけにする（スティック・回すは止める）
+		pinching = true
+		lastPinch = nil
+		hideStick()
 	end
 end)
 
 UserInputService.TouchMoved:Connect(function(input)
-	local prev = touches[input]
-	if prev == nil then
+	local r = touches[input]
+	if r == nil then
 		return
 	end
 	local p = Vector2.new(input.Position.X, input.Position.Y)
-	touches[input] = p
-	local list = touchList()
-	if #list == 1 then
-		local d = p - prev
-		if touchStart then
-			touchStart.moved += d.Magnitude
-		end
-		if touchStart == nil or touchStart.moved > TAP_MOVE then
+	local d = p - r.pos
+	r.pos = p
+	r.moved += d.Magnitude
+	if pinching then
+		local a, b = twoTouches()
+		if a and b then
 			stopAuto()
-			rotate(d)
+			local gap = (a - b).Magnitude
+			if lastPinch and gap > 0 then
+				zoom(lastPinch / gap)
+			end
+			lastPinch = gap
 		end
-	elseif #list >= 2 then
-		stopAuto()
-		local a, b = list[1], list[2]
-		local gap = (a - b).Magnitude
-		local mid = (a + b) / 2
-		if lastPinch and gap > 0 then
-			zoom(lastPinch / gap)
-		end
-		if lastMid then
-			pan(mid - lastMid)
-		end
-		lastPinch, lastMid = gap, mid
+		return
+	end
+	if r.moved <= TAP_MOVE or suspended then
+		return
+	end
+	stopAuto()
+	if r.role == "look" then
+		rotate(d)
+	else
+		-- スティック：指を置いた所を中心に、倒した量で動く
+		local off = p - r.start
+		local m = off.Magnitude
+		stickVec = if m > 0 then off.Unit * math.min(1, m / STICK_RADIUS) else Vector2.zero
+		stickInput = input
+		local ring, knob = stickParts()
+		local c = screenPoint(r.start)
+		ring.Position = UDim2.fromOffset(c.X, c.Y)
+		local k = c + stickVec * STICK_RADIUS
+		knob.Position = UDim2.fromOffset(k.X, k.Y)
+		ring.Visible = true
+		knob.Visible = true
 	end
 end)
 
 UserInputService.TouchEnded:Connect(function(input)
-	if touches[input] == nil then
+	local r = touches[input]
+	if r == nil then
 		return
 	end
 	touches[input] = nil
-	local st = touchStart
-	local empty = next(touches) == nil
-	if empty then
-		lastPinch, lastMid = nil, nil
-		touchStart = nil
-		if st and st.moved <= TAP_MOVE and os.clock() - st.time <= TAP_TIME and MapCamera.onTap then
-			MapCamera.onTap(st.at)
+	if stickInput == input then
+		hideStick()
+	end
+	local n = touchCount()
+	if n < 2 then
+		lastPinch = nil
+	end
+	if n == 0 then
+		local wasPinch = pinching
+		pinching = false
+		if not wasPinch and r.moved <= TAP_MOVE and os.clock() - r.time <= TAP_TIME and MapCamera.onTap then
+			MapCamera.onTap(r.start)
 		end
 	end
 end)
@@ -449,6 +554,13 @@ RunService:BindToRenderStep("GuildMapCamera", Enum.RenderPriority.Camera.Value +
 		elseif follow then
 			follow = nil -- 追っていた物がなくなった（ギルド・ダンジョンに入った）
 		end
+	end
+	-- タッチのスティック（画面の左半分：上に倒すと前へ）。速さはゲームパッドの左スティックと同じ
+	if stickVec ~= Vector2.zero then
+		local right = Vector3.new(math.cos(yaw), 0, -math.sin(yaw))
+		local forward = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
+		local step = dist * KEY_PAN * dt
+		focus = clampFocus(focus - forward * stickVec.Y * step + right * stickVec.X * step)
 	end
 	-- キーボード（W・A・S・D・E・Q、Shift で速く）
 	local allowed = MapCamera.keysAllowed == nil or (MapCamera.keysAllowed :: () -> boolean)()
