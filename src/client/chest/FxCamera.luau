@@ -21,6 +21,8 @@ local SHAKE_FREQ = 18 -- 揺れの速さ
 type Move = { from: CFrame, to: CFrame, fov0: number, fov1: number, t0: number, dur: number, ease: (number) -> number }
 
 local active = false
+local finishing = 0 -- 戻している途中の finish の番号（0 は戻していない）。戻す途中で begin されたら取り消す
+local finishSeq = 0
 local saved: { cf: CFrame, fov: number }? = nil
 local base = CFrame.new()
 local fov = 70
@@ -79,6 +81,13 @@ end
 
 function FxCamera.begin()
 	if active then
+		-- 前の演出の「地図へ戻す」途中なら取り消して、そのまま続けて使う（戻し終わりに地図のカメラへ
+		-- 返されて、次の演出のカメラが動かなくなるのを防ぐ）。saved は最初の地図の位置のまま
+		if finishing ~= 0 then
+			finishing = 0
+			move = nil
+			trauma, hold, kick = 0, 0, 0
+		end
 		return
 	end
 	local cam = Workspace.CurrentCamera
@@ -99,7 +108,14 @@ function FxCamera.finish(seconds: number?)
 		return
 	end
 	local s = saved
+	finishSeq += 1
+	local my = finishSeq
+	finishing = my
 	local function done()
+		if finishing ~= my then
+			return -- 戻す途中で次の演出が begin した
+		end
+		finishing = 0
 		active = false
 		RunService:UnbindFromRenderStep("ChestFxCamera")
 		local cam = Workspace.CurrentCamera

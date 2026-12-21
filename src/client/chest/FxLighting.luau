@@ -15,6 +15,7 @@ local FxLighting = {}
 
 type Saved = { [Instance]: { [string]: any } }
 local saved: Saved? = nil
+local restoring: Saved? = nil -- finish で地図の値へ戻している途中の、戻り先の値
 local lastFlash = 0
 local FLASH_GAP = 0.34 -- 画面全体の明滅は1秒3回まで（D-145）
 
@@ -61,6 +62,13 @@ function FxLighting.begin()
 		return
 	end
 	MapAmbience.pause(true)
+	-- 地図の値へ戻している途中なら、その戻り先（地図の値）をそのまま使う。途中の値を覚えると、
+	-- 演出を続けて見るたびに地図の色が少しずつずれる
+	if restoring then
+		saved = restoring
+		restoring = nil
+		return
+	end
 	local s: Saved = {}
 	remember(Lighting, { "ExposureCompensation" }, s)
 	remember(find("MapGrade"), { "Brightness", "Saturation", "Contrast", "TintColor" }, s)
@@ -146,8 +154,13 @@ function FxLighting.finish(seconds: number)
 		return
 	end
 	FxLighting.scene("normal", seconds)
+	local s = saved
 	saved = nil
+	restoring = s
 	task.delay(seconds, function()
+		if restoring == s then
+			restoring = nil
+		end
 		if saved == nil then
 			MapAmbience.pause(false)
 		end
