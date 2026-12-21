@@ -55,6 +55,7 @@ local FAST_MIN = 0.05 -- 数が多くても、宝箱1つにこれだけは待つ
 local FAST_TOTAL = 5 -- 速い宝箱を全部開ける秒の目安（FAST_MIN より短くはしない）
 local SLOW = 0.5 -- 倉庫へ行く品が出た宝箱1つ
 local HOLD_SKIP = 0.6 -- 長押しで飛ばすまで
+local OPEN_BEAT = 0.18 -- 品が全部倉庫へ行く宝箱：開いた絵を見せてから装備のマスに置き換えるまで
 local CELL = 76
 local DETAIL_W = 400
 local CARD_PIC = 120 -- 右の詳細の装備の絵（面の低い端末でも、下の比べる棒と Equip まで収まる大きさ）
@@ -587,6 +588,25 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			if not skip and r.fxLevel ~= ChestFx.LIST then
 				Sfx.play("chest_open_small") -- 演出なしで1つ開く（一覧の段は ListGlint の見せ方）
 			end
+		end
+		-- 品が全部倉庫へ行く宝箱（ゴールドのマスにするものがない）は、開いた宝箱のマスをその場で装備のマスに置き換える。
+		-- 前は装備のマスを先に足し、宝箱のマスを次の宝箱で消していたので、並ぶマスの数が1つずつ増えたり減ったりした
+		local found = (r.gold or 0) + (r.soldItemsGold or 0) + (r.autoSoldGold or 0)
+		local swapIn = false
+		if c and keptN > 0 and found <= 0 and #(r.autoSold or {}) == 0 then
+			swapIn = true
+			for _, uid in r.equipmentUids do
+				if not (v and v.equipment[uid]) then
+					swapIn = false -- 装備のマスを作れない品があれば、今まで通り（マスが減らないように）
+				end
+			end
+		end
+		if swapIn and c then
+			if not skip then
+				task.wait(OPEN_BEAT / speed)
+			end
+			removeCell(c)
+			c = nil
 		end
 		local sub = 0
 		for _, uid in r.equipmentUids or {} do
