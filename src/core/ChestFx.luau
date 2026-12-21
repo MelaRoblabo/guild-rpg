@@ -81,6 +81,12 @@ function ChestFx.value(item: any, master: any): number
 		+ ChestFx.enchantTotal(item, master)
 end
 
+-- 装備の種類の桁（EquipmentBases.scoreDigits。戦闘への貢献に合わせて指輪・護符を下げる：2026-12-21）
+local function baseDigits(item: any, master: any): number
+	local base = if item.baseId then master.equipmentBases[item.baseId] else nil
+	return if base and base.scoreDigits then base.scoreDigits else 0
+end
+
 -- 凄さの数字「1/N」の N（D-400・06章 §25c）。本当の確率ではなく、品の中身だけで決める（どの宝箱から出ても同じ）
 function ChestFx.odds(item: any, master: any): number
 	local O = master.K.chestOdds
@@ -89,6 +95,7 @@ function ChestFx.odds(item: any, master: any): number
 		+ O.perRarity * (item.rarity - 1)
 		+ O.perGrade * (item.grade or 0)
 		+ O.perEnchantPoint * ChestFx.enchantTotal(item, master)
+		+ baseDigits(item, master)
 	return math.max(1, math.floor(10 ^ digits + 0.5))
 end
 
@@ -105,6 +112,7 @@ function ChestFx.oddsDigits(item: any, master: any): number
 	return O.perRarity * (item.rarity - 1)
 		+ O.perGrade * (item.grade or 0)
 		+ O.perEnchantPoint * ChestFx.enchantTotal(item, master)
+		+ baseDigits(item, master)
 end
 
 local function slotOf(item: any, master: any): string?

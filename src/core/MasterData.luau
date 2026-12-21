@@ -865,6 +865,9 @@ local function validateContent(c: Checker, d: any)
 			if e.expPct ~= nil then
 				c:number(p .. ".expPct", e.expPct, 0) -- D-082
 			end
+			if e.scoreDigits ~= nil then
+				c:number(p .. ".scoreDigits", e.scoreDigits, nil, 0) -- 装備スコアの桁を下げる（0 以下）
+			end
 			if e.stats ~= nil then
 				for k, v in e.stats do
 					oneOf(c, `{p}.stats`, k, STAT_SET)

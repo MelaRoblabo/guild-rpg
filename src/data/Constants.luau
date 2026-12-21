@@ -236,7 +236,7 @@ return {
 	-- Modifiers の行に fxScore を書けば、その行だけ上書きできる
 	-- 凄さの数字「1/N」（D-400・06章 §25c）。本当の確率ではなく、品の中身から N = round(10 ^ 桁の点) を出す。値はすべて仮
 	--   桁の点 = baseDigits + perItemLevel×(アイテムレベル−1) + perRarity×(レアリティ−1) + perGrade×グレード
-	--            + perEnchantPoint×エンチャントの点（下の chestFxEnchantScore）。装備の種類は効かせない
+	--            + perEnchantPoint×エンチャントの点（下の chestFxEnchantScore）＋ 装備の種類の桁（EquipmentBases.scoreDigits：指輪・護符を下げる）
 	chestOdds = {
 		baseDigits = 1,
 		perItemLevel = 0.3, -- 隣のダンジョンで ×2
