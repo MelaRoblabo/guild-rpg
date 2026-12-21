@@ -2895,6 +2895,7 @@ local function validateProducts(c: Checker, d: any)
 	for i, row in P.products or {} do
 		local p = `Products.products[{i}]`
 		c:integer(p .. ".robloxId", row.robloxId, 0)
+		c:integer(p .. ".robloxIdProd", row.robloxIdProd, 0)
 		c:integer(p .. ".price", row.price, 1)
 		items(p .. ".items", row.items)
 		if row.firstTime then
@@ -2904,6 +2905,7 @@ local function validateProducts(c: Checker, d: any)
 	for i, row in P.passes or {} do
 		local p = `Products.passes[{i}]`
 		c:integer(p .. ".robloxId", row.robloxId, 0)
+		c:integer(p .. ".robloxIdProd", row.robloxIdProd, 0)
 		c:integer(p .. ".price", row.price, 1)
 		if type(row.effects) ~= "table" then
 			c:error(p .. ".effects", "表が必要")
@@ -3117,6 +3119,31 @@ local function eventTableFor(K: any, tier: number?): any
 		table.insert(t, { id = e.id, weight = nw })
 	end
 	return t
+end
+
+-- 動いているエクスペリエンス（宇宙の番号 gameId。Roblox では game.GameId）に合わせたデータを返す（2026-12-21 本番を分けた）。
+-- 本番（Products.universes.prod）なら、商品・ゲームパスの robloxId を robloxIdProd に差し替えた写しを返す。
+-- それ以外（開発版・Studio で未公開・Lune）は data をそのまま返す。load の前に呼ぶ
+function MasterData.forUniverse(data: any, gameId: number): any
+	local P = data.Products
+	if P == nil or P.universes == nil or gameId ~= P.universes.prod then
+		return data
+	end
+	local function swap(rows: { any }?): { any }
+		local out = {}
+		for i, row in rows or {} do
+			local r = table.clone(row)
+			r.robloxId = row.robloxIdProd or 0
+			out[i] = r
+		end
+		return out
+	end
+	local products = table.clone(P)
+	products.products = swap(P.products)
+	products.passes = swap(P.passes)
+	local out = table.clone(data)
+	out.Products = products
+	return out
 end
 
 function MasterData.load(data: any): any

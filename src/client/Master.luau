@@ -4,4 +4,5 @@
 local MasterData = require("@game/ReplicatedStorage/Core/MasterData")
 local Data = require("@game/ReplicatedStorage/Data")
 
-return MasterData.load(Data)
+-- 本番のエクスペリエンスでは、商品・ゲームパスの番号を本番のものにする（サーバーと同じ）
+return MasterData.load(MasterData.forUniverse(Data, game.GameId))

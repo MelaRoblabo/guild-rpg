@@ -29,11 +29,14 @@ local SENT_EXPIRATION = 2 * 86400 -- 「最後に送った日」は翌日まで�
 
 type Reservation = { userId: number, kind: string, count: number?, sendAt: number }
 
+-- このエクスペリエンス（宇宙）に登録した文面の id（開発版と本番で別：Config.notifyMessageIdsByUniverse）
+local messageIds: { [string]: string } = Config.notifyMessageIdsByUniverse[game.GameId] or {}
+
 -- 文面の id を登録した種類（空の種類は送らない）
 local function enabledKinds(): ({ [string]: boolean }, boolean)
 	local out = {}
 	local any = false
-	for kind, id in Config.notifyMessageIds do
+	for kind, id in messageIds do
 		if type(id) == "string" and id ~= "" then
 			out[kind] = true
 			any = true
@@ -116,7 +119,7 @@ end
 -- Open Cloud で通知を1通送る。Roblox の送信の呼び出しはここだけ。
 -- 要確認：API キーに要る権限の名前（ドキュメントに書かれていない）、エラーの状態コードの一覧（429 は1日の上限・送りすぎ）。
 local function sendOne(self: any, r: Reservation): boolean
-	local messageId = Config.notifyMessageIds[r.kind]
+	local messageId = messageIds[r.kind]
 	if type(messageId) ~= "string" or messageId == "" then
 		return false
 	end

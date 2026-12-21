@@ -1,6 +1,8 @@
 --!strict
 -- ショップの品の一覧（D-458・D-459）と、有料の抽選の品の確率の表（D-458 ⑤）
 local Game = require("../src/core/Game")
+local MasterData = require("../src/core/MasterData")
+local Data = require("../src/data")
 local Odds = require("../src/core/Odds")
 local Protocol = require("../src/core/Protocol")
 local StoreList = require("../src/client/shop/StoreList")
@@ -74,6 +76,31 @@ return function(t)
 				expect(vip.owned).toBe(true)
 				expect(vip.vipReady).toBe(true)
 				expect(vip.ready).toBe(master.passes.pass_vip.robloxId > 0)
+			end
+		)
+	end)
+
+	describe("D-458 本番と開発版のエクスペリエンス（2026-12-21 本番を分けた）", function()
+		it(
+			"D-458 本番の宇宙では商品・パスの番号を本番のもの（robloxIdProd）にし、ほかの宇宙ではそのまま",
+			function()
+				local U = Data.Products.universes
+				local prod = MasterData.load(MasterData.forUniverse(Data, U.prod))
+				for _, row in Data.Products.products do
+					expect(prod.products[row.id].robloxId).toBe(row.robloxIdProd)
+					expect(row.robloxIdProd > 0).toBe(true) -- 本番でも全部買える（2026-12-21 に作った）
+					expect(row.robloxIdProd ~= row.robloxId).toBe(true)
+				end
+				for _, row in Data.Products.passes do
+					expect(prod.passes[row.id].robloxId).toBe(row.robloxIdProd)
+					expect(row.robloxIdProd > 0).toBe(true) -- 本番でも全部買える（2026-12-21 に作った）
+					expect(row.robloxIdProd ~= row.robloxId).toBe(true)
+				end
+				for _, gameId in { U.dev, 0 } do
+					expect(MasterData.forUniverse(Data, gameId)).toBe(Data)
+				end
+				-- 元のデータは書き換えない
+				expect(Data.Products.products[1].robloxId > 0).toBe(true)
 			end
 		)
 	end)

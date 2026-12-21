@@ -16,7 +16,8 @@ local PlayerSessions = require("./PlayerSessions")
 local Purchases = require("./Purchases")
 
 -- マスターデータは起動時に1回だけ読み込む。検証に失敗したらプレイヤーを受け付けない（11章 §2）
-local ok, masterOrErr = pcall(MasterData.load, Data)
+-- 本番のエクスペリエンスでは、商品・ゲームパスの番号を本番のものにする（MasterData.forUniverse）
+local ok, masterOrErr = pcall(MasterData.load, MasterData.forUniverse(Data, game.GameId))
 if not ok then
 	warn(`[Main] マスターデータの検証に失敗：{masterOrErr}`)
 	local function reject(player: Player)
