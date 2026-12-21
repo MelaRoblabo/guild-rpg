@@ -29,6 +29,10 @@ local Z = 700 -- 重ねた画面（Nav の層）より上、獲得の演出（Re
 local GoldBand = {}
 
 local chip: Frame? = nil
+-- 札を包む枠。札の中身は基準の単位（高さ Tokens.size.chipH）で作ってあるので、この枠の UIScale で
+-- 帯のボタンと同じ画面の大きさ（BUTTON px）に縮め・伸ばす。札そのものの UIScale は弾む動き（Motion.bump）が使う
+local holder: Frame? = nil
+local fit: UIScale? = nil
 local label: TextLabel? = nil
 local shown: number? = nil -- 札に出している数（数え上がりの起点）
 local slots: { Frame } = {}
@@ -94,13 +98,17 @@ local function fitChip()
 end
 
 local function place()
-	local c = chip
-	if c == nil then
+	local c, h, f = chip, holder, fit
+	if c == nil or h == nil or f == nil then
 		return
 	end
 	local m = GoldBand.metrics()
-	c.Size = UDim2.fromOffset(0, m.button)
-	c.Position = UDim2.new(1, -m.right, 0, m.centerY - m.button / 2)
+	-- 札の高さは基準の chipH のまま、枠の UIScale で画面の BUTTON px にそろえる
+	-- （前は札の高さだけを帯に合わせていて、中の列は chipH のままだった。大きな画面では列が札より大きくなり、
+	--   札が帯の下へはみ出してずれて見えた）
+	c.Size = UDim2.fromOffset(0, Tokens.size.chipH)
+	f.Scale = m.button / Tokens.size.chipH
+	h.Position = UDim2.new(1, -m.right, 0, m.centerY - m.button / 2)
 	task.defer(fitChip)
 	fitSlots()
 end
@@ -149,6 +157,9 @@ local function updateVisible()
 	local c = chip
 	if c then
 		c.Visible = not Nav.topNoGold()
+		if holder then
+			(holder :: Frame).Visible = c.Visible
+		end
 		if c.Visible then
 			task.defer(fitChip) -- 隠れている間に数が変わっていても、見せた時に幅を合わせ直す
 		end
@@ -164,7 +175,6 @@ function GoldBand.mount()
 	local start = if view then view.gold or 0 else 0
 	local c = Components.chip(Components.icon.coin, HubState.formatNumber(start))
 	c.Name = "GoldBand" -- 獲得の演出でゴールドが飛ぶ先（ui/RewardBurst.hubTarget("Gold")）
-	c.AnchorPoint = Vector2.new(1, 0)
 	c.ZIndex = Z
 	Components.zAll(c, Z + 1) -- 下地の部品は一段下（D-395）
 	for _, d in c:GetDescendants() do
@@ -180,7 +190,20 @@ function GoldBand.mount()
 			Nav.open("Shop")
 		end
 	end)
-	c.Parent = Root.canvas
+	local h = Instance.new("Frame")
+	h.AutoLocalize = false
+	h.Name = "GoldBandHolder"
+	h.BackgroundTransparency = 1
+	h.AnchorPoint = Vector2.new(1, 0) -- UIScale は AnchorPoint を中心に縮むので、右上を止めたまま大きさが変わる
+	h.AutomaticSize = Enum.AutomaticSize.XY
+	h.Size = UDim2.fromOffset(0, 0)
+	h.ZIndex = Z
+	local f = Instance.new("UIScale")
+	f.Parent = h
+	c.Parent = h
+	h.Parent = Root.canvas
+	holder = h
+	fit = f
 	chip = c
 	shown = nil
 	GoldBand.refresh()
