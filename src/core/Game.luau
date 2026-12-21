@@ -307,6 +307,13 @@ local function addHaul(state: any, e: any, gold: number, chests: { any }, pileKe
 	h.dungeonId = e.dungeonId
 	for _, c in chests do
 		local byRank = h.chests[pileKey] or {}
+		-- 抜けのない配列にする（1 から 0 で埋める）。抜けがあると Roblox の保存でランクが文字の鍵になり、
+		-- 読み込み直したあとに開けなくなっていた（Migration.migrate でも直す）
+		for r = 1, c.rank - 1 do
+			if byRank[r] == nil then
+				byRank[r] = 0
+			end
+		end
 		byRank[c.rank] = (byRank[c.rank] or 0) + 1
 		h.chests[pileKey] = byRank
 	end
@@ -344,7 +351,8 @@ local function haulToInbox(state: any, partyIndex: number, now: number, master: 
 	table.sort(keys)
 	for _, pileKey in keys do
 		for rank = 1, master.rarityCount do
-			local c = h.chests[pileKey][rank]
+			local byRank = h.chests[pileKey]
+			local c = byRank[rank] or byRank[tostring(rank)] -- 保存で文字の鍵になった古い記録も拾う
 			if c and c > 0 then
 				table.insert(list, { pileKey = pileKey, rank = rank, count = c })
 			end
@@ -2344,8 +2352,11 @@ handlers.ClaimHaul = function(state, cmd, ctx)
 	local counts: { [string]: number } = {}
 	for pileKey, byRank in h.chests or {} do
 		for rank, c in byRank do
-			Chest.add(state, pileKey, rank, c)
-			counts[pileKey] = (counts[pileKey] or 0) + c
+			local r = tonumber(rank) -- 保存で文字の鍵になった古い記録も数字に直す
+			if r and c > 0 then
+				Chest.add(state, pileKey, r, c)
+				counts[pileKey] = (counts[pileKey] or 0) + c
+			end
 		end
 	end
 	return {

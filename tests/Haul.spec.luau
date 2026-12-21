@@ -131,6 +131,61 @@ return function(t)
 				end
 			end
 		)
+		it(
+			"D-302 パーティの宝箱のランクの表は抜けのない配列（保存で鍵が文字にならない）",
+			function()
+				local s = newState()
+				Game.execute(s, { type = "Dispatch", partyIndex = 1, dungeonId = first.id }, ctx(T0))
+				Game.advance(s, ctx(returnAt(s)))
+				for _, byRank in s.parties[1].haul.chests do
+					local top = 0
+					for k in byRank do
+						expect(type(k)).toBe("number")
+						top = math.max(top, k)
+					end
+					for r = 1, top do
+						expect(type(byRank[r])).toBe("number")
+					end
+				end
+			end
+		)
+		it(
+			"D-302 保存でランクの鍵が文字になったパーティの宝箱も、読み込み直すと開けられる",
+			function()
+				local s = newState()
+				local pile = first.id
+				s.parties[1].haul =
+					{ runs = 1, gold = 0, chests = { [pile] = { ["2"] = 3, ["5"] = 1 } }, dungeonId = pile }
+				Migration.migrate(s, master)
+				local byRank = s.parties[1].haul.chests[pile]
+				expect(byRank[1]).toBe(0)
+				expect(byRank[2]).toBe(3)
+				expect(byRank[5]).toBe(1)
+				expect(byRank["2"]).toBe(nil)
+				local p0 = pileTotal(s)
+				local r = Game.execute(s, { type = "ClaimHaul", partyIndex = 1 }, ctx(T0))
+				expect(r.ok).toBe(true)
+				expect(pileTotal(s)).toBe(p0 + 4)
+			end
+		)
+		it("D-302 文字の鍵のまま開けても、受け取り箱へ移しても宝箱は消えない", function()
+			local pile = first.id
+			local s = newState()
+			s.parties[1].haul = { runs = 1, gold = 0, chests = { [pile] = { ["2"] = 3, ["5"] = 1 } }, dungeonId = pile }
+			local p0 = pileTotal(s)
+			expect(Game.execute(s, { type = "ClaimHaul", partyIndex = 1 }, ctx(T0)).ok).toBe(true)
+			expect(pileTotal(s)).toBe(p0 + 4)
+			local s2 = newState()
+			s2.inbox = {}
+			s2.parties[1].haul =
+				{ runs = 1, gold = 0, chests = { [pile] = { ["2"] = 3, ["5"] = 1 } }, dungeonId = pile }
+			expect(Game.execute(s2, { type = "Dispatch", partyIndex = 1, dungeonId = first.id }, ctx(T0)).ok).toBe(true)
+			local got = 0
+			for _, c in s2.inbox[1].rewards.chests do
+				got += c.count
+			end
+			expect(got).toBe(4)
+		end)
 		it("D-087 D-302 クライアントへ送る haul は山ごとの数だけ（ランクを隠す）", function()
 			local Protocol = require("../src/core/Protocol")
 			local s = newState()

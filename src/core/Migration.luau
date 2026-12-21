@@ -433,6 +433,31 @@ local STEPS: { [number]: (any, any) -> () } = {
 	end,
 }
 
+-- パーティが持つ宝箱（haul.chests の山ごと・ランクごとの数）の鍵を数字に戻す（D-302）。
+-- 抜けのあるランクの表は、Roblox の保存で鍵が文字（"2"）になる。版に関係なく、読み込むたびに直す
+local function fixHaulRanks(state: any)
+	for _, p in state.parties or {} do
+		local h = type(p) == "table" and p.haul
+		if type(h) == "table" and type(h.chests) == "table" then
+			for pileKey, byRank in h.chests do
+				local fixed = {}
+				local top = 0
+				for k, c in byRank do
+					local r = tonumber(k)
+					if r and type(c) == "number" then
+						fixed[r] = (fixed[r] or 0) + c
+						top = math.max(top, r)
+					end
+				end
+				for r = 1, top do
+					fixed[r] = fixed[r] or 0
+				end
+				h.chests[pileKey] = fixed
+			end
+		end
+	end
+end
+
 function Migration.migrate(state: any, master: any?): any
 	assert(type(state) == "table" and type(state.version) == "number", "セーブデータに version がない")
 	assert(state.version <= Migration.CURRENT, `未来の版のセーブデータ: {state.version}`)
@@ -441,6 +466,7 @@ function Migration.migrate(state: any, master: any?): any
 		assert(step, `移行手順がない: {state.version}`)
 		step(state, master)
 	end
+	fixHaulRanks(state)
 	return state
 end
 
