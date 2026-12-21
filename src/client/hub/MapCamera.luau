@@ -160,11 +160,12 @@ end
 
 -- その物へ移って旋回する。getPos を渡すと、移ったあともその位置を追う（動く馬車）。
 -- 移る間も旋回は続ける（画面を切り替えたり寄せる物を変えたりしても、回る動きが一瞬止まらないように）
-function MapCamera.focus(pos: Vector3, getPos: (() -> Vector3?)?)
+-- toDist を渡すと、寄ったときの距離を変える（小さな生き物に近く寄る：管理者の道具）
+function MapCamera.focus(pos: Vector3, getPos: (() -> Vector3?)?, toDist: number?)
 	tween = {
 		t = 0,
 		from = { f = focus, d = dist, p = pitch },
-		to = { f = clampFocus(pos), d = FOCUS_DIST, p = FOCUS_PITCH },
+		to = { f = clampFocus(pos), d = toDist or FOCUS_DIST, p = FOCUS_PITCH },
 	}
 	follow = getPos
 end

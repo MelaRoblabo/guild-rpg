@@ -7,6 +7,8 @@
 --     FX List は、開封の画面の宝箱のマスと同じ形の見本を真ん中に出し、一覧の段（D-363）の動きを再生する。
 --     FX Back は、見本の報酬でログインのまとめ（S-01「Welcome Back!」）を再生する。
 --   - 開発の道具なので、ゲームの画面（Guild UI）とは別の小さな面にする。語は英語。
+--   - 地図の生き物（Wild の行）：押した種類を今すぐ出し、カメラで寄って追う（プロモーションの撮影用。この端末だけ・サーバーに送らない）。
+--     押すと面を閉じる（画面に面が映らないように）。道・ギルドの近くでないと出せない種類は、出せなかったと出す。
 --   操作を足すときは、サーバーの Admin の ops と、ここの行を1つずつ足す。
 
 local GuiService = game:GetService("GuiService")
@@ -19,6 +21,8 @@ local Rng = require("@game/ReplicatedStorage/Core/Rng")
 local Create = require("../ui/Create")
 local Nav = require("../ui/Nav")
 local Session = require("../Session")
+local MapCamera = require("../hub/MapCamera")
+local Wildlife = require("../hub/Wildlife")
 local master = require("../Master")
 local Tokens = require("../ui/Tokens")
 local Components = require("../ui/Components")
@@ -502,6 +506,48 @@ function AdminTool.mount()
 		end)
 		b.LayoutOrder = i
 		b.Parent = fxRow2
+	end
+
+	-- 地図の生き物を今すぐ出して、カメラで追う（プロモーションの撮影用）
+	local wildRow: Frame = new("Frame", {
+		LayoutOrder = 6,
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 40),
+		[CHILDREN] = {
+			new("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		},
+		Parent = panel,
+	})
+	local wildLabel = label("Wild", 18, wildRow, 0)
+	wildLabel.Size = UDim2.fromOffset(44, 40)
+	-- 種類・ボタンの語・寄る距離（小さな生き物ほど近く）
+	local WILD = {
+		{ "hawk", "Hawk", 24 },
+		{ "sparrows", "Birds", 16 },
+		{ "deer", "Deer", 20 },
+		{ "rabbit", "Rabbit", 16 },
+		{ "fox", "Fox", 18 },
+		{ "geese", "Geese", 28 },
+	}
+	for i, w in WILD do
+		local kind, word, d = w[1], w[2], w[3]
+		local b = plainButton(word, C.bronze, 68, function()
+			local getPos = Wildlife.spawnNow(kind)
+			local pos = if getPos then getPos() else nil
+			if getPos == nil or pos == nil then
+				say(if kind == "rabbit" then "No spot. Look near the guild." else "No spot. Look near a road.", false)
+				return
+			end
+			MapCamera.focus(pos, getPos, d)
+			panel.Visible = false
+		end)
+		b.LayoutOrder = i
+		b.Parent = wildRow
 	end
 
 	open.Activated:Connect(function()

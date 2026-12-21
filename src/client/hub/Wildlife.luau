@@ -13,6 +13,7 @@
 --   - 足もとに柔らかい影を敷く（blobs）。小さな生き物は Roblox の日差しの影がほとんど出ず、地図から浮いて見えたため。
 --     影は地図の面の上に、太陽と反対の向きへ高さのぶんずらして置き、高く飛ぶほど薄く広くする。
 --   - 画面の変更はこの端末の中だけ。触っても何も起きない（CanQuery を切る）。
+--   - 管理者の道具（AdminTool の Wild の行）から Wildlife.spawnNow で今すぐ出し、カメラで追える（プロモーションの撮影用）。
 --   - Studio では Workspace の属性 WildlifeSpawn に種類（"hawk"・"sparrows"・"deer"・"rabbit"・"fox"・"geese"）を入れると、すぐに出す（見た目の確かめ用）。
 -- ここの値は見た目の調整用（ゲームの数値ではない）。
 
@@ -858,6 +859,45 @@ local SPAWN: { [string]: (now: number) -> boolean } = {
 local function spawn(kind: string, now: number): boolean
 	local f = SPAWN[kind]
 	return f ~= nil and f(now)
+end
+
+-- 出したものの今の位置（群れは中の部品の真ん中）。片付けられたら nil
+local function centerOf(model: Instance): Vector3?
+	if model.Parent == nil then
+		return nil
+	end
+	if model:IsA("Model") and model.PrimaryPart then
+		return model:GetPivot().Position
+	end
+	local sum, n = Vector3.zero, 0
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			sum += d.Position
+			n += 1
+		end
+	end
+	if n == 0 then
+		return if model:IsA("Model") then model:GetPivot().Position else nil
+	end
+	return sum / n
+end
+
+-- 今すぐ出す（管理者の道具：プロモーションの撮影用）。今カメラが見ている所のまわりに出し、出したものの位置を返す関数を返す
+-- （去って片付けられたら nil を返す）。置ける所がなければ nil（道・ギルドの近くでないと出せない種類がある）。
+-- 自然に出る間隔（nextAt）は変えない
+function Wildlife.spawnNow(kind: string): (() -> Vector3?)?
+	if folder == nil or SPAWN[kind] == nil then
+		return nil
+	end
+	local before = #active
+	SPAWN[kind](os.clock())
+	if #active <= before then
+		return nil
+	end
+	local model = active[#active].model
+	return function(): Vector3?
+		return centerOf(model)
+	end
 end
 
 -- 次に何を出すか（CHANCE の割合で選ぶ。道がなくて置けなければ鷹）
