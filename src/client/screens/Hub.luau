@@ -1364,8 +1364,9 @@ local function refreshMoving(view: any)
 		local first = pending[1] and view.adventurers[pending[1]]
 		b.Enabled = first ~= nil
 		local face = b:FindFirstChild("NewFace") :: Frame
-		if first and face:GetAttribute("Uid") ~= pending[1] then
-			face:SetAttribute("Uid", pending[1])
+		local faceKey = if first then pending[1] .. "|" .. (first.appearanceId or "") else nil
+		if first and face:GetAttribute("Uid") ~= faceKey then
+			face:SetAttribute("Uid", faceKey)
 			Portrait.fill(face, first.appearanceId)
 		end
 	end

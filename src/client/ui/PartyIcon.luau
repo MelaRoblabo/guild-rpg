@@ -85,8 +85,10 @@ function PartyIcon.set(f: Frame, view: any, partyIndex: number, state: string?)
 	if face == nil then
 		return -- 閉じた画面のアイコン（中身はもうない）
 	end
-	if face:GetAttribute("Uid") ~= (uid or "") then
-		face:SetAttribute("Uid", uid or "")
+	-- 人（uid）と顔（appearanceId）の両方で見る。転生で同じ人の顔が変わったときも描き直す
+	local key = (uid or "") .. "|" .. (if adv then adv.appearanceId or "" else "")
+	if face:GetAttribute("Uid") ~= key then
+		face:SetAttribute("Uid", key)
 		for _, c in face:GetChildren() do
 			if not c:IsA("UICorner") then
 				c:Destroy()
