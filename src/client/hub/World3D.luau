@@ -1784,12 +1784,17 @@ function World3D.step()
 			local d = destOf(e)
 			if e and e.log and d then
 				local pr = Expedition.progressAt(e.log, now)
-				local along = if pr.phase == "outbound"
-					then pr.ratio
+				-- 大型ダンジョン（D-441）：層のログは層の終わりのあと「帰り道」に読める。帰り道に入る（phase = "returning"）
+				-- までは、キャンプで選ぶのを待っている間も含めてダンジョンの中にいるので、帰る馬車を地図に出さない
+				local inGreat = e.great ~= nil and e.great.phase ~= "returning"
+				local inGreatAfterLayer = inGreat and (pr.phase == "inbound" or pr.phase == "returned")
+				local along = if inGreatAfterLayer
+					then 1
+					elseif pr.phase == "outbound" then pr.ratio
 					elseif pr.phase == "inbound" then 1 - pr.ratio
 					elseif pr.phase == "returned" then 0
 					else 1
-				local returning = pr.phase == "inbound" or pr.phase == "returned"
+				local returning = not inGreatAfterLayer and (pr.phase == "inbound" or pr.phase == "returned")
 				if blockers == nil then
 					blockers = blockerShapes()
 				end
@@ -1807,7 +1812,7 @@ function World3D.step()
 					local ce, cs = CampTimeline.elapsed(e.log, now)
 					placeCamp(i, pos, Vector3.new(p.X - g.X, 0, p.Z - g.Z), ce, cs, clock)
 				end
-				local hide = touchesAny(pos, blockers :: { Blocker })
+				local hide = inGreatAfterLayer or touchesAny(pos, blockers :: { Blocker })
 				if not hide and not pr.camping and dir.Magnitude > 0.01 then
 					table.insert(wildCarts, { pos = pos, dir = dir.Unit })
 				end
