@@ -2,7 +2,7 @@
 -- S-61 設定（D-117・D-145・D-181・D-231 ⑧・D-237 ②③）。右上の歯車から開く羊皮紙のモーダル（後ろは幕 75%）。
 --   - 左の列：Music・Sound・Voice の音量（棒を触った位置で 0〜volumeSteps。数字なし）、Chest opening。
 --     Voice は受付嬢の声で、行のアイコンは Nora の顔、棒の左にオンオフ（D-377）。切っている間は棒を薄くし、棒を触るとオンに戻す。
---   - 右の列：Less flashing、Cut-ins、Notifications（Return alerts は 2026-12-21 になくした）。各行のアイコンの右に短い語（D-231 ⑧）。Other carts は D-371 でなくした。
+--   - 右の列：Less flashing、Cut-ins、Notifications（Return alerts は D-473 でなくした）。各行のアイコンの右に短い語（D-231 ⑧）。Other carts は D-371 でなくした。
 --   - 押すとすぐ保存（SetSettings。サーバー：D-117）。Done ボタンはない。× は面の右上の角。
 --   - 5段目（D-462）：左は Favorite（押すと Roblox のお気に入りの窓）、右は Community（押すと参加の窓。参加したらお礼を1回。
 --     受け取ったあとは押せない色の Joined）。
@@ -244,7 +244,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		slider(1, 3, "", "Voice", "voiceVolume", "voice", true) -- 受付嬢の声（D-377）
 		switch(1, 4, "@chest_open", "Chest opening", "chestAnimation")
 		switch(2, 1, "@flash", "Less flashing", "lessFlashing")
-		-- 帰還のトースト（Return alerts）はログインでも出さなくなったので、切り替えを置かない（2026-12-21）
+		-- 帰還のトースト（Return alerts）はログインでも出さなくなったので、切り替えを置かない（D-473）
 		switch(2, 2, "@special", "Cut-ins", "cutIns")
 		local nr = row(2, 3, "@call", "Notifications")
 		local ok = canNotify == true

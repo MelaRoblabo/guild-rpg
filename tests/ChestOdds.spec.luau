@@ -83,7 +83,7 @@ return function(t)
 		end)
 
 		it(
-			"指輪・護符は戦闘への貢献に合わせて桁を下げる（scoreDigits。装備スコアと演出の段の両方）",
+			"D-475 指輪・護符は戦闘への貢献に合わせて桁を下げる（scoreDigits。装備スコアと演出の段の両方）",
 			function()
 				local ref = item({ rarity = 3, grade = 0, itemLevel = 5 })
 				local refDigits = ChestFx.oddsDigits(ref, master)

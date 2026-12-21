@@ -81,7 +81,7 @@ function ChestFx.value(item: any, master: any): number
 		+ ChestFx.enchantTotal(item, master)
 end
 
--- 装備の種類の桁（EquipmentBases.scoreDigits。戦闘への貢献に合わせて指輪・護符を下げる：2026-12-21）
+-- 装備の種類の桁（EquipmentBases.scoreDigits。戦闘への貢献に合わせて指輪・護符を下げる：D-475）
 local function baseDigits(item: any, master: any): number
 	local base = if item.baseId then master.equipmentBases[item.baseId] else nil
 	return if base and base.scoreDigits then base.scoreDigits else 0

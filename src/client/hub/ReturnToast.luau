@@ -274,7 +274,7 @@ end
 
 -- ログイン：留守の間に帰ったパーティごとに1つずつ出し、全部終えたら done（D-281）。
 --   groups はパーティごとの帰還の出来事（LoginFlow.summarize の returned）。設定でオフなら出さずに done
---   2026-12-21：ログインの帰還のトーストは出さない（再開のたびに長く画面を占めたため）。留守番の帰還は S-01 のまとめと左の一覧で見せる
+--   D-473：ログインの帰還のトーストは出さない（再開のたびに長く画面を占めたため）。留守番の帰還は S-01 のまとめと左の一覧で見せる
 local LOGIN_TOASTS = false
 function ReturnToast.playLogin(groups: { { any } }, done: () -> ())
 	local view = Session.view

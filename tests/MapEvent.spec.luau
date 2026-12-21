@@ -850,7 +850,7 @@ return function(t)
 			end
 		)
 		it(
-			"商人の少し良い品（merchantUpgrade）：品ぞろえに必ず1品、平均より良い品がある（たいていは平均×min〜max）。ほかの品は変えない",
+			"D-474 商人の少し良い品（merchantUpgrade）：品ぞろえに必ず1品、平均より良い品がある（たいていは平均×min〜max）。ほかの品は変えない",
 			function()
 				local list = master.dungeonList
 				local s = newState(11)

@@ -1070,7 +1070,7 @@ local function buildEdges(parent: Frame)
 			b.Activated:Connect(function()
 				Nav.open("AdvList")
 			end)
-			-- 一覧のカードに印（もっと良い装備の ▲・転生できる !）が付く人がいれば赤い丸（ほかのボタンの知らせと同じ赤。数字・記号は入れない：D-357・D-366。2026-12-21 に緑の ▲ から変えた）
+			-- 一覧のカードに印（もっと良い装備の ▲・転生できる !）が付く人がいれば赤い丸（ほかのボタンの知らせと同じ赤。数字・記号は入れない：D-357・D-366。D-476 で緑の ▲ から変えた）
 			local up: Frame = new("Frame", {
 				Name = "LevelUp",
 				BackgroundColor3 = C.notice,

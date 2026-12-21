@@ -236,7 +236,7 @@ return {
 	-- Modifiers の行に fxScore を書けば、その行だけ上書きできる
 	-- 凄さの数字「1/N」（D-400・06章 §25c）。本当の確率ではなく、品の中身から N = round(10 ^ 桁の点) を出す。値はすべて仮
 	--   桁の点 = baseDigits + perItemLevel×(アイテムレベル−1) + perRarity×(レアリティ−1) + perGrade×グレード
-	--            + perEnchantPoint×エンチャントの点（下の chestFxEnchantScore）＋ 装備の種類の桁（EquipmentBases.scoreDigits：指輪・護符を下げる）
+	--            + perEnchantPoint×エンチャントの点（下の chestFxEnchantScore）＋ 装備の種類の桁（EquipmentBases.scoreDigits：指輪・護符を下げる。D-475）
 	chestOdds = {
 		baseDigits = 1,
 		perItemLevel = 0.3, -- 隣のダンジョンで ×2
@@ -337,7 +337,7 @@ return {
 	-- 品のレアリティの重み（D-204）：宝箱の表の重み × merchantRarityBias ^ (rank − 2)（コモンは除く：D-189）。
 	--   「誰かの今の装備より良い品」が約15%になるように自動プレイで合わせる（docs/reports/M7b6_balance.md）
 	merchantRarityBias = 2, -- MB-6：D-319 の型で 12 だと約26%になった
-	-- 必ず1品は、今の装備より少し良い品を入れる（2026-12-21）：装備スコア（D-468）が「平均（AutoSell.average）× min〜max」の品。
+	-- 必ず1品は、今の装備より少し良い品を入れる（D-474）：装備スコア（D-468）が「平均（AutoSell.average）× min〜max」の品。
 	--   品ぞろえに1つもなければ、別の乱数で tries 回引いた中から範囲に入る品（なければ平均より上で min〜max の真ん中に一番近い品。
 	--   装備スコアの段が粗く範囲に入る品が作れないことがある）を、最後の装備の品と入れ替える。
 	--   平均は商人へ派遣したときに探索の記録へ写す（とどまっている間に装備を替えても品ぞろえが変わらないように）
