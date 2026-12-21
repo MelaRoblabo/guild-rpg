@@ -223,6 +223,11 @@ eventSlot(now) = floor(now / mapEventIntervalSeconds)              -- 5分ごと
                  （コモンしかない表のときはコモンの重みのまま）
               → 宝箱の中身と同じ装備の抽選（アイテムレベル＝そのダンジョンの tier。宝箱で出る範囲は超えない）
               候補のダンジョンは商人へ派遣したときに派遣の記録（dungeonIds）に写す（とどまっている間に踏破が進んでも品ぞろえを変えない：D-274）
+少し良い品   ：品ぞろえに、装備スコア（§17b）が 平均 × merchantUpgrade.min 〜 max（1.1〜1.3）の品が1つもなければ、               -- 2026-12-21（未起票）
+              別の乱数 Rng.new(Rng.derive(Rng.derive(state.seed, eventSlot), 2)) で同じ抽選を merchantUpgrade.tries（200）回して、
+              範囲に入る最初の品（なければ 平均より上で範囲の真ん中に桁が一番近い品）を、最後の装備の品と入れ替える。ほかの品は変えない
+              平均 = 自動売却の平均（§17b。パーティに入っている人が付けている装備の装備スコアの幾何平均）。商人へ派遣したときに記録（scoreAverage）へ写す
+              写す前の版で派遣した記録（scoreAverage なし）は入れ替えない（買った品の並びをずらさない）
 商人への片道 ：ceil( 場所の distance（MapEvents.places） × travelSecondsPerDistance )   -- D-274：俊敏・地形のギフトは効かない
 商人の滞在   ：着いた時刻 ≤ 今 < 帰り始める時刻（Leave・ログアウトの時刻。なければ 着いた時刻 + merchantStayMaxSeconds） の間だけ買える   -- D-274
               帰る時刻 = 帰り始める時刻 + 片道。商人は送られていなければ出てから3分間、送られたら帰り始めるまで地図に出る

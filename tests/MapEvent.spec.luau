@@ -3,6 +3,7 @@
 -- レイドボス（D-152, D-179, D-164）、旅の商人（D-152, D-167, D-175, D-179）、留守中（D-161）、セーブの移行
 local serde = require("@lune/serde")
 
+local AutoSell = require("../src/core/AutoSell")
 local Chest = require("../src/core/Chest")
 local CommandText = require("../src/core/CommandText")
 local DailyTrait = require("../src/core/DailyTrait")
@@ -846,6 +847,49 @@ return function(t)
 				sg.clearedDungeons[list[3].id] = true
 				sg.clearedDungeons[list[7].id] = true
 				expect(Merchant.currentDungeonIds(sg, master)).toEqual({ list[3].id, list[7].id })
+			end
+		)
+		it(
+			"商人の少し良い品（merchantUpgrade）：品ぞろえに必ず1品、平均より良い品がある（たいていは平均×min〜max）。ほかの品は変えない",
+			function()
+				local list = master.dungeonList
+				local s = newState(11)
+				clearUpTo(s, 6)
+				local slot = MapEvent.slotOf(T0, K)
+				local U = K.merchantUpgrade
+				-- 平均を固定する（派遣したときに写した値）：6番目のダンジョンのレア+0 が真ん中に来る値
+				local avg = AutoSell.score({ rarity = 3, grade = 0, itemLevel = list[6].tier }, master)
+					/ ((U.min + U.max) / 2)
+				local fake = { merchant = true, eventSlot = 0, dungeonIds = Merchant.currentDungeonIds(s, master) }
+				s.expeditions.fake_merchant = fake
+				local inRangeSlots = 0
+				for i = 0, 40 do
+					fake.eventSlot = slot + i
+					fake.scoreAverage = nil -- 写す前の版の記録：入れ替えない
+					local plain = Merchant.goods(s, slot + i, master)
+					fake.scoreAverage = avg
+					local g = Merchant.goods(s, slot + i, master)
+					expect(#g).toBe(#plain)
+					local hit, better = 0, 0
+					for k, x in g do
+						local sc = AutoSell.score(x.item, master)
+						if sc >= avg * U.min and sc <= avg * U.max then
+							hit += 1
+						end
+						if sc > avg then
+							better += 1
+						end
+						if k < #g then
+							expect(x).toEqual(plain[k]) -- 入れ替えるのは最後の品だけ
+						end
+					end
+					expect(better >= 1).toBe(true)
+					if hit >= 1 then
+						inRangeSlots += 1
+					end
+				end
+				expect(inRangeSlots >= 30).toBe(true) -- 41 の時間帯のうち、たいていは範囲に入る
+				s.expeditions.fake_merchant = nil
 			end
 		)
 		it("D-202 merchantDungeonCount は1以上の整数（検証）", function()

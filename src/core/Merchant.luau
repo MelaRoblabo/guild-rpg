@@ -18,6 +18,7 @@
 --   state.merchant = { eventSlot }：最後に派遣した時間帯（同じ商人へ2回目を送らない。帰ってきたあとも）
 -- 状態を持たない（関数の集合）。
 
+local AutoSell = require("./AutoSell")
 local Chest = require("./Chest")
 local Formulas = require("./Formulas")
 local Inventory = require("./Inventory")
@@ -101,6 +102,7 @@ function Merchant.planExpedition(
 		merchant = true,
 		placeId = ev.placeId,
 		dungeonIds = table.clone(Merchant.currentDungeonIds(state, master)),
+		scoreAverage = AutoSell.average(state, master), -- 少し良い品の基準（merchantUpgrade）。派遣したときの値に固定する
 		bought = {},
 	}
 end
@@ -197,6 +199,16 @@ function Merchant.dungeonIdsFor(state: any, slot: number, master: any): { string
 	return Merchant.currentDungeonIds(state, master)
 end
 
+-- 少し良い品の基準の平均（merchantUpgrade）：派遣したときに写した値。まだ派遣していなければ今の値。
+-- 写す前の版で派遣した記録（scoreAverage がない）は nil（品ぞろえを変えない：買った品の並びをずらさない）
+function Merchant.scoreAverageFor(state: any, slot: number, master: any): number?
+	local e = Merchant.expeditionFor(state, slot)
+	if e then
+		return e.scoreAverage
+	end
+	return AutoSell.average(state, master)
+end
+
 -- その時間帯の商人へもう派遣したか（帰ってきたあとも true）
 function Merchant.sent(state: any, slot: number): boolean
 	return (state.merchant ~= nil and state.merchant.eventSlot == slot) or Merchant.expeditionFor(state, slot) ~= nil
@@ -279,7 +291,7 @@ local function supplies(state: any, slot: number, master: any, discount: number)
 end
 
 -- 装備の品ぞろえ：{ { item = 装備の中身（baseId・rarity・grade・itemLevel・modifierIds・look：D-426）, price, dungeonId } }
--- 乱数の消費順：品の数 → 品ごとに（ダンジョン → レアリティ → 装備の抽選）
+-- 乱数の消費順：品の数 → 品ごとに（ダンジョン → レアリティ → 装備の抽選）。少し良い品（merchantUpgrade）は別の乱数
 function Merchant.goods(state: any, slot: number, master: any): { any }
 	local K = master.K
 	local rng = Rng.new(Rng.derive(state.seed, slot))
@@ -293,6 +305,48 @@ function Merchant.goods(state: any, slot: number, master: any): { any }
 		local item = Chest.rollEquipment(rank, d, rng, master)
 		item.look = (slot + i) % K.equipLookVariants + 1 -- 見た目の種類は棚の番号と並び順で決め、買っても変えない（D-426。乱数は使わない）
 		table.insert(out, { item = item, price = Merchant.price(item, master, discount), dungeonId = d.id })
+	end
+	-- 必ず1品は今の装備より少し良い品（merchantUpgrade）。なければ最後の品と入れ替える（別の乱数：ほかの品は変えない）。
+	-- 装備スコアは段が粗く（隣の値まで 1.15〜1.45 倍）範囲に入る品が引けないことがあるので、そのときは平均より上で真ん中に一番近い品
+
+	local avg = Merchant.scoreAverageFor(state, slot, master)
+	local U = K.merchantUpgrade
+	if avg and #out > 0 then
+		local lo, hi = avg * U.min, avg * U.max
+		local function inRange(it: any): boolean
+			local s = AutoSell.score(it, master)
+			return s >= lo and s <= hi
+		end
+		local has = false
+		for _, g in out do
+			if inRange(g.item) then
+				has = true
+				break
+			end
+		end
+		if not has then
+			local urng = Rng.new(Rng.derive(Rng.derive(state.seed, slot), 2))
+			local mid = math.log10(avg) + (math.log10(U.min) + math.log10(U.max)) / 2
+			local best, bestD, bestId = nil, math.huge, nil
+			for _ = 1, U.tries do
+				local d = master.dungeons[urng:pickWeighted(dungeonIds, uniform)]
+				local rank = urng:pickWeighted(Merchant.rarityTable(d, K), weightOf).rank
+				local item = Chest.rollEquipment(rank, d, urng, master)
+				local sc = AutoSell.score(item, master)
+				-- 範囲に入れば 0。入らなければ真ん中からの桁の差。平均以下（今より良くならない）は後回し
+				local dd = if inRange(item) then 0 else math.abs(math.log10(sc) - mid) + (if sc <= avg then 100 else 0)
+				if dd < bestD then
+					best, bestD, bestId = item, dd, d.id
+					if dd == 0 then
+						break
+					end
+				end
+			end
+			if best then
+				best.look = (slot + #out) % K.equipLookVariants + 1
+				out[#out] = { item = best, price = Merchant.price(best, master, discount), dungeonId = bestId }
+			end
+		end
 	end
 	return out
 end

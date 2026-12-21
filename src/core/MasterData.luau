@@ -541,6 +541,13 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	end
 	c:integer(p .. ".merchantDungeonCount", k.merchantDungeonCount, 1) -- D-202
 	c:number(p .. ".merchantRarityBias", k.merchantRarityBias, 1) -- D-204（1 以上：下位を重くしない）
+	if type(k.merchantUpgrade) ~= "table" then
+		c:error(p .. ".merchantUpgrade", "表が必要（min・max・tries）")
+	else
+		c:number(p .. ".merchantUpgrade.min", k.merchantUpgrade.min, 0)
+		c:number(p .. ".merchantUpgrade.max", k.merchantUpgrade.max, k.merchantUpgrade.min)
+		c:integer(p .. ".merchantUpgrade.tries", k.merchantUpgrade.tries, 1)
+	end
 	c:number(p .. ".merchantPriceMult", k.merchantPriceMult, 0)
 	c:number(p .. ".merchantGradeCoef", k.merchantGradeCoef, 0)
 	if c:array(p .. ".merchantModifierCoef", k.merchantModifierCoef) then
