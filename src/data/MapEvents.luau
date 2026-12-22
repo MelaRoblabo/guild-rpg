@@ -2,7 +2,7 @@
 -- マップイベント（D-152、docs/system/04_master_data.md §12、06章 §12）
 -- kinds：種類（割合は Constants.mapEventKindWeights）。kind は処理の種類
 --   unlockAfterDungeon：このダンジョンを踏破するまで、そのプレイヤーにはこの種類が出ない（その時間帯はイベントなし）。
---   序盤の学びの邪魔をしないため（D-480）：商人は2つ目の朽ちた遺跡、レイドは4つ目の騎士の古城の踏破から
+--   序盤の学びの邪魔をしないため（D-480）：商人は2つ目の罠の遺跡、レイドは4つ目の騎士の古城の踏破から
 -- places：出る場所の一覧。どこに出るかは時間帯ごとに全員共通で抽選する（calendarSeed）
 --   マップ上の位置は Studio の EventPlace01〜（並び順）。distance はギルドの街からの距離（D-274：商人への片道秒 =
 --   ceil(distance × travelSecondsPerDistance)）。3D の地図の距離（スタッド）÷ 16 を目安にした（ダンジョン01：約24スタッド ≒ 1.5）

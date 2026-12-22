@@ -160,7 +160,7 @@ return function(t)
 			end
 			error(kind)
 		end
-		it("D-480 商人は朽ちた遺跡、レイドは騎士の古城の踏破から（データ）", function()
+		it("D-480 商人は罠の遺跡、レイドは騎士の古城の踏破から（データ）", function()
 			expect(gateOf("merchant")).toBe("dng_ruins")
 			expect(gateOf("raid")).toBe("dng_castle")
 			expect(gated.dungeons.dng_ruins.tier).toBe(2)
