@@ -3,6 +3,7 @@
 local Chest = require("../src/core/Chest")
 local Formulas = require("../src/core/Formulas")
 local Game = require("../src/core/Game")
+local ExpandInfo = require("../src/client/guild/ExpandInfo")
 local HallInfo = require("../src/client/guild/HallInfo")
 local MapEvent = require("../src/core/MapEvent")
 local MasterData = require("../src/core/MasterData")
@@ -178,7 +179,7 @@ return function(t)
 				"Your new party needs members. Hire someone!"
 			)
 			expect(HallInfo.tip(with({ members = 8, buyable = 1 }), 0)).toBe(
-				"Our roster is full. Upgrades can make room."
+				"We're at our hero limit. Upgrades can make room."
 			)
 			expect(HallInfo.tip(with({ buyable = 2 }), 0)).toBe("An upgrade is ready. Check Upgrades!")
 			local seen = {}
@@ -189,8 +190,45 @@ return function(t)
 			expect(seen["Gold can level up anyone, up to Max Lv 20."]).toBe(true)
 			expect(seen["First clears of dungeons unlock new upgrades."]).toBe(true)
 		end)
+		it("D-499 控えがいない間は、パーティの席より多く雇えることを言う", function()
+			local s = Game.newState(master, 1, T0)
+			local limit = s.expansions.rosterSize
+			local f = with({ members = 4, rosterSize = limit, seats = 4 })
+			expect(HallInfo.tip(f, 0)).toBe(
+				string.format("Hire up to %d heroes! Spares can wait here in the guild.", limit)
+			)
+			expect(HallInfo.tip(with({ members = 5, rosterSize = limit, seats = 4 }), 0)).toBe(HallInfo.tip(base, 0))
+		end)
+		it(
+			"D-498 最初から10人まで所属でき、前のセーブも10人になる（買った拡張は下げない）",
+			function()
+				local s = Game.newState(master, 1, T0)
+				expect(s.expansions.rosterSize).toBe(10)
+				for _, c in { { 8, 10 }, { 12, 12 } } do
+					local old = Game.newState(master, 1, T0)
+					old.version = 30
+					old.expansions.rosterSize = c[1]
+					Migration.migrate(old, master)
+					expect(old.expansions.rosterSize).toBe(c[2])
+					expect(old.version).toBe(Migration.CURRENT)
+				end
+			end
+		)
+		it("D-499 拡張のどの種類にも説明がある", function()
+			for _, kind in ExpandInfo.UPGRADE_KINDS do
+				expect(ExpandInfo.DESC[kind] ~= nil).toBe(true)
+			end
+		end)
 		it("D-326 TIPS は1行・12語まで（D-264）", function()
-			for _, f in { with({ emptyParty = true }), with({ members = 8 }), with({ buyable = 1 }), base } do
+			for _, f in
+				{
+					with({ members = 4, rosterSize = 10, seats = 4 }),
+					with({ emptyParty = true }),
+					with({ members = 8 }),
+					with({ buyable = 1 }),
+					base,
+				}
+			do
 				for m = 0, 2 do
 					local words = 0
 					for _ in string.gmatch(HallInfo.tip(f, m * 60), "%S+") do
@@ -204,7 +242,7 @@ return function(t)
 			"D-326・D-264 状態の札：在籍（満員は警告）・訪問者の残り日数・練習場の上限に語・買える数と NEW",
 			function()
 				local st = HallInfo.status(base)
-				expect(st.hire[1].text).toBe("Members 7 / 8")
+				expect(st.hire[1].text).toBe("Heroes 7 / 8")
 				expect(st.hire[1].warn).toBe(false)
 				expect(st.hire[2].text).toBe("Visitor 6 days left")
 				expect(st.training[1].text).toBe("Up to Lv 20")

@@ -163,9 +163,16 @@ Words.guildDesc = { -- 分かれ道の札の説明（1行・12語まで）
 	training = "Level up with gold",
 	upgrades = "Grow your guild",
 }
+Words.guildHelp = { -- ギルドの機能の説明の窓（D-499）
+	title = "About the Guild",
+	hire = "Hire more heroes than your parties need. Spares wait in the guild, ready to swap in.",
+	training = "Spend gold to give any hero XP, without going on an adventure.",
+	upgrades = "Spend gold to raise your limits: parties, heroes, storage and more.",
+}
 Words.guildTip = { -- 受付嬢の台詞の TIPS（1行・12語まで。%s＝名前など）
 	slot = "Your new party needs members. Hire someone!",
-	full = "Our roster is full. Upgrades can make room.",
+	heroLimit = "We're at our hero limit. Upgrades can make room.",
+	spare = "Hire up to %d heroes! Spares can wait here in the guild.", -- 控えがいない間（D-499）
 	ready = "An upgrade is ready. Check Upgrades!",
 	visitor = "%s joins more often this week.",
 	training = "Gold can level up anyone, up to Max Lv %d.",
@@ -192,11 +199,10 @@ Words.visitorOneDay = "Visitor 1 day left"
 Words.trainUpTo = "Up to Lv %d" -- 練習場で上げられる上限
 Words.rebirthCount = "Rebirth %d" -- 転生した回数（編成の札）
 Words.inYourGuild = "Already in your guild"
-Words.members = "Members"
 Words.pickOneOf = "Pick 1 of"
 Words.freeRerolls = "Free rerolls"
 Words.limited = "Limited" -- 旅の商人の数量限定の品（D-325）
-Words.reason.rosterFull = "Roster is full. Upgrade it first"
+Words.reason.heroLimit = "Hero limit reached. Upgrade it in Guild first"
 Words.reason.trainAway = "On an adventure. Train after return"
 -- 伝説の鍛冶屋（D-484・D-485）
 Words.smith = {

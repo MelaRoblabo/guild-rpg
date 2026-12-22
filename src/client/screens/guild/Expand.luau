@@ -201,14 +201,31 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			Parent = sum,
 		})
 		if cur then
+			-- アイコンと語を1行に、その下に何が良くなるかの説明（D-499）
+			local head: Frame = new("Frame", {
+				Name = "Head",
+				LayoutOrder = 1,
+				Size = UDim2.fromOffset(0, 40),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundTransparency = 1,
+				[CHILDREN] = {
+					new("UIListLayout", {
+						FillDirection = Enum.FillDirection.Horizontal,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 10),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+				},
+				Parent = sum,
+			})
 			local big = Components.text({
 				text = ICON[cur.kind] or "?",
-				size = 48,
+				size = 36,
 				color = C.inkDark,
 				font = Tokens.font.number,
 			})
 			big.LayoutOrder = 1
-			big.Parent = sum
+			big.Parent = head
 			local w = Components.text({
 				text = ExpandInfo.WORD[cur.kind] or cur.kind,
 				size = 23,
@@ -216,7 +233,19 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				font = Tokens.font.display,
 			})
 			w.LayoutOrder = 2
-			w.Parent = sum
+			w.Parent = head
+			local desc = Components.text({
+				text = ExpandInfo.DESC[cur.kind] or "",
+				size = Tokens.text.caption,
+				color = C.inkDark,
+				font = Tokens.font.bodyStrong,
+			})
+			desc.Name = "Desc"
+			desc.LayoutOrder = 2
+			desc.AutomaticSize = Enum.AutomaticSize.Y
+			desc.Size = UDim2.fromScale(1, 0)
+			desc.TextWrapped = true
+			desc.Parent = sum
 			local function valueLine(order: number, now: number, nextV: number?, prefix: string)
 				local line: Frame = new("Frame", {
 					Name = "Value" .. order,

@@ -6,7 +6,7 @@
 --     専用の横長の絵ができるまでは、ユニークのバストアップを大きく出す（仮）。
 --   - 画面下は共通の帯：Members（在籍の数。常に出す：D-326 ⑥）・Pick 1 of N（候補の数）・Free rerolls（面接の無料の引き直し）、
 --     右に金の Hire（ベル＋雇用費）。閉じるのは右上の ×（D-461。D-326 ⑤ の Back から変えた）。ゴールドは帯の右端（D-327）。
---   - Hire は押せない色でも押せて、理由を1行（Not enough gold／Roster is full. Upgrade it first：D-264 ②）。
+--   - Hire は押せない色でも押せて、理由を1行（Not enough gold／Hero limit reached. Upgrade it in Guild first：D-264 ②）。
 --   - Hire の左上の角＝新しいパーティ枠（空のパーティ）があるときだけ光る印（D-232 ①）。
 --   途中の雇用があれば、開いたときにその続き（求人票・引き直し）へ進む（D-131）。
 
@@ -336,7 +336,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			},
 			Parent = body,
 		})
-		labeled(strip, 1, "@roster", Words.members, members .. " / " .. roster, full)
+		labeled(strip, 1, "@roster", Words.adventurers, members .. " / " .. roster, full)
 		labeled(strip, 2, "@candidates", Words.pickOneOf, tostring(v.expansions.candidateSlots))
 		labeled(strip, 3, Components.icon.reroll, Words.freeRerolls, tostring(K.hireFreeRerolls))
 
@@ -352,7 +352,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			name = "Call",
 			cost = HubState.formatNumber(cost),
 			glyph = "A",
-			reason = if full then Words.reason.rosterFull elseif not canPay then Words.reason.notEnoughGold else nil,
+			reason = if full then Words.reason.heroLimit elseif not canPay then Words.reason.notEnoughGold else nil,
 			blocked = { reason = if full then "condition" else "gold", target = "hire" }, -- 計測（D-390）
 			onClick = function()
 				local r = Session.sendAndWait({ type = "HireStart" })

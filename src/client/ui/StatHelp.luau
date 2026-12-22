@@ -18,7 +18,8 @@ local GAP = 10 -- 題の札との間
 
 -- ? の丸札。押せる広さは 66、見える丸は小さく（保護のピンと同じ作り：D-303）。
 -- dot：見える丸の直径（低い見出しの行に置くときは小さく）。並びの行より手前に描く
-function StatHelp.button(dot0: number?): TextButton
+-- screen：開く窓（省略時は能力の説明。ギルドの説明は GuildHelp：D-499）
+function StatHelp.button(dot0: number?, screen: string?): TextButton
 	local d = dot0 or DOT
 	local b: TextButton = new("TextButton", {
 		Name = "StatHelp",
@@ -51,7 +52,7 @@ function StatHelp.button(dot0: number?): TextButton
 	Components.zAll(dot, 21)
 	glyph.ZIndex = 22
 	b.Activated:Connect(function()
-		Nav.open("StatHelp")
+		Nav.open(screen or "StatHelp")
 	end)
 	return b
 end

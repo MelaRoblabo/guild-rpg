@@ -196,7 +196,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		name = "HireAgain",
 		cost = HubState.formatNumber(cost),
 		glyph = "X",
-		reason = if full then Words.reason.rosterFull elseif not canPay then Words.reason.notEnoughGold else nil,
+		reason = if full then Words.reason.heroLimit elseif not canPay then Words.reason.notEnoughGold else nil,
 		blocked = { reason = if full then "condition" else "gold", target = "hire" }, -- 計測（D-390）
 		onClick = function()
 			if sent then

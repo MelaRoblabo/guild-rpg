@@ -16,6 +16,7 @@ export type Facts = {
 	emptyParty: boolean,
 	members: number,
 	rosterSize: number,
+	seats: number?, -- パーティの席の数（パーティ枠×4）
 	buyable: number,
 	visitorName: string?,
 	visitorDaysLeft: number?,
@@ -27,10 +28,14 @@ function HallInfo.tip(f: Facts, now: number): string
 		return Words.guildTip.slot
 	end
 	if f.members >= f.rosterSize then
-		return Words.guildTip.full
+		return Words.guildTip.heroLimit
 	end
 	if f.buyable > 0 then
 		return Words.guildTip.ready
+	end
+	-- 控えが1人もいない間は、パーティの席より多く雇えることを言う（D-499。パーティの分しか雇えないと思われた）
+	if f.seats and f.members <= f.seats and f.rosterSize > f.seats then
+		return Fmt.format(Words.guildTip.spare, f.rosterSize)
 	end
 	local tips = {}
 	if f.visitorName then
@@ -47,7 +52,7 @@ function HallInfo.status(f: Facts): any
 	local hire = {
 		{
 			icon = "@roster",
-			text = Fmt.src(Words.members) .. " " .. f.members .. " / " .. f.rosterSize,
+			text = Fmt.src(Words.adventurers) .. " " .. f.members .. " / " .. f.rosterSize,
 			warn = f.members >= f.rosterSize,
 		},
 	}

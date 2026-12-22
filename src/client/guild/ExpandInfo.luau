@@ -44,9 +44,18 @@ end
 ExpandInfo.WORD = {
 	partySlots = "Party slots",
 	candidateSlots = "Candidates",
-	rosterSize = "Roster",
+	rosterSize = "Hero limit",
 	warehouseSize = "Storage",
 	trainingLevel = "Training",
+}
+
+-- 何が良くなるかの説明（D-499。右の要約に出す）
+ExpandInfo.DESC = {
+	partySlots = "Send more parties on adventures at the same time.",
+	candidateSlots = "Meet more candidates each time you hire.",
+	rosterSize = "How many heroes can join your guild, in a party or not.",
+	warehouseSize = "Keep more gear in storage.",
+	trainingLevel = "Train heroes to a higher level and gain more XP each time.",
 }
 
 -- Upgrades のページに出す種類。Guild ボタンの赤い丸・分かれ道の NEW と買える数もこれで数える（D-366・D-488）。

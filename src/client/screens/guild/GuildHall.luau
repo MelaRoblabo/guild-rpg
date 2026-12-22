@@ -22,6 +22,7 @@ local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local StatHelp = require("../../ui/StatHelp")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
@@ -56,6 +57,7 @@ local function facts(view: any, now: number): HallInfo.Facts
 		emptyParty = emptyParty,
 		members = count(view.adventurers),
 		rosterSize = view.expansions.rosterSize,
+		seats = view.expansions.partySlots * Party.SIZE,
 		buyable = ExpandInfo.buyableCount(view, master, ExpandInfo.UPGRADE_KINDS),
 		visitorName = if u and not visitor.owned then u.name else nil,
 		visitorDaysLeft = if u then math.max(1, math.ceil((visitor.nextWeekAt - now) / 86400)) else nil,
@@ -198,7 +200,11 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	end
 	local band = Root.bandBottom()
 	local frame = Screen.scene("GuildHall")
-	Screen.title(frame, "@guild", Words.guild)
+	local title = Screen.title(frame, "@guild", Words.guild)
+	-- 題の横の ?：ギルドの機能の説明の窓（D-499）
+	local help = StatHelp.button(nil, "GuildHelp")
+	help.LayoutOrder = 3
+	help.Parent = title
 	Screen.closeTopRight(frame, api.close)
 
 	-- 画面いっぱいの背景：ギルドの受付（カウンター越し）。受付嬢は奥の絵と手前のカウンターの間に立つ
