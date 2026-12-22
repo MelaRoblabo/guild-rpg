@@ -353,7 +353,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				else
 					pic = txt(2, SUPPLY_ICON[it.itemId] or Components.icon.ticket, 44, C.inkDark)
 				end
-				txt(3, (if def then def.nameEn or def.name else it.itemId) .. " ×" .. it.count, 21, C.inkDark, true)
+				txt(
+					3,
+					Loc.src(if def then def.nameEn or def.name else it.itemId) .. " ×" .. it.count,
+					21,
+					C.inkDark,
+					true
+				)
 			else
 				txt(1, ChestCommon.rarityLabel(it.rarity), 21, ChestCommon.rarityColor(it.rarity)) -- 形＋名前（D-288）
 				-- 装備の絵（見た目の段：D-254）。絵がなければ枠のアイコン

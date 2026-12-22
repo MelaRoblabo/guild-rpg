@@ -212,12 +212,14 @@ local function rewardTag(title: string, items: { [string]: number }, lines: { st
 		local def = master.items[id]
 		local name = if def then def.nameEn or def.name else id
 		local line = Components.text({
-			text = name .. " ×" .. items[id],
+			text = "",
 			size = 21,
 			color = C.inkLight,
 			font = Tokens.font.number,
 		})
 		line.LayoutOrder = 1 + i
+		-- 名前だけを表で引く（数とつなぐと表に当たらず、英語のまま崩れて出た）
+		Loc.set(line, Loc.src(name) .. " ×" .. items[id])
 		line.Parent = tag
 	end
 	-- 品の表にない行（大型ダンジョンのレリックの名前：D-444）
