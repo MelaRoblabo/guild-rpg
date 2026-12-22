@@ -23,6 +23,7 @@ local Training = require("@game/ReplicatedStorage/Core/Training")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local ExpandInfo = require("../../guild/ExpandInfo")
+local TrainHold = require("../../guild/TrainHold")
 local HireCommon = require("../hire/HireCommon")
 local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
@@ -216,6 +217,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	-- 直前のレベルアップで増えた能力（別の人を選ぶまで残す）
 	local gained: { uid: string, stats: { [string]: number } }? = nil
 	local render: (anim: Anim?) -> ()
+	-- 長押し中の書き換え（render が作り、作り直すたびに替わる）：部品を作り直さず、今の状態の数字だけを入れる
+	local live: ((start: Anim, prevLevel: number) -> ())? = nil
 	local function send(cmd: any): any?
 		busy = true
 		local r = Session.sendAndWait(cmd)
@@ -250,6 +253,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			scrollY = oldScroll.CanvasPosition.Y
 		end
 		body:ClearAllChildren()
+		live = nil
+		local selectedRowLv: TextLabel? = nil -- 一覧の、選んだ人の Lv
+		local trainButtons: { { button: GuiObject, ticket: boolean } } = {}
 		local view = Session.view
 		if view == nil then
 			return
@@ -398,6 +404,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			lv.LayoutOrder = 2
 			lv.ZIndex = 8
 			lv.Parent = rightSide
+			if isSel then
+				selectedRowLv = lv
+			end
 		end
 		task.defer(function()
 			if scroll.Parent then
@@ -576,15 +585,17 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			lvText.LayoutOrder = 1
 			lvText.ZIndex = 8
 			lvText.Parent = lvLine
+			local nextLv: TextLabel? = nil
 			if atCap then
 				local maxChip = Components.chip(Components.icon.check, Words.max, C.okGreen)
 				maxChip.LayoutOrder = 2
 				maxChip.Parent = lvLine
 			else
-				local nextLv = label("▶ " .. (adv.level + 1), 28, C.okGreen, Tokens.font.number)
-				nextLv.LayoutOrder = 2
-				nextLv.ZIndex = 8
-				nextLv.Parent = lvLine
+				local n = label("▶ " .. (adv.level + 1), 28, C.okGreen, Tokens.font.number)
+				n.LayoutOrder = 2
+				n.ZIndex = 8
+				n.Parent = lvLine
+				nextLv = n
 			end
 			-- 次の Lv までの XP の棒と、その下に今の XP／必要な XP・1回の XP
 			local need =
@@ -592,8 +603,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local ratio = xpRatio(adv, cap)
 			local fill = bar(info, 5, if anim then anim.ratio else ratio, 20)
 			local xpRow, xpRight = splitRow(info, 6, 28)
+			local xpText: TextLabel? = nil
 			if not atCap then
-				leftText(
+				xpText = leftText(
 					xpRow,
 					Loc.fmt(Words.xpOf, HubState.formatNumber(adv.exp), HubState.formatNumber(need)),
 					19,
@@ -608,14 +620,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			-- 値の右は、直前のレベルアップで増えた分（緑の +N。増えなければ暗い +0）。まだなら職業の伸びやすさ（▲：D-288）。
 			-- 1レベルで増える量は「職業の基準値 ±」の抽選なので、上がる前に増える量は出さない（D-039・D-043）
 			if anim and adv.level > anim.level then
-				local d = {}
-				for k, v in adv.baseStats do
-					d[k] = v - (anim.stats[k] or v)
-				end
-				gained = { uid = adv.uid, stats = d }
+				local d = TrainHold.gains(anim.level, anim.stats, adv.level, adv.baseStats)
+				gained = if d then { uid = adv.uid, stats = d } else gained
 			end
 			local delta = if gained and gained.uid == adv.uid then gained.stats else nil
 			local marks = HireCommon.growthMarks(adv.jobId)
+			local statLabels: { [string]: { value: TextLabel, side: TextLabel } } = {}
 			-- 能力の札：数字の下地はくぼんだ溝の部品（D-395）
 			local function statCell(key: string, word: string): GuiObject
 				local cell = Components.skin("well", { name = "Stat_" .. key, material = "well" })
@@ -640,7 +650,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				if delta then
 					local n = delta[key] or 0
 					side = label("+" .. n, 19, if n > 0 then C.okGreen else C.ch45, Tokens.font.number)
-					if anim and n > 0 then
+					if anim and adv.level > anim.level and n > 0 then
 						Motion.countUp(value, to - n, to, { float = false })
 					end
 				else
@@ -655,6 +665,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				side.Position = UDim2.new(1, -10, 0.5, 0)
 				side.ZIndex = 8
 				side.Parent = cell
+				statLabels[key] = { value = value, side = side }
 				return cell
 			end
 			local words: { [string]: string } = {}
@@ -708,6 +719,59 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				c.Parent = grid
 			end
 			reason = blockReason(view, adv)
+
+			-- 長押し中：1回ごとに、Lv・XP・能力・一覧の Lv・費用をその場で書き換える
+			local uid = adv.uid
+			live = function(start: Anim, prevLevel: number)
+				local now = Session.view
+				local a = now and now.adventurers[uid]
+				if now == nil or a == nil or not fill.Parent then
+					return
+				end
+				local nowCap = Training.levelCap(a, now, master)
+				local r = xpRatio(a, nowCap)
+				local leveled = a.level > prevLevel
+				lvText.Text = Loc.lv(a.level)
+				if selectedRowLv then
+					selectedRowLv.Text = Loc.lv(a.level)
+				end
+				if nextLv then
+					nextLv.Text = "▶ " .. (a.level + 1)
+					nextLv.Visible = a.level < nowCap
+				end
+				if xpText then
+					local needNow =
+						Formulas.expToNext(a.level, master.K, a.rebirthCount, Formulas.jobExpMult(a.jobId, master))
+					xpText.Text = Loc.fmt(Words.xpOf, HubState.formatNumber(a.exp), HubState.formatNumber(needNow))
+					xpText.Visible = a.level < nowCap
+				end
+				if leveled then
+					fill.Size = UDim2.new(0, 0, 1, -6) -- 次の Lv の棒は空から伸ばす
+					Motion.bump(lvText, 0.25)
+				end
+				TweenService
+					:Create(fill, TweenInfo.new(HOLD_STEP), { Size = UDim2.new(math.clamp(r, 0, 1), -6, 1, -6) })
+					:Play()
+				local d = TrainHold.gains(start.level, start.stats, a.level, a.baseStats)
+				if d then
+					gained = { uid = uid, stats = d }
+					for key, l in statLabels do
+						local n = d[key] or 0
+						l.value.Text = tostring(a.baseStats[key] or 0)
+						l.side.Text = "+" .. n
+						l.side.TextSize = 19
+						l.side.TextColor3 = if n > 0 then C.okGreen else C.ch45
+					end
+				end
+				for _, b in trainButtons do
+					Components.setCost(
+						b.button,
+						if b.ticket
+							then tostring(Offer.tickets(now))
+							else HubState.formatNumber(Training.sessionCost(a.level, master.K))
+					)
+				end
+			end
 
 			-- 押したあとの動き：棒が伸びる・「+N XP」・Lv が上がれば弾んで数え上がる（D-269）
 			if anim then
@@ -789,6 +853,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			})
 			btn.LayoutOrder = order
 			btn.Parent = actions
+			table.insert(trainButtons, { button = btn, ticket = useTicket })
 			-- 長押し：約0.5秒で連続に入り、1回ずつ送る（ゴールドかチケット・上限・指を離すまで。Lv では止めない）
 			local face = btn:FindFirstChild("Face") :: TextButton?
 			if face and can and adv then
@@ -806,6 +871,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						held = true
 						local before = snapshot(adv)
 						local sent = 0
+						local level = before.level
 						while holding do
 							local r = send({ type = "Train", adventurerUid = uid, sessions = 1, useTicket = useTicket })
 							if not (r and r.ok) then
@@ -813,11 +879,25 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 								break
 							end
 							sent += 1
+							local v = Session.view
+							local a = v and v.adventurers[uid]
+							if live then
+								live(before, level)
+							end
+							level = if a then a.level else level
 							Sfx.play("gold_spend") -- D-393（続けて鳴るときは Sounds の gap で間引く）
 							task.wait(HOLD_STEP)
 						end
-						before.gain *= sent
-						render(if sent > 0 then before else nil)
+						-- 数字は長押し中に上げ終わっているので、合計の「+N XP」だけを浮かべる（はじめから数え直さない）
+						local v = Session.view
+						local a = v and v.adventurers[uid]
+						if sent > 0 and a then
+							local after = snapshot(a)
+							after.gain = before.gain * sent
+							render(after)
+						else
+							render()
+						end
 					end)
 				end)
 				face.InputEnded:Connect(function(input)

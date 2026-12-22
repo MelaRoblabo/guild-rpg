@@ -228,6 +228,15 @@ function Components.setText(label: any, s: string) -- TextLabel か TextButton
 	a.ImageColor3 = label.TextColor3
 end
 
+-- ボタン（Components.button）の費用の数字だけを書き換える。ボタンは作り直さない（長押し中に使う）
+function Components.setCost(button: Instance, cost: string)
+	local pill = button:FindFirstChild("Cost", true)
+	local amount = pill and pill:FindFirstChild("Amount") :: TextLabel?
+	if amount then
+		amount.Text = cost
+	end
+end
+
 -- 文字の札に、アイコンと語を横に並べて入れる（D-256：文字とつながった記号を絵にする）。
 -- parts は「@キー」か文字の並び（例 { "@pin", "Lock" }）。札の文字の大きさ・字体・色・透明度に合わせ、
 -- あとから札の色・透明度・重なり順を替えても中身がついてくる。絵が1つもないときは文字をつないで出す。
@@ -1125,6 +1134,7 @@ function Components.button(p: ButtonProps): Frame
 			coin.Parent = pill
 		end
 		local amount = Components.text({ text = p.cost, size = 23, color = C.inkLight, font = Tokens.font.number })
+		amount.Name = "Amount" -- 長押し中に書き換える（Components.setCost）
 		amount.LayoutOrder = 2
 		amount.Parent = pill
 		add(pill)

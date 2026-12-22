@@ -118,7 +118,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			trainedFrom = table.clone(a.baseStats)
 		end
 	end
+	local trainedLive = false -- 長押しで上げた（数字は上げ終わっているので、数え直さず「+4」だけを浮かべる）
 	local render: () -> ()
+	-- 長押し中の書き換え（render が作り、作り直すたびに替わる）：部品を作り直さず、今の状態の数字だけを入れる
+	local live: (() -> ())? = nil
 
 	local function send(cmd: any): any?
 		busy = true
@@ -129,6 +132,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 	render = function()
 		body:ClearAllChildren()
+		live = nil
+		local trainButtons: { { button: GuiObject, ticket: boolean } } = {}
 		local view = Session.view
 		if view == nil then
 			return
@@ -260,23 +265,27 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		panel.Name = "Stats"
 		panel.Parent = body
-		local tags = Components.chip(
-			if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
-			if (adv.rebirthCount or 0) > 0
-				then {
-					if job then Loc.jobName(job) else adv.jobId,
-					I.rebirth,
-					tostring(adv.rebirthCount),
-					Loc.lv(adv.level),
-				}
-				else { if job then Loc.jobName(job) else adv.jobId, Loc.lv(adv.level) },
-			C.inkLight
-		)
-		tags.Name = "Tags"
-		tags.AnchorPoint = Vector2.new(1, 0.5)
-		tags.Position = UDim2.new(1, -112, 0, 0) -- 閉じる×にくっつかないよう
-		tags.ZIndex = 8
-		tags.Parent = panel
+		local tags: Frame
+		local function putTags(level: number)
+			tags = Components.chip(
+				if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
+				if (adv.rebirthCount or 0) > 0
+					then {
+						if job then Loc.jobName(job) else adv.jobId,
+						I.rebirth,
+						tostring(adv.rebirthCount),
+						Loc.lv(level),
+					}
+					else { if job then Loc.jobName(job) else adv.jobId, Loc.lv(level) },
+				C.inkLight
+			)
+			tags.Name = "Tags"
+			tags.AnchorPoint = Vector2.new(1, 0.5)
+			tags.Position = UDim2.new(1, -112, 0, 0) -- 閉じる×にくっつかないよう
+			tags.ZIndex = 8
+			tags.Parent = panel
+		end
+		putTags(adv.level)
 		local leftCol: Frame = new("Frame", {
 			Name = "Left",
 			Size = UDim2.new(0, 360, 1, 0),
@@ -303,7 +312,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			[CHILDREN] = { Components.corner(9) },
 			Parent = xpRow,
 		})
-		new("Frame", {
+		local xpFill: Frame = new("Frame", {
 			Name = "Fill",
 			Position = UDim2.fromOffset(2, 2),
 			Size = UDim2.new(
@@ -323,6 +332,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local growthHead = Components.statHeader(Words.growth)
 		growthHead.LayoutOrder = 2
 		growthHead.Parent = leftCol
+		local statLabels: { [string]: { num: TextLabel, row: Frame } } = {}
 		for i, s in HireCommon.STATS do
 			local r = Components.statRow({
 				stat = s.key,
@@ -339,16 +349,21 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			-- トレーニングで上がった数字はカウントアップ（D-269 ③）
 			local from = trainedFrom and trainedFrom[s.key]
 			local to = adv.baseStats[s.key]
-			if from and from ~= to then
-				for _, d in r:GetDescendants() do
-					if d:IsA("TextLabel") and d.Text == tostring(to) and d.ZIndex == 4 then
-						Motion.countUp(d, from, to)
-						break
+			for _, d in r:GetDescendants() do
+				if d:IsA("TextLabel") and d.Text == tostring(to) and d.ZIndex == 4 then
+					statLabels[s.key] = { num = d, row = r }
+					if from and from ~= to then
+						if trainedLive then
+							Motion.floatText(d, "+" .. (to - from), C.up)
+						else
+							Motion.countUp(d, from, to)
+						end
 					end
+					break
 				end
 			end
 		end
-		trainedFrom = nil
+		trainedFrom, trainedLive = nil, false
 		-- 攻撃力・物理防御・魔法防御（実効）
 		local wells: Frame = new("Frame", {
 			Name = "Wells",
@@ -366,15 +381,57 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			Parent = leftCol,
 		})
 		-- 数字の下地はくぼみの部品（D-395）
-		local a = pill(I.attack, tostring(snap.atk), 30, C.statStrDark, "well")
-		a.LayoutOrder = 1
-		a.Parent = wells
-		local p = pill(I.pdef, tostring(snap.pdef), 25, nil, "well")
-		p.LayoutOrder = 2
-		p.Parent = wells
-		local m = pill(I.mdef, tostring(snap.mdef), 25, C.statMagDark, "well")
-		m.LayoutOrder = 3
-		m.Parent = wells
+		local wellPills: { Frame } = {}
+		local function putWells(now: any)
+			for _, w in wellPills do
+				w:Destroy()
+			end
+			local a = pill(I.attack, tostring(now.atk), 30, C.statStrDark, "well")
+			local p = pill(I.pdef, tostring(now.pdef), 25, nil, "well")
+			local m = pill(I.mdef, tostring(now.mdef), 25, C.statMagDark, "well")
+			wellPills = { a, p, m }
+			for i, w in wellPills do
+				w.LayoutOrder = i
+				w.Parent = wells
+			end
+		end
+		putWells(snap)
+		-- 長押し中：1回ごとに、Lv・XP・能力・攻撃力など・費用をその場で書き換える
+		local shownLevel = adv.level
+		live = function()
+			local now = Session.view
+			local a = now and now.adventurers[uid]
+			if now == nil or a == nil or not panel.Parent then
+				return
+			end
+			local needNow = Game.query.expToNext(a.level, master, a.rebirthCount, a.jobId)
+			local r = if a.level >= a.levelCap then 1 else math.clamp((a.exp or 0) / math.max(1, needNow), 0, 1)
+			xpFill.Size = UDim2.new(r, -4, 1, -4)
+			for _, b in trainButtons do
+				Components.setCost(
+					b.button,
+					if b.ticket
+						then tostring(Offer.tickets(now))
+						else HubState.formatNumber(Training.sessionCost(a.level, master.K))
+				)
+			end
+			if a.level == shownLevel then
+				return
+			end
+			shownLevel = a.level
+			tags:Destroy()
+			putTags(a.level)
+			putWells(Game.query.snapshot(now, uid, master))
+			for key, l in statLabels do
+				local v = a.baseStats[key]
+				l.num.Text = tostring(v)
+				local track2 = l.row:FindFirstChild("Bar")
+				local f = track2 and track2:FindFirstChild("Fill") :: Frame?
+				if f then
+					f.Size = UDim2.new(math.clamp(v / math.max(1, Roster.statMax(a, key, master)), 0, 1), -4, 1, -4)
+				end
+			end
+		end
 		-- 上位ジョブの特殊能力の札。肖像の枠の左下（能力の面は攻撃力の数字で幅が埋まるため）。押すと説明の1行（D-452・D-264）
 		local abName, abDesc = jobAbility(job)
 		if abName and abDesc then
@@ -702,6 +759,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				})
 				btn.LayoutOrder = order
 				btn.Parent = actions
+				table.insert(trainButtons, { button = btn, ticket = useTicket })
 				-- 長押し：約0.5秒で連続に入り、1回ずつ送る（ゴールドかチケット・上限・指を離すまで。Lv では止めない）
 				local face = btn:FindFirstChild("Face") :: TextButton?
 				if face and can then
@@ -727,6 +785,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 								if not (r and r.ok) then
 									holding = false
 									break
+								end
+								trainedLive = true
+								if live then
+									live()
 								end
 								Sfx.play("gold_spend") -- D-393（続けて鳴るときは Sounds の gap で間引く）
 								task.wait(HOLD_STEP)
