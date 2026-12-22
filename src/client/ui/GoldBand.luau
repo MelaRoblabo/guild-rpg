@@ -192,7 +192,7 @@ function GoldBand.mount()
 	end)
 	local h = Instance.new("Frame")
 	h.AutoLocalize = false
-	h.Name = "GoldBandHolder"
+	h.Name = "GoldBandHolder" -- Screen.hideBelow がこの名前の物を隠さない（変えるときは KEEP も直す）
 	h.BackgroundTransparency = 1
 	h.AnchorPoint = Vector2.new(1, 0) -- UIScale は AnchorPoint を中心に縮むので、右上を止めたまま大きさが変わる
 	h.AutomaticSize = Enum.AutomaticSize.XY

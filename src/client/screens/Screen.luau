@@ -84,11 +84,11 @@ end
 -- メインの帯を隠す。frame が画面に置かれてから隠す（build の中では親がまだない）。返した関数で元に戻す
 -- 隠した数（いくつもの画面が同じ物を隠すことがある。全部が戻すまで出さない：D-428）
 local hiddenBy: { [GuiObject]: number } = {}
--- 隠さない層：吹き出し・飛ぶ物の層（Motion.layer。この画面の理由の吹き出しが見えなくなる）、所持金の札（ui/GoldBand。
+-- 隠さない層：吹き出し・飛ぶ物の層（Motion.layer。この画面の理由の吹き出しが見えなくなる）、所持金の札を包む枠（ui/GoldBand の GoldBandHolder。
 -- 出す・隠すは Nav の noGold で決める：D-365）、受付嬢の会話の枠（NoraTalk）とあとの案内（NoraHint）。
 -- 受付嬢の2つは自分で出し入れする。隠している間に自分で閉じると、戻すときに Visible を true にして、
 -- 薄くし終えた案内の顔だけ・前の行の会話の枠が残っていた（2026-12-20）
-local KEEP = { MotionLayer = true, GoldBand = true, NoraTalk = true, NoraHint = true }
+local KEEP = { MotionLayer = true, GoldBandHolder = true, NoraTalk = true, NoraHint = true }
 
 function Screen.hideBelow(frame: GuiObject): () -> ()
 	local hidden: { GuiObject } = {}
