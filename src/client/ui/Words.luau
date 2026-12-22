@@ -233,6 +233,21 @@ Words.statHelp = {
 	hp = "Max HP. At 0, the hero is out of the fight.", -- D-434 ④
 }
 Words.growth = "Growth" -- 求人票の職業を押すと出る伸びやすさの見出し（D-046・D-269 ④）
+-- 求人票の役割（D-495）。鍵は職業系統（Jobs の line）。lineRole＝票の1行、lineShort＝今のパーティの札
+Words.lineRole = {
+	warrior = "Tough, takes hits",
+	scout = "Fast, avoids traps",
+	mage = "Strong magic attacks",
+	support = "Heals allies",
+}
+Words.lineShort = {
+	warrior = "Tough",
+	scout = "Fast",
+	mage = "Magic",
+	support = "Heals",
+}
+Words.yourParty = "Your party" -- 求人票の左下：雇った人が入るパーティの役割のそろい具合（D-495）
+Words.partyNeeds = "Party needs this" -- 今のパーティにいない役割の求人票の札（D-495）
 Words.total = "Total" -- 面接の最後の合計（HP を含む5項目：D-404）
 Words.greatTier = "Great" -- Total が hireTotalGreat 以上（Words.great は大型ダンジョンの語の表なので別の名前）
 Words.amazing = "Amazing" -- Total が hireTotalAmazing 以上

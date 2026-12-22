@@ -182,6 +182,46 @@ return function(t)
 		end)
 	end)
 
+	describe("D-495 パーティの役割", function()
+		it("D-495 おまかせ編成は、控えに回復役がいれば必ず1人入れる", function()
+			local s = Game.newState(master, 1, T0)
+			for _, adv in s.adventurers do
+				adv.jobId = "job_warrior"
+				adv.baseStats = table.clone(STRONG)
+			end
+			hire(s, STRONG)
+			hire(s, STRONG)
+			local low = hire(s, WEAK, "job_priest")
+			local high = hire(s, { str = 5, mag = 20, agi = 5, dex = 5, hp = 40 }, "job_priest")
+			local slots = Formation.best(s, 1, master) :: { string }
+			expect(table.find(slots, high) ~= nil).toBe(true)
+			expect(table.find(slots, low)).toBe(nil)
+		end)
+
+		it("D-495 強い順の4人に回復役がいれば、そのまま選ぶ", function()
+			local s = Game.newState(master, 1, T0)
+			local healer = hire(s, STRONG, "job_priest")
+			local spare = hire(s, WEAK, "job_priest")
+			local slots = Formation.best(s, 1, master) :: { string }
+			expect(table.find(slots, healer) ~= nil).toBe(true)
+			expect(table.find(slots, spare)).toBe(nil)
+		end)
+
+		it("D-495 パーティにいない職業系統の人だけを「足りない役割」とする", function()
+			local s = Game.newState(master, 1, T0)
+			s.parties[1].slots = Party.newSlots()
+			expect(Formation.fillsLine(s, 1, "job_priest", master)).toBe(false) -- 誰もいない
+			local a = hire(s, WEAK, "job_thief")
+			local b = hire(s, WEAK, "job_ninja")
+			s.parties[1].slots[1], s.parties[1].slots[3] = a, b
+			local lines = Formation.lineMembers(s, 1, master)
+			expect(#lines.scout).toBe(2)
+			expect(lines.support).toBe(nil)
+			expect(Formation.fillsLine(s, 1, "job_priest", master)).toBe(true)
+			expect(Formation.fillsLine(s, 1, "job_thief", master)).toBe(false)
+		end)
+	end)
+
 	describe("D-463 命令の形", function()
 		it("D-463 SwapPartyMember と FormBestParty を受け付ける", function()
 			expect((Protocol.validateCommand({

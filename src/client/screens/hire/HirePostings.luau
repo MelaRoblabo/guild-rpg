@@ -6,6 +6,8 @@
 --   - Hire は最初から押せない色で出し、票を選ぶと金。押せない色でも押すと理由を出す（D-250 ⑥・D-264 ②）。
 --     選ぶまでは票が少し揺れる（D-250 ⑥）。
 --   - 特別な訪問者（ユニーク）は金の票で、能力は最初から決まっている。採用すると面接を飛ばして S-21e へ。
+--   - 役割（D-495）：絵の下の縁に役割の1行（Heals allies など）をいつも出す。雇った人が入るパーティにいない職業系統の票には
+--     緑の札「Party needs this」。左下に、そのパーティの4つの役割（いる人の顔・いない役割は空き）を並べる。選ぶのは自由のまま。
 --   - ギフトの名前を押すと、効果を1行の吹き出しで出す（D-315。文言は Gifts.descEn）。
 --   - 右下の並び（D-310）：Cancel（茶）・Reroll（金、費用は雇用費と同じ hireCost：D-311）・Hire。
 --     Reroll はゴールドを払って候補を全員引き直す（面接の前だけ）。足りなければ押せない色で、押すと理由。
@@ -17,6 +19,7 @@ local TweenService = game:GetService("TweenService")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local HubState = require("../../hub/HubState")
+local Formation = require("@game/ReplicatedStorage/Core/Formation")
 local Lines = require("../../tutorial/Lines")
 local Tutorial = require("@game/ReplicatedStorage/Core/Tutorial")
 local HireCommon = require("./HireCommon")
@@ -53,7 +56,7 @@ type Sheet = {
 	growth: Frame,
 }
 
-local function sheet(candidate: any, index: number): Sheet
+local function sheet(candidate: any, index: number, needed: boolean): Sheet
 	local unique = candidate.kind == "unique"
 	-- 票：カードの部品（D-395）。ふつうは羊皮紙、特別な訪問者は金。選んだ票の金の縁（ring）は部品の外側に沿わせる
 	local ring = Components.stroke(C.selAmber, 4, 1)
@@ -106,6 +109,34 @@ local function sheet(candidate: any, index: number): Sheet
 		w.ZIndex = 6
 		w.Parent = band
 		Components.setParts(w, { Components.icon.star, "Unique" })
+	end
+
+	-- 役割の1行（D-495）。顔だけで選んでも目に入るよう、絵の下の縁に重ねる
+	local function artBand(bandName: string, y: number, color: Color3, transparency: number, ink: Color3, words: string)
+		local band: Frame = new("Frame", {
+			Name = bandName,
+			Position = UDim2.fromOffset(12, y),
+			Size = UDim2.new(1, -24, 0, 34),
+			BackgroundColor3 = color,
+			BackgroundTransparency = transparency,
+			ZIndex = 5,
+			[CHILDREN] = { Components.corner(6) },
+			Parent = b,
+		})
+		local w = Components.text({ text = "", size = 21, color = ink, font = Tokens.font.bodyStrong })
+		w.AutomaticSize = Enum.AutomaticSize.None
+		w.Size = UDim2.fromScale(1, 1)
+		w.TextTruncate = Enum.TextTruncate.AtEnd
+		w.ZIndex = 6
+		w.Parent = band
+		Loc.set(w, words)
+	end
+	if job then
+		artBand("Role", 12 + ART_H - 34, C.ch13, 0.2, C.inkWhite, Loc.words("lineRole." .. job.line))
+	end
+	if needed then
+		-- 票の上の縁から上へ出す（顔にかからないように。特別な訪問者の帯とも重ならない）
+		artBand("Needed", -22, C.okGreen, 0, C.inkDark, Loc.words("partyNeeds"))
 	end
 
 	-- 名前と性別
@@ -246,6 +277,69 @@ local function sheet(candidate: any, index: number): Sheet
 		end
 	end
 	return { button = b, ring = ring, zoom = zoom, job = jobButton, growth = growth }
+end
+
+-- 左下：雇った人が入るパーティの役割のそろい具合（D-495）。いる役割はその人の顔、いない役割は空きの枠
+local LINES = { "warrior", "scout", "mage", "support" }
+local CELL_W = 122
+local function partyRoles(parent: Frame, view: any, partyIndex: number)
+	local members = Formation.lineMembers(view, partyIndex, master)
+	local box: Frame = new("Frame", {
+		Name = "PartyRoles",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 40, 1, -24),
+		Size = UDim2.fromOffset(CELL_W * #LINES, 110),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+		Parent = parent,
+	})
+	local title = Components.text({
+		text = "",
+		size = 21,
+		color = C.inkLight,
+		font = Tokens.font.bodyStrong,
+		xAlign = Enum.TextXAlignment.Left,
+	})
+	title.ZIndex = 4
+	title.Parent = box
+	Loc.set(title, Loc.words("yourParty"))
+	for i, line in LINES do
+		local uids = members[line]
+		local well, fill = Components.skin("well", {
+			name = "Role_" .. line,
+			position = UDim2.fromOffset((i - 1) * CELL_W + (CELL_W - 52) / 2, 28),
+			size = UDim2.fromOffset(52, 52),
+			material = "well",
+		})
+		well.ZIndex = 4
+		well.Parent = box
+		if uids then
+			Portrait.fill(fill, view.adventurers[uids[1]].appearanceId)
+			if #uids > 1 then
+				local count =
+					Components.text({ text = "×" .. #uids, size = 21, color = C.inkLight, font = Tokens.font.number })
+				count.AnchorPoint = Vector2.new(0, 1)
+				count.Position = UDim2.new(1, 4, 1, 0)
+				count.ZIndex = 6
+				count.Parent = well
+			end
+		else
+			Components.stroke(C.okGreen, 3).Parent = well
+		end
+		local w = Components.text({
+			text = "",
+			size = 21,
+			color = if uids then C.inkLight else C.okGreen,
+			font = Tokens.font.bodyStrong,
+		})
+		w.AutomaticSize = Enum.AutomaticSize.None
+		w.Position = UDim2.fromOffset((i - 1) * CELL_W, 84)
+		w.Size = UDim2.fromOffset(CELL_W, 26)
+		w.TextTruncate = Enum.TextTruncate.AtEnd
+		w.ZIndex = 4
+		w.Parent = box
+		Loc.set(w, Loc.words("lineShort." .. line))
+	end
 end
 
 local function build(_params: any?, api: Nav.Api): Nav.Built
@@ -403,8 +497,10 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		end
 	end
 
+	local joinIndex = HireCommon.openSlot(view) or HireCommon.idleParty(view) or 1
+	partyRoles(frame, view, joinIndex)
 	for i, c in h.candidates do
-		local s = sheet(c, i)
+		local s = sheet(c, i, Formation.fillsLine(view, joinIndex, c.jobId, master))
 		s.button.Position = slotPos(i)
 		s.zoom.Scale = fit
 		s.button.Parent = frame

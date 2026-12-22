@@ -3,6 +3,7 @@
 --   Formation.swap     ほかのパーティの人を入れる。押し出された人はその人の元の隊列へ移る（両方のパーティが待機中のとき）
 --   Formation.best     おまかせ編成（Best Party）の隊列。このパーティの人と控えの人から、強い順に4人を選ぶ
 --                      強さ＝自動装備したあとの攻撃力＋最大HP（その人に一番良い武器・防具を、倉庫の品と本人の装備から付けた値）
+--                      4人の中に回復役（job.heals）がいなければ、候補の回復役でいちばん強い人を4人目と入れ替える（D-495）
 --                      並び：最大HP の高い人ほど狙われやすい隊列（被弾の重み hitWeights の大きい順：D-005）
 --                      ほかのパーティの人は候補に入れない（知らないうちにほかのパーティが弱くならないように）
 --   Formation.preview  おまかせ編成の隊列と、そのあとの自動装備の提案（画面で差を見せる・命令で当てる）
@@ -13,6 +14,32 @@ local Inventory = require("./Inventory")
 local Party = require("./Party")
 
 local Formation = {}
+
+-- パーティに職業系統（job.line）ごとに誰がいるか（D-495）。戻り値は 系統 → 隊列の順の uid
+function Formation.lineMembers(state: any, partyIndex: number, master: any): { [string]: { string } }
+	local out: { [string]: { string } } = {}
+	local p = state.parties[partyIndex]
+	if p == nil then
+		return out
+	end
+	for slot = 1, Party.SIZE do
+		local uid = p.slots[slot]
+		local adv = state.adventurers[uid]
+		local job = adv and master.jobs[adv.jobId]
+		if job then
+			out[job.line] = out[job.line] or {}
+			table.insert(out[job.line], uid)
+		end
+	end
+	return out
+end
+
+-- その職業の人が入ると、パーティにいない職業系統が埋まるか（D-495。誰もいないパーティでは false）
+function Formation.fillsLine(state: any, partyIndex: number, jobId: string, master: any): boolean
+	local members = Formation.lineMembers(state, partyIndex, master)
+	local job = master.jobs[jobId]
+	return job ~= nil and next(members) ~= nil and members[job.line] == nil
+end
 
 -- ほかのパーティ（otherIndex の隊列 otherSlot）にいる uid を、partyIndex の隊列 slot へ入れる。失敗はエラーの語を返す
 function Formation.swap(state: any, partyIndex: number, slot: number, uid: string): string?
@@ -110,7 +137,10 @@ function Formation.best(state: any, partyIndex: number, master: any): { string }
 		local idx = Party.find(state, uid)
 		if idx == nil or idx == partyIndex then
 			local power, hp = strength(state, adv, free, wPhys, wMag, master)
-			table.insert(cands, { uid = uid, power = power, hp = hp, level = adv.level })
+			table.insert(
+				cands,
+				{ uid = uid, power = power, hp = hp, level = adv.level, heals = master.jobs[adv.jobId].heals == true }
+			)
 		end
 	end
 	table.sort(cands, function(a, b)
@@ -125,6 +155,19 @@ function Formation.best(state: any, partyIndex: number, master: any): { string }
 	local picked = {}
 	for i = 1, math.min(Party.SIZE, #cands) do
 		picked[i] = cands[i]
+	end
+	-- 回復役がいなければ、候補の回復役でいちばん強い人を4人目（いちばん弱い人）と入れ替える（D-495）
+	local hasHealer = false
+	for _, c in picked do
+		hasHealer = hasHealer or c.heals
+	end
+	if not hasHealer then
+		for i = Party.SIZE + 1, #cands do
+			if cands[i].heals then
+				picked[Party.SIZE] = cands[i]
+				break
+			end
+		end
 	end
 	-- 最大HP の高い人ほど狙われやすい隊列へ
 	table.sort(picked, function(a, b)
