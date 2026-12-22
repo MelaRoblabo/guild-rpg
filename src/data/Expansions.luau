@@ -75,6 +75,9 @@ return {
 			{ value = 3, gold = 600000, requires = { kind = "rebirths", count = 32 } },
 			{ value = 4, gold = 4500000, requires = { kind = "rebirths", count = 82 } },
 			{ value = 5, gold = 25000000, requires = { kind = "cleared", dungeonId = "dng_sky_throne" } },
+			-- D-483（費用・条件は決定：2026-12-22）
+			{ value = 6, gold = 50000000, requires = { kind = "cleared", dungeonId = "dng_deep_iron_fortress" } },
+			{ value = 7, gold = 100000000, requires = { kind = "cleared", dungeonId = "dng_deep_dragon_nest" } },
 		},
 	},
 }

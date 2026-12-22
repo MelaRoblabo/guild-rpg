@@ -104,6 +104,8 @@ return {
 		{ levelCap = 30, expPerSession = 1200 },
 		{ levelCap = 40, expPerSession = 1630 },
 		{ levelCap = 50, expPerSession = 2060 },
+		{ levelCap = 65, expPerSession = 2500 }, -- D-483。経験値は決定（2026-12-22）
+		{ levelCap = 80, expPerSession = 3000 }, -- D-483。経験値は決定（2026-12-22）
 	},
 
 	-- 雇用（Q-006）。ステータスの範囲はギルドの成長に関係なく一定（D-081）
