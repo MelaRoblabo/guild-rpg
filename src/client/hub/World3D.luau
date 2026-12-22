@@ -2,7 +2,7 @@
 -- 3D マップ（D-270）。テーブルの上の地図（Workspace.MAP）と、その上のミニチュア（Workspace["MAP Object"]）。
 --   - Guild・Dungeon01〜12・EventPlace01〜14 の位置は Studio で動かす。ここは名前で探して位置を読む。
 --   - ダンジョン：解放済みは表示、次に解放するものは Highlight で半透明の黒、その先は出さない（D-270 ③）。
---   - 馬車：移動中・帰り道だけ地図の上を動く。速さは距離に関係なく探索の移動秒数で往復（D-270 ②）。目的地へ Beam の点線。
+--   - 馬車：移動中・帰り道だけ地図の上を動く。速さは距離に関係なく探索の移動秒数で往復（D-270 ②）。行き先へは妖精の光が案内する（CartRoute）。
 --     見本は ReplicatedStorage.MapModels.PartyCart（Studio で置いた模型。地面の真ん中が基準点、馬は +X。大理石の台座は D-359 で外し、車輪と蹄が地図に着く）。
 --     見本は部品に分けてあり、馬は速歩で走り・キャンプ中は待機し、車輪は進んだ距離で回る（D-358：CartRig・CartGait）。
 --     ギルド・ダンジョン・商人・レイドボスの模型に触れている間は出さない（模型にめり込むため：D-277）。
@@ -27,6 +27,7 @@ local CampRig = require("./CampRig")
 local CampTimeline = require("../world/CampTimeline")
 local CartGait = require("../world/CartGait")
 local CartRig = require("./CartRig")
+local CartRoute = require("./CartRoute")
 local Components = require("../ui/Components")
 local Motion = require("../ui/Motion")
 local Create = require("../ui/Create")
@@ -61,11 +62,9 @@ export type Handlers = {
 	onRaid: (eventSlot: number) -> (), -- レイドボス（D-275）・レアダンジョンの水晶の祠（D-304）
 }
 
-local DOT_TEXTURE = "rbxasset://textures/ui/traildot.png" -- Beam の点線（D-270 ②）
 local CART_LIFT = 0.7 -- 地図の上から馬車の中心までの高さ（見本がないときの仮の Part の馬車）
 local CART_TEMPLATE = "PartyCart" -- ReplicatedStorage.MapModels の馬車の見本
-local BEAM_FROM_HEIGHT = 1 -- 見本の馬車の点線の出る高さ（地面から）
-local CART_ICON_LIFT = 3 -- 馬車の上のアイコンを点線の点からどれだけ上に出すか（スタッド。D-290。画面の配置の値）
+local CART_ICON_LIFT = 4 -- 馬車の上のアイコンの高さ（馬車の位置から。スタッド。D-290。画面の配置の値）
 -- 馬車を隠し始める近さ。0 で馬車の真ん中が模型の足もとに入ったとき、1 で馬車の端（基準点から最も遠い所）が触れたとき（1 だと道の途中で消えた）
 local CART_HIDE_REACH = 0.25
 -- 探索中のダンジョンの模型の跳ね（ボードゲームの駒を指で持ち上げてトンと置くくらい）
@@ -112,8 +111,8 @@ local lastStepAt: number? = nil
 local wildCarts: { { pos: Vector3, dir: Vector3 } } = {}
 local cartTemplate: Model? = nil
 local cartRadius = 1.6 -- 馬車の足もとの半径（見本を読んだら見本の広がりから出す）
-local beams: { [number]: Beam } = {}
-local destAttach: { [BasePart]: Attachment } = {}
+-- 動いている馬車の今の位置（毎フレーム）。模型に触れて馬車を隠している間も進めて、カメラがそのまま追えるようにする
+local cartPos: { [number]: Vector3 } = {}
 local boards: { [BasePart]: BillboardGui } = {}
 local topAttach: { [BasePart]: Attachment } = {} -- 物の真上（板を付ける所）
 local handlers: Handlers? = nil
@@ -391,8 +390,6 @@ local function makeCart(partyIndex: number): Model
 		local root = c.PrimaryPart or c:FindFirstChildWhichIsA("BasePart", true)
 		if root then
 			c.PrimaryPart = root
-			local att = new("Attachment", { Name = "BeamFrom", Parent = root }) :: Attachment
-			att.WorldPosition = c:GetPivot().Position + Vector3.new(0, BEAM_FROM_HEIGHT, 0)
 		end
 		return c
 	end
@@ -437,20 +434,7 @@ local function makeCart(partyIndex: number): Model
 		})
 	end
 	m.PrimaryPart = body
-	new("Attachment", { Name = "BeamFrom", Position = Vector3.new(0, 0.3, 0), Parent = body })
 	return m
-end
-
-local function attachmentOn(obj: BasePart): Attachment
-	local a = destAttach[obj]
-	if a == nil or a.Parent == nil then
-		-- 先に親を決めてから世界の位置を入れる（親より先に入れると物の中心からの位置になり、宙に浮いた）
-		local att = new("Attachment", { Name = "CartTarget", Parent = obj }) :: Attachment
-		att.WorldPosition = groundOf(obj) + Vector3.new(0, 0.3, 0) -- 物の下（地図の上）
-		destAttach[obj] = att
-		a = att
-	end
-	return a :: Attachment
 end
 
 -- ギルド・ダンジョンの上のリーダーのアイコンの板
@@ -937,13 +921,13 @@ function World3D.focusEvent(kind: string, eventSlot: number)
 	end
 end
 
--- パーティの今いる所：移動中・帰り道は馬車（模型に入って隠れている間も、馬車の位置は毎フレーム動いている）、
+-- パーティの今いる所：移動中・帰り道は馬車（模型に入って隠れている間も cartPos は毎フレーム進む）、
 -- 探索中・商人のところは行き先の物、待機中はギルド
 local function partyPos(partyIndex: number): Vector3?
 	local s = lastStatus[partyIndex]
-	local cart = carts[partyIndex]
-	if s and (s.state == "moving" or s.state == "returning") and cart and cartMoving[partyIndex] then
-		return cart:GetPivot().Position
+	local at = cartPos[partyIndex]
+	if s and (s.state == "moving" or s.state == "returning") and at then
+		return at
 	end
 	if s and (s.state == "exploring" or s.state == "returning") then
 		local dest = destOf(Game.query.expeditionOf(Session.view, partyIndex))
@@ -1349,6 +1333,9 @@ function World3D.refresh(view: any)
 			cartRigs[i] = CartRig.new(cart)
 		end
 		cartMoving[i] = moving
+		if not moving then
+			cartPos[i] = nil
+		end
 		if cart and not moving then
 			cart.Parent = nil -- 動いている間に出すか隠すかは step で決める（模型に触れている間は隠す）
 		end
@@ -1367,36 +1354,6 @@ function World3D.refresh(view: any)
 			PartyIcon.set(icon, view, i, PartyIcon.stateOf(s))
 		elseif cartIcons[i] then
 			cartIcons[i].Visible = false
-		end
-		-- 点線（馬車 → 目的地）
-		local beam = beams[i]
-		if moving and cart and s.dungeonId then
-			local dest = if s.state == "moving" then destOf(Game.query.expeditionOf(view, i)) else guildObj
-			if dest then
-				if beam == nil then
-					beam = new("Beam", {
-						Name = "Route" .. i,
-						Texture = DOT_TEXTURE,
-						TextureMode = Enum.TextureMode.Static,
-						TextureLength = 1.2,
-						TextureSpeed = 0.6,
-						Width0 = 0.6,
-						Width1 = 0.6,
-						FaceCamera = true,
-						LightEmission = 0.6,
-						Color = ColorSequence.new(Color3.fromRGB(255, 205, 90)),
-						Transparency = NumberSequence.new(0.1),
-						Segments = 1,
-					}) :: Beam
-					beams[i] = beam
-				end
-				local b = beam :: Beam
-				b.Attachment0 = (cart.PrimaryPart :: BasePart):FindFirstChild("BeamFrom") :: Attachment
-				b.Attachment1 = attachmentOn(dest)
-				b.Parent = cart.PrimaryPart
-			end
-		elseif beam then
-			beam.Parent = nil
 		end
 	end
 	-- いなくなったパーティのアイコンを消す
@@ -1583,7 +1540,7 @@ end
 
 -- 探索中のダンジョンの模型を、ボードゲームの駒のように小さく跳ねさせる（中で暴れている様子）。
 -- 1回トンと跳ね（少し傾く）、小さくもう1回跳ね、着地で少し揺り戻して、しばらく止まる。
--- 動かすのは物の子の模型だけ（外側の箱・板・点線の行き先は動かさない）
+-- 動かすのは物の子の模型だけ（外側の箱・板は動かさない）
 local function hopOffset(h: Hop, t: number, pivot: Vector3): CFrame?
 	local u = t - h.startAt
 	if u < 0 then
@@ -1815,6 +1772,11 @@ function World3D.step()
 				local g, p = visibleRoad(groundOf(guildObj :: BasePart), groundOf(d), blockers :: { Blocker })
 				local lift = if cartTemplate then 0 else CART_LIFT -- 見本は地面が基準点
 				local pos = g:Lerp(p, math.clamp(along, 0, 1)) + Vector3.new(0, lift, 0)
+				cartPos[i] = pos
+				-- 道案内は馬車を隠している間も出す（大型ダンジョンの中で選んでいる間は、馬車が走っていないので出さない）
+				if not inGreatAfterLayer then
+					CartRoute.add(d, g, p, along, returning)
+				end
 				local toward = if returning then g else p
 				local dir = Vector3.new(toward.X - pos.X, 0, toward.Z - pos.Z)
 				local cf = if dir.Magnitude > 0.01
@@ -1848,7 +1810,7 @@ function World3D.step()
 				local icon = cartIcons[i]
 				local cam = Workspace.CurrentCamera
 				if icon and cam then
-					local top = pos + Vector3.new(0, BEAM_FROM_HEIGHT + CART_ICON_LIFT, 0)
+					local top = pos + Vector3.new(0, CART_ICON_LIFT, 0)
 					local v, onScreen = cam:WorldToViewportPoint(top)
 					icon.Visible = cartIconOn[i] == true and not hide and onScreen
 					icon.Position = UDim2.fromOffset(v.X, v.Y)
@@ -1856,6 +1818,7 @@ function World3D.step()
 			end
 		end
 	end
+	CartRoute.draw(clock, dt)
 	for i in camps do
 		if not camping[i] then
 			hideCamp(i)
