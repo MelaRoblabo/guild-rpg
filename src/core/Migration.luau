@@ -10,7 +10,7 @@ local Growth = require("./Growth")
 
 local Migration = {}
 
-Migration.CURRENT = 30
+Migration.CURRENT = 31
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -477,6 +477,15 @@ local STEPS: { [number]: (any, any) -> () } = {
 			end
 		end
 		state.version = 30
+	end,
+	-- v30 → v31（D-498）：所属枠の初期値を 8 → 10 に。拡張を買っていない人も10人にそろえる（買った人の値は下げない）
+	[30] = function(state, master)
+		assert(master, "version 30 → 31 の移行には master が要る")
+		local ex = state.expansions
+		if ex then
+			ex.rosterSize = math.max(ex.rosterSize or 0, master.raw.StarterSet.expansions.rosterSize)
+		end
+		state.version = 31
 	end,
 }
 

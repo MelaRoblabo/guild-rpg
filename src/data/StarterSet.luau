@@ -8,7 +8,7 @@ return {
 	expansions = {
 		partySlots = 1,
 		candidateSlots = 3,
-		rosterSize = 8,
+		rosterSize = 10, -- D-498（8 → 10）
 		warehouseSize = 300,
 		trainingLevel = 1, -- D-077
 	},

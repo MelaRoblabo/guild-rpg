@@ -380,6 +380,12 @@ D-152〜D-168 で足す状態は、まとめて1つの版にせず、**M7b の�
 | `settings.autoSell` | 古い設定（enabled・maxRarity・keepModified・sellWeaker）は捨てて `{ ratio = Constants.autoSellDefaultRatio }`（公開前なので読み替えない：D-177 の流儀） | D-468 |
 | `settings.listPrefs` | Bulk Sell の入切（bulkSellRarityMask・bulkSellEnchantMask・bulkSellPlus・bulkSellMaxRarity・bulkSellEnchanted）を消す。`bulkSellRatio` は保存がなければ初期値（`autoSellDefaultRatio`）。並べ方はそのまま | D-468 |
 
+### version 30 → 31（D-498）　`Migration.CURRENT = 31`
+
+| 項目 | 旧版からの変換 | 根拠 |
+| --- | --- | --- |
+| `expansions.rosterSize` | `StarterSet.expansions.rosterSize`（10）より小さければ10にする。拡張を買った人の値は下げない | D-498 |
+
 ### version 13 → 14 以降
 
 まだ足していない項目は今はない。次の段階で状態を足すときは、ここに表（項目・旧版からの変換・根拠・足す段階）を作ってから version を上げ、足した段階でこの表を「version n → n+1」の節に移す。
