@@ -108,6 +108,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		t.ZIndex = 31
 		t.Parent = banner
 		local s = new("UIScale", { Scale = 0.2, Parent = banner })
+		Sfx.play("rebirth_bonus")
 		TweenService
 			:Create(s, TweenInfo.new(BANNER_IN / speed, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
 			:Play()

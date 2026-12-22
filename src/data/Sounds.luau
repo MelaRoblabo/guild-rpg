@@ -554,6 +554,9 @@ return {
 
 		-- 5. 転生（まだ選んでいない音は asset なし）
 		rebirth_charge_loop = { same = "fx_chance_loop", volume = 1, gap = 0.1, jitter = 0 }, -- 転生の溜め（ループ）
+		rebirth_lightning = { same = "fx_lightning", volume = 0.6, gap = 0.1, jitter = 0.06 }, -- 溜めの稲妻（続けて5回走るので小さめ）
+		rebirth_reveal = { same = "fx_burst", volume = 1, gap = 0.1, jitter = 0 }, -- 新しい顔が現れる瞬間
+		rebirth_bonus = { same = "fx_reveal_rank_4", volume = 1, gap = 0.1, jitter = 0 }, -- BONUS の札が飛び出す
 		rebirth_high = { same = "fx_reveal_rank_5", volume = 1, gap = 0.1, jitter = 0 }, -- 上限の9割を超えた特別な演出
 		-- ジョブチェンジの演出：職名のハンコが押される瞬間（D-453。ElevenLabs で作り、ユーザーが6案から選んだ）
 		job_change = {

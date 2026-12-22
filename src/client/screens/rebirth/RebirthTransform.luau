@@ -74,6 +74,7 @@ local function play2D(
 		if holder then
 			Portrait.fill(holder, to)
 		end
+		Sfx.play("rebirth_reveal")
 		task.wait(BEAT.swap / speed())
 		TweenService:Create(glow, TweenInfo.new(BEAT.reveal / speed()), { BackgroundTransparency = 1 }):Play()
 		task.wait(BEAT.reveal / speed())
