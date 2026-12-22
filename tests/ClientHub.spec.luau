@@ -23,6 +23,21 @@ local MAX = { 100, 100, 100, 100 }
 return function(t)
 	local describe, it, expect = t.describe, t.it, t.expect
 
+	describe("D-152 マップの面の Go を押せない理由", function()
+		it(
+			"D-152 待機中のパーティがみな出発済みなら、冒険中ではなく「1回まで」と言う",
+			function()
+				expect(PartyStatus.goBlock({ "waiting", "waiting" }, { true, true })).toBe("onceEach")
+				expect(PartyStatus.goBlock({ "waiting", "exploring" }, { true, true })).toBe("onceEach")
+			end
+		)
+		it("D-152 送れるパーティがあれば理由なし、待機中がいなければ冒険中", function()
+			expect(PartyStatus.goBlock({ "waiting", "waiting" }, { true })).toBe(nil)
+			expect(PartyStatus.goBlock({ "waiting" }, {})).toBe(nil)
+			expect(PartyStatus.goBlock({ "exploring", "returning" }, { true })).toBe("allOut")
+		end)
+	end)
+
 	describe("D-249 帰るまでの残り・ダンジョンの中の進み・戦闘中", function()
 		it(
 			"行き・探索・帰りを通して、帰るまでの残り秒を出す。待機は出さない",

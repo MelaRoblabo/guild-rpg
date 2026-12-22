@@ -32,6 +32,22 @@ export type Status = {
 	campLeft: number?,
 }
 
+-- マップの面の Go を押せない理由（D-152・D-264 ②）。送れるパーティがあれば nil。
+--   states：パーティ番号 → 状態、joined：このイベントへ出発済みのパーティ番号
+--   "onceEach"＝待機中のパーティはいるが、みな出発済み（1パーティ1回まで）／"allOut"＝待機中のパーティがいない
+function PartyStatus.goBlock(states: { [number]: State }, joined: { [number]: boolean }): string?
+	local onceEach = false
+	for i, state in states do
+		if state == "waiting" then
+			if not joined[i] then
+				return nil
+			end
+			onceEach = true
+		end
+	end
+	return if onceEach then "onceEach" else "allOut"
+end
+
 export type Progress = { phase: string, ratio: number, floorIndex: number?, camping: boolean? }
 
 -- 今の時点のメンバーの HP（終わったフロアのうち最後の hpAfter。まだ戦っていなければ nil＝満タン）

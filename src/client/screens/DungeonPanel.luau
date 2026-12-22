@@ -38,6 +38,7 @@ local HubState = require("../hub/HubState")
 local Motion = require("../ui/Motion")
 local Nav = require("../ui/Nav")
 local PartyIcon = require("../ui/PartyIcon")
+local PartyStatus = require("../hub/PartyStatus")
 local PickMode = require("../hub/PickMode")
 local World3D = require("../hub/World3D")
 local Root = require("../ui/Root")
@@ -217,9 +218,9 @@ local function rewardTag(title: string, items: { [string]: number }, lines: { st
 			color = C.inkLight,
 			font = Tokens.font.number,
 		})
-		line.LayoutOrder = 1 + i
 		-- 名前だけを表で引く（数とつなぐと表に当たらず、英語のまま崩れて出た）
 		Loc.set(line, Loc.src(name) .. " ×" .. items[id])
+		line.LayoutOrder = 1 + i
 		line.Parent = tag
 	end
 	-- 品の表にない行（大型ダンジョンのレリックの名前：D-444）
@@ -624,8 +625,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		elseif mode == "map" then
 			-- ② マップから：ボタンは Go だけ（D-282）。押すと待機のパーティの一覧を出す（D-272）
 			local waiting = {}
+			local states = {}
 			for _, party in view.parties or {} do
-				if HubState.status(view, party.index).state == "waiting" and not joined[party.index] then
+				states[party.index] = HubState.status(view, party.index).state
+				if states[party.index] == "waiting" and not joined[party.index] then
 					local members = 0
 					for _, uid in party.slots do
 						if view.adventurers[uid] then
@@ -636,6 +639,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				end
 			end
 			local anyWaiting = #waiting > 0 and not occupied
+			-- 待機中でも、みな出発済みなら「1パーティ1回まで」と言う（「全パーティが冒険中」と出て分からなかった）
+			local onceEach = PartyStatus.goBlock(states, joined) == "onceEach"
 			local go = Components.button({
 				kind = if anyWaiting then "gold" else "disabled",
 				width = 240,
@@ -643,8 +648,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = Words.go,
 				name = "Go",
 				glyph = "A",
-				reason = if occupied then Words.great.occupied else Words.reason.allOut, -- 待機中のパーティがいない（D-272 ②）
-				blocked = { reason = "busy", target = "dispatch" }, -- 計測（D-390）
+				reason = if occupied
+					then Words.great.occupied
+					elseif onceEach then Words.reason.onceEach
+					else Words.reason.allOut, -- 待機中のパーティがいない（D-272 ②）
+				blocked = { reason = if onceEach then "condition" else "busy", target = "dispatch" }, -- 計測（D-390）
 				onClick = function()
 					if anyWaiting then
 						choosing = true

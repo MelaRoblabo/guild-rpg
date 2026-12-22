@@ -115,6 +115,7 @@ Words.reason = {
 	partyOut = "Can't add to a party on an adventure", -- D-265 ②
 	noBetterGear = "No better gear in Inventory", -- D-266 ④
 	allOut = "All parties are out", -- D-269 ④
+	onceEach = "Each party can go only once", -- 待機中のパーティがみな出発済みのレアダンジョン・レイド（D-152）
 	noneCanEquip = "No one can equip this now", -- D-265 ⑤（付けられる人がいない・全員が冒険中）
 	partyOnTheWay = "Your party is still on the way", -- D-274（商人に着くまで買えない）
 	equipOut = "Can't equip during an adventure", -- 冒険中の人には付けられない（宝箱の結果の Equip：D-264）
