@@ -1,5 +1,5 @@
 --!strict
--- 馬車の道案内をする妖精の光の飛び方（D-270・D-277。src/client/hub/RoutePlan）
+-- 馬車の道案内をする妖精の光の飛び方（D-491。src/client/hub/RoutePlan）
 local RoutePlan = require("../src/client/hub/RoutePlan")
 
 return function(t)
@@ -7,8 +7,8 @@ return function(t)
 	local L = 30
 	local DT = 1 / 30
 
-	describe("D-270 馬車の道案内", function()
-		it("D-270 馬車の先に現れ、行き先へ向かって進み、道からはみ出さない", function()
+	describe("D-491 馬車の道案内", function()
+		it("D-491 馬車の先に現れ、行き先へ向かって進み、道からはみ出さない", function()
 			local w = RoutePlan.new()
 			local start = RoutePlan.start({ 4 })
 			expect(RoutePlan.step(w, start, L, DT)).toBe(true)
@@ -21,7 +21,7 @@ return function(t)
 			end
 			expect(w.shown).toBe(1)
 		end)
-		it("D-270 着いたら消えて休み、また馬車の先から案内する", function()
+		it("D-491 着いたら消えて休み、また馬車の先から案内する", function()
 			local w = RoutePlan.new()
 			local start = RoutePlan.start({ 10 })
 			RoutePlan.step(w, start, L, DT)
@@ -36,10 +36,10 @@ return function(t)
 			end
 			expect(again >= 2).toBe(true)
 		end)
-		it("D-270 同じ道に何台いても、いちばん後ろの馬車の先から案内する", function()
+		it("D-491 同じ道に何台いても、いちばん後ろの馬車の先から案内する", function()
 			expect(RoutePlan.start({ 20, 5, 12 })).toBe(5 + RoutePlan.CLEAR)
 		end)
-		it("D-270 馬車が着くころには消える", function()
+		it("D-491 馬車が着くころには消える", function()
 			local w = RoutePlan.new()
 			for _ = 1, 40 do
 				RoutePlan.step(w, 3, L, DT)
