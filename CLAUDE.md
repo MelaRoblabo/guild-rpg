@@ -106,6 +106,7 @@
 | 決定ログ | `docs/decisions/INDEX.md` |
 | 14章 用語集 | `docs/system/13_glossary.md` |
 | 13章 開発フェイズ計画（いまのフェイズ・完了したフェイズ） | `docs/system/12_workflow.md` |
+| 16章 運用・分析 | `docs/reports/KPI_design.md`・`Analytics_design.md`・`Analytics_playbook.md`（目安の値の正は `src/data/AnalyticsReport.luau`） |
 
 用語集・開発フェイズ計画は、仕様書へ反映するときに Notion とリポジトリをそろえる。フェイズが完了したら（マイルストーンの終わり＝反映のとき）、Notion 13章の「状態」と、章の頭の反映の位置も更新する。
 
