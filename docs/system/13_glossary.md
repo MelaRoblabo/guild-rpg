@@ -23,6 +23,7 @@
 | 踏破／撤退 | clear / retreat | |
 | 戦闘不能 | down | |
 | 宝箱／宝箱ランク | chest / rank | 保管は数だけ（chests[pileKey][rank]、D-084, D-166） |
+| 箱の格 | dropCountByRank / rarityUpChanceByRank | 1回に落ちる宝箱の数（2・2・3・3・4・4・5・5）と、中身のレアリティの下限を決める。宝箱1つから出る品は1つ（D-409・D-479） |
 | レアリティ | rarity | 1〜（リリース時6＝ミシック。D-085） |
 | 基本アイテム | equipmentBase | |
 | 装備個体 | equipmentItem | uid を持つ |
@@ -44,8 +45,8 @@
 | 種族タグ | raceTag | undead など |
 | 拡張 | expansion | |
 | トレーニング | training / Train | ゴールドで経験値を得る（D-076） |
-| トレーニング場 | trainingLevel / trainingFacility | 拡張の一つ（D-077）。画面ではギルドの Upgrades のページで上げる（D-488） |
-| まとめて開く | OpenChests / chestBatchOpen | 宝箱の山ごとに最大100個まとめて開ける（D-089, D-166） |
+| トレーニング場 | trainingLevel / trainingFacility | 拡張の一つ（D-077）。7段階で、上げられる上限は最大 Lv80（D-483）。画面ではギルドの Upgrades のページで上げる（D-488） |
+| まとめて開く | OpenChests / chestBatchOpen | 宝箱の山ごとに最大300個まとめて開ける（D-089, D-166, D-479） |
 | 開封演出 | effect / fxLevel / ChestFx | 門（基準点を上回り、その品で装備が良くなる人がいる）を通った品が出た宝箱で入る演出。段（一覧・小・中・大・最大）は凄さの数字からダンジョンを除いた比の桁で決まる（D-317・D-363・D-364・D-402） |
 | 価値点 | ChestFx.value | 開封演出の判定に使う品の点。強さの点（10点＝アイテムレベル1つ分）＋エンチャントの点（D-317） |
 | 基準点 | ChestFx.baselines | 枠ごとの、全パーティの今の装備の価値点の中央値。空いた枠とその山の最低装備（コモン+0）より弱い品は最低装備の点で数える（D-317・D-364） |
@@ -58,11 +59,12 @@
 | 受け取り箱 | inbox | 受け取りそびれた報酬の入れ物。画面の語は Post（ホーム右上の Post ボタン、物があるときだけ）（D-164, D-356） |
 | 留守番 | offlineRun | D-161 |
 | 日替わりの特性 | dailyTrait | D-156 |
-| マップイベント | mapEvent | D-152 |
+| マップイベント | mapEvent | 地図に出るレアダンジョン・レイドボス・旅の商人・伝説の鍛冶屋（D-152・D-484） |
 | レアダンジョン | rareDungeon | D-152 |
 | レイドボス | raid | D-152 |
 | 旅の商人 | merchant | D-152。数量限定のチケット・手鏡・ロケットも売る（D-325） |
 | 伝説の鍛冶屋 | smith | D-484。マップイベントの1つ。画面では Legendary Smith。鍛冶（Forge）でグレードを上げる |
+| 鍛冶 | Forge / forged | ゴールドと強化石で装備のグレードを上げること。結果は成功・大成功・失敗・大失敗（D-485）。forged は鍛冶で変わったグレードの合計（D-487） |
 | 強化石 | itm_forge_stone | D-486。鍛冶1回に1個使う。画面では Forge Stone |
 | クエスト | quest | daily / weekly、D-153 |
 | プレイ時間報酬 | playtimeReward | D-154 |
@@ -74,7 +76,7 @@
 | 特別な宝箱 | specialChest | D-166 |
 | 一括売却 | BulkSell | D-167。倉庫の Bulk Sell は装備スコアの線（スライドバー1本）以下の品を Sell でまとめて売る（D-303・D-468） |
 | 装備スコア | equipScore / ChestFx.equipScore | 開封で「1/N」と出している N（凄さの数字：D-400 と同じ式）の開発上の名前。プレイヤーには名前を見せない。自動売却と倉庫の Bulk Sell の線に使う（D-468） |
-| 自動売却の線 | autoSell.ratio / AutoSell.line | 線 = 割合 × 平均（パーティの人が付けている装備の装備スコアの幾何平均）。装備スコアが線以下の品を売る。割合 0 は売らない（D-468） |
+| 自動売却の線 | autoSell.ratio / AutoSell.line | 線 = 割合 × 平均（パーティの人が付けている装備の装備スコアの幾何平均。鍛冶で上げたグレードは除く：D-487）。装備スコアが線以下の品を売る。割合 0 は売らない（D-468） |
 | 日・週の番号 | dayIndex / weekIndex | UTC 0時、週は月曜、D-168 |
 | 基準のダンジョン | baseDungeon | 踏破した一番深いダンジョン。未踏破なら古い墓地（D-187）。特別な宝箱・レアダンジョン・レイド・商人・報酬のゴールドで使う |
 | 報酬のゴールド | rewardGold / rewardGoldBase / goldMult | 基準のダンジョンの rewardGoldBase × 報酬ごとの係数（D-190、06章 §22） |
