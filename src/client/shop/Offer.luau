@@ -105,7 +105,8 @@ function Offer.window(itemId: string, place: string): boolean
 	end
 	local entry = e :: StoreList.Entry
 	local first = entry.firstTime
-	Session.send({ type = "MarkOffer" })
+	-- 返事を待たない（画面を作る途中で呼ばれる。待つと画面が置かれるのが遅れ、下の画面が見えてしまう）
+	task.spawn(Session.send, { type = "MarkOffer" })
 	Track.storeViewed(place, "window")
 
 	local layer: TextButton = new("TextButton", {

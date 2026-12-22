@@ -139,7 +139,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	-- コミュニティ参加の入口（D-462）：無料の引き直しを使い切ったときだけ
 	local engage = view.engage
 	if not showingPrevious and r.freeRerollsLeft <= 0 and type(engage) == "table" and engage.communityOffer then
-		Session.send({ type = "MarkCommunity" })
+		-- 返事を待たない（ここで待つと、この画面が置かれるのが遅れ、その間に下の冒険者の詳細が見えてしまう）
+		task.spawn(Session.send, { type = "MarkCommunity" })
 		local reward = master.engage.communityReward
 		local n = 0
 		for _, c in reward do

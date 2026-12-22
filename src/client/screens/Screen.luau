@@ -88,12 +88,13 @@ local hiddenBy: { [GuiObject]: number } = {}
 -- 出す・隠すは Nav の noGold で決める：D-365）、受付嬢の会話の枠（NoraTalk）とあとの案内（NoraHint）。
 -- 受付嬢の2つは自分で出し入れする。隠している間に自分で閉じると、戻すときに Visible を true にして、
 -- 薄くし終えた案内の顔だけ・前の行の会話の枠が残っていた（2026-12-20）
-local KEEP = { MotionLayer = true, GoldBandHolder = true, NoraTalk = true, NoraHint = true }
+-- 勧めの窓（shop/Offer の OfferWindow）は、画面を作っている途中でこの画面の上に出すので隠さない
+local KEEP = { MotionLayer = true, GoldBandHolder = true, NoraTalk = true, NoraHint = true, OfferWindow = true }
 
 function Screen.hideBelow(frame: GuiObject): () -> ()
 	local hidden: { GuiObject } = {}
 	local done = false
-	task.defer(function()
+	local function hide()
 		local holder = frame.Parent
 		local canvas = holder and holder.Parent
 		if done or not (holder and canvas) then
@@ -106,6 +107,20 @@ function Screen.hideBelow(frame: GuiObject): () -> ()
 				table.insert(hidden, c)
 			end
 		end
+	end
+	task.defer(function()
+		if frame.Parent then
+			hide()
+			return
+		end
+		-- 画面を作る途中で待ちが入ると、まだ置かれていない。置かれたときに隠す（隠さないと下の画面が透けて残る）
+		local placed: RBXScriptConnection
+		placed = frame.AncestryChanged:Connect(function()
+			if frame.Parent then
+				placed:Disconnect()
+				hide()
+			end
+		end)
 	end)
 	return function()
 		done = true
