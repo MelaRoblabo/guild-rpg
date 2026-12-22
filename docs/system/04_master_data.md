@@ -448,7 +448,7 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 - `rules`：手引き §3 の P1〜P15。`kind = "auto"` は指標（`metric`）を `op`（`>` `>=` `<` `<=`）と `value` で判定する。`kind = "observe"` は手引きにしきい値の数がない、または分析で取れないもので、判定せず `look` の数字を並べて人が見る（`why` にわけ）。`think`・`try`・`next`・`check` は手引きの欄。
 - 検証：P と番号、重複、kind、auto の metric・op・value、observe の why、欄の文字。指標の名前が `tools/analytics/Indicators` にあることはテスト（`tests/AnalyticsReport.spec.luau`）で確かめる。
 
-## 18. BGM（Music.luau、D-392）
+## 18. BGM（Music.luau、D-392・D-490）
 
 - `tracks`：曲の id → `asset`（rbxassetid）・`file`（元の MP3、`assets/bgm`）。曲はグループの持ち物で上げた音声。
 - `main`：通常の画面の曲（曲が終わるたびにこの中からランダム）。`guild`・`raid`・`merchant`・`smith`・`rareDungeon`：ギルド・レイドボス・旅の商人・伝説の鍛冶屋・レアダンジョンの曲（地図に現れたら1回。重なったらレイド → 商人 → 鍛冶屋 → レアダンジョンの順）。

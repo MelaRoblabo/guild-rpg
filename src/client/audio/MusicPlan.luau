@@ -1,5 +1,5 @@
 --!strict
--- どの BGM を流すかを決める（D-392。表は src/data/Music.luau）。Roblox API を使わない純粋な処理（Lune でテストする）。
+-- どの BGM を流すかを決める（D-392・D-490。表は src/data/Music.luau）。Roblox API を使わない純粋な処理（Lune でテストする）。
 -- 鳴らすのは Music.luau。ここは「今流すべき曲」と「頭から流すか（続きからか）」を返すだけ。
 --
 --   local plan = MusicPlan.new(music, pick)   pick(n) は 1〜n の番号を返す（ランダム。テストでは決まった番号）

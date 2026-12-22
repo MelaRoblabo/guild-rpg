@@ -112,7 +112,7 @@ return function(t)
 			end
 		)
 		it(
-			"D-392 レアダンジョンも同じ。現れたら1回、終わったらメインへ。重なったら最後",
+			"D-490 レアダンジョンも同じ。現れたら1回、終わったらメインへ。重なったら最後",
 			function()
 				local p = newPlan()
 				map(p)
@@ -128,7 +128,7 @@ return function(t)
 			end
 		)
 		it(
-			"D-392 新しいほうが先に去って前の時間帯に戻っても、もう一度は流さない",
+			"D-490 新しいほうが先に去って前の時間帯に戻っても、もう一度は流さない",
 			function()
 				local p = newPlan()
 				map(p)
