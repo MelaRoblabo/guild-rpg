@@ -52,20 +52,24 @@ return function(t)
 			expect(ExpandInfo.blockReason(row, master)).toBe(string.format("Clear %s first", d.nameEn))
 		end)
 		it(
-			"D-326 ④ Upgrades のページはトレーニング場を除く4行、数えるのもその4行",
+			"D-488・D-366 Upgrades のページはトレーニング場も含む5行、赤い丸と NEW もその5行で数える",
 			function()
 				local s = Game.newState(master, 1, T0)
 				local rows = ExpandInfo.rows(s, master, ExpandInfo.UPGRADE_KINDS)
-				expect(#rows).toBe(4)
-				for _, r in rows do
-					expect(r.kind ~= "trainingLevel").toBe(true)
-				end
+				expect(#rows).toBe(5)
+				expect(rowOf(rows, "trainingLevel").kind).toBe("trainingLevel")
 				s.gold = 10 ^ 9
 				for _, d in master.dungeonList do
 					s.clearedDungeons[d.id] = true
 				end
-				expect(ExpandInfo.buyableCount(s, master, ExpandInfo.UPGRADE_KINDS)).toBe(4)
-				expect(ExpandInfo.buyableCount(s, master)).toBe(5)
+				expect(ExpandInfo.buyableCount(s, master, ExpandInfo.UPGRADE_KINDS)).toBe(5)
+				-- トレーニング場だけが買えるときも印が付く
+				for _, e in master.raw.Expansions do
+					if e.kind ~= "trainingLevel" then
+						s.expansions[e.kind] = e.steps[#e.steps].value
+					end
+				end
+				expect(ExpandInfo.buyableCount(s, master, ExpandInfo.UPGRADE_KINDS)).toBe(1)
 			end
 		)
 	end)

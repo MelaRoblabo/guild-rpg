@@ -44,7 +44,7 @@
 | 種族タグ | raceTag | undead など |
 | 拡張 | expansion | |
 | トレーニング | training / Train | ゴールドで経験値を得る（D-076） |
-| トレーニング場 | trainingLevel / trainingFacility | 拡張の一つ（D-077）。画面ではギルドの Training のページで上げる（D-326） |
+| トレーニング場 | trainingLevel / trainingFacility | 拡張の一つ（D-077）。画面ではギルドの Upgrades のページで上げる（D-488） |
 | まとめて開く | OpenChests / chestBatchOpen | 宝箱の山ごとに最大100個まとめて開ける（D-089, D-166） |
 | 開封演出 | effect / fxLevel / ChestFx | 門（基準点を上回り、その品で装備が良くなる人がいる）を通った品が出た宝箱で入る演出。段（一覧・小・中・大・最大）は凄さの数字からダンジョンを除いた比の桁で決まる（D-317・D-363・D-364・D-402） |
 | 価値点 | ChestFx.value | 開封演出の判定に使う品の点。強さの点（10点＝アイテムレベル1つ分）＋エンチャントの点（D-317） |

@@ -1,5 +1,5 @@
 --!strict
--- 拡張（S-22 Upgrades・S-23 Training の練習場、D-071・D-209・D-231 ①⑤・D-237 ①・D-325・D-326）の見せ方。
+-- 拡張（S-22 Upgrades、D-071・D-209・D-231 ①⑤・D-237 ①・D-325・D-326）の見せ方。
 --   純粋な関数（Lune でテストする）。
 --   行ごとに、買った段／全段、次の段、解放の条件（ダンジョンの初回踏破：D-325。ギルドLvは廃止）とお金が足りるか。
 --   条件もお金も足りないときは両方を返す（D-237 ①）。買えるものがあれば分かれ道の札に NEW と数（D-326 ①）。
@@ -49,8 +49,9 @@ ExpandInfo.WORD = {
 	trainingLevel = "Training",
 }
 
--- Upgrades のページに出す種類（トレーニング場は Training のページ：D-326 ③④）
-ExpandInfo.UPGRADE_KINDS = { "partySlots", "candidateSlots", "rosterSize", "warehouseSize" }
+-- Upgrades のページに出す種類。Guild ボタンの赤い丸・分かれ道の NEW と買える数もこれで数える（D-366・D-488）。
+-- トレーニング場も入れる（D-488。Training のページでは気付かれなかった）
+ExpandInfo.UPGRADE_KINDS = { "partySlots", "candidateSlots", "rosterSize", "warehouseSize", "trainingLevel" }
 
 -- kinds を渡すとその種類だけ（並びはマスターデータの順）
 function ExpandInfo.rows(state: any, master: any, kinds: { string }?): { Row }

@@ -2,7 +2,7 @@
 -- S-22 Upgrades（拡張。D-071・D-209・D-218 ④・D-231 ①⑤・D-237 ①・D-325・D-326 ④）。入口はギルドの分かれ道（S-20）と、
 -- Hire の満員の理由。問い＝「何を伸ばす？」
 --   - 左上＝タイトル（Upgrades）。右上＝ゴールド（帯の右端：D-327）と、閉じる×（D-460。D-326 ⑤ の Back から変えた）。
---   - 左＝暗い木の一覧4行（パーティ枠・候補・在籍・倉庫。トレーニング場は Training のページ：D-326 ③）：
+--   - 左＝暗い木の一覧5行（パーティ枠・候補・在籍・倉庫・トレーニング場。トレーニング場は Training のページから移した：D-488）：
 --     アイコン＋短い語＋段階の点（●●○）＋右に状態の札。状態の札：買える＝費用／踏破が要る＝鍵＋「Clear」＋ダンジョンの名前
 --     （D-325 ⑤：ローマ数字にしない）／お金が足りない＝費用が警告の色。条件もお金も足りないときは両方（D-237 ①）。
 --   - 右＝羊皮紙の要約：今の値と次の段の増え方（▲＋数）。
@@ -37,6 +37,8 @@ local ICON = {
 	trainingLevel = "@train",
 }
 local SUMMARY_W = 320
+local ROW_H, ROW_GAP = 66, 8 -- 一覧の行の高さと間
+local LIST_PAD_V = 58 -- 一覧の面の中身の上下の余白の合計（枠 10×2＋上 24＋下 14：Components.panel）
 local DIM = 0.55 -- 背景の絵の上の暗い膜（札を読みやすく）
 
 local function build(params: any?, api: Nav.Api): Nav.Built
@@ -65,14 +67,19 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			return
 		end
 		local rows = ExpandInfo.rows(view, master, ExpandInfo.UPGRADE_KINDS)
+		-- 行が全部入る高さ。右下のボタンは右の要約の下だけなので、一覧は画面の下端の余白まで伸ばせる。
+		-- 行の高さは押せる大きさの最小（66）なので、入らない低い窓のときだけ縮める
+		local gaps = ROW_GAP * (#rows - 1)
+		local listH = math.min(ROW_H * #rows + gaps + LIST_PAD_V, Root.frame.height - 24 - (band + 98))
+		local rowH = math.min(ROW_H, (listH - LIST_PAD_V - gaps) // #rows)
 		local left, list = Components.panel({
-			size = UDim2.new(1, -(40 + 24 + SUMMARY_W + 40), 0, 402),
+			size = UDim2.new(1, -(40 + 24 + SUMMARY_W + 40), 0, listH),
 			position = UDim2.fromOffset(40, band + 98),
 			dark = true,
 		})
 		left.Name = "Expansions"
 		left.Parent = body
-		new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
+		new("UIListLayout", { Padding = UDim.new(0, ROW_GAP), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 		local cur = nil
 		for i, r in rows do
 			local sel = r.kind == select
@@ -82,7 +89,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			-- 行：カードの部品（D-395）。選んだ行は一段明るい木と金の縁。並べる列（Row）は部品の中に分ける
 			local outer = Components.skin("card", {
 				name = "Row_" .. r.kind,
-				size = UDim2.new(1, 0, 0, 66),
+				size = UDim2.new(1, 0, 0, rowH),
 				button = true,
 				material = if sel then "tab" else "card",
 				grain = 0.55,
@@ -161,7 +168,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 		-- 右：要約（今の値と次の段の増え方）
 		local right, sum = Components.panel({
-			size = UDim2.fromOffset(SUMMARY_W, 388),
+			size = UDim2.fromOffset(SUMMARY_W, Screen.fitAboveActions(band + 98, 388)),
 			position = UDim2.new(1, -40, 0, band + 98),
 			anchor = Vector2.new(1, 0),
 		})

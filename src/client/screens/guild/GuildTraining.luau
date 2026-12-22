@@ -1,10 +1,9 @@
 --!strict
 -- S-23 Training（D-326 ③。新しいページ）。ギルドの分かれ道（S-20）から開く。問い＝「誰をゴールドで育てる？」
---   1つの情報は1か所だけに出す（費用は Train のボタン、上げられる上限は練習場の帯、Lv と XP は選んだ人の面）。
+--   1つの情報は1か所だけに出す（費用は Train のボタン、Lv と XP は選んだ人の面）。
 --   - 左＝ギルドの冒険者の一覧。行は肖像・名前・職業（系統の印＋語）・Lv。右端の札は上限（Max）と冒険中（Away）のときだけ。
 --     冒険中の人は薄く。並びはトレーニングできる人（Lv の高い順）→ 上限 → 冒険中。
---   - 左下＝練習場の帯（段の点・Max Lv・XP each・茶の Upgrade。トレーニング場の拡張はここで買う）。
---     踏破やお金が足りなければ押せない色で、押すと理由を1行（D-264 ②）。
+--   - トレーニング場の拡張はここに置かない。ほかの拡張と同じ Upgrades のページ（S-22）で買う（D-488）。
 --   - 右＝選んだ人：左半分に大きなバストアップ。名前・職業・「Lv N ▶ N+1」・次の Lv までの XP の棒（今の XP／必要な XP・1回の XP）・
 --     能力（HP を1段目、STR・MAG・AGI・DEX を2列×2段）。値の右は、Lv が上がった直後なら実際に増えた分（緑の +N。
 --     別の人を選ぶまで残す。長押しなら合計）、まだなら職業の伸びやすさ（▲）。今よりどれだけ強くなったかを見せる。
@@ -22,7 +21,6 @@ local Party = require("@game/ReplicatedStorage/Core/Party")
 local Training = require("@game/ReplicatedStorage/Core/Training")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
-local ExpandInfo = require("../../guild/ExpandInfo")
 local TrainHold = require("../../guild/TrainHold")
 local HireCommon = require("../hire/HireCommon")
 local HubState = require("../../hub/HubState")
@@ -56,7 +54,6 @@ local EDGE = 40 -- 画面の左右の余白
 local GAP = 20 -- 左右の列の間
 local RIGHT_W = 660 -- 右の選んだ人の面の幅
 local TOP = 98 -- 帯の下から面の上まで（タイトルの下）
-local GROUNDS_H = 112 -- 練習場の帯の高さ
 local ACTION_GAP = 32 -- 右下のボタン同士の間（D-460）
 local ROW_H = 84 -- 一覧の行の高さ
 local ROW_PIC = 64 -- 一覧の肖像
@@ -292,7 +289,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		-------------------------------------------------------------------------
 		-- 左：一覧
 		local left, content = Components.panel({
-			size = UDim2.fromOffset(leftW, bottom - GROUNDS_H - 16 - top),
+			size = UDim2.fromOffset(leftW, bottom - top),
 			position = UDim2.fromOffset(EDGE, top),
 			dark = true,
 		})
@@ -413,109 +410,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				scroll.CanvasPosition = Vector2.new(0, scrollY)
 			end
 		end)
-
-		-------------------------------------------------------------------------
-		-- 左下：練習場（トレーニング場）の帯。上げられる上限を書くのはここだけ
-		local facRow = ExpandInfo.rows(view, master, { "trainingLevel" })[1]
-		local fac = Training.facility(view, master)
-		local strip, stripContent = Components.panel({
-			size = UDim2.fromOffset(leftW, GROUNDS_H),
-			position = UDim2.fromOffset(EDGE, bottom - GROUNDS_H),
-			dark = true,
-		})
-		strip.Name = "TrainingGrounds"
-		strip.Parent = body
-		local pad = stripContent:FindFirstChildOfClass("UIPadding")
-		if pad then
-			pad.PaddingTop = UDim.new(0, 0)
-			pad.PaddingBottom = UDim.new(0, 0)
-			pad.PaddingLeft = UDim.new(0, 24) -- 枠（14）の内から 10（面の標準と同じ）
-			pad.PaddingRight = UDim.new(0, 34) -- 四隅の鋲にボタンをかけない（枠との間を空ける）
-		end
-		-- 幅が狭い（1280 の画面で左の列 540）ので、印は付けず語と値の2行＋右に Upgrade（印なし）。
-		-- 語は1つずつの札にする（つなげた文は自動翻訳で半分だけ訳されて崩れた：2026-12-17）
-		local UP_W = 210
-		local textW = math.max(leftW - 58 - UP_W - 24, 120)
-		local lines: Frame = new("Frame", {
-			Name = "Lines",
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromScale(0, 0.5),
-			Size = UDim2.fromOffset(textW, 64),
-			BackgroundTransparency = 1,
-			ZIndex = 8,
-			[CHILDREN] = {
-				new("UIListLayout", {
-					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, 4),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-			},
-			Parent = stripContent,
-		})
-		local function lineRow(order: number): Frame
-			return new("Frame", {
-				Size = UDim2.new(1, 0, 0, 28),
-				BackgroundTransparency = 1,
-				LayoutOrder = order,
-				ZIndex = 8,
-				[CHILDREN] = {
-					new("UIListLayout", {
-						FillDirection = Enum.FillDirection.Horizontal,
-						VerticalAlignment = Enum.VerticalAlignment.Center,
-						Padding = UDim.new(0, 10),
-						SortOrder = Enum.SortOrder.LayoutOrder,
-					}),
-				},
-				Parent = lines,
-			})
-		end
-		local function piece(row: Frame, order: number, text: string, size: number, color: Color3, font: Font?)
-			local t = label(text, size, color, font)
-			t.LayoutOrder = order
-			t.ZIndex = 8
-			t.Parent = row
-		end
-		local row1 = lineRow(1)
-		piece(row1, 1, Words.trainingGrounds, 22, C.inkLight, Tokens.font.display)
-		piece(
-			row1,
-			2,
-			string.rep("●", facRow.bought) .. string.rep("○", facRow.total - facRow.bought),
-			18,
-			C.bronzeHi,
-			Tokens.font.number
-		)
-		local row2 = lineRow(2)
-		piece(row2, 1, Words.maxLv .. " " .. fac.levelCap, 20, C.bronzeHi)
-		piece(row2, 2, "·", 20, C.bronzeHi)
-		piece(row2, 3, Loc.fmt(Words.xpEachGain, HubState.formatNumber(fac.expPerSession)) .. " XP", 20, C.bronzeHi)
-		local up = Components.button({
-			kind = if facRow.canBuy then "brown" else "disabled",
-			width = UP_W,
-			height = 52,
-			label = Words.upgrade,
-			cost = if facRow.step then HubState.formatNumber(facRow.step.gold) else nil,
-			name = "UpgradeTraining",
-			glyph = "X",
-			reason = if facRow.canBuy then nil else ExpandInfo.blockReason(facRow, master),
-			blocked = if facRow.canBuy
-				then nil
-				else { reason = Track.reasonOf(ExpandInfo.blockReason(facRow, master)), target = "expansion" }, -- 計測（D-390）
-			onClick = function()
-				if busy or not facRow.canBuy then
-					return
-				end
-				local r = send({ type = "BuyExpansion", expansionId = facRow.id })
-				if r and r.ok then
-					Sfx.play("gold_spend") -- D-393
-					Sfx.play("expand_buy")
-				end
-				render()
-			end,
-		})
-		up.AnchorPoint = Vector2.new(1, 0.5)
-		up.Position = UDim2.fromScale(1, 0.5)
-		up.Parent = stripContent
 
 		-------------------------------------------------------------------------
 		-- 右：選んだ人（大きなバストアップ・Lv・XP の棒・能力と増えた分）
