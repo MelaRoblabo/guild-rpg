@@ -11,7 +11,7 @@ local Words = require("../../ui/Words")
 local C = Tokens.color
 local new = Create.new
 
-local WIDTH, ROW_H, GAP = 760, 104, 10
+local WIDTH, ROW_H, GAP = 820, 104, 10
 local ROWS = {
 	{ key = "hire", icon = Components.icon.bell, word = Words.hire },
 	{ key = "training", icon = "@train", word = Words.training },
@@ -63,6 +63,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			l.Position = UDim2.fromOffset(84, y)
 			l.Size = UDim2.new(1, -100, 0, h)
 			l.TextWrapped = true
+			l.TextYAlignment = Enum.TextYAlignment.Top -- 1行の説明も見出しのすぐ下から
 			l.ZIndex = 4
 			l.Parent = row
 		end
