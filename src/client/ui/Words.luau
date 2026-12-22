@@ -233,6 +233,14 @@ Words.statHelp = {
 	hp = "Max HP. At 0, the hero is out of the fight.", -- D-434 ④
 }
 Words.growth = "Growth" -- 求人票の職業を押すと出る伸びやすさの見出し（D-046・D-269 ④）
+Words.rebirthHelp = { -- 転生のやり方の窓（D-497。Upgrades の転生の条件から開く）
+	title = "How to Rebirth",
+	level = "Raise any hero to max level with adventures or training.",
+	tap = "Open that hero's page and tap Rebirth.",
+	result = "Back to Lv 1, then grows even stronger. Their face changes.",
+	ready = "Ready to Rebirth!",
+	view = "View Hero",
+}
 -- 求人票の役割（D-495）。鍵は職業系統（Jobs の line）。lineRole＝票の1行、lineShort＝今のパーティの札
 Words.lineRole = {
 	warrior = "Tough, takes hits",

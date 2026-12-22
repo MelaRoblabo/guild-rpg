@@ -93,6 +93,26 @@ function Rebirth.canRebirth(adv: any, master: any): string?
 	return nil
 end
 
+-- 転生にいちばん近い冒険者（D-497：転生のやり方の窓）。上限レベルまでの残りが少ない人 → レベルの高い人 → uid の順。
+-- 上限レベルに届いても転生できない人（転生の上限・職の上限レベル）は選ばない。いなければ nil
+function Rebirth.closest(state: any, master: any): string?
+	local bestUid: string?, bestLeft, bestLevel = nil, math.huge, 0
+	for uid, adv in state.adventurers do
+		local atCap = table.clone(adv)
+		atCap.level = adv.levelCap
+		if Rebirth.canRebirth(atCap, master) == nil then
+			local left = math.max(0, adv.levelCap - adv.level)
+			local better = left < bestLeft
+				or (left == bestLeft and adv.level > bestLevel)
+				or (left == bestLeft and adv.level == bestLevel and bestUid ~= nil and uid < bestUid)
+			if better then
+				bestUid, bestLeft, bestLevel = uid, left, adv.level
+			end
+		end
+	end
+	return bestUid
+end
+
 -- D-024：2・4・6回目の転生で増えるギフトを抽選する（未所持から、最大4）。増えない回は nil。
 -- D-322：転生の始めに引き、顔を引き直しても変えない
 function Rebirth.rollGift(adv: any, newRebirthCount: number, rng: Rng.Rng, master: any): string?

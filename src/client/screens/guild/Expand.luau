@@ -7,6 +7,7 @@
 --     （D-325 ⑤：ローマ数字にしない）／お金が足りない＝費用が警告の色。条件もお金も足りないときは両方（D-237 ①）。
 --   - 右＝羊皮紙の要約：今の値と次の段の増え方（▲＋数）。
 --   - 右下＝金の Upgrade（ハンマー＋費用。確認なし：D-231 ①）。
+--     転生の回数が条件の段は、押せない Upgrade か鍵の札を押すと、転生のやり方の窓（RebirthHelp：D-497）を開く。
 --     押せない色でも押せて、押すとボタンの上に理由の吹き出しを2秒（Clear Sunken Temple first など：D-264 ②）。
 
 local Components = require("../../ui/Components")
@@ -59,6 +60,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local select = (params and (params :: any).kind) or "partySlots"
 	local busy = false
 	local render: () -> ()
+	-- 転生のやり方の窓（D-497）
+	local function rebirthHelp(r: ExpandInfo.Row)
+		api.open("RebirthHelp", { left = r.needLeft or 0 })
+	end
 
 	render = function()
 		body:ClearAllChildren()
@@ -141,9 +146,24 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 							Loc.key("UI.Expand.nMore", "{1} more", { tostring(r.needLeft or 0) }),
 						}
 						else { "Clear", Loc.key("UI.Expand.nMore", "{1} more", { tostring(r.needLeft or 0) }) }
+					local rebirths = r.need.kind == "rebirths"
+					if rebirths then
+						table.insert(words, "?") -- 押すとやり方が出る印
+					end
 					local p = WarehouseCommon.pill("@locked", words, 21)
 					p.LayoutOrder = 5
 					p.Parent = b
+					if rebirths then
+						p.Active = true
+						p.InputEnded:Connect(function(input: InputObject)
+							local t = input.UserInputType
+							if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+								select = r.kind
+								render()
+								rebirthHelp(r)
+							end
+						end)
+					end
 				end
 				local cost = WarehouseCommon.pill(
 					Components.icon.coin,
@@ -236,6 +256,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 		-- 右下：買う（ハンマー＋費用）
 		local actions = Screen.actionRow(body)
+		local needRebirth = cur ~= nil and cur.need ~= nil and cur.need.kind == "rebirths"
 		local buy = Components.button({
 			kind = if cur and cur.canBuy then "gold" else "disabled",
 			width = 320,
@@ -245,7 +266,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			name = "Buy",
 			glyph = "A",
 			-- 灰色でも押せて、何をすれば押せるかを1行・2秒（踏破・お金：D-264 ②）
-			reason = if cur and not cur.canBuy then ExpandInfo.blockReason(cur, master) else nil,
+			reason = if cur and not cur.canBuy and not needRebirth then ExpandInfo.blockReason(cur, master) else nil,
 			blocked = if cur and not cur.canBuy
 				then { reason = Track.reasonOf(ExpandInfo.blockReason(cur, master)), target = "expansion" }
 				else nil, -- 計測（D-390）
@@ -264,6 +285,17 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end,
 		})
 		buy.LayoutOrder = 2
+		local buyFace = buy:FindFirstChild("Face") :: TextButton?
+		if buyFace and needRebirth then
+			-- 転生が要る段：理由の1行ではやり方が分からなかったので、窓で説明する（D-497）。押せない色のボタンには onClick がつながらない
+			buyFace.Active = true
+			buyFace.Activated:Connect(function()
+				if cur then
+					Track.blocked(Track.reasonOf(ExpandInfo.blockReason(cur, master)), "expansion")
+					rebirthHelp(cur)
+				end
+			end)
+		end
 		buy.Parent = actions
 	end
 

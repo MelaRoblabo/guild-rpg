@@ -37,6 +37,30 @@ return function(t)
 		expect(exec(s, { type = "RebirthAppearanceChoose" }).ok).toBeTruthy()
 	end
 
+	describe("D-497 転生にいちばん近い冒険者", function()
+		it("D-497 上限レベルまでの残りがいちばん少ない人を選ぶ", function()
+			local s = Game.newState(master, 1, T0)
+			for _, adv in s.adventurers do
+				adv.level = 1
+			end
+			local uid = s.parties[1].slots[2]
+			s.adventurers[uid].level = s.adventurers[uid].levelCap - 2
+			expect(Rebirth.closest(s, master)).toBe(uid)
+		end)
+
+		it("D-497 上限に届いても転生できない人は選ばない。誰もいなければ nil", function()
+			local s, uid, adv = atCap()
+			expect(Rebirth.closest(s, master)).toBe(uid)
+			adv.levelCap = K.levelCapMax
+			adv.level = K.levelCapMax
+			expect(Rebirth.closest(s, master) ~= uid).toBe(true)
+			for _, a in s.adventurers do
+				a.levelCap = K.levelCapMax
+			end
+			expect(Rebirth.closest(s, master)).toBe(nil)
+		end)
+	end)
+
 	describe("転生の開始（07章 §2、D-071）", function()
 		it("D-071 上限レベルに達していないと転生できない", function()
 			local s = Game.newState(master, 1, T0)
