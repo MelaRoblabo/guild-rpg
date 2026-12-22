@@ -87,6 +87,10 @@ local ERRORS = {
 	MERCHANT_NO_PARTY = "商人のところにパーティがいません（パーティを送って、着いてから買えます）",
 	MERCHANT_NOT_ARRIVED = "パーティはまだ商人のところに着いていません",
 	ALREADY_BOUGHT = "その品はもう買いました",
+	SMITH_NO_PARTY = "鍛冶屋のところにパーティがいません（パーティを送って、着いてから行えます）",
+	SMITH_NOT_ARRIVED = "パーティはまだ鍛冶屋のところに着いていません",
+	GRADE_MAX = "その装備はもう最大のグレードです",
+	NOT_ENOUGH_STONES = "強化石が足りません",
 }
 
 -- 宝箱の山の名前（普通の山はダンジョン名、特別な宝箱は種類の名前：D-166, D-171）
@@ -717,6 +721,22 @@ function Text.events(events: { any }, save: any, master: any): string
 					.. `パーティ{e.partyIndex}が旅の商人のところを出発（帰還 {hms(
 						e.returnAt - START_CLOCK
 					)}）`
+			)
+		elseif e.type == "SmithUnlocked" then
+			table.insert(lines, t .. `伝説の鍛冶屋が来るようになった（強化石×{e.stones}）`)
+		elseif e.type == "SmithLeft" or e.type == "SmithReturned" then
+			table.insert(
+				lines,
+				t
+					.. `パーティ{e.partyIndex}が鍛冶屋{if e.type == "SmithLeft"
+						then "のところを出発"
+						else "から帰還"}`
+			)
+		elseif e.type == "Forged" then
+			local name = ({ success = "成功", great = "大成功", down = "大失敗", fail = "失敗" })[e.result]
+			table.insert(
+				lines,
+				t .. `鍛冶：{name} {e.equipmentUid} +{e.from}→+{e.to}（{e.price}G・残り{e.left}回）`
 			)
 		elseif e.type == "MerchantReturned" then
 			table.insert(lines, t .. `パーティ{e.partyIndex}が旅の商人から帰還`)

@@ -84,8 +84,8 @@ local function clock(seconds: number): string
 end
 
 -- 今行けるダンジョン（解放済み。浅い順）
-local EVENT_WORD = { rareDungeon = "rareDungeon", raid = "raidBoss", merchant = "merchant" } -- Words の鍵
-local EVENT_RIM = { rareDungeon = "specialPurple", raid = "warnDark", merchant = "coinGold" } -- 行の縁の色（Tokens.color の鍵）
+local EVENT_WORD = { rareDungeon = "rareDungeon", raid = "raidBoss", merchant = "merchant", smith = "smith" } -- Words の鍵
+local EVENT_RIM = { rareDungeon = "specialPurple", raid = "warnDark", merchant = "coinGold", smith = "bronzeHi" } -- 行の縁の色（Tokens.color の鍵）
 
 -- 今出ていて、このパーティが行けるマップイベント（D-309）。{ kind, slot, closesIn } か nil
 local function openEvent(view: any, partyIndex: number): any?
@@ -107,9 +107,10 @@ local function openEvent(view: any, partyIndex: number): any?
 			return nil
 		end
 	else
-		-- 1つの商人に1パーティだけ（D-274）。もう送っていれば出さない
+		-- 1つの商人・鍛冶屋に1パーティだけ（D-274・D-484）。もう送っていれば出さない
 		local waiting = false
-		for _, p in Game.query.merchantPresence(view, Session.now(), master) do
+		local presence = if cur.kind == "smith" then Game.query.smithPresence else Game.query.merchantPresence
+		for _, p in presence(view, Session.now(), master) do
 			if p.eventSlot == slot and p.phase == "open" then
 				waiting = true
 			end
@@ -270,7 +271,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			Art.put(art, Art.eventBackground(ev.kind), { scaleType = Enum.ScaleType.Crop })
 			artRim(art)
 			local name = Components.text({
-				text = (Words :: any)[EVENT_WORD[ev.kind]],
+				text = if ev.kind == "smith" then Words.smith.title else (Words :: any)[EVENT_WORD[ev.kind]],
 				size = Tokens.text.label,
 				color = C.inkLight, -- 暗い木のカードの上（D-395）
 				font = Tokens.font.display,

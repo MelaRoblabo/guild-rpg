@@ -247,6 +247,13 @@ function AdminTool.mount()
 	manuals.LayoutOrder = 4
 	manuals.Parent = eventRow
 
+	-- 伝説の鍛冶屋の確かめ（D-484）：公開の設定がオフでも、今の時間帯に鍛冶屋を出して強化石を足す
+	local smith = plainButton("Force Smith (+20 stones)", C.warnDark, PANEL_W - 36, function()
+		report(call({ op = "forceSmith" }), "Legendary Smith appeared (3:00)")
+	end)
+	smith.LayoutOrder = 4
+	smith.Parent = panel
+
 	-- 自分のデータの初期化（2回押す）
 	local armedUntil = 0
 	local reset: TextButton

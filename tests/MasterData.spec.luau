@@ -103,6 +103,8 @@ return function(t)
 			table.insert(d.LootTables.chest.rarityUpChanceByRank, 0)
 			expect(#errorsOf(d) > 0).toBeTruthy() -- エンチャントの数の表（D-410）も伸ばす
 			table.insert(d.Constants.enchantCountWeights, { { count = 3, weight = 1 } })
+			expect(#errorsOf(d) > 0).toBeTruthy() -- 鍛冶の費用の表（D-485）も伸ばす
+			table.insert(d.Constants.smith.baseGold, 5000000)
 			expect(#errorsOf(d)).toBe(0)
 		end)
 		it("D-318 エンチャントの効果の種類に開封演出の点がないと失敗", function()

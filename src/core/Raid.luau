@@ -10,6 +10,7 @@
 
 local Chest = require("./Chest")
 local Inbox = require("./Inbox")
+local Inventory = require("./Inventory")
 local MapEvent = require("./MapEvent")
 local Rng = require("./Rng")
 
@@ -175,6 +176,15 @@ function Raid.arrive(state: any, e: any, takeRng: () -> Rng.Rng, master: any, ev
 		state.raidRank = math.max(Raid.rank(state), (r.rank or 1) + 1) -- 段位が上がる（D-412）
 	end
 	local rank = r.rank or 1
+	-- 強化石（D-486）：鍛冶屋を解放した後だけ。参加の分は最初のパーティのダメージが入ったときに1度、討伐の分は倒したときに1度
+	local stones = 0
+	if state.smith ~= nil then
+		local S = master.K.smith
+		stones = (if r.arrived == 1 then S.raidJoinStones else 0) + (if justDefeated then S.raidDefeatStones else 0)
+		if stones > 0 then
+			Inventory.gainItem(state, S.stoneItemId, stones, master)
+		end
+	end
 	table.insert(events, {
 		type = "RaidHit",
 		at = at,
@@ -185,6 +195,7 @@ function Raid.arrive(state: any, e: any, takeRng: () -> Rng.Rng, master: any, ev
 		hp = r.hp,
 		defeated = r.defeated,
 		rank = rank,
+		stones = if stones > 0 then stones else nil,
 	})
 	if justDefeated then
 		table.insert(

@@ -80,6 +80,47 @@ return function(t)
 			map(p) -- 去った
 			expect(map(p, { merchant = 4 }).track).toBe(M.merchant)
 		end)
+		it(
+			"D-484 鍛冶屋も同じ。現れたら1回、終わったらメインへ。商人と重なったら商人が先",
+			function()
+				local p = newPlan()
+				map(p)
+				local s = map(p, { smith = 3 })
+				expect(s.track).toBe(M.smith)
+				expect(s.fromStart).toBe(true)
+				expect(map(p, { smith = 3 }).track).toBe(M.smith) -- 最後まで
+				expect(map(p, { smith = 3, ended = M.smith }).track).toBe(M.main[1])
+				expect(map(p, { smith = 3 }).track).toBe(M.main[1]) -- まだ地図にいても繰り返さない
+				map(p) -- 去った
+				expect(map(p, { merchant = 5, smith = 6 }).track).toBe(M.merchant)
+				expect(map(p, { merchant = 5, smith = 6, ended = M.merchant }).track).toBe(M.smith)
+				map(p, { inGuild = true, smith = 6 })
+				expect(map(p, { smith = 6 }).track).toBe(M.main[1]) -- ギルドから戻っても、もう一度は流さない
+			end
+		)
+		it(
+			"D-484 商人の曲の途中で商人が去って鍛冶屋が現れたら、すぐ鍛冶屋の曲へ。次がいなければ最後まで",
+			function()
+				local p = newPlan()
+				map(p)
+				map(p, { merchant = 3 })
+				expect(map(p).track).toBe(M.merchant) -- 去っても、次がいなければ最後まで
+				local s = map(p, { smith = 3 })
+				expect(s.track).toBe(M.smith)
+				expect(s.fromStart).toBe(true)
+				expect(map(p, { smith = 3, ended = M.smith }).track).toBe(M.main[1])
+			end
+		)
+		it(
+			"D-392 商人がまだ地図にいる間は、レイドが現れても商人の曲を最後まで",
+			function()
+				local p = newPlan()
+				map(p)
+				map(p, { merchant = 3 })
+				expect(map(p, { merchant = 3, raid = 4 }).track).toBe(M.merchant)
+				expect(map(p, { merchant = 3, raid = 4, ended = M.merchant }).track).toBe(M.raid)
+			end
+		)
 		it("D-392 両方なら先にレイド、終わったら商人", function()
 			local p = newPlan()
 			map(p)

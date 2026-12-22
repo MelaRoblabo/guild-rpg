@@ -186,6 +186,28 @@ return function(t)
 			end
 			walk(Words, "")
 		end)
+		it(
+			"D-484 伝説の鍛冶屋の語・押せない理由・強化石は、全部表にある（英語も同じ）",
+			function()
+				local source = {}
+				for _, r in csvRows() do
+					source[r.key] = r.source
+				end
+				for name, word in Words.smith do
+					expect(source[LocText.resolveKey("UI.smith." .. name, Data.LocAliases)]).toBe(word)
+				end
+				for _, name in { "smithLeaving", "nothingToForge", "gradeMax", "noForgeStones" } do
+					expect(source["UI.reason." .. name]).toBe(Words.reason[name])
+				end
+				for _, item in Data.Items do
+					if item.id == "itm_forge_stone" then
+						expect(source["Items.itm_forge_stone.name"]).toBe(item.nameEn)
+						expect(source["Items.itm_forge_stone.desc"]).toBe(item.descEn)
+						expect(source["Items.itm_forge_stone.use"]).toBe(item.useEn)
+					end
+				end
+			end
+		)
 		it("D-436 名前のリストと固有キャラの名前は全部表にある", function()
 			for _, key in LocText.nameKeys(Data.Names, Data.Uniques) do
 				expect(keys[key]).toBe(true)

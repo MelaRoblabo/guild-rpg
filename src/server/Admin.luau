@@ -12,6 +12,8 @@
 --   setGold { gold }               所持金を gold にする（0〜MAX_GOLD の整数）
 --   resetData                      自分のデータを新規と同じ状態に戻す（乱数の元も引き直す）。すぐ保存する
 --   forceEvent { kind }            今の時間帯にマップイベントを出す（"raid" / "rareDungeon"）。そのプレイヤーだけ（MapEvent.force）
+--   forceSmith                     伝説の鍛冶屋を今の時間帯に出し、強化石を SMITH_STONES 個足す（公開の設定 smithOpen がオフでも出る。
+--                                  解放の扱いにはしないので、自然に出ることはない：D-484）
 --   readyRebirth                   パーティ1の先頭を上限レベルにし、見た目維持・変更ポーションを3個ずつ足す（転生の確かめ用：D-322）
 --   addManuals                     職業の指南書（kind = "potion_job"）を全職1冊ずつ足す（転職の画面の確かめ用：D-449・D-450）
 --   fillPost                       受け取り箱に見本の4件（Adventure・Raid・Friend・Login のユニーク）を入れる（Post の画面の確かめ用：D-356）
@@ -45,6 +47,8 @@ local Admin = {}
 local MAX_GOLD = 1e12 -- 所持金の上限（DataStore と表示が壊れない範囲）
 local RATE_LIMIT = 5 -- 1人あたり1秒の上限
 local EVENT_KINDS = { raid = "mev_raid", rareDungeon = "mev_rare_dungeon" } -- 出せるマップイベント（端末の語 → マスターデータの id）
+
+local SMITH_STONES = 20 -- forceSmith で足す強化石（4回の来訪ぶん）
 
 -- 管理者か（サーバーだけで判定する）
 function Admin.isAdmin(player: Player): boolean
@@ -232,6 +236,14 @@ ops.forceEvent = function(session, req, sessions)
 	end
 	local ev = MapEvent.force(session.state, kindId, os.time(), sessions.master)
 	return { kind = ev.kind, eventSlot = ev.eventSlot, closeAt = ev.closeAt, placeId = ev.placeId }
+end
+
+ops.forceSmith = function(session, _req, sessions)
+	local st, m = session.state, sessions.master
+	local S = m.K.smith
+	local ev = MapEvent.force(st, S.kindId, os.time(), m)
+	st.items[S.stoneItemId] = (st.items[S.stoneItemId] or 0) + SMITH_STONES
+	return { eventSlot = ev.eventSlot, closeAt = ev.closeAt, placeId = ev.placeId, stones = st.items[S.stoneItemId] }
 end
 
 -- sessions：PlayerSessions。変えたあとは sessions.onAdminChanged(session, full) で端末へ知らせる（Network が入れる）

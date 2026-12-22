@@ -45,6 +45,23 @@ local function weightOf(e: any): number
 	return e.weight
 end
 
+-- 伝説の鍛冶屋の時間帯か（D-484）。smith は state.smith（解放していなければ nil）
+--   解放した時間帯より後だけ（出ているイベントを途中で替えない）。最後に送った時間帯は、送った後も鍛冶屋のまま。
+--   まだ一度も送っていなければ、解放の次の時間帯から firstVisitEverySlots ごとに必ず出す。ほかは slotChance（全員共通の乱数の別の流れ）
+local SMITH_STREAM = 3
+function MapEvent.isSmithSlot(slot: number, smith: any, K: any): boolean
+	if smith == nil or slot <= smith.unlockedSlot then
+		return false
+	end
+	if smith.eventSlot == slot then
+		return true
+	end
+	if smith.eventSlot == nil and (slot - smith.unlockedSlot - 1) % K.smith.firstVisitEverySlots == 0 then
+		return true
+	end
+	return Rng.new(Rng.derive(Rng.derive(K.calendarSeed, slot), SMITH_STREAM)):chance(K.smith.slotChance)
+end
+
 -- その時間帯のイベント（全員共通）：{ eventSlot, kindId, kind, placeId, startAt, closeAt }
 --   state を渡すと、まだ解放していない種類（MapEvents.kinds の unlockAfterDungeon）は kind = "none"（イベントなし）
 -- 乱数：Rng.new(Rng.derive(calendarSeed, eventSlot)) で種類 → 場所の順に引く
@@ -66,6 +83,17 @@ function MapEvent.eventAt(slot: number, master: any, state: any?): any
 	local rng = Rng.new(Rng.derive(K.calendarSeed, slot))
 	local kindId = rng:pickWeighted(K.mapEventKindWeights, weightOf).id
 	local place = rng:pickWeighted(master.mapEventPlaces, uniform)
+	-- 伝説の鍛冶屋（D-484）：解放したプレイヤーだけ、その時間帯の種類を鍛冶屋に置き換える
+	if state and MapEvent.isSmithSlot(slot, state.smith, K) then
+		return {
+			eventSlot = slot,
+			kindId = K.smith.kindId,
+			kind = "smith",
+			placeId = place.id,
+			startAt = MapEvent.startOf(slot, K),
+			closeAt = MapEvent.closeOf(slot, K),
+		}
+	end
 	-- まだ解放していない種類（unlockAfterDungeon のダンジョンを踏破していない）は、そのプレイヤーには出さない（D-480）。
 	-- 引き直さずに「イベントなし」（kind = "none"）にする（ほかの種類の割合を序盤だけ変えないため）
 	local need = master.mapEventKinds[kindId].unlockAfterDungeon
@@ -101,7 +129,7 @@ end
 
 -- 管理者がイベントを出す（D-306。サーバーの管理者の入口からだけ呼ぶ。プレイヤーのコマンドにはしない）。
 --   今の時間帯を上書きし、今から mapEventWindowSeconds の間だけ出発できる。場所はその時間帯の全員共通の場所。
---   同じ時間帯にもう一度出したときに出発し直せるよう、その時間帯の参加の記録（レアダンジョン・レイド）を消す
+--   同じ時間帯にもう一度出したときに出発し直せるよう、その時間帯の参加の記録（レアダンジョン・レイド・鍛冶屋）を消す
 function MapEvent.force(state: any, kindId: string, now: number, master: any): any
 	local K = master.K
 	assert(master.mapEventKinds[kindId], "unknown map event kind: " .. tostring(kindId))
@@ -121,6 +149,10 @@ function MapEvent.force(state: any, kindId: string, now: number, master: any): a
 	end
 	if type(state.raid) == "table" and state.raid.eventSlot == slot then
 		state.raid = nil
+	end
+	-- 鍛冶屋へ送った記録（D-484）は1つ前の時間帯にずらす（nil にすると「一度も送っていない」に戻ってしまう）
+	if state.smith and state.smith.eventSlot == slot then
+		state.smith.eventSlot = slot - 1
 	end
 	return MapEvent.eventAt(slot, master, state)
 end

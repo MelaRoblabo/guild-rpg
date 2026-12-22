@@ -6,7 +6,8 @@
 --   きっかけ：
 --     状態で決まるもの（Tutorial.stateTriggers）…… 要約が変わるたびに見る（2つ目のパーティ枠・転生・倉庫）
 --     画面が知らせるもの（Hints.trigger）……………… raidAppeared・rareDungeonAppeared（EventWorld）・riskyForecast（行き先の目安）・
---                                                   greatCampChoice（大型ダンジョンのキャンプの面）
+--                                                   greatCampChoice（大型ダンジョンのキャンプの面）・
+--                                                   smithAppeared（EventWorld）・smithOpened（鍛冶の面）
 --   同時に来たら1つずつ順に出す。
 --   ログインのまとめ・カレンダー・プレイ時間などの窓が出ている間は待ち、閉じてから出して声を鳴らす（D-456。窓かは Hub が setBusy で渡す）。
 --   続けて出す行（talk）がある案内は、上の1行ではなく、会話の小さい枠（左下・押して次へ）で続けて出す（D-455）。

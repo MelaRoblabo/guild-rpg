@@ -24,7 +24,7 @@ local function getRemote(): RemoteEvent?
 	return remote
 end
 
--- reason：gold・warehouse・condition・busy。target：unlock・expansion・hire・rebirth・train・dispatch・merchant
+-- reason：gold・warehouse・condition・busy。target：unlock・expansion・hire・rebirth・train・dispatch・merchant・smith
 function Track.blocked(reason: string, target: string)
 	local r = getRemote()
 	if r then

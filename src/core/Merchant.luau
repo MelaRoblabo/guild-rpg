@@ -102,7 +102,7 @@ function Merchant.planExpedition(
 		merchant = true,
 		placeId = ev.placeId,
 		dungeonIds = table.clone(Merchant.currentDungeonIds(state, master)),
-		scoreAverage = AutoSell.average(state, master), -- 少し良い品の基準（merchantUpgrade）。派遣したときの値に固定する
+		scoreAverage = AutoSell.average(state, master, true), -- 少し良い品の基準（merchantUpgrade）。派遣したときの値に固定する
 		bought = {},
 	}
 end
@@ -206,7 +206,7 @@ function Merchant.scoreAverageFor(state: any, slot: number, master: any): number
 	if e then
 		return e.scoreAverage
 	end
-	return AutoSell.average(state, master)
+	return AutoSell.average(state, master, true) -- 鍛冶の分も含める（D-487）
 end
 
 -- その時間帯の商人へもう派遣したか（帰ってきたあとも true）
@@ -280,7 +280,8 @@ local function supplies(state: any, slot: number, master: any, discount: number)
 	local base = Chest.baseDungeon(state, master)
 	local out = {}
 	for _, row in master.K.merchantSupplies do
-		if rng:chance(row.chance) then
+		-- 強化石（needsSmith）は鍛冶屋を解放した後だけ（D-486）
+		if (not row.needsSmith or state.smith ~= nil) and rng:chance(row.chance) then
 			table.insert(out, {
 				supply = { itemId = row.itemId, count = row.count, stock = row.stock },
 				price = math.floor(Formulas.rewardGold(base, row.goldMult, master.K) * (1 - discount)),

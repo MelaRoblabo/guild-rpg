@@ -276,6 +276,25 @@ local function mount3D()
 				end
 			end
 		end,
+		-- 伝説の鍛冶屋（D-484）：商人と同じ。向かうパーティを待っているなら出発の面、向かっている・着いているなら鍛冶屋の面
+		onSmith = function(slot: number)
+			local view = Session.view
+			if view == nil then
+				return
+			end
+			for _, p in Game.query.smithPresence(view, Session.now(), master) do
+				if p.eventSlot == slot then
+					PickMode.stop()
+					World3D.focusEvent("smith", slot)
+					if p.phase == "open" then
+						Nav.open("DungeonPanel", { smithSlot = slot })
+					else
+						Nav.open("Smith", { slot = slot })
+					end
+					return
+				end
+			end
+		end,
 	})
 	-- マップの出来事へカメラを寄せる（D-427・D-432）：マップイベント（レアダンジョン・商人・レイドボス）が新しく出た、
 	-- 新しいダンジョンを解放した、パーティが商人のところに着いた。
@@ -1537,6 +1556,7 @@ require("./guild/Settings")
 require("./guild/Shop")
 require("./event/Quests")
 require("./event/Merchant")
+require("./event/Smith")
 require("./event/GreatCamp")
 require("./login/CutIn")
 require("./login/LoginCalendar")

@@ -27,7 +27,8 @@ export type EquipmentItem = {
 	uid: string,              -- "eq_<連番>"
 	baseId: string,           -- 基本アイテムID
 	rarity: number,           -- 1=コモン … 6=ミシック（増やせる：D-085）
-	grade: number,            -- 0〜3
+	grade: number,            -- 0〜6（宝箱・商人の品は 0〜3。鍛冶で +6 まで：D-485）
+	forged: number?,          -- 鍛冶で変わったグレードの合計（D-487。自動売却の線の平均で除く）。0 なら nil。省略可（版は上げない）
 	signatureId: string?, -- 特産品（D-411）。Signatures の ID。名前は特産品の名前、固有の効果を1つ持つ。省略可（版は上げない）
 	modifierIds: { string }?, -- エンチャント（D-313）。数はレアリティで決まる（D-410。同じ系統は重ねない。v24 で modifierId から並びに）。値は Modifiers の段ごとの値（品には持たない。v16 で modifierValue をなくした）
 	equippedBy: string?,      -- 冒険者 uid
@@ -69,6 +70,7 @@ export type Expedition = {
 	merchant: boolean?,               -- 旅の商人への派遣（D-274）。placeId（行き先の場所）・arriveAt（着く時刻）・leaveAt（帰り始めた時刻。まだなら nil）・
 	                                  --   dungeonIds（派遣したときの品の候補のダンジョン）・bought（買った品の番号 → 装備は true、数量限定の品は買った回数：D-328）を持つ。log は floors なし、
 	                                  --   replaySeconds＝とどまる長さ（Leave までは merchantStayMaxSeconds、Leave で縮める）
+	smith: boolean?,                  -- 伝説の鍛冶屋への派遣（D-484）。placeId・arriveAt・leaveAt は商人と同じ。forges（この来訪で行った回数）を持つ
 	arriveAt: number?,                -- レイドへの派遣なら、ボスに着く時刻（出発 + raidTravelSeconds。06章 §12）
 	raidArrived: boolean?,            -- レイドのダメージを入れ終わった
 	chestPile: string?,               -- レアダンジョンへの派遣なら、宝箱の山の鍵 special:rare:<相当するダンジョン>（D-171, D-185）
@@ -218,6 +220,7 @@ export type PlayerState = {
 	loot: { dry: number },            -- 宝箱の天井（D-409 ②）：今より強くなる品（開封の演出の門）が出なかった箱の数。version 24
 	merchant: { eventSlot: number }?,  -- 最後にパーティを送った旅の商人の時間帯（D-274：同じ商人へ2組目を送らない）。買ったもの・候補のダンジョンは派遣の記録（expeditions[*].bought・dungeonIds）に持つ。旧版の bought・dungeonIds は読まない
 	                                  -- bought は品の数だけの配列（穴なし）。dungeonIds は最初に買ったときの候補のダンジョン（3分間のうちに踏破が進んでも品ぞろえを変えない：06章 §12）
+	smith: { unlockedSlot: number, eventSlot: number? }?,  -- 伝説の鍛冶屋（D-484）。解放した時間帯と、最後にパーティを送った時間帯。nil なら未解放。省略可（版は上げない）
 	rareDrop: { day: number, counts: { [string]: number } }?,  -- レアダンジョンのレアドロップ（D-329・D-413）：その日（Calendar.dayIndex）に出た品ごとの数。1日 rareDungeonDrops の行ごとに dailyCap まで。version 20（v24 で count から counts に）
 	raidRank: number,                 -- レイドの段位（D-412）：次に出るボスの段位（1から）。倒したら +1。version 24
 	totals: { clears: number, rebirths: number },  -- 踏破・転生の回数の累計（D-414：拡張の条件。クライアントにも送る）。チュートリアルの冒険は数えない。version 24

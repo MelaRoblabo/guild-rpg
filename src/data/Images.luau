@@ -92,6 +92,7 @@ return {
 		itm_slot_ticket = "rbxassetid://103837214503737",
 		itm_potion_appearance_change = "rbxassetid://80853842880796",
 		itm_potion_appearance_keep = "rbxassetid://108186654659545",
+		itm_forge_stone = "rbxassetid://105974647075611", -- 強化石（D-486）
 		itm_training_ticket = "rbxassetid://91277418782270", -- D-458（2026-12-17）
 		itm_potion_job_warrior = "rbxassetid://74561967837530",
 		itm_potion_job_thief = "rbxassetid://135064669592432",
@@ -682,6 +683,7 @@ return {
 	},
 	-- NPC（受付嬢・旅の商人。680×800 透過）
 	npcs = {
+		npc_smith = "rbxassetid://94004407181813", -- 伝説の鍛冶屋（D-484。寡黙な名匠）
 		npc_receptionist = "rbxassetid://95271683081881",
 		-- 受付嬢 Nora の表情（D-380・D-385）。顔の位置は4枚とも同じで、手や体の動きも表情ごとに変える
 		npc_receptionist_normal = "rbxassetid://96821255277174",
@@ -755,6 +757,7 @@ return {
 		rare_dungeon = "rbxassetid://130087820436125",
 		raid = "rbxassetid://124101557773295",
 		merchant = "rbxassetid://136872254762330",
+		anvil = "rbxassetid://88840343091978", -- 伝説の鍛冶屋（D-484）
 		quest = "rbxassetid://74482376333719",
 		login = "rbxassetid://90441578134373",
 		-- D-258 の24個（今の54個と同じ規格：白1色・透明の地。鍵と形は D-258 ①。元の絵は assets/ui_icons2）

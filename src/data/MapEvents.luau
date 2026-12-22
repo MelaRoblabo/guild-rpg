@@ -12,6 +12,8 @@ return {
 		{ id = "mev_rare_dungeon", kind = "rareDungeon" }, -- レアダンジョン（DispatchEvent）
 		{ id = "mev_raid", kind = "raid", unlockAfterDungeon = "dng_castle" }, -- レイドボス（DispatchEvent。まず自分専用）
 		{ id = "mev_merchant", kind = "merchant", unlockAfterDungeon = "dng_ruins" }, -- 旅の商人（BuyFromMerchant）
+		-- 伝説の鍛冶屋（Forge。D-484）。mapEventKindWeights には入れない：解放した後の時間帯を Constants.smith.slotChance で置き換える
+		{ id = "mev_smith", kind = "smith", unlockAfterDungeon = "dng_demon_gate" },
 	},
 	-- 地図の草地に散らした14か所（D-276。毎回この中から等確率で1つ）。並び順が EventPlace01〜14
 	places = {

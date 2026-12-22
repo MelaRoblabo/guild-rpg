@@ -643,5 +643,40 @@ return {
 		quest_bonus = { same = "fx_reveal_rank_4", volume = 1, gap = 0.1, jitter = 0 }, -- 全部達成のボーナス
 		reward_get = { same = "map_daily", volume = 1, gap = 0.1, jitter = 0 }, -- 報酬の受け取り
 		merchant_buy = { same = "gold_spend", volume = 1, gap = 0.1, jitter = 0 }, -- 商人で買う
+		-- 伝説の鍛冶屋（D-485。大成功のほかは ElevenLabs で作った音）
+		smith_hit = {
+			asset = "rbxassetid://87431469577521",
+			by = "group 377268203",
+			file = "assets/se/smith_hit.wav",
+			volume = 0.8,
+			gap = 0.1,
+			jitter = 0.04,
+		}, -- 槌を打つ
+		smith_hit_last = { same = "smith_hit", speed = 0.88, volume = 1.25, gap = 0.1, jitter = 0 }, -- 最後の一打（低く強く）
+		smith_great = { same = "fx_reveal_rank_5", volume = 1, gap = 0.1, jitter = 0 }, -- 大成功
+		smith_success = {
+			asset = "rbxassetid://100159446123195",
+			by = "group 377268203",
+			file = "assets/se/smith_success.wav",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 成功（鉄琴が3音かけ上がる）
+		smith_fail = {
+			asset = "rbxassetid://108740988223757",
+			by = "group 377268203",
+			file = "assets/se/smith_fail.wav",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 失敗（弱い打音のあと、蒸気で冷める）
+		smith_down = {
+			asset = "rbxassetid://124564859228604",
+			by = "group 377268203",
+			file = "assets/se/smith_down.wav",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 大失敗（槌が滑り、鉄が落ちる）
 	},
 }

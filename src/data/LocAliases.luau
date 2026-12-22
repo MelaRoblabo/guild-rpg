@@ -43,6 +43,7 @@ return {
 	["UI.Common.reroll"] = "UI.reroll",
 	["UI.Common.sell"] = "UI.sell",
 	["UI.ExpandInfo.training"] = "UI.training",
+	["UI.smith.fail"] = "UI.raidEnd.failed",
 	["UI.Hint.raceKnight"] = "Jobs.job_knight.name",
 	["UI.HirePostings.unique"] = "UI.login.unique",
 	["UI.Quests.weekly"] = "UI.weekly",

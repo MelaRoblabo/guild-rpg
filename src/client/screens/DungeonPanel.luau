@@ -247,11 +247,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local rareSlot = (params :: any).rareSlot :: number?
 	local raidSlot = (params :: any).raidSlot :: number?
 	local merchantSlot = (params :: any).merchantSlot :: number?
-	local eventSlot = rareSlot or raidSlot or merchantSlot -- マップイベントの面（D-307・D-309・D-398）
+	local smithSlot = (params :: any).smithSlot :: number? -- 伝説の鍛冶屋（D-484）
+	local visitSlot = merchantSlot or smithSlot -- パーティが訪ねる相手（戦わない・踏破の目安がない）
+	local eventSlot = rareSlot or raidSlot or visitSlot -- マップイベントの面（D-307・D-309・D-398）
 	local eventKind: string? = if rareSlot
 		then "rareDungeon"
 		elseif raidSlot then "raid"
 		elseif merchantSlot then "merchant"
+		elseif smithSlot then "smith"
 		else nil
 	local dungeonId = ((params :: any).dungeonId or "") :: string
 	if eventSlot then
@@ -357,6 +360,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				then Words.rareDungeon
 				elseif raidSlot then Words.raidBoss
 				elseif merchantSlot then Words.merchant
+				elseif smithSlot then Words.smith.title
 				elseif mode == "locked" and d.layerFloors then { d.nameEn, "@locked" }
 				elseif mode == "locked" then { roman(d), d.nameEn, "@locked" }
 				else titleOf(d),
@@ -496,8 +500,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label(rj, 1, "—", 23, C.ch45)
 			end
 		end
-		if merchantSlot then
-			-- 旅の商人（D-398）：片道の時間と品のレアリティの形（差を見せる：D-218）
+		if visitSlot then
+			-- 旅の商人（D-398）：片道の時間と品のレアリティの形。鍛冶屋（D-484）は打てる回数と手持ちの強化石（差を見せる：D-218）
 			local cur = Game.query.mapEvent(Session.now(), master, view).current
 			local rt = row(hint, 1, 46)
 			label(rt, 1, "@time", 25)
@@ -506,13 +510,25 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				else 0
 			label(rt, 2, string.format("%s %d:%02d", Fmt.src(Words.oneWay), secs // 60, secs % 60), 23)
 			local rg = row(hint, 2, 46)
-			label(rg, 1, "@merchant", 25)
+			label(rg, 1, if smithSlot then "@anvil" else "@merchant", 25)
+			if smithSlot then
+				local S = master.K.smith
+				label(rg, 2, "×" .. S.forgesPerVisit, 23)
+				local have = (view.items and view.items[S.stoneItemId]) or 0
+				local pic = Art.icon(Art.item(S.stoneItemId), 34, 3)
+				if pic then
+					pic.Parent = rg
+				else
+					label(rg, 3, "@forge_stone", 25)
+				end
+				label(rg, 4, "×" .. have, 23, if have > 0 then nil else C.warn)
+			end
 			for i, it in (merchantQuery and merchantQuery.items) or {} do
 				label(rg, 1 + i, ChestCommon.rarityShape(it.rarity), 25, ChestCommon.rarityColor(it.rarity))
 			end
 		end
 		local r2 = row(hint, 1, 46)
-		r2.Visible = raidSlot == nil and merchantSlot == nil
+		r2.Visible = raidSlot == nil and visitSlot == nil
 		heading(r2, Words.foes)
 		for i, rc in Hint.races(d, master) do
 			local t = WarehouseCommon.pill("", rc.word, 21)
@@ -528,7 +544,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			t.Parent = r2
 		end
 		local r3 = row(hint, 2, 46)
-		r3.Visible = raidSlot == nil and merchantSlot == nil
+		r3.Visible = raidSlot == nil and visitSlot == nil
 		heading(r3, Words.traps)
 		label(r3, 1, "⚠", 25)
 		local trap = WarehouseCommon.pill("", tostring(d.trapLevel), 23)
@@ -690,7 +706,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					})
 					nm.ZIndex = 3
 					-- 送り出しの目安（D-352）：右端の一番目立つ所。レイドは踏破の形がないので出さない
-					local tag = if raidSlot or merchantSlot
+					local tag = if raidSlot or visitSlot
 						then nil
 						else ForecastTag.make(ForecastTag.grade(view, w.index, dungeonId, rareSlot ~= nil), 21)
 					if tag then
@@ -898,10 +914,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		end)
 	end
-	-- 商人がまだパーティを待っているか（送ったら向かっている・着いているに変わる：D-274）
-	local function merchantWaiting(view: any): boolean
-		for _, p in Game.query.merchantPresence(view, Session.now(), master) do
-			if p.eventSlot == merchantSlot and p.phase == "open" then
+	-- 商人・鍛冶屋がまだパーティを待っているか（送ったら向かっている・着いているに変わる：D-274）
+	local function visitWaiting(view: any): boolean
+		local presence = if smithSlot then Game.query.smithPresence else Game.query.merchantPresence
+		for _, p in presence(view, Session.now(), master) do
+			if p.eventSlot == visitSlot and p.phase == "open" then
 				return true
 			end
 		end
@@ -917,7 +934,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					or not cur.open
 					or cur.kind ~= eventKind
 					or cur.eventSlot ~= eventSlot
-					or (merchantSlot and not merchantWaiting(view))
+					or (visitSlot and not visitWaiting(view))
 				then
 					api.close()
 					return

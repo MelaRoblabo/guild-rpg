@@ -909,6 +909,7 @@ local function validateContent(c: Checker, d: any)
 				potion_appearance_keep = true,
 				potion_job = true,
 				training_ticket = true, -- D-458
+				forge_stone = true, -- D-486
 				sellable = true,
 			})
 			if it.kind == "potion_job" then
@@ -1165,6 +1166,9 @@ local TUTORIAL_HINT_TRIGGERS = { -- D-379
 	raidAppeared = true,
 	rareDungeonAppeared = true,
 	locketObtained = true,
+	-- D-484：伝説の鍛冶屋
+	smithAppeared = true,
+	smithOpened = true,
 }
 
 local function validateTutorial(c: Checker, d: any)
@@ -1765,6 +1769,87 @@ local function validateMerchantSupplies(c: Checker, d: any)
 			end
 			c:probability(q .. ".chance", row.chance)
 			c:number(q .. ".goldMult", row.goldMult, 0)
+			if row.needsSmith and i < #k.merchantSupplies then
+				c:error(
+					q .. ".needsSmith",
+					"解放したときに前の行の並びがずれないよう、最後の行に置く（D-486）"
+				)
+			end
+		end
+	end
+end
+
+-- 伝説の鍛冶屋（D-484〜D-486）
+local function validateSmith(c: Checker, d: any)
+	local k = d.Constants
+	if type(k) ~= "table" then
+		return
+	end
+	local p = "Constants.smith"
+	if type(k.smithOpen) ~= "boolean" then
+		c:error("Constants.smithOpen", "true か false が必要")
+	end
+	local s = k.smith
+	if type(s) ~= "table" then
+		c:error(p, "テーブルが必要")
+		return
+	end
+	local kindIds: { [string]: boolean } = {}
+	for _, r in (type(d.MapEvents) == "table" and d.MapEvents.kinds) or {} do
+		if r.kind == "smith" then
+			kindIds[r.id] = true
+		end
+	end
+	c:ref(p .. ".kindId", s.kindId, kindIds)
+	for i, e in k.mapEventKindWeights or {} do
+		if type(e) == "table" and e.id == s.kindId then
+			c:error(`Constants.mapEventKindWeights[{i}].id`, "鍛冶屋は slotChance で出す（D-484）")
+		end
+	end
+	c:ref(p .. ".stoneItemId", s.stoneItemId, idSet(d.Items))
+	c:probability(p .. ".slotChance", s.slotChance)
+	c:integer(p .. ".firstVisitEverySlots", s.firstVisitEverySlots, 1)
+	c:integer(p .. ".starterStones", s.starterStones, 0)
+	c:integer(p .. ".stonesPerForge", s.stonesPerForge, 1)
+	c:integer(p .. ".forgesPerVisit", s.forgesPerVisit, 1)
+	c:integer(p .. ".raidJoinStones", s.raidJoinStones, 0)
+	c:integer(p .. ".raidDefeatStones", s.raidDefeatStones, 0)
+	if not c:integer(p .. ".maxGrade", s.maxGrade, 1) then
+		return
+	end
+	if c:array(p .. ".baseGold", s.baseGold) then
+		if type(d.Rarities) == "table" and #s.baseGold ~= rarityCount(d) then
+			c:error(p .. ".baseGold", `レアリティの数（{rarityCount(d)}）だけ並べる`)
+		end
+		for i, v in s.baseGold do
+			c:integer(`{p}.baseGold[{i}]`, v, 0)
+		end
+	end
+	if c:array(p .. ".gradeMult", s.gradeMult) then
+		if #s.gradeMult ~= s.maxGrade then
+			c:error(p .. ".gradeMult", `maxGrade（{s.maxGrade}）の数だけ並べる`)
+		end
+		for i, v in s.gradeMult do
+			c:number(`{p}.gradeMult[{i}]`, v, 0)
+		end
+	end
+	if c:array(p .. ".odds", s.odds) then
+		if #s.odds ~= s.maxGrade then
+			c:error(p .. ".odds", `maxGrade（{s.maxGrade}）の数だけ並べる`)
+		end
+		for i, o in s.odds do
+			local q = `{p}.odds[{i}]`
+			c:probability(q .. ".success", o.success)
+			c:probability(q .. ".great", o.great)
+			c:probability(q .. ".down", o.down)
+			if
+				type(o.success) == "number"
+				and type(o.great) == "number"
+				and type(o.down) == "number"
+				and o.success + o.great + o.down > 1 + 1e-9
+			then
+				c:error(q, "確率の合計が 1 を超える")
+			end
 		end
 	end
 end
@@ -2321,7 +2406,7 @@ local function validateRewardSources(c: Checker, d: any)
 end
 
 -- マップイベント（D-152、04章 §12）：種類と出る場所。割合（mapEventKindWeights）は種類を指す
-local MAP_EVENT_KINDS = { rareDungeon = true, raid = true, merchant = true }
+local MAP_EVENT_KINDS = { rareDungeon = true, raid = true, merchant = true, smith = true }
 
 local function validateMapEvents(c: Checker, d: any)
 	local M = d.MapEvents
@@ -2891,6 +2976,7 @@ local function validateMusic(c: Checker, d: any)
 	track("Music.guild", M.guild)
 	track("Music.raid", M.raid)
 	track("Music.merchant", M.merchant)
+	track("Music.smith", M.smith)
 	c:array("Music.guildScreens", M.guildScreens)
 	c:number("Music.fadeSeconds", M.fadeSeconds, 0)
 	c:number("Music.duckFadeSeconds", M.duckFadeSeconds, 0, 5)
@@ -3083,6 +3169,7 @@ function MasterData.validate(data: any): { Issue }
 	validateHiringData(c, data)
 	validateExpansions(c, data)
 	validateMerchantSupplies(c, data)
+	validateSmith(c, data)
 	validateDailyTraits(c, data)
 	validateSpecialChests(c, data)
 	validateSignatures(c, data)

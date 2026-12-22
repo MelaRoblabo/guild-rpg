@@ -32,15 +32,28 @@ function AutoSell.floorScore(master: any): number
 	return ChestFx.equipScore({ rarity = 1, grade = 0, itemLevel = 1 }, master)
 end
 
+-- 平均の計算に使う品：鍛冶で上げたグレードを除き、手に入れたときのグレードに戻した写し（D-487）。
+-- 鍛冶で下がった品は今のグレードのまま
+local function unforged(item: any): any
+	local up = math.max(0, item.forged or 0)
+	if up == 0 then
+		return item
+	end
+	local copy = table.clone(item)
+	copy.grade = math.max(0, item.grade - up)
+	return copy
+end
+
 -- 平均：パーティに入っている人が今付けている装備の装備スコアの幾何平均（空いた枠は数えない）
-function AutoSell.average(state: any, master: any): number
+--   withForged：鍛冶で上げたグレードも含める（旅の商人の「少し良い品」の基準。省略時は除く：D-487）
+function AutoSell.average(state: any, master: any, withForged: boolean?): number
 	local sum, n = 0, 0
 	for _, adv in ChestFx.members(state) do
 		for _, slot in Inventory.SLOTS do
 			local uid = adv.equipment and adv.equipment[slot]
 			local item = if uid then state.equipment[uid] else nil
 			if item then
-				sum += math.log10(AutoSell.score(item, master))
+				sum += math.log10(AutoSell.score(if withForged then item else unforged(item), master))
 				n += 1
 			end
 		end

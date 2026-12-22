@@ -96,6 +96,9 @@ return {
 		{ id = "hint_14", trigger = "raidAppeared", face = "surprise" },
 		{ id = "hint_15", trigger = "rareDungeonAppeared", face = "surprise" },
 		{ id = "hint_16", trigger = "locketObtained", face = "smile" },
+		-- 伝説の鍛冶屋（D-484）：初めて地図に現れた／鍛冶の面を初めて開いた
+		{ id = "hint_17", trigger = "smithAppeared", face = "surprise" },
+		{ id = "hint_18", trigger = "smithOpened", face = "smile" },
 	},
 	hintWarehouseRatio = 0.9, -- 倉庫の使用がこの割合以上で hint_06（D-383）
 	-- 画面の語（声なし。D-375・D-376）
@@ -444,6 +447,24 @@ return {
 			id = "Liontin kenangan! Wajahnya tetap sama saat lahir kembali.",
 			ja = "形見のロケットです！\n転生のとき、今の顔を残せます。",
 		},
+		hint_17 = {
+			en = "The Legendary Smith is here! He can make your gear stronger.",
+			es = "¡Ha llegado el herrero legendario! Puede hacer más fuerte tu equipo.",
+			pt = "O ferreiro lendário chegou! Ele pode deixar seu equipamento mais forte.",
+			fr = "Le forgeron légendaire est là ! Il peut renforcer ton équipement.",
+			de = "Der legendäre Schmied ist da! Er kann deine Ausrüstung stärker machen.",
+			id = "Pandai besi legendaris datang! Dia bisa memperkuat perlengkapanmu.",
+			ja = "伝説の鍛冶屋が来ました！\n装備をもっと強くしてもらえます。",
+		},
+		hint_18 = {
+			en = "Each forge uses a Forge Stone. I left a few for you!",
+			es = "Cada forja usa una piedra de forja. ¡Te dejé unas cuantas!",
+			pt = "Cada forja usa uma pedra de forja. Deixei algumas para você!",
+			fr = "Chaque forge utilise une pierre de forge. Je t'en ai laissé quelques-unes !",
+			de = "Jedes Schmieden braucht einen Schmiedestein. Ich habe dir ein paar dagelassen!",
+			id = "Setiap tempa memakai satu Batu Tempa. Aku sudah siapkan beberapa untukmu!",
+			ja = "1回打つごとに、強化石を1個使います。\nいくつかお渡ししておきました！",
+		},
 		tut_ui_skip = {
 			en = "Skip",
 			es = "Omitir",
@@ -750,6 +771,20 @@ return {
 			es = "rbxassetid://83170922429830",
 			pt = "rbxassetid://117087485381994",
 			id = "rbxassetid://92369381281066",
+		},
+		hint_17 = {
+			en = "rbxassetid://135805097245430",
+			ja = "rbxassetid://115873733087420",
+			es = "rbxassetid://127768295046996",
+			pt = "rbxassetid://80251867566423",
+			id = "rbxassetid://127165129254227",
+		},
+		hint_18 = {
+			en = "rbxassetid://119911160283151",
+			ja = "rbxassetid://140000452618425",
+			es = "rbxassetid://100688516016810",
+			pt = "rbxassetid://103989579467399",
+			id = "rbxassetid://129500673150096",
 		},
 	},
 }

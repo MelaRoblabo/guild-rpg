@@ -39,6 +39,7 @@ local SUPPLY_ICON = {
 	itm_slot_ticket = Components.icon.ticket,
 	itm_potion_appearance_change = "@look_change",
 	itm_potion_appearance_keep = "@look_keep",
+	itm_forge_stone = "@forge_stone", -- 強化石（D-486）
 }
 local new = Create.new
 local CHILDREN = Create.Children

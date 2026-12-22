@@ -3,22 +3,26 @@
 -- 鳴らすのは Music.luau。ここは「今流すべき曲」と「頭から流すか（続きからか）」を返すだけ。
 --
 --   local plan = MusicPlan.new(music, pick)   pick(n) は 1〜n の番号を返す（ランダム。テストでは決まった番号）
---   plan:step({ inGuild, raid, merchant, ended }) → { track, fromStart }
+--   plan:step({ inGuild, raid, merchant, smith, ended }) → { track, fromStart }
 --     inGuild   ギルドの画面が開いているか
 --     raid      地図に出ているレイドボスの時間帯の番号（なければ nil）
 --     merchant  地図に出ている旅の商人の時間帯の番号（なければ nil）
+--     smith     地図に出ている伝説の鍛冶屋の時間帯の番号（なければ nil。商人と同じ決まり：D-484）
 --     ended     いま終わった曲の id（なければ nil）
 --
 -- 決まり：
 --   - 新しいレイドボス・商人が現れたら、その曲を1回流す（終わったら main へ）。現れたときギルドを開いていたら、閉じたときに
---     まだ地図にいれば流す。両方なら先にレイド。流し始めたら「流した」とする（途中でギルドを開いて戻っても、もう一度は流さない）
+--     まだ地図にいれば流す。重なったらレイド → 商人 → 鍛冶屋の順。流し始めたら「流した」とする（途中でギルドを開いて戻っても、もう一度は流さない）
+--   - イベントの曲は最後まで流す。主が地図から去っても続けるが、そのとき次のイベントが待っていれば、すぐ次の曲へ
 --   - ギルドを開いている間はギルドの曲（終わったら頭からもう一度）
 --   - それ以外は main。終わるたびにランダムに次の曲。ギルドやイベントの曲のあとに戻るときは、止めた main の続きから
+
+local EVENTS = { "raid", "merchant", "smith" } -- 現れたら1回流す曲（流す順。Music の鍵と同じ）
 
 local MusicPlan = {}
 MusicPlan.__index = MusicPlan
 
-export type Input = { inGuild: boolean, raid: number?, merchant: number?, ended: string? }
+export type Input = { inGuild: boolean, raid: number?, merchant: number?, smith: number?, ended: string? }
 export type Output = { track: string, fromStart: boolean }
 
 function MusicPlan.new(music: any, pick: (number) -> number)
@@ -27,16 +31,16 @@ function MusicPlan.new(music: any, pick: (number) -> number)
 	self.pick = pick
 	self.current = nil :: string?
 	self.mainTrack = music.main[pick(#music.main)] :: string
-	self.seen = { raid = nil :: number?, merchant = nil :: number? } -- 最後に見た時間帯
-	self.pending = { raid = nil :: number?, merchant = nil :: number? } -- まだ流していない現れ
-	self.event = nil :: string? -- いま流しているイベントの曲（raid・merchant）
+	self.seen = {} :: { [string]: number? } -- 最後に見た時間帯
+	self.pending = {} :: { [string]: number? } -- まだ流していない現れ
+	self.event = nil :: string? -- いま流しているイベントの曲（EVENTS のどれか）
 	return self
 end
 
 local function decide(self: any, input: Input): (string, boolean)
 	local m = self.music
 	-- 新しい現れを覚える
-	for _, kind in { "raid", "merchant" } do
+	for _, kind in EVENTS do
 		local slot = (input :: any)[kind]
 		if slot ~= nil and slot ~= self.seen[kind] then
 			self.pending[kind] = slot
@@ -53,12 +57,7 @@ local function decide(self: any, input: Input): (string, boolean)
 			self.event = nil
 		elseif input.ended == self.mainTrack then
 			self.mainTrack = m.main[self.pick(#m.main)]
-			if
-				not input.inGuild
-				and self.event == nil
-				and self.pending.raid == nil
-				and self.pending.merchant == nil
-			then
+			if not input.inGuild and self.event == nil and next(self.pending) == nil then
 				return self.mainTrack, true
 			end
 		elseif input.ended == m.guild and input.inGuild then
@@ -69,11 +68,11 @@ local function decide(self: any, input: Input): (string, boolean)
 		self.event = nil -- 流し始めたイベントの曲は「流した」とする（戻ってもう一度は流さない）
 		return m.guild, self.current ~= m.guild
 	end
-	-- イベントの曲を流している間は、それを最後まで
-	if self.event ~= nil then
+	-- イベントの曲を流している間は、それを最後まで。ただし、その主がもう地図にいなくて、次のイベントが待っていれば切り替える
+	if self.event ~= nil and ((input :: any)[self.event] ~= nil or next(self.pending) == nil) then
 		return m[self.event], false
 	end
-	for _, kind in { "raid", "merchant" } do
+	for _, kind in EVENTS do
 		if self.pending[kind] ~= nil then
 			self.pending[kind] = nil
 			self.event = kind

@@ -109,7 +109,9 @@
 | `equipRarityMult` | 1.0 / 1.3 / 1.7 / 2.2 / 3.0 / 4.0 / 5.3 / 7.0（仮。レアリティの数だけ。7・8段目は MX-4 B案） | Q-020, D-085, D-407 |
 | `equipGradeCoef` / `equipTierMult` | 0.10 / 1.30（仮） | Q-020, D-069 |
 | （`guildExp*`・`guildLevelMax`） | ギルドLvとともに廃止。拡張の条件は Expansions の `requires`（全段。D-414 で `requiresClear` から替えた。種類は初回踏破 `cleared`・踏破の回数の累計 `clears`・転生の回数の累計 `rebirths`。D-420：1〜4番目と12番目の初回踏破で開く段は `cleared` のまま、5〜11番目の段は `rebirths`（10・18・32・50・65・82・98）にして、そのダンジョンと次のダンジョンの初回踏破の間に置く。`requiresClear` が残っていたらエラー） | D-325, D-414, D-420 |
-| `merchantSupplies` | 旅の商人の数量限定の品：`{ itemId, count, stock, chance, goldMult }`。在庫（stock）が残っているかぎり1回 count 個ずつ何度でも買える。価格＝基準のダンジョンの rewardGoldBase × goldMult。仮（チケット1枚ずつ・在庫8・必ず・×10）。手鏡・ロケットは売らない | D-325, D-328, D-329 |
+| `merchantSupplies` | 旅の商人の数量限定の品：`{ itemId, count, stock, chance, goldMult }`。`needsSmith` の行（強化石：D-486）は鍛冶屋を解放した後だけ並び、必ず最後に置く。在庫（stock）が残っているかぎり1回 count 個ずつ何度でも買える。価格＝基準のダンジョンの rewardGoldBase × goldMult。仮（チケット1枚ずつ・在庫8・必ず・×10）。強化石の数・確率・価格（3個・30%・×30）は決定。手鏡・ロケットは売らない | D-325, D-328, D-329 |
+| `smithOpen` | true（伝説の鍛冶屋を出すか。false なら解放されず、強化石も手に入らない。2026-12-22 にオン。D-484） | D-484 |
+| `smith` | 伝説の鍛冶屋の決まり：`slotChance`（1/9）・`firstVisitEverySlots`（3）・`starterStones`（5）・`forgesPerVisit`（5）・`raidJoinStones`（2）・`raidDefeatStones`（3）・`maxGrade`（6）・`baseGold`（レアリティごとの基本額）・`gradeMult`・`odds`（グレードごとの success・great・down）。数はすべて決定（計測のうえ 2026-12-22）。式は06章 §12b | D-484〜D-486 |
 | `firstClearRewards` | ダンジョンの初回踏破の報酬（報酬の形は §9。どのダンジョンも同じ）。手鏡・ロケット各1。帰還のときに直接入る | D-329 |
 | `rareDungeonDrops` | レアダンジョンのレアドロップ：`{ { itemId, chance, dailyCap }, … }`。レアダンジョンからの帰還で行ごとに chance で1個、1日 行ごとに dailyCap 個まで。仮（D-421 で手鏡・ロケットとも chance 0。転生が終わった後も毎日入り余っていた。D-413 では手鏡 0.25・2／ロケット 0.15・2。前の `rareDungeonMirror` が残っていたらエラー） | D-329, D-413, D-421 |
 | （宝箱の保管上限） | なし（旧 `chestStorageMax` 500 は廃止） | D-084 |
@@ -228,7 +230,7 @@
 - `dungeon`：見捨てられた洞窟（`dng_tutorial_cave`）。項目はダンジョン（§4）と同じ形に、`travelSeconds`（片道の固定）・`floorEvents`（決まったイベント：偶数階 → イベントの種類）・`chestPile`（宝箱を入れる普通のダンジョンの山）を足したもの。**`Dungeons.luau` には入れない**（ツールが作るファイルで、一覧を頭から読む所に混ざるため：D-373）。`MasterData.load` が `master.dungeons`（ID の表）にだけ足す。`master.dungeonList` には入らない。
 - `attempts`：回ごとの強さ `{ bossMult, partySize }`（D-374）。1回目 ×3.0・3人、2回目 ×1.0・4人。3回目以降は最後の行。
 - `doneChapter`（10）：章の済んだ印。`skipReinforcement`：雇う前にスキップしたら加わる戦士の Aldo（D-376）。
-- `languages`（en・es・pt・fr・de・id・ja：D-137・D-384）、`maxEnglishWords`（12：D-264）、`lines`（本編24行：D-381。id・chapter・face・advance。face は normal・smile・surprise・worried：D-380・D-385）、`hints`（あとの案内：id・trigger・face・talk：D-379。Lv の上限の hint_02 は D-383 で転生にまとめた。D-455 で途中から出てくる物の行を足し、種類を問わないマップイベントの hint_04 はレイド hint_14・レアダンジョン hint_15 に分けて廃止。talk は続けて出す行 `{ id, face }` の一覧で、あれば小さい会話の枠で押して次へ。大型ダンジョンが開いた hint_07 に hint_08・09 が続く）、`hintWarehouseRatio`（倉庫の案内を出す使用の割合 0.9：D-383）、`uiWords`（画面の語4つ）、`text`（[行ID][言語] = 文）、`voice`（[行ID][言語] = 音声のアセットID。録ってから入れる：D-377。声は en・ja・es・pt・id の5言語、fr・de は英語の声：D-384）。
+- `languages`（en・es・pt・fr・de・id・ja：D-137・D-384）、`maxEnglishWords`（12：D-264）、`lines`（本編24行：D-381。id・chapter・face・advance。face は normal・smile・surprise・worried：D-380・D-385）、`hints`（あとの案内：id・trigger・face・talk：D-379。Lv の上限の hint_02 は D-383 で転生にまとめた。D-455 で途中から出てくる物の行を足し、種類を問わないマップイベントの hint_04 はレイド hint_14・レアダンジョン hint_15 に分けて廃止。talk は続けて出す行 `{ id, face }` の一覧で、あれば小さい会話の枠で押して次へ。大型ダンジョンが開いた hint_07 に hint_08・09 が続く。hint_17・18 は伝説の鍛冶屋：初めて現れたとき・鍛冶の面を初めて開いたとき：D-484）、`hintWarehouseRatio`（倉庫の案内を出す使用の割合 0.9：D-383）、`uiWords`（画面の語4つ）、`text`（[行ID][言語] = 文）、`voice`（[行ID][言語] = 音声のアセットID。録ってから入れる：D-377。声は en・ja・es・pt・id の5言語、fr・de は英語の声：D-384）。
 - 検証：洞窟の ID が `Dungeons` にない、フロア数は奇数、`floorEvents` は偶数階だけで種類は `eventWeights` にあるもの、`chestPile` は普通のダンジョン、`attempts` は1行以上、全部の行と画面の語にすべての言語の文、英語は12語まで、face・advance・trigger は決まった値。
 
 ## 7. 日替わりの特性（DailyTraits.luau、D-156）
@@ -374,7 +376,7 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 
 ## 12. マップイベント・旅の商人（MapEvents.luau・Merchant.luau、D-152）
 
-- `MapEvents`：`kinds`（`{ id, kind }`。`mev_rare_dungeon`＝rareDungeon・`mev_raid`＝raid・`mev_merchant`＝merchant）と、出る場所の一覧 `places`（`{ id, distance }`。地図の草地に散らした14か所：D-276。位置は Studio の EventPlace01〜14（並び順）、distance はギルドの街からの距離で商人への片道秒に使う：D-274。ギルドからの 3D の距離 ÷ 16）。種類の割合は `mapEventKindWeights`（未決（M7b-6））。検証：割合の id は kinds を指す、kind の重複なし、場所は1行以上。
+- `MapEvents`：`kinds`（`{ id, kind }`。`mev_rare_dungeon`＝rareDungeon・`mev_raid`＝raid・`mev_merchant`＝merchant・`mev_smith`＝smith。`mev_smith` は `mapEventKindWeights` に入れず、`Constants.smith.slotChance` で出す：D-484）と、出る場所の一覧 `places`（`{ id, distance }`。地図の草地に散らした14か所：D-276。位置は Studio の EventPlace01〜14（並び順）、distance はギルドの街からの距離で商人への片道秒に使う：D-274。ギルドからの 3D の距離 ÷ 16）。種類の割合は `mapEventKindWeights`（未決（M7b-6））。検証：割合の id は kinds を指す、kind の重複なし、場所は1行以上。
 - 旅の商人の決まりは別のファイルを作らず `Constants` に置く：品の数（`merchantItemCount`）、価格（売却額 × `merchantPriceMult`、グレード・修飾語で上がる。06章 §12）。品は装備だけ（チケットなど量を管理している品は売らない）。装備の基本アイテム（`EquipmentBases`）の `scoreDigits`（0 以下）は装備スコアと開封の演出の段の桁に足す値で、指輪・護符を戦闘への貢献に合わせて下げる（06章 §25c。D-475）。アイテムレベル・レアリティは踏破済みの範囲まで（品ごとに、踏破した一番深いダンジョンとその1つ浅いダンジョン（`merchantDungeonCount`。踏破が1つならそのダンジョン、未踏破なら古い墓地：D-187, D-202）から1つ選び、そのダンジョンの `chestRarityWeights` からコモンを除き、上位ほど重くした表（`merchantRarityBias`：D-204。コモンしかなければコモン：D-189）と宝箱の中身の抽選で作る。06章 §12）。
 
 ## 13. 報酬の入手先の配分（D-160。目標は BalanceTargets.luau：§14）
@@ -449,10 +451,10 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 ## 18. BGM（Music.luau、D-392）
 
 - `tracks`：曲の id → `asset`（rbxassetid）・`file`（元の MP3、`assets/bgm`）。曲はグループの持ち物で上げた音声。
-- `main`：通常の画面の曲（曲が終わるたびにこの中からランダム）。`guild`・`raid`・`merchant`：ギルド・レイドボス・旅の商人の曲。
+- `main`：通常の画面の曲（曲が終わるたびにこの中からランダム）。`guild`・`raid`・`merchant`・`smith`：ギルド・レイドボス・旅の商人・伝説の鍛冶屋の曲（地図に現れたら1回。重なったらレイド → 商人 → 鍛冶屋の順）。
 - `guildScreens`：ギルドの曲にする画面（Nav の id。重なりのどこかに開いている間）。
 - `fadeSeconds`：切り替えのフェードの秒。`volume`：音楽の音量が最大のときの Sound.Volume（設定の musicVolume ÷ volumeSteps を掛ける）。
-- 検証：asset の形、main・guild・raid・merchant が tracks にあること、数の範囲。曲の決め方は `src/client/audio/MusicPlan`（テスト `tests/ClientMusic.spec.luau`）。
+- 検証：asset の形、main・guild・raid・merchant・smith が tracks にあること、数の範囲。曲の決め方は `src/client/audio/MusicPlan`（テスト `tests/ClientMusic.spec.luau`）。
 
 ## 19. 効果音（Sounds.luau、D-393）
 

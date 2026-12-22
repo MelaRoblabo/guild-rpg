@@ -107,6 +107,8 @@ Protocol.CLIENT_COMMANDS = {
 	DispatchEvent = { partyIndex = int(1, 20), eventSlot = int(0, 2 ^ 40) }, -- D-152
 	BuyFromMerchant = { eventSlot = int(0, 2 ^ 40), itemIndex = int(1, 20) }, -- D-152, D-179
 	LeaveMerchant = { partyIndex = int(1, 20) }, -- D-274。商人のところから帰る
+	Forge = { partyIndex = int(1, 20), equipmentUid = str(ID) }, -- D-485。伝説の鍛冶屋で1回鍛冶をする
+	LeaveSmith = { partyIndex = int(1, 20) }, -- D-484。鍛冶屋のところから帰る
 	GreatDeeper = { partyIndex = int(1, 20) }, -- D-441。大型ダンジョンのキャンプから次の層へ
 	GreatReturn = { partyIndex = int(1, 20) }, -- D-441。大型ダンジョンのキャンプから撤退
 	MarkNotifyPrompt = { stage = enum({ "firstReturn", "loginDay2" }) }, -- D-196。通知の許可の画面を出した記録

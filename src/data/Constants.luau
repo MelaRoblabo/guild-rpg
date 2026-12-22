@@ -358,6 +358,36 @@ return {
 	--   数・確率・価格は仮。配分（D-160）と Robux の販売（D-226 ④）に合わせてバランスの側で決める
 	merchantSupplies = {
 		{ itemId = "itm_slot_ticket", count = 1, stock = 8, chance = 1, goldMult = 10 }, -- 在庫は仮（D-328）。コアのチケットの配分で旅の商人が約25%になる数（5で19%・7で23%・8で28%）
+		-- 強化石（D-486）。鍛冶屋を解放した後だけ並ぶ（needsSmith）。解放しても前の行の並びがずれないよう、必ず最後に置く。数・確率・価格は決定（計測のうえ 2026-12-22）
+		{ itemId = "itm_forge_stone", count = 1, stock = 3, chance = 0.3, goldMult = 30, needsSmith = true },
+	},
+
+	-- 伝説の鍛冶屋（D-484・D-485・D-486。06章 §12b）。数はすべて決定（計測のうえ 2026-12-22）
+	--   smithOpen：false なら解放されず、強化石も手に入らない（公開を止めるときのスイッチ。2026-12-22 にオン）
+	smithOpen = true,
+	smith = {
+		kindId = "mev_smith",
+		slotChance = 1 / 9, -- 解放した後の時間帯が鍛冶屋になる確率（もとの種類の抽選は変えない）
+		firstVisitEverySlots = 3, -- まだ一度も送っていない間、解放の次の時間帯から この数ごとに必ず出す
+		starterStones = 5, -- 解放のときに渡す強化石
+		stoneItemId = "itm_forge_stone",
+		stonesPerForge = 1,
+		forgesPerVisit = 5, -- 1回の来訪で行える回数。使い切ると去る
+		raidJoinStones = 2, -- レイドに参加（1回のレイドで1度。パーティの数に関係なく最初のダメージが入ったとき）
+		raidDefeatStones = 3, -- 討伐したときに足す
+		maxGrade = 6,
+		-- 費用 = floor(baseGold[レアリティ] × gradeMult[今のグレード + 1])。アイテムレベルは使わない
+		baseGold = { 2000, 4000, 10000, 25000, 60000, 150000, 700000, 2000000 },
+		gradeMult = { 1, 1.5, 2, 3, 4.5, 6 },
+		-- [今のグレード + 1]：success は +1、great は +2、down は −1、残りは変わらない
+		odds = {
+			{ success = 0.80, great = 0.10, down = 0.00 },
+			{ success = 0.65, great = 0.08, down = 0.02 },
+			{ success = 0.50, great = 0.06, down = 0.04 },
+			{ success = 0.35, great = 0.05, down = 0.06 },
+			{ success = 0.25, great = 0.03, down = 0.08 },
+			{ success = 0.15, great = 0.00, down = 0.10 },
+		},
 	},
 
 	-- クエスト（D-153。06章 §15）。お題の候補と報酬は src/data/Quests.luau

@@ -124,6 +124,9 @@ function PartyIcon.stateOf(s: any): string?
 	if s.state == "exploring" and s.merchant then
 		return "shopping"
 	end
+	if s.state == "exploring" and s.smith then
+		return "forging" -- 鍛冶屋のところ（D-484）
+	end
 	if s.greatCamp then
 		return "greatCamp" -- 大型ダンジョンのキャンプで Go Deeper／Return を待っている（D-441 ④）
 	end
@@ -139,6 +142,11 @@ local function animate(badge: TextLabel, state: string, t: number)
 		-- 買い物：カートが小さく弾む（D-336 ⑩）
 		badge.Text = "🛒"
 		badge.Rotation = math.sin(t * 5) * 6
+		badge.TextTransparency = 0
+	elseif state == "forging" then
+		-- 鍛冶：槌を振り下ろす（D-484）
+		badge.Text = "🔨"
+		badge.Rotation = -20 * math.abs(math.sin(t * 5))
 		badge.TextTransparency = 0
 	elseif state == "greatCamp" then
 		-- 大型ダンジョンのキャンプ：焚き火が大きく揺れる（答えを待っている。道の途中のキャンプより大きく）

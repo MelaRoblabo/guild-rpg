@@ -145,6 +145,10 @@ function CommandText.fromTokens(tokens: { string }): any?
 		return { type = "BuyFromMerchant", itemIndex = tonumber(tokens[2]), eventSlot = tonumber(tokens[3]) }
 	elseif c == "leave" then
 		return { type = "LeaveMerchant", partyIndex = tonumber(tokens[2]) } -- D-274
+	elseif c == "forge" then
+		return { type = "Forge", partyIndex = tonumber(tokens[2]), equipmentUid = tokens[3] } -- D-485
+	elseif c == "leavesmith" then
+		return { type = "LeaveSmith", partyIndex = tonumber(tokens[2]) } -- D-484
 	elseif c == "autosell" then
 		return { type = "SetAutoSell", ratio = if tokens[2] == "off" then 0 else tonumber(tokens[2]) }
 	end

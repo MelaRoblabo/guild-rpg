@@ -365,6 +365,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local line = Components.text({
 				text = if s.merchant
 					then Words.merchant -- 商人へ（D-274）
+					elseif s.smith then Words.smith.title -- 鍛冶屋へ（D-484）
 					elseif s.raid then Words.raidBoss -- レイドボスへ（D-275）
 					elseif s.rareSlot then Words.rareDungeon -- レアダンジョン（D-307）
 					elseif d and s.great then Fmt.src(d.nameEn) .. "  ·  " .. Loc.fmt(
@@ -572,10 +573,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if clockLine then
 			local s = HubState.status(view, partyIndex)
 			clockLine.Text = if e
-					and e.merchant
+					and (e.merchant or e.smith)
 					and Session.now() < (e.arriveAt or 0)
 				then Loc.src(Words.arrivesIn) .. " " .. clock(e.arriveAt - Session.now())
 				elseif e and e.merchant and st and st.phase ~= "inbound" then Loc.src(Words.shopping)
+				elseif e and e.smith and st and st.phase ~= "inbound" then Loc.src(Words.smith.forging)
 				elseif s.greatCamp then Loc.src(Words.great.autoReturnIn) .. " " .. HubState.clock(s.campLeft or 0)
 				elseif
 					s.great and s.remaining == nil
@@ -583,7 +585,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				else Loc.key("UI.PartyPanel.backIn", "Back in {1}", { HubState.clock(s.remaining or 0) })
 		end
 		-- ダンジョンの中（フロア）だけ探索の面（商人はマップ上のまま）
-		local inDungeon = e ~= nil and st ~= nil and st.phase == "floor" and not e.merchant
+		local inDungeon = e ~= nil and st ~= nil and st.phase == "floor" and not e.merchant and not e.smith
 		if inDungeon then
 			if explore == nil then
 				explore = ExploreView.new(frame, {

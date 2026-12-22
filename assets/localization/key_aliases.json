@@ -157,5 +157,8 @@
  ],
  "UI.back": [
   "UI.TutorialFlow.back"
+ ],
+ "UI.raidEnd.failed": [
+  "UI.smith.fail"
  ]
 }

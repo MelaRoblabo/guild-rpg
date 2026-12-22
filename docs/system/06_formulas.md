@@ -259,6 +259,23 @@ eventSlot(now) = floor(now / mapEventIntervalSeconds)              -- 5分ごと
 
 サーバー全体で状態を持たない：時刻と固定の種だけから決まるので、どのサーバーでも同じ結果になる。
 
+## 12b. 伝説の鍛冶屋（D-484〜D-487）
+
+```
+解放         ：Constants.smithOpen かつ mev_smith の unlockAfterDungeon（魔界の門）を踏破 → 次の advance で state.smith を作り、強化石を starterStones 個渡す
+鍛冶屋の時間帯：解放した時間帯より後で、次のどれか（種類だけを置き換える。もとの種類・場所の抽選は変えない）
+              ・最後にパーティを送った時間帯
+              ・まだ一度も送っていないとき、(eventSlot − 解放した時間帯 − 1) mod firstVisitEverySlots = 0
+              ・Rng.new(Rng.derive(Rng.derive(calendarSeed, eventSlot), 3)):chance(slotChance)
+片道・滞在   ：旅の商人と同じ（§12）。1つの鍛冶屋に1パーティ。forgesPerVisit 回行うと帰り始める
+費用         = floor( baseGold[レアリティ] × gradeMult[グレード + 1] ) と強化石 stonesPerForge 個。結果にかかわらず減る
+結果         ：u = 一様乱数[0,1)、o = odds[グレード + 1]
+              u < down → グレード −1（大失敗）／ < down + great → +2（大成功）／ < down + great + success → +1（成功）／ 残り → そのまま（失敗）
+              グレードは 0 〜 maxGrade。maxGrade の品は鍛冶できない。変わった分を装備の forged に足す
+強化石       ：レイドで、その時間帯の最初のパーティのダメージが入ったとき raidJoinStones 個、討伐したとき raidDefeatStones 個を足す（解放後だけ。留守中に入った分も）
+              旅の商人は merchantSupplies の needsSmith の行（解放後だけ）
+```
+
 ## 13. 留守番（D-161, D-193, D-433）
 
 ```
@@ -366,6 +383,7 @@ rng = Rng.new(Rng.derive(calendarSeed, dayIndex))                       -- 全�
 装備スコア(x) = 開封で「1/N」と出している N（ChestFx.equipScore ＝ §25c の凄さの数字と同じ式）。プレイヤーには名前を見せない
 平均         = 全パーティに入っている冒険者（冒険中の人も含む。待機中の人は除く）が今付けている装備の装備スコアの幾何平均
              = 10 ^ ( Σ log10(装備スコア) ÷ 付けている品の数 )。空いた枠は数えない
+               鍛冶で上がった品は、上がった分（forged）を除いたグレードで数える（D-487。旅の商人の「少し良い品」の基準では除かない）
                付けている品が1つもなければ 最低値 ＝ 装備スコア（コモン+0・アイテムレベル1・エンチャントなし）
 線           = 割合 × 平均（割合 0 なら線 0 ＝ 売らない）
 売る品       = 装備スコア(x) ≤ 線 の品。ただし 保護中・装備中・商人で買った品・特産品（D-411）・レリック（D-444）は売らない

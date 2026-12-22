@@ -198,6 +198,25 @@ Words.freeRerolls = "Free rerolls"
 Words.limited = "Limited" -- 旅の商人の数量限定の品（D-325）
 Words.reason.rosterFull = "Roster is full. Upgrade it first"
 Words.reason.trainAway = "On an adventure. Train after return"
+-- 伝説の鍛冶屋（D-484・D-485）
+Words.smith = {
+	title = "Legendary Smith",
+	forge = "Forge", -- 1回打つ
+	forging = "Forging", -- パーティが鍛冶屋のところにいる（地図の札・パーティの面）
+	forgesLeft = "Forges left", -- この来訪で打てる残り（金床の印を並べる）
+	equipped = "Equipped", -- 身につけている装備のタブ
+	great = "Great!", -- +2
+	success = "Success!", -- +1
+	fail = "Fail", -- ±0
+	bigFail = "Big Fail", -- −1
+	endForging = "End Forging", -- 鍛冶を終える確認の窓の題とボタン
+	willLeave = "The smith will leave.",
+	keepForging = "Keep Forging",
+}
+Words.reason.smithLeaving = "The smith is packing up"
+Words.reason.nothingToForge = "No gear to forge"
+Words.reason.gradeMax = "Already at max grade"
+Words.reason.noForgeStones = "No Forge Stones. Fight Raid Bosses!"
 Words.reason.trainMax = "Max Lv %d. Upgrade Training Grounds"
 Words.reason.trainCap = "Max Lv %d. Rebirth to go higher"
 

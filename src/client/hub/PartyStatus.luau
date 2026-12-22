@@ -21,6 +21,7 @@ export type Status = {
 	exploreRatio: number?, -- ダンジョンの中の進み 0〜1（探索中だけ。マップの輪：D-249 ②）
 	inBattle: boolean, -- 今のフロアが戦闘か（馬車が揺れて ⚔：D-249 ②）
 	merchant: boolean?, -- 商人へ向かっている・とどまっている（D-274。行き先はダンジョンでなく商人の場所）
+	smith: boolean?, -- 伝説の鍛冶屋へ向かっている・とどまっている（D-484。行き先は鍛冶屋の場所）
 	raid: boolean?, -- レイドボスへ（D-275。行き先はレイドボスの場所）
 	rareSlot: number?, -- レアダンジョンへの派遣ならその時間帯（D-304。行き先はダンジョンでなく水晶の祠の場所）
 	hpRatio: number?, -- メンバーの HP の合計 ÷ 最大 HP の合計（D-307：パーティ一覧の棒。まだ戦っていなければ 1、待機中は nil）
@@ -74,6 +75,7 @@ function PartyStatus.compute(
 		inBattle = false,
 	}
 	s.merchant = expedition.merchant == true
+	s.smith = expedition.smith == true
 	local g = expedition.great
 	if g then
 		s.great = { layer = g.layer, layers = g.layers, phase = g.phase }
@@ -92,8 +94,8 @@ function PartyStatus.compute(
 	if expedition.eventSlot and type(pile) == "string" and string.sub(pile, 1, 13) == "special:rare:" then
 		s.rareSlot = expedition.eventSlot
 	end
-	if expedition.merchant then
-		-- 商人へ（D-274）：着くまでの残り。とどまっている間は帰る時刻が決まっていないので残りなし
+	if expedition.merchant or expedition.smith then
+		-- 商人へ（D-274）・鍛冶屋へ（D-484）：着くまでの残り。とどまっている間は帰る時刻が決まっていないので残りなし
 		if p.phase == "floor" then
 			s.state, s.along, s.remaining = "exploring", 1, nil
 			return s

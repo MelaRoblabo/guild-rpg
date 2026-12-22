@@ -100,6 +100,7 @@ return {
 			BuyExpansion = "Shop",
 			UnlockDungeon = "Shop",
 			BuyFromMerchant = "Shop",
+			Forge = "Shop",
 			TutorialSkip = "Onboarding",
 		},
 		advance = "Gameplay", -- 時間が進んで入ったゴールド（帰還のゴールド・自動売却）。品の名前は Expedition
@@ -145,7 +146,7 @@ return {
 	clientValues = {
 		Blocked = {
 			reason = { "gold", "warehouse", "condition", "busy" },
-			target = { "unlock", "expansion", "hire", "rebirth", "train", "dispatch", "merchant" },
+			target = { "unlock", "expansion", "hire", "rebirth", "train", "dispatch", "merchant", "smith" },
 		},
 	},
 

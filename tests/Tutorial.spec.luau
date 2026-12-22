@@ -585,6 +585,17 @@ return function(t)
 				expect(triggers.rareDungeonAppeared).toBe("hint_15")
 			end
 		)
+		it(
+			"D-484 鍛冶屋の案内は、初めて現れたときと、鍛冶の面を初めて開いたとき",
+			function()
+				local triggers = {}
+				for _, h in TU.hints do
+					triggers[h.trigger] = h.id
+				end
+				expect(triggers.smithAppeared).toBe("hint_17")
+				expect(triggers.smithOpened).toBe("hint_18")
+			end
+		)
 		it("D-455 大型ダンジョンの案内は3行を会話の枠で続けて出す", function()
 			for _, h in TU.hints do
 				if h.trigger == "greatDungeonUnlocked" then

@@ -57,6 +57,7 @@ export type Handlers = {
 	onGuild: () -> (),
 	onParty: (partyIndex: number) -> (),
 	onMerchant: (eventSlot: number) -> (), -- 旅の商人（D-274）
+	onSmith: (eventSlot: number) -> (), -- 伝説の鍛冶屋（D-484）
 	onRaid: (eventSlot: number) -> (), -- レイドボス（D-275）・レアダンジョンの水晶の祠（D-304）
 }
 
@@ -629,6 +630,8 @@ function World3D.mount(h: Handlers)
 			end
 			if kind == "raid" or kind == "rareDungeon" then
 				hd.onRaid(slot)
+			elseif kind == "smith" then
+				hd.onSmith(slot)
 			else
 				hd.onMerchant(slot)
 			end
@@ -656,7 +659,7 @@ local function destOf(e: any): BasePart?
 	if e == nil then
 		return nil
 	end
-	if e.merchant then
+	if e.merchant or e.smith then
 		return World3D.placeOf(e.placeId)
 	end
 	local pile = e.chestPile
@@ -1025,6 +1028,8 @@ local function open(t: Target?)
 		h.onGuild()
 	elseif t.kind == "merchant" then
 		h.onMerchant(t.index :: number)
+	elseif t.kind == "smith" then
+		h.onSmith(t.index :: number)
 	elseif t.kind == "raid" or t.kind == "rareDungeon" then
 		h.onRaid(t.index :: number)
 	else
@@ -1049,6 +1054,8 @@ local function targetName(t: Target): string
 		return Words.guild
 	elseif t.kind == "merchant" then
 		return Words.merchant
+	elseif t.kind == "smith" then
+		return Words.smith.title
 	elseif t.kind == "raid" then
 		return Words.raidBoss
 	elseif t.kind == "rareDungeon" then
@@ -1060,7 +1067,13 @@ end
 
 -- 縁を光らせる所：見えている模型（外側の箱は透明なので、子の Model・Part）
 local function lightTarget(t: Target): Instance
-	if t.kind == "party" or t.kind == "merchant" or t.kind == "raid" or t.kind == "rareDungeon" then
+	if
+		t.kind == "party"
+		or t.kind == "merchant"
+		or t.kind == "smith"
+		or t.kind == "raid"
+		or t.kind == "rareDungeon"
+	then
 		return t.model
 	end
 	for _, c in t.model:GetChildren() do
@@ -1277,7 +1290,7 @@ function World3D.refresh(view: any)
 		local i = party.index
 		local s = HubState.status(view, i)
 		-- ダンジョン・レアダンジョンを探索している間、レイドボスと戦っている間（商人は除く）
-		if s.state == "exploring" and not s.merchant then
+		if s.state == "exploring" and not s.merchant and not s.smith then
 			local e = Game.query.expeditionOf(view, i)
 			local kind = if s.raid then "raid" elseif s.rareSlot then "rareDungeon" else nil
 			local obj: Instance? = if kind and e and e.eventSlot then EventWorld.model(kind, e.eventSlot) else nil
@@ -1288,7 +1301,7 @@ function World3D.refresh(view: any)
 		end
 		-- ダンジョン（レアダンジョンを含む。商人・レイドは除く）から出たら結果のハンコ（D-307）
 		local prev = lastStatus[i]
-		if s.state == "exploring" and not s.merchant and not s.raid then
+		if s.state == "exploring" and not s.merchant and not s.smith and not s.raid then
 			local e = Game.query.expeditionOf(view, i)
 			local place = destOf(e)
 			if e and place then
@@ -1308,7 +1321,7 @@ function World3D.refresh(view: any)
 		elseif prev and prev.state == "returning" and s.state == "waiting" then
 			Sfx.play("map_cart_return")
 		end
-		if s.state == "exploring" and s.dungeonId and not s.merchant and not s.rareSlot then
+		if s.state == "exploring" and s.dungeonId and not s.merchant and not s.smith and not s.rareSlot then
 			local d = dungeonObjs[s.dungeonId] or deepObject(s.dungeonId) -- 深層は元のダンジョンの物（D-407）
 			if d and not hidden[d] then
 				exploringIn[d] = true -- 中で探索している（模型が跳ねる）
@@ -1317,7 +1330,7 @@ function World3D.refresh(view: any)
 		local place: BasePart? = nil
 		if s.state == "waiting" then
 			place = guildObj
-		elseif s.state == "exploring" and s.dungeonId and not s.merchant and not s.rareSlot then
+		elseif s.state == "exploring" and s.dungeonId and not s.merchant and not s.smith and not s.rareSlot then
 			-- 商人のところ・レアダンジョンの中にいるときは、商人・水晶の祠の頭上の札に顔を出す（D-274・D-304）
 			place = dungeonObjs[s.dungeonId] or deepObject(s.dungeonId)
 		end

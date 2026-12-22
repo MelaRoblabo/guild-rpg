@@ -41,6 +41,7 @@ local AutoEquip = require("./AutoEquip")
 local ListPrefs = require("./ListPrefs")
 local Preferences = require("./Preferences")
 local Shop = require("./Shop")
+local Smith = require("./Smith")
 local Training = require("./Training")
 local Tutorial = require("./Tutorial")
 local Visitor = require("./Visitor")
@@ -378,6 +379,17 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		bump(state, "merchantReturns")
 		table.insert(events, {
 			type = "MerchantReturned",
+			at = e.returnAt,
+			partyIndex = e.partyIndex,
+			eventSlot = e.eventSlot,
+		})
+		return
+	end
+	if e.smith then
+		-- 鍛冶屋からの帰還（D-484）：鍛冶の結果はその場で装備に入れた。ここでは帰るだけ
+		state.expeditions[e.uid] = nil
+		table.insert(events, {
+			type = "SmithReturned",
 			at = e.returnAt,
 			partyIndex = e.partyIndex,
 			eventSlot = e.eventSlot,
@@ -840,7 +852,7 @@ local function advanceOffline(state: any, ctx: Ctx, events: { any })
 	raidArrivals(state, ctx.now, master, events, false)
 	-- 商人のところのパーティは、ログアウトの時刻（まだ着いていなければ着いた時刻）に帰り始める（D-274）
 	for _, e in state.expeditions do
-		if e.merchant and e.leaveAt == nil then
+		if (e.merchant or e.smith) and e.leaveAt == nil then
 			Merchant.leave(e, start, K)
 		end
 	end
@@ -919,6 +931,7 @@ function Game.advance(state: any, ctx: Ctx): { any }
 	if topUp > 0 then
 		table.insert(events, { type = "TutorialGoldTopUp", at = ctx.now, gold = topUp })
 	end
+	Smith.unlock(state, ctx.now, ctx.master, events) -- 伝説の鍛冶屋の解放（D-484）
 	state.lastAdvancedAt = math.max(state.lastAdvancedAt, ctx.now)
 	return events
 end
@@ -2075,7 +2088,7 @@ handlers.DispatchEvent = function(state, cmd, ctx)
 	local kind = if type(slot) == "number" and slot == math.floor(slot)
 		then MapEvent.eventAt(slot, master, state).kind
 		else nil
-	if kind ~= "rareDungeon" and kind ~= "raid" and kind ~= "merchant" then
+	if kind ~= "rareDungeon" and kind ~= "raid" and kind ~= "merchant" and kind ~= "smith" then
 		return fail("EVENT_NOT_ACTIVE")
 	end
 	local err = MapEvent.check(slot, kind, ctx.now, master, state)
@@ -2091,6 +2104,9 @@ handlers.DispatchEvent = function(state, cmd, ctx)
 	if kind == "merchant" and Merchant.sent(state, slot) then
 		return fail("EVENT_ALREADY_JOINED") -- 1つの商人に1パーティだけ（D-274）
 	end
+	if kind == "smith" and Smith.sent(state, slot) then
+		return fail("EVENT_ALREADY_JOINED") -- 1つの鍛冶屋に1パーティだけ（D-484）
+	end
 	if Party.isBusy(state, cmd.partyIndex) then
 		return fail("PARTY_BUSY")
 	end
@@ -2102,19 +2118,25 @@ handlers.DispatchEvent = function(state, cmd, ctx)
 	end
 	local events: { any } = {}
 	haulToInbox(state, cmd.partyIndex, ctx.now, master, events) -- 開けないまま出たら受け取り箱へ（D-302）
-	if kind == "merchant" then
-		-- 商人へ向かう（D-274）。片道は場所の距離だけで決まる。着いたら Leave まで、とどまって買える
+	if kind == "merchant" or kind == "smith" then
+		-- 商人・鍛冶屋へ向かう（D-274・D-484）。片道は場所の距離だけで決まる。着いたら Leave まで、とどまって買える
 		local memberUids = {}
 		for _, sn in Party.snapshots(state, cmd.partyIndex, master) do
 			table.insert(memberUids, sn.uid)
 		end
 		local dungeonId = MapEvent.rareDungeonTarget(state, master).dungeonId
-		local e = commitExpedition(
-			state,
-			Merchant.planExpedition(state, slot, cmd.partyIndex, memberUids, dungeonId, ctx.now, master)
-		)
-		state.merchant = { eventSlot = slot }
-		bump(state, "merchantDispatches")
+		local plan = if kind == "smith" then Smith.planExpedition else Merchant.planExpedition
+		local e = commitExpedition(state, plan(state, slot, cmd.partyIndex, memberUids, dungeonId, ctx.now, master))
+		if kind == "smith" then
+			-- 解放の前に管理者が出した鍛冶屋（D-306）では state.smith がない。記録は探索の側だけに残す
+			if state.smith then
+				state.smith.eventSlot = slot
+			end
+			bump(state, "smithDispatches")
+		else
+			state.merchant = { eventSlot = slot }
+			bump(state, "merchantDispatches")
+		end
 		table.insert(events, {
 			type = "EventDispatched",
 			at = ctx.now,
@@ -2317,6 +2339,79 @@ handlers.LeaveMerchant = function(state, cmd, ctx)
 		events = {
 			{
 				type = "MerchantLeft",
+				at = ctx.now,
+				partyIndex = cmd.partyIndex,
+				eventSlot = e.eventSlot,
+				returnAt = e.returnAt,
+			},
+		},
+	}
+end
+
+-- 鍛冶屋のところにいるパーティの派遣の記録。いなければエラーコード（D-484）
+local function smithHere(state: any, partyIndex: number, ctx: Ctx): (any?, string?)
+	local e = Game.query.expeditionOf(state, partyIndex)
+	if e == nil or not e.smith then
+		return nil, "SMITH_NO_PARTY"
+	end
+	if not Merchant.isHere(e, ctx.now, ctx.master.K) then
+		return nil, if ctx.now < e.arriveAt then "SMITH_NOT_ARRIVED" else "SMITH_NO_PARTY"
+	end
+	return e, nil
+end
+
+-- 鍛冶を1回行う（D-485）。forgesPerVisit 回行うと、鍛冶屋は去りパーティは帰り始める
+handlers.Forge = function(state, cmd, ctx)
+	local e, err = smithHere(state, cmd.partyIndex, ctx)
+	if e == nil then
+		return fail(err :: string)
+	end
+	local item = state.equipment[cmd.equipmentUid]
+	if item == nil then
+		return fail("ITEM_NOT_FOUND")
+	end
+	local forgeErr, r = Smith.forge(state, item, rngTaker(state), ctx.master)
+	if forgeErr then
+		return fail(forgeErr)
+	end
+	e.forges += 1
+	bump(state, "forges")
+	bump(state, "goldSpentOnForge", r.price)
+	local left = ctx.master.K.smith.forgesPerVisit - e.forges
+	if left <= 0 then
+		Merchant.leave(e, ctx.now, ctx.master.K)
+	end
+	return {
+		ok = true,
+		events = {
+			{
+				type = "Forged",
+				at = ctx.now,
+				partyIndex = cmd.partyIndex,
+				equipmentUid = item.uid,
+				from = r.from,
+				to = r.to,
+				result = r.result,
+				price = r.price,
+				stones = r.stones,
+				left = left, -- この来訪の残りの回数。0 なら帰り始めた
+			},
+		},
+	}
+end
+
+-- 鍛冶屋のところから帰る（D-484）
+handlers.LeaveSmith = function(state, cmd, ctx)
+	local e, err = smithHere(state, cmd.partyIndex, ctx)
+	if e == nil then
+		return fail(err :: string)
+	end
+	Merchant.leave(e, ctx.now, ctx.master.K)
+	return {
+		ok = true,
+		events = {
+			{
+				type = "SmithLeft",
 				at = ctx.now,
 				partyIndex = cmd.partyIndex,
 				eventSlot = e.eventSlot,
@@ -2935,6 +3030,17 @@ end
 -- マップに出ている商人（D-274。Merchant.presence）
 function Game.query.merchantPresence(state: any, now: number, master: any): { any }
 	return Merchant.presence(state, now, master)
+end
+
+-- マップに出ている伝説の鍛冶屋（D-484。Smith.presence）
+function Game.query.smithPresence(state: any, now: number, master: any): { any }
+	return Smith.presence(state, now, master)
+end
+
+-- その装備の鍛冶1回の費用と確率（D-485）：{ gold, stones, success, great, down, fail }。最大のグレードなら nil
+function Game.query.forgeQuote(state: any, equipmentUid: string, master: any): any?
+	local item = state.equipment[equipmentUid]
+	return if item then Smith.quote(item, master) else nil
 end
 
 -- 商人の場所までの片道秒（D-274）

@@ -43,7 +43,13 @@ local EventWorld = {}
 local POP_SECONDS = 0.45 -- 膨らんで現れる・しぼんで消える長さ
 local MIN_SCALE = 0.05
 local BOARD_LIFT = 2.5 -- 物のいちばん上から札までの高さ
-local MODEL_NAME = { merchant = "MerchantCaravan", raid = "RaidBossShadow", rareDungeon = "RareCrystalShrine" } -- 見本の模型の名前
+-- 見本の模型の名前
+local MODEL_NAME = {
+	merchant = "MerchantCaravan",
+	smith = "SmithForge", -- 伝説の鍛冶屋（D-484）
+	raid = "RaidBossShadow",
+	rareDungeon = "RareCrystalShrine",
+}
 local RISE_SECONDS = 1.1 -- 水晶の祠がせり上がる長さ（D-304）
 local SINK_SECONDS = 0.8 -- 水晶の祠が沈む長さ
 local CIRCLE_SECONDS = 1.6 -- 魔法陣が広がって消えるまで
@@ -420,7 +426,11 @@ end
 -- 頭上の札（触ると開く）
 local function makeBoard(anchor: Part, kind: string, eventSlot: number): BillboardGui
 	local b: BillboardGui = new("BillboardGui", {
-		Name = if kind == "raid" then "RaidBoard" elseif kind == "rareDungeon" then "RareBoard" else "MerchantBoard",
+		Name = if kind == "raid"
+			then "RaidBoard"
+			elseif kind == "rareDungeon" then "RareBoard"
+			elseif kind == "smith" then "SmithBoard"
+			else "MerchantBoard",
 		Adornee = anchor,
 		AlwaysOnTop = true,
 		Active = true,
@@ -586,7 +596,7 @@ local function despawn(key: string, e: Entry)
 		return
 	end
 	puff(Vector3.new(cf.Position.X, cf.Position.Y - size.Y / 2, cf.Position.Z), math.max(size.X, size.Z))
-	if e.kind == "merchant" then
+	if e.kind == "merchant" or e.kind == "smith" then
 		Sfx.play("map_merchant_leave")
 	elseif e.kind == "raid" then
 		-- 討伐して去るときだけ鳴らす（倒せずに去るときは RaidWatch の失敗の札とハンコ）
@@ -644,6 +654,8 @@ function EventWorld.mount(
 			end
 		end
 	end
+	-- 鍛冶屋の模型がまだ置かれていないプレイスでは、商人の馬車で代わりに出す（出ないと鍛冶屋に行けないため）
+	templates.smith = templates.smith or templates.merchant
 end
 
 -- 光線が当たったら、その物の種類と時間帯の番号
@@ -710,18 +722,20 @@ function EventWorld.refresh(view: any)
 			e = spawn(kind, p)
 			entries[key] = e
 			if e then
-				-- 初めて出たレイド・レアダンジョンで受付嬢が1行（D-455。2回目からは何もしない。商人は案内なし）
+				-- 初めて出たレイド・レアダンジョン・鍛冶屋で受付嬢が1行（D-455。2回目からは何もしない。商人は案内なし）
 				if kind == "raid" then
 					Hints.trigger("raidAppeared")
 				elseif kind == "rareDungeon" then
 					Hints.trigger("rareDungeonAppeared")
+				elseif kind == "smith" then
+					Hints.trigger("smithAppeared") -- D-484
 				end
 			end
 		end
 		if e then
 			local before = e.phase
 			e.phase = p.phase
-			if kind == "merchant" and before == "coming" and p.phase == "here" and not first then
+			if (kind == "merchant" or kind == "smith") and before == "coming" and p.phase == "here" and not first then
 				Sfx.play("fx_toast") -- 馬車の鈴（着いた）
 				local cb = EventWorld.onArrive
 				if cb then
@@ -735,8 +749,9 @@ function EventWorld.refresh(view: any)
 		local btn = e.board:FindFirstChild("Open") :: TextButton
 		return btn:FindFirstChild("PartyIcon") :: Frame, btn:FindFirstChild("Timer") :: Frame
 	end
-	for _, p in if quiet then {} else Game.query.merchantPresence(view, now, master) do
-		local e = ensure("merchant", p)
+	-- 商人と鍛冶屋は同じ動き（D-274・D-484）。違うのは、着いている間の札の印と語
+	local function visitor(kind: string, p: any, atWork: string, icon0: string, word: string)
+		local e = ensure(kind, p)
 		if e then
 			local icon, chip = parts(e)
 			if p.phase == "open" then
@@ -746,13 +761,21 @@ function EventWorld.refresh(view: any)
 				setChip(chip, "@time", text, color)
 			else
 				icon.Visible = true
-				PartyIcon.set(icon, view, p.partyIndex, if p.phase == "coming" then "moving" else "shopping")
+				PartyIcon.set(icon, view, p.partyIndex, if p.phase == "coming" then "moving" else atWork)
 				if p.phase == "coming" then
 					setChip(chip, "@time", Fmt.src(Words.arrivesIn) .. " " .. clock(p.arriveIn or 0))
 				else
-					setChip(chip, "@merchant", Words.shopping, C.okGreen)
+					setChip(chip, icon0, word, C.okGreen)
 				end
 			end
+		end
+	end
+	if not quiet then
+		for _, p in Game.query.merchantPresence(view, now, master) do
+			visitor("merchant", p, "shopping", "@merchant", Words.shopping)
+		end
+		for _, p in Game.query.smithPresence(view, now, master) do
+			visitor("smith", p, "forging", "@anvil", Words.smith.forging)
 		end
 	end
 	for _, p in if quiet then {} else Game.query.raidPresence(view, now, master) do

@@ -1,6 +1,6 @@
 --!strict
 -- アイテム（ゲーム仕様書06章 §5、D-058）。転職・見た目の道具は指南書・手鏡・ロケット（D-255。ID と kind は旧名のまま）
--- kind: ticket / potion_appearance_change / potion_appearance_keep / potion_job / training_ticket / sellable
+-- kind: ticket / potion_appearance_change / potion_appearance_keep / potion_job / training_ticket / forge_stone / sellable
 -- descEn：倉庫の Items の詳細に出す説明の文。useEn：使う場所（売却用の品にはない）
 -- 探索ログの報酬（アイテムイベント）が参照するため M1 で最小セットを用意する
 
@@ -39,6 +39,15 @@ return {
 		descEn = "Trains a hero once without paying gold.",
 		useEn = "Training",
 		kind = "training_ticket",
+		sellPrice = 0,
+	},
+	{
+		id = "itm_forge_stone", -- D-486：伝説の鍛冶屋で1回に1個使う
+		name = "強化石",
+		nameEn = "Forge Stone",
+		descEn = "Used by the Legendary Smith to raise the grade of gear.",
+		useEn = "Legendary Smith (map event)",
+		kind = "forge_stone",
 		sellPrice = 0,
 	},
 	{
