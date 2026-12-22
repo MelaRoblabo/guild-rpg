@@ -1,5 +1,6 @@
 --!strict
 -- 足りない瞬間の Robux の入口（D-458 ③⑥・D-459）と、買えたときの獲得の演出（D-458 ⑤）
+--   place はどの画面の入口か（計測。Track.storeViewed の place）
 --   - button：足りない札の横に置く「品の絵＋R$ 値段」のボタン。押すと Roblox の購入画面を重ねる（閉じるとその画面に戻る：D-226 ④）。
 --     まだ Roblox の商品がない（robloxId 0）なら押せない色で、押すと理由の吹き出し。
 --     品がない（PolicyService で有料の抽選を買えない人の手鏡・チケット）なら nil（入口を出さない）
@@ -21,6 +22,7 @@ local Session = require("../Session")
 local Store = require("./Store")
 local StoreList = require("./StoreList")
 local Tokens = require("../ui/Tokens")
+local Track = require("../Track")
 local Training = require("@game/ReplicatedStorage/Core/Training")
 local Words = require("../ui/Words")
 
@@ -35,7 +37,7 @@ local function robux(n: number): string
 end
 
 -- 足りない札の横の入口
-function Offer.button(itemId: string, o: { width: number?, height: number? }?): GuiObject?
+function Offer.button(itemId: string, place: string, o: { width: number?, height: number? }?): GuiObject?
 	local e = Store.offerFor(itemId)
 	if e == nil then
 		return nil
@@ -50,7 +52,7 @@ function Offer.button(itemId: string, o: { width: number?, height: number? }?): 
 		name = "Offer",
 		reason = if entry.ready then nil else Words.reason.robuxSoon,
 		onClick = function()
-			Store.prompt(entry)
+			Store.prompt(entry, place)
 		end,
 	})
 end
@@ -67,7 +69,7 @@ function Offer.cost(itemId: string): string?
 end
 
 -- 押したときに購入画面を出す（引き直しのボタンの数が0のとき）。品がなければ false
-function Offer.buy(itemId: string, anchor: GuiObject): boolean
+function Offer.buy(itemId: string, place: string, anchor: GuiObject): boolean
 	local e = Store.offerFor(itemId)
 	if e == nil then
 		return false
@@ -76,7 +78,7 @@ function Offer.buy(itemId: string, anchor: GuiObject): boolean
 		Motion.reason(anchor, Words.reason.robuxSoon)
 		return true
 	end
-	Store.prompt(e)
+	Store.prompt(e, place)
 	return true
 end
 
@@ -93,7 +95,7 @@ end
 local open: Frame? = nil
 
 -- 足りなくなった画面を開いたときに呼ぶ。出したら true
-function Offer.window(itemId: string): boolean
+function Offer.window(itemId: string, place: string): boolean
 	if open ~= nil or not allowed() then
 		return false
 	end
@@ -104,6 +106,7 @@ function Offer.window(itemId: string): boolean
 	local entry = e :: StoreList.Entry
 	local first = entry.firstTime
 	Session.send({ type = "MarkOffer" })
+	Track.storeViewed(place, "window")
 
 	local layer: TextButton = new("TextButton", {
 		Name = "OfferWindow",
@@ -219,7 +222,7 @@ function Offer.window(itemId: string): boolean
 		name = "Buy",
 		reason = if entry.ready then nil else Words.reason.robuxSoon,
 		onClick = function()
-			if Store.prompt(entry) then
+			if Store.prompt(entry, place) then
 				close()
 			end
 		end,

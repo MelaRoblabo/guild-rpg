@@ -17,6 +17,176 @@ return {
 	-- 「大きく変わった」とする前の週との差（割合）。報告の先頭に出す
 	bigChange = 0.2,
 
+	-- 目標（2026-12-22 ユーザー）。逆算は tools/analytics/Goal
+	goal = {
+		peakCcu = 100000, -- 同時接続（最大）
+		revenuePerMonth = 50000000, -- Robux
+		daysPerMonth = 30,
+		peakPerAverage = 1.6, -- 同時接続の最大 ÷ 平均の仮の値。実測（peakCcu）が取れたら報告は実測を使う
+		lifetimeWindowDays = 90, -- 1人が残す延べ日数を数える期間
+		minNewUsers = 1000, -- 1週間の新しい人がこれより少ないと、率は揺れが大きいと報告に出す
+	},
+	-- 段：前の段の必須の KPI が全部通ったら次へ
+	stages = { "1 試し公開", "2 伸ばす", "3 目標" },
+
+	-- KPI の表（docs/reports/KPI_design.md §4）。
+	--   gate＝段1・2・3 の目安（仮の値。最初の2週間の実測と、ほかのゲームとの比べで取り直す）。ないものは比べだけで見る
+	--   lower＝小さいほど良い。bench＝Benchmarks API の指標。must＝次の段へ進むのに必須。lever＝目標の掛け算の項
+	kpis = {
+		{
+			id = "K1",
+			label = "おすすめで見て遊び始めた率",
+			layer = "集客",
+			metric = "rfyPlayThrough",
+			bench = "RFYPlayThroughRate",
+			must = true,
+			lever = true,
+			act = "サムネイル・アイコン・題名の試験（Creator Hub のサムネイルの出し分け）",
+		},
+		{
+			id = "K2",
+			label = "最初の60秒で離れた率",
+			layer = "集客",
+			metric = "rfyBounce60",
+			lower = true,
+			bench = "RFYDuration0To60",
+			must = true,
+			act = "ローディングの長さ、最初の10秒の絵、サムネイルとの食い違い",
+		},
+		{
+			id = "K3",
+			label = "チュートリアルを終えた率",
+			layer = "入り口",
+			metric = "tutorialDoneRate",
+			gate = { 0.6, 0.7, 0.8 },
+			must = true,
+			act = "手引き P1〜P3。いちばん離れる段から直す",
+		},
+		{
+			id = "K4",
+			label = "自分で送り出した率（終えた人のうち）",
+			layer = "入り口",
+			metric = "firstOwnDispatchRate",
+			gate = { 0.7, 0.8, 0.9 },
+			act = "手引き P4",
+		},
+		{
+			id = "K5",
+			label = "新しい人が10分以上遊んだ率",
+			layer = "入り口",
+			metric = "newOver10",
+			gate = { 0.3, 0.4, 0.5 },
+			act = "5〜30分の面白さの山（最初の転生・雇用・宝箱）の時刻",
+		},
+		{
+			id = "K6",
+			label = "D1 継続",
+			layer = "継続",
+			metric = "d1",
+			gate = { 0.1, 0.18, 0.25 },
+			bench = "ForwardD1Retention",
+			must = true,
+			lever = true,
+			act = "帰る理由（留守番の結果・翌日の受け取り）を最初の日に見せる。手引き P8・P9",
+		},
+		{
+			id = "K7",
+			label = "D7 継続",
+			layer = "継続",
+			metric = "d7",
+			gate = { 0.02, 0.06, 0.1 },
+			bench = "ForwardD7Retention",
+			must = true,
+			lever = true,
+			act = "初回踏破と転生の進み方（FirstClear）。手引き P12・P13",
+		},
+		{
+			id = "K8",
+			label = "D30 継続",
+			layer = "継続",
+			metric = "d30",
+			gate = { 0.005, 0.02, 0.05 },
+			bench = "ForwardD30Retention",
+			lever = true,
+			act = "FirstClear が止まる所に中身を足す。更新の間隔",
+		},
+		{
+			id = "K9",
+			label = "2〜7日目に遊んだ日数",
+			layer = "継続",
+			metric = "rfyPlayDays2to7",
+			bench = "RFYD2To7PlayDays",
+			act = "ログイン・デイリー・留守番の上限",
+		},
+		{
+			id = "K10",
+			label = "1人1日の遊んだ分",
+			layer = "熱量",
+			metric = "playtimePerDau",
+			gate = { 15, 25, 30 },
+			bench = "AveragePlayTimeMinutesPerDAU",
+			must = true,
+			lever = true,
+			act = "待っている間にすること（マップイベント・トレーニング・宝箱）。手引き P7",
+		},
+		{
+			id = "K11",
+			label = "課金率（1日）",
+			layer = "課金",
+			metric = "payerCvr",
+			gate = { 0.005, 0.01, 0.012 },
+			bench = "PayingUsersCVR",
+			lever = true,
+			act = "入口ごとの 見た → 開いた → 買った（報告 §5）。初回限定の場面と値段",
+		},
+		{
+			id = "K12",
+			label = "課金した人1人の額（Robux）",
+			layer = "課金",
+			metric = "arppu",
+			gate = { 30, 45, 50 },
+			bench = "AverageRevenuePerPayingUser",
+			lever = true,
+			act = "2回目の購入への道、値段の段、上の値段の品",
+		},
+		{
+			id = "K13",
+			label = "1人1日の売上 ARPDAU（Robux）",
+			layer = "課金",
+			metric = "arpdau",
+			gate = { 0.15, 0.45, 0.6 },
+			bench = "AverageRevenuePerUser",
+			must = true,
+			act = "課金率と額のどちらが足りないかを K11・K12 で見分ける",
+		},
+		{
+			id = "K14",
+			label = "2〜7日目に友達と遊んだ日数",
+			layer = "広がり",
+			metric = "rfyCoplay2to7",
+			bench = "RFYD2To7CoplayDays",
+			act = "招待とフレンドのお礼。ひとり用のゲームなので低く出る（設計 §7 の危険）",
+		},
+		{
+			id = "K15",
+			label = "落ちた率（いちばん悪い端末）",
+			layer = "動き",
+			metric = "crashRate",
+			gate = { 0.02, 0.01, 0.01 },
+			lower = true,
+			must = true,
+			act = "落ちた端末とバージョンを Creator Hub で見る。直すまで集客を増やさない",
+		},
+		{
+			id = "K16",
+			label = "画面の速さ FPS（いちばん悪い端末）",
+			layer = "動き",
+			metric = "fpsWorst",
+			gate = { 30, 40, 45 },
+			act = "3D の影・粒・模型の数",
+		},
+	},
+
 	rules = {
 		{
 			id = "P1",

@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local Calendar = require("@game/ReplicatedStorage/Core/Calendar")
 local Session = require("../Session")
 local StoreList = require("./StoreList")
+local Track = require("../Track")
 local master = require("../Master")
 
 local Store = {}
@@ -32,8 +33,8 @@ function Store.offerFor(itemId: string): StoreList.Entry?
 	return StoreList.offerFor(itemId, Session.view, master, Store.today(), Store.restricted())
 end
 
--- Roblox の購入画面を出す。まだ商品がない（robloxId 0）・持っているパスなら false
-function Store.prompt(entry: StoreList.Entry): boolean
+-- Roblox の購入画面を出す。place はどこから開いたか（計測：Track.storePrompted）。まだ商品がない（robloxId 0）・持っているパスなら false
+function Store.prompt(entry: StoreList.Entry, place: string): boolean
 	if not entry.ready or entry.owned then
 		return false
 	end
@@ -45,7 +46,9 @@ function Store.prompt(entry: StoreList.Entry): boolean
 			MarketplaceService:PromptProductPurchase(player, entry.robloxId)
 		end
 	end)
-	if not ok then
+	if ok then
+		Track.storePrompted(place, entry.id)
+	else
 		warn(`[Store] 購入画面を出せなかった（{entry.id}）：{err}`)
 	end
 	return ok

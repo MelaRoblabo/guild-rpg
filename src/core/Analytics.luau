@@ -14,6 +14,7 @@
 --   journey     { journey, node, session? }               session＝その回の ID（session の journey だけ）
 --   progression { status = "start"|"complete"|"fail", path, level, levelName }
 --   economy     { flow = "source"|"sink", currency, amount, balance, transaction, sku }
+--   economy の通貨は Gold と economy.items のアイテム。サーバーは mergeEconomy でまとめてから送る
 --   custom      { name, fields, value? }                  fields＝{ [項目名] = 文字 }。value＝数（ないときは 1。DungeonResult は回数：D-391）
 --
 -- セーブに足すもの：state.analytics = { once = { [鍵] = true } }。1人1回の記録（FirstDay の分かれ道・初めて自分で送り出した）を
@@ -30,6 +31,7 @@ export type Snapshot = {
 	chapter: number,
 	tutorialDone: boolean,
 	rebirths: number,
+	items: { [string]: number },
 }
 
 export type Session = { key: string, sent: { [string]: boolean } }
@@ -61,6 +63,7 @@ function Analytics.snapshot(state: any): Snapshot
 		chapter = if t then t.chapter or 0 else 0,
 		tutorialDone = t == nil or t.done == true,
 		rebirths = (state.stats and state.stats.rebirths) or 0,
+		items = table.clone(state.items or {}),
 	}
 end
 
@@ -102,6 +105,25 @@ local function builder(state: any, master: any, opts: Options)
 		if step > 0 then
 			table.insert(out, { kind = "funnel", funnel = funnel, step = step, name = name, key = key })
 		end
+	end
+
+	-- 始めてからの日の帯
+	function b.days(): string
+		return Analytics.band(A.bands.daysSinceStart, math.max(0, opts.now - (state.createdAt or opts.now)) / 86400)
+	end
+
+	-- Robux の購入（商品・ゲームパス）。何回目かは、受け取った購入の数と持っているパスの数から
+	function b.purchased(productId: string)
+		local shop = state.shop or {}
+		local n = #(shop.receiptOrder or {})
+		for _ in shop.passes or {} do
+			n += 1
+		end
+		b.custom("Purchased", {
+			product = productId,
+			order = Analytics.band(A.bands.purchases, math.max(1, n)),
+			days = b.days(),
+		})
 	end
 
 	function b.onboarding(name: string)
@@ -178,6 +200,8 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 	-- 普通のダンジョンの帰還の結果を、ダンジョンと結果ごとにまとめる（D-391）
 	local results: { [string]: number } = {}
 	local resultOrder: { string } = {}
+	-- 出来事の側で入りを記録したアイテムの数（下の所持数の差から引く）
+	local granted: { [string]: number } = {}
 	if not before.tutorialDone then
 		for _, s in A.onboarding do
 			if s.chapter and s.chapter > before.chapter and s.chapter <= after then
@@ -201,6 +225,7 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 			end
 			table.sort(ids)
 			for _, itemId in ids do
+				granted[itemId] = (granted[itemId] or 0) + ev.items[itemId]
 				table.insert(b.out, {
 					kind = "economy",
 					flow = "source",
@@ -218,8 +243,38 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 				})
 			end
 		end
-		if ty == "TutorialDone" then
+		if ty == "PurchaseGranted" then
+			b.purchased(tostring(ev.productId))
+		elseif ty == "PassOwned" then
+			b.purchased(tostring(ev.passId))
+		elseif ty == "FirstClear" then
+			if ev.dungeonId ~= caveId then
+				b.custom("FirstClear", {
+					dungeon = tostring(ev.dungeonId),
+					days = b.days(),
+					rebirths = Analytics.band(A.bands.rebirths, stats.rebirths or 0),
+				})
+			end
+		elseif ty == "GreatReturning" then
+			b.custom("GreatReturned", {
+				dungeon = tostring(ev.dungeonId),
+				layer = tostring(ev.layer),
+				outcome = tostring(ev.outcome),
+			})
+		elseif ty == "Forged" then
+			b.custom("Forged", {
+				result = tostring(ev.result),
+				level = Analytics.band(A.bands.forgeLevel, ev.from or 0),
+			})
+		elseif ty == "TutorialDone" then
 			b.onboarding("TutorialDone")
+			b.custom("TutorialEnded", {
+				seconds = Analytics.band(
+					A.bands.onboardingSeconds,
+					math.max(0, opts.now - (state.createdAt or opts.now))
+				),
+				how = if ev.skipped then "skip" else "done",
+			})
 			if ev.skipped then
 				b.custom("TutorialSkipped", { chapter = tostring(before.chapter) })
 				b.firstDay("TutorialSkipped")
@@ -344,9 +399,8 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 		elseif ty == "LevelUp" then
 			local adv = state.adventurers and state.adventurers[ev.uid]
 			if adv and adv.levelCap and ev.level >= adv.levelCap and (ev.from or 0) < adv.levelCap then
-				local days = math.max(0, opts.now - (state.createdAt or opts.now)) / 86400
 				b.custom("LevelCapReached", {
-					days = Analytics.band(A.bands.daysSinceStart, days),
+					days = b.days(),
 					rebirths = tostring(adv.rebirthCount or 0),
 				})
 				b.firstDay("LevelCap")
@@ -412,6 +466,24 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 			transaction = transaction,
 			sku = if cmd then tostring(cmd.type) else "Expedition",
 		})
+	end
+
+	-- 経済：数えるアイテムの所持数が変わった分（購入・VIP・参加のお礼は上で記録済み）。使った数が需要になる
+	for _, itemId in A.economy.items do
+		local now = (state.items or {})[itemId] or 0
+		local d = now - (before.items[itemId] or 0) - (granted[itemId] or 0)
+		if d ~= 0 then
+			local E = A.economy
+			table.insert(b.out, {
+				kind = "economy",
+				flow = if d > 0 then "source" else "sink",
+				currency = itemId,
+				amount = math.abs(d),
+				balance = now,
+				transaction = if cmd then E.byCommand[cmd.type] or E.other else E.advance,
+				sku = if cmd then tostring(cmd.type) else "Expedition",
+			})
+		end
 	end
 
 	return b.out
@@ -508,12 +580,71 @@ function Analytics.fromClient(name: string, payload: any, master: any): any?
 			if not isNormalDungeon(v, master) then
 				return nil
 			end
+		elseif f == "product" then
+			if master.products[v] == nil and master.passes[v] == nil then
+				return nil
+			end
 		elseif allowed[f] == nil or not table.find(allowed[f], v) then
 			return nil
 		end
 		fields[f] = v
 	end
 	return { kind = "custom", name = name, fields = fields }
+end
+
+-- 経済の記録を、同じ通貨・向き・取引・品ごとに1つへまとめる（pending に足す。残高は最後の値）。
+-- サーバーが economyFlushSeconds ごとに pending を送って空にする
+function Analytics.mergeEconomy(pending: { any }, record: any)
+	for _, p in pending do
+		if
+			p.currency == record.currency
+			and p.flow == record.flow
+			and p.transaction == record.transaction
+			and p.sku == record.sku
+		then
+			p.amount += record.amount
+			p.balance = record.balance
+			return
+		end
+	end
+	table.insert(pending, table.clone(record))
+end
+
+export type Store = { visit: number, step: number, place: string }
+
+-- Robux の入口のファネル（Purchase）。store はサーバーがその回だけ覚える。見るたび・買い終えたあとの次の1回から、新しい回にする
+function Analytics.storeStep(store: Store, name: string, sessionKey: string, master: any): any
+	local step = stepOf(master.analytics.funnels.Purchase, name)
+	if step == 1 or store.visit == 0 or (step == 2 and store.step >= 3) then
+		store.visit += 1
+	end
+	store.step = step
+	return { kind = "funnel", funnel = "Purchase", step = step, name = name, key = `buy-{sessionKey}-{store.visit}` }
+end
+
+-- 購入画面が閉じた（サーバーの PromptProductPurchaseFinished・PromptGamePassPurchaseFinished）
+function Analytics.storeClosed(
+	store: Store,
+	productId: string,
+	bought: boolean,
+	sessionKey: string,
+	master: any
+): { any }
+	local out: { any } = {
+		{
+			kind = "custom",
+			name = "StoreClosed",
+			fields = {
+				place = store.place,
+				product = productId,
+				result = if bought then "bought" else "cancelled",
+			},
+		},
+	}
+	if bought then
+		table.insert(out, Analytics.storeStep(store, "Bought", sessionKey, master))
+	end
+	return out
 end
 
 return Analytics

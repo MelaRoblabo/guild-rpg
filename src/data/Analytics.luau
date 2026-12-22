@@ -15,6 +15,7 @@ return {
 		journeyStages = 10,
 		journeyNodesPerStage = 10,
 		nameLength = 50,
+		currencies = 10, -- 経済のイベントの通貨の種類
 	},
 
 	-- 帯（下限の秒・分・日。昇順）。値は「下限-次の下限」の文字にする（最後は「下限+」）
@@ -26,6 +27,9 @@ return {
 		runs = { 1, 2, 5, 10, 20 }, -- 持ち帰りにたまった帰還の回数
 		volume = { 0, 1, 4, 7, 10 }, -- 設定の音量（0 は切った）
 		roster = { 0, 4, 8, 16, 32 }, -- 冒険者の人数
+		purchases = { 1, 2, 3, 5, 10, 20 }, -- その人の何回目の購入か
+		rebirths = { 0, 1, 3, 10, 30, 100 }, -- 転生の回数の累計
+		forgeLevel = { 0, 3, 6, 9, 12 }, -- 鍛冶の前のグレード
 	},
 
 	-- オンボーディングのファネル（LogOnboardingFunnelStepEvent。D-387 ①）。chapter＝この章に入ったら（Tutorial の章 D-372）
@@ -48,6 +52,8 @@ return {
 		Rebirth = { "Started", "AppearanceChosen", "Reborn" },
 		Merchant = { "Visited", "Bought" },
 		ChestOpen = { "Opened", "Equipped" },
+		-- Robux の入口（ショップ・勧めの窓）を見た → Roblox の購入画面を開いた → 買った
+		Purchase = { "Viewed", "Prompted", "Bought" },
 	},
 
 	-- Journeys（LogJourneyEvent。D-387 ③）。段の順に、どれかの分かれ道に届いたら次の段。
@@ -82,6 +88,14 @@ return {
 	-- 経済のイベント（LogEconomyEvent。D-387 ⑤）。コマンド・出来事ごとの取引の種類（Enum.AnalyticsEconomyTransactionType の名前）
 	economy = {
 		currency = "Gold",
+		-- 出入りを数えるアイテム（通貨はアイテムの ID）。Robux で売る物・配る物と強化石。ゴールドと合わせて limits.currencies まで
+		items = {
+			"itm_slot_ticket",
+			"itm_potion_appearance_change",
+			"itm_potion_appearance_keep",
+			"itm_training_ticket",
+			"itm_forge_stone",
+		},
 		byCommand = {
 			Sell = "Gameplay",
 			BulkSell = "Gameplay",
@@ -140,6 +154,19 @@ return {
 		HaulClaimed = { fields = { "runs" } }, -- 待つパーティの持ち帰り（D-287）。たまった帰還の回数の帯
 		Blocked = { fields = { "reason", "target" }, from = "client" },
 		LevelCapReached = { fields = { "days", "rebirths" } },
+		-- チュートリアルが終わったときの、入ってからの秒と終わり方（how＝done か skip）。
+		-- ファネルの項目は最初の段の値しか見られない（Roblox の仕様）ので、秒はここで取る
+		TutorialEnded = { fields = { "seconds", "how" } },
+		-- 遊べる中身の減り方：初回踏破の、始めてからの日と転生の回数
+		FirstClear = { fields = { "dungeon", "days", "rebirths" } },
+		GreatReturned = { fields = { "dungeon", "layer", "outcome" } }, -- 大型ダンジョンから帰り始めた
+		Forged = { fields = { "result", "level" } }, -- 伝説の鍛冶屋
+		-- 課金：買った品・その人の何回目か・始めてからの日（order が 1 のものが初めての購入）
+		Purchased = { fields = { "product", "order", "days" } },
+		StoreViewed = { fields = { "place", "kind" }, from = "client" }, -- Robux の入口を見た
+		StorePrompted = { fields = { "place", "product" }, from = "client" }, -- Roblox の購入画面を開いた
+		StoreClosed = { fields = { "place", "product", "result" }, from = "server" }, -- 購入画面が閉じた（bought か cancelled）
+		InvitePrompted = { fields = {}, from = "client" }, -- 招待の窓を開いた
 	},
 
 	-- 端末から知らせる独自のイベントの値の候補（これ以外の値は送らない）
@@ -147,6 +174,14 @@ return {
 		Blocked = {
 			reason = { "gold", "warehouse", "condition", "busy" },
 			target = { "unlock", "expansion", "hire", "rebirth", "train", "dispatch", "merchant", "smith" },
+		},
+		StoreViewed = {
+			place = { "shop", "hire", "rebirth_bonus", "rebirth_face", "rebirth_keep", "train" },
+			kind = { "page", "window" },
+		},
+		-- product は Products の表の ID だけ通す（core の fromClient）
+		StorePrompted = {
+			place = { "shop", "hire", "rebirth_bonus", "rebirth_face", "rebirth_keep", "train" },
 		},
 	},
 
@@ -157,6 +192,7 @@ return {
 	send = {
 		perMinuteBase = 120,
 		perMinutePerPlayer = 20,
+		economyFlushSeconds = 15, -- 経済の記録は、同じ種類をこの秒数だけまとめてから送る（長押しのトレーニングで枠を使い切らないため）
 		clientPerMinute = 10, -- 1人が端末から知らせてよい回数（1分あたり。超えた分は捨てる）
 	},
 

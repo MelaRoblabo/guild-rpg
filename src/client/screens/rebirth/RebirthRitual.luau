@@ -764,12 +764,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		free.LayoutOrder = 1
 		free.Parent = actions
 		-- Robux の入口（D-458 ③：いちばん最初の入口は、最初の転生のこの画面の初回限定のロケット×3）
-		local robux = Offer.button("itm_potion_appearance_keep", { width = 190 })
+		local robux = Offer.button("itm_potion_appearance_keep", "rebirth_keep", { width = 190 })
 		if robux then
 			robux.Name = "BuyLocket"
 			robux.LayoutOrder = 2
 			robux.Parent = actions
-			Offer.window("itm_potion_appearance_keep")
+			Offer.window("itm_potion_appearance_keep", "rebirth_keep")
 		end
 	end
 

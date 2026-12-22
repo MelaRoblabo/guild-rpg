@@ -3,6 +3,8 @@
 -- 仮説の欄は AI（予定の仕事）が手引きの P 番号で書く。最後に、次の週と比べるための要約（数だけの JSON）を付ける
 -- （クラウドの予定の仕事は前の週のファイルを持たないので、Notion の前の報告からこの JSON を読んで比べる）。
 
+local Goal = require("./Goal")
+local Kpi = require("./Kpi")
 local Rules = require("./Rules")
 
 local Report = {}
@@ -20,6 +22,16 @@ local RATE = {
 	hireCancelRate = true,
 	rebirthCompletion = true,
 	walletGrowth = true,
+	d30 = true,
+	stickiness = true,
+	rfyPlayThrough = true,
+	rfyBounce60 = true,
+	rfyBounce180 = true,
+	tutorialDoneRate = true,
+	firstOwnDispatchRate = true,
+	newOver10 = true,
+	payerCvr = true,
+	crashRate = true,
 }
 
 -- 主な数字（報告の先頭に、前の週との差と並べる）
@@ -28,6 +40,10 @@ Report.MAIN = {
 	{ "newUsers", "新しい人（延べ）" },
 	{ "d1", "D1 継続" },
 	{ "d7", "D7 継続" },
+	{ "d30", "D30 継続" },
+	{ "peakCcu", "同時接続の最大" },
+	{ "revenue", "売上（期間、Robux）" },
+	{ "arpdau", "ARPDAU（Robux）" },
 	{ "sessionMinutes", "1回の遊んだ分" },
 	{ "playtimePerDau", "1人1日の遊んだ分" },
 	{ "skipRate", "Skip 率" },
@@ -45,7 +61,7 @@ function Report.format(key: string, v: any): string
 	end
 	if type(v) == "number" then
 		if RATE[key] then
-			return string.format("%.1f%%", v * 100)
+			return string.format(if v < 0.1 then "%.2f%%" else "%.1f%%", v * 100)
 		elseif math.abs(v) >= 100 or v == math.floor(v) then
 			return string.format("%d", math.floor(v + 0.5))
 		end
@@ -101,12 +117,143 @@ function Report.summary(indicators: { [string]: any }): { [string]: number }
 	return out
 end
 
+local function joined(list: { string }): string
+	return table.concat(list, "、")
+end
+
 local function cell(s: string): string
 	return (string.gsub(s, "|", "／"))
 end
 
-local function joined(list: { string }): string
-	return table.concat(list, "、")
+-- 大きい数（3000000 → 3,000,000）
+local function big(n: number?): string
+	if n == nil then
+		return "—"
+	end
+	local s = string.format("%d", math.floor(n + 0.5))
+	local out = string.reverse((string.gsub(string.reverse(s), "(%d%d%d)", "%1,")))
+	return (string.gsub(out, "^,", ""))
+end
+
+local STATUS =
+	{ pass = "✓", fail = "✗ 足りない", missing = "— 数字がない", nobar = "— 目安がない" }
+
+-- §0 目標まで：段・KPI・逆算
+local function goalSection(line: (string?) -> (), I: { [string]: any }, R: any)
+	local stage = Kpi.stage(I, R)
+	line("## 0. 目標までの道")
+	line()
+	line(
+		`目標：同時接続（最大） {big(R.goal.peakCcu)}、月 {big(R.goal.revenuePerMonth)} Robux。いまの段：**{R.stages[stage]}**`
+	)
+	if (I.newUsers or 0) < R.goal.minNewUsers then
+		line()
+		line(
+			`⚠ 新しい人が {big(I.newUsers or 0)} 人で、目安の {big(R.goal.minNewUsers)} 人より少ない。率は揺れが大きいので、この週だけで直す値を決めない。`
+		)
+	end
+	line()
+	line(
+		"| # | KPI | 今 | この段の目安 | ほかのゲーム（中央／上位） | 判定 | 足りないとき最初に見る所 |"
+	)
+	line("| --- | --- | --- | --- | --- | --- | --- |")
+	for _, r in Kpi.rows(I, R, stage) do
+		local k = r.kpi
+		local function f(v: number?): string
+			return Report.format(k.metric, v)
+		end
+		local must = if k.must then "**" else ""
+		line(
+			`| {k.id} | {must}{k.label}{must} | {f(r.value)} | {if k.lower then "≤ " else "≥ "}{f(r.target)} | {f(
+				r.median
+			)}／{f(r.top)} | {STATUS[r.status]} | {cell(k.act)} |`
+		)
+	end
+	line()
+	line("太字は次の段へ進むのに必須。")
+	line()
+	if I.d1 and I.d7 and I.d30 and I.playtimePerDau and I.playtimePerDau > 0 then
+		local need = Goal.need(R.goal, {
+			playtime = I.playtimePerDau,
+			d1 = I.d1,
+			d7 = I.d7,
+			d30 = I.d30,
+			peakPerAverage = I.peakPerAverage,
+		})
+		line("いまの遊んだ分と継続率のままで目標に届くには：")
+		line()
+		line("| 要る数 | 要る | 今 |")
+		line("| --- | --- | --- |")
+		line(`| 1日の人数（DAU） | {big(need.dauForCcu)} | {big(I.dau)} |`)
+		line(
+			`| 1日の新しい人 | {big(need.newPerDay)} | {big(I.newUsers and I.newUsers / math.max(1, I.days or 7))} |`
+		)
+		line(`| ARPDAU（Robux） | {string.format("%.2f", need.arpdau)} | {Report.format("arpdau", I.arpdau)} |`)
+		line()
+		line(string.format("1人が残す延べ日数（90日）：%.1f 日", need.lifetimeDays))
+		line()
+	end
+	local gaps = Kpi.gaps(I, R)
+	if #gaps > 0 then
+		local parts = {}
+		for i = 1, math.min(3, #gaps) do
+			table.insert(
+				parts,
+				string.format("%s %s（目標の %.0f%%）", gaps[i].kpi.id, gaps[i].kpi.label, gaps[i].ratio * 100)
+			)
+		end
+		line(`目標からいちばん遠い所：{table.concat(parts, "、")}`)
+		line()
+	end
+end
+
+-- §5 課金・集客・アイテム
+local function moneySection(line: (string?) -> (), I: { [string]: any })
+	line("## 5. 課金と集客")
+	line()
+	line(`- 品ごとの売上（Robux）：{Report.format("", I.itemRevenue)}`)
+	line(
+		`- 初めての購入の品：{Report.format("", I.firstPurchaseByProduct)}／始めてからの日：{Report.format(
+			"",
+			I.firstPurchaseByDays
+		)}`
+	)
+	line(`- 見た → 開いた → 買った（人）：{Report.format("", I.purchaseFunnel)}`)
+	line(`- 来た所ごとの遊んだ人：{Report.format("", I.playsBySource)}`)
+	line(`- 初回踏破した人：{Report.format("", I.firstClearUsers)}`)
+	line()
+	if type(I.storeByPlace) == "table" then
+		line("| 入口 | 見た人 | 購入画面を開いた人 | 買った回数 |")
+		line("| --- | --- | --- | --- |")
+		local keys = {}
+		for p in I.storeByPlace do
+			table.insert(keys, p)
+		end
+		table.sort(keys)
+		for _, p in keys do
+			local e = I.storeByPlace[p]
+			line(`| {p} | {big(e.viewed)} | {big(e.prompted)} | {big(e.bought)} |`)
+		end
+		line()
+		line(
+			"見た人は、ショップを開いた人と勧めの窓を見た人。画面の中の小さいボタンは数えない（開いた人には入る）。"
+		)
+		line()
+	end
+	if type(I.itemFlow) == "table" then
+		line("| 売っているアイテム | 入り | うち Robux | 使った数 |")
+		line("| --- | --- | --- | --- |")
+		local keys = {}
+		for id in I.itemFlow do
+			table.insert(keys, id)
+		end
+		table.sort(keys)
+		for _, id in keys do
+			local e = I.itemFlow[id]
+			line(`| {id} | {big(e.source)} | {big(e.iap)} | {big(e.sink)} |`)
+		end
+		line()
+	end
 end
 
 export type Meta = { startTime: string, endTime: string, problems: { string }? }
@@ -130,9 +277,11 @@ function Report.build(
 	line()
 	line(
 		"取り込み：tools/analytics（Analytics Query API）。判定：src/data/AnalyticsReport.luau（手引き §3 の P1〜P15）。"
-			.. "仮説は §7 に AI が書き、A/B テスト・直すことは人が決める（D-388）。"
+			.. "仮説は §8 に AI が書き、A/B テスト・直すことは人が決める（D-388）。"
 	)
 	line()
+
+	goalSection(line, indicators, R)
 
 	-- 1. 主な数字
 	line("## 1. 主な数字（前の週との差）")
@@ -229,9 +378,12 @@ function Report.build(
 	line(`- 出÷入：{sinkPer}、残高の伸び：{growth}`)
 	line()
 
-	-- 5. 手引きの判定
+	-- 5. 課金と集客
+	moneySection(line, indicators)
+
+	-- 6. 手引きの判定
 	local res = Rules.evaluate(indicators, R)
-	line("## 5. 手引きに当てはまったもの")
+	line("## 6. 手引きに当てはまったもの")
 	line()
 	if #res.matched == 0 then
 		line("なし。")
@@ -264,8 +416,8 @@ function Report.build(
 	end
 	line()
 
-	-- 6. 人が見るもの
-	line("## 6. 人が見るもの（手引きにしきい値の数がない・分析で取れない）")
+	-- 7. 人が見るもの
+	line("## 7. 人が見るもの（手引きにしきい値の数がない・分析で取れない）")
 	line()
 	line("| # | 数字 | わけ | 最初に試すこと |")
 	line("| --- | --- | --- | --- |")
@@ -279,8 +431,8 @@ function Report.build(
 	end
 	line()
 
-	-- 7. 仮説
-	line("## 7. 仮説（3つまで。AI が書き、人が選ぶ）")
+	-- 8. 仮説
+	line("## 8. 仮説（3つまで。AI が書き、人が選ぶ）")
 	line()
 	line(
 		"| # | 手引きの番号 | 仮説 | 直す値と直しやすさ | 動くはずの数字 | A/B テストにするか |"
@@ -291,10 +443,18 @@ function Report.build(
 	end
 	line()
 
-	-- 8. 取れなかったもの
-	local problems = meta.problems or {}
+	-- 9. 取れなかったもの・単位の疑い
+	local problems = table.clone(meta.problems or {})
+	for key in RATE do
+		if type(indicators[key]) == "number" and indicators[key] > 1 and key ~= "walletGrowth" then
+			table.insert(
+				problems,
+				`{key} が 1 を超えた（{indicators[key]}）。API が割合を % で返しているかもしれない`
+			)
+		end
+	end
 	if #problems > 0 then
-		line("## 8. 取れなかった問い合わせ")
+		line("## 9. 取れなかった問い合わせ")
 		line()
 		for _, p in problems do
 			line(`- {p}`)

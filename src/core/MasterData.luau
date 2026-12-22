@@ -2848,6 +2848,39 @@ local function validateAnalytics(c: Checker, d: any)
 		name("Analytics.economy.currency", E.currency)
 		name("Analytics.economy.vipSku", E.vipSku)
 		name("Analytics.economy.communitySku", E.communitySku)
+		-- 数えるアイテム：表にあること、ゴールドと合わせて上限まで、Robux で売る物・配る物が全部入っていること
+		if c:array("Analytics.economy.items", E.items) then
+			local tracked: { [string]: boolean } = {}
+			for i, id in E.items do
+				local found = false
+				for _, item in d.Items or {} do
+					found = found or item.id == id
+				end
+				if not found then
+					c:error(`Analytics.economy.items[{i}]`, `アイテムがない: {tostring(id)}`)
+				end
+				tracked[id] = true
+			end
+			if 1 + #E.items > (L.currencies or 0) then
+				c:error(
+					"Analytics.economy.items",
+					`通貨はゴールドと合わせて {tostring(L.currencies)} 種類まで`
+				)
+			end
+			local function need(path: string, items: any)
+				for id in items or {} do
+					if not tracked[id] then
+						c:error("Analytics.economy.items", `{path} の {id} が入っていない`)
+					end
+				end
+			end
+			local P = d.Products or {}
+			for _, p in P.products or {} do
+				need(`Products {p.id}`, p.items)
+			end
+			need("Products.vipDaily", P.vipDaily)
+			need("Engage.communityReward", d.Engage and d.Engage.communityReward)
+		end
 		local types = {
 			IAP = true,
 			Shop = true,
@@ -2907,7 +2940,7 @@ local function validateAnalytics(c: Checker, d: any)
 	end
 	-- 送る量
 	local S = A.send or {}
-	for _, key in { "perMinuteBase", "perMinutePerPlayer", "clientPerMinute" } do
+	for _, key in { "perMinuteBase", "perMinutePerPlayer", "clientPerMinute", "economyFlushSeconds" } do
 		if type(S[key]) ~= "number" or S[key] < 0 then
 			c:error(`Analytics.send.{key}`, "0 以上の数が必要")
 		end
@@ -3127,6 +3160,44 @@ local function validateAnalyticsReport(c: Checker, d: any)
 	c:string("AnalyticsReport.onboardingFunnelName", R.onboardingFunnelName)
 	c:number("AnalyticsReport.tutorialSecondsExpected", R.tutorialSecondsExpected, 1)
 	c:number("AnalyticsReport.bigChange", R.bigChange, 0)
+	-- 目標と KPI
+	for _, key in
+		{
+			"peakCcu",
+			"revenuePerMonth",
+			"daysPerMonth",
+			"peakPerAverage",
+			"lifetimeWindowDays",
+			"minNewUsers",
+		}
+	do
+		c:number(`AnalyticsReport.goal.{key}`, R.goal and R.goal[key], 1)
+	end
+	if c:array("AnalyticsReport.stages", R.stages) and c:array("AnalyticsReport.kpis", R.kpis) then
+		local kpiIds: { [string]: boolean } = {}
+		for i, k in R.kpis do
+			local p = `AnalyticsReport.kpis[{i}]`
+			for _, key in { "id", "label", "layer", "metric", "act" } do
+				c:string(`{p}.{key}`, k[key])
+			end
+			if kpiIds[k.id or ""] then
+				c:error(`{p}.id`, `重複: {k.id}`)
+			end
+			kpiIds[k.id or ""] = true
+			if k.gate == nil and k.bench == nil then
+				c:error(p, "gate か bench が必要")
+			end
+			if k.gate and #k.gate ~= #R.stages then
+				c:error(`{p}.gate`, `段の数（{#R.stages}）とそろえる`)
+			end
+			for s = 2, #(k.gate or {}) do
+				local worse = if k.lower then k.gate[s] > k.gate[s - 1] else k.gate[s] < k.gate[s - 1]
+				if worse then
+					c:error(`{p}.gate[{s}]`, "前の段より甘い")
+				end
+			end
+		end
+	end
 	if not c:array("AnalyticsReport.rules", R.rules) then
 		return
 	end

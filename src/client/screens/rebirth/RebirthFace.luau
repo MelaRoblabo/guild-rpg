@@ -210,7 +210,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				end
 				if potions <= 0 then
 					-- 手鏡を買う（Roblox の購入画面を重ね、閉じるとこの画面に戻る：D-226 ④・D-458 ③⑥）
-					Offer.buy("itm_potion_appearance_change", actions)
+					Offer.buy("itm_potion_appearance_change", "rebirth_face", actions)
 					return
 				end
 				busy = true
@@ -226,7 +226,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		reroll.LayoutOrder = 1
 		reroll.Parent = actions
 		if potions <= 0 then
-			Offer.window("itm_potion_appearance_change")
+			Offer.window("itm_potion_appearance_change", "rebirth_face")
 		end
 	end
 	local nice = Components.button({

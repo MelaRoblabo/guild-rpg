@@ -33,7 +33,6 @@ end
 function Sample.answers(master: any, opts: { [string]: any }?): { [string]: any }
 	local o = opts or {}
 	local R = master.analyticsReport
-	local A = master.analytics
 	local onbName = R.onboardingFunnelName
 	local onbUsers = o.onboarding or { 1000, 950, 900, 880, 860, 840, 800, 780, 760, 560 }
 	local funnel = {}
@@ -47,17 +46,10 @@ function Sample.answers(master: any, opts: { [string]: any }?): { [string]: any 
 	for i, n in { 50, 45, 40 } do
 		table.insert(funnel, series({ FunnelName = "Rebirth", FunnelStep = tostring(i) }, { n }))
 	end
-	local doneStep = 0
-	for i, s in A.onboarding do
-		if s.name == "TutorialDone" then
-			doneStep = i
-		end
+	for i, n in o.purchaseFunnel or { 500, 90, 24 } do
+		table.insert(funnel, series({ FunnelName = "Purchase", FunnelStep = tostring(i) }, { n }))
 	end
 	local secs = o.seconds or { ["120-300"] = 300, ["300-600"] = 360, ["600-900"] = 100 }
-	local secSeries = {}
-	for band, n in secs do
-		table.insert(secSeries, series({ FunnelStep = tostring(doneStep), CustomField1 = band }, { n }))
-	end
 	local dau = o.dau or { 300, 320, 310, 330, 340, 350, 360 }
 	local custom = {
 		series({ CustomEventName = "QuestCompleted", CustomField1 = "daily", CustomField2 = "dispatch" }, {
@@ -68,46 +60,165 @@ function Sample.answers(master: any, opts: { [string]: any }?): { [string]: any 
 		series({ CustomEventName = "Blocked", CustomField1 = "gold", CustomField2 = "unlock" }, { 150 }),
 		series({ CustomEventName = "Blocked", CustomField1 = "busy", CustomField2 = "dispatch" }, { 90 }),
 		series({ CustomEventName = "WarehouseFull", CustomField1 = "chests", CustomField2 = "" }, { 40 }),
+		series({
+			CustomEventName = "StoreClosed",
+			CustomField1 = "rebirth_keep",
+			CustomField2 = "prd_locket_first",
+			CustomField3 = "bought",
+		}, { 16 }),
+		series({
+			CustomEventName = "StoreClosed",
+			CustomField1 = "shop",
+			CustomField2 = "pass_vip",
+			CustomField3 = "bought",
+		}, { 8 }),
+		series({
+			CustomEventName = "StoreClosed",
+			CustomField1 = "shop",
+			CustomField2 = "pass_vip",
+			CustomField3 = "cancelled",
+		}, { 40 }),
 	}
 	local customUsers = {
 		series({ CustomEventName = "TutorialSkipped", CustomField1 = "2", CustomField2 = "" }, { o.skipped or 150 }),
 		series({ CustomEventName = "PlaytimeClaimed", CustomField1 = "5", CustomField2 = "" }, { 200 }),
 		series({ CustomEventName = "PlaytimeClaimed", CustomField1 = "15", CustomField2 = "" }, { 90 }),
 		series({ CustomEventName = "LevelCapReached", CustomField1 = "3-7", CustomField2 = "0" }, { 30 }),
+		series({ CustomEventName = "StoreViewed", CustomField1 = "shop", CustomField2 = "page" }, { 420 }),
+		series({ CustomEventName = "StoreViewed", CustomField1 = "rebirth_keep", CustomField2 = "window" }, { 80 }),
+		series({ CustomEventName = "StorePrompted", CustomField1 = "shop", CustomField2 = "pass_vip" }, { 48 }),
+		series(
+			{ CustomEventName = "StorePrompted", CustomField1 = "rebirth_keep", CustomField2 = "prd_locket_first" },
+			{ 42 }
+		),
+		series({
+			CustomEventName = "Purchased",
+			CustomField1 = "prd_locket_first",
+			CustomField2 = "1-2",
+			CustomField3 = "0-1",
+		}, { 16 }),
+		series(
+			{ CustomEventName = "Purchased", CustomField1 = "pass_vip", CustomField2 = "2-3", CustomField3 = "1-2" },
+			{ 8 }
+		),
+		series({ CustomEventName = "InvitePrompted" }, { 60 }),
 	}
+	for band, n in secs do
+		table.insert(
+			customUsers,
+			series({ CustomEventName = "TutorialEnded", CustomField1 = band, CustomField2 = "done" }, { n })
+		)
+	end
 	local nodes = {}
 	for node, n in
 		o.firstDay or { TutorialDone = 600, TutorialSkipped = 150, OwnDispatch = 560, Cleared = 380, Retreated = 180 }
 	do
-		table.insert(nodes, series({ JourneyName = "FirstDay", ToNode = node }, { n }))
+		table.insert(nodes, series({ JourneyName = "FirstDay", FromNode = node }, { n }))
 	end
-	return {
-		dau = answer({ series({}, dau) }),
-		dauByNew = answer({ series({ IsNewUser = "true" }, { 140, 150, 150, 160, 150, 140, 110 }) }),
-		d1 = answer({ series({}, { o.d1 or 0.28, 0.27, 0.3 }) }),
-		d7 = answer({ series({}, { o.d7 or 0.08 }) }),
-		sessionMinutes = answer({ series({}, { 14.5 }) }),
-		playtimePerDau = answer({ series({}, { 26 }) }),
-		funnelUsers = answer(funnel),
-		onboardingSeconds = answer(secSeries),
-		customUsers = answer(customUsers),
-		customCount = answer(custom),
-		journeyNodes = answer(nodes),
-		dungeonResults = answer(o.dungeonResults or {
-			series({ CustomField1 = "dng_graveyard", CustomField2 = "clear" }, { 900 }),
-			series({ CustomField1 = "dng_graveyard", CustomField2 = "retreat" }, { 120 }),
-			series({ CustomField1 = "dng_tower", CustomField2 = "clear" }, { 160 }),
-			series({ CustomField1 = "dng_tower", CustomField2 = "retreat" }, { 80 }),
-		}),
-		economy = answer({
-			series({ FlowType = "Source", TransactionType = "Gameplay" }, { 900000 }),
-			series({ FlowType = "Source", TransactionType = "TimedReward" }, { 100000 }),
-			series({ FlowType = "Sink", TransactionType = "Shop" }, { 700000 }),
-		}),
-		wallet = answer({ series({}, { 4000, 4300, 4700, 5200, 5600, 6000, 6500 }) }),
-		-- 取れなかった問い合わせの見本（報告の §8 に出る）
-		broken = { done = true, error = { code = 2001, message = "sample error" } },
-	}
+	-- 問い合わせと同じ「まとまり:次元=値」に分ける（Queries と同じ形）
+	local out: { [string]: any } = {}
+	local function split(group: string, dim: string, list: { any })
+		for _, s in list do
+			local kept, value = {}, ""
+			for _, b in s.breakdowns do
+				if b.dimension == dim then
+					value = b.value
+				else
+					table.insert(kept, b)
+				end
+			end
+			local id = `{group}:{dim}={value}`
+			out[id] = out[id] or answer({})
+			table.insert(out[id].response.values, { breakdowns = kept, dataPoints = s.dataPoints })
+		end
+	end
+	split("funnelUsers", "FunnelName", funnel)
+	split("customUsers", "CustomEventName", customUsers)
+	split("customCount", "CustomEventName", custom)
+	split("itemFlow", "CurrencyType", {
+		series({ CurrencyType = "itm_potion_appearance_keep", FlowType = "Source", TransactionType = "IAP" }, { 48 }),
+		series(
+			{ CurrencyType = "itm_potion_appearance_keep", FlowType = "Source", TransactionType = "Gameplay" },
+			{ 200 }
+		),
+		series(
+			{ CurrencyType = "itm_potion_appearance_keep", FlowType = "Sink", TransactionType = "Gameplay" },
+			{ 150 }
+		),
+	})
+	-- ほかのゲームとの比べ（Benchmarks API の形）
+	for metric, v in
+		o.bench or {
+			ForwardD1Retention = { ["50"] = 0.12, ["90"] = 0.24 },
+			RFYPlayThroughRate = { ["50"] = 0.04, ["90"] = 0.09 },
+			RFYDuration0To60 = { ["10"] = 0.1, ["50"] = 0.25 },
+		}
+	do
+		local values = {}
+		for p, x in v do
+			table.insert(values, {
+				breakdownValue = { { dimension = "Percentile", value = p } },
+				dataPoints = { point(x) },
+			})
+		end
+		out[`bench:Metric={metric}`] = { result = { values = values }, availableTypes = {} }
+	end
+	for id, a in
+		{
+			dau = answer({ series({}, dau) }),
+			dauByNew = answer({ series({ IsNewUser = "true" }, { 140, 150, 150, 160, 150, 140, 110 }) }),
+			d1 = answer({ series({}, { o.d1 or 0.28, 0.27, 0.3 }) }),
+			d7 = answer({ series({}, { o.d7 or 0.08 }) }),
+			sessionMinutes = answer({ series({}, { 14.5 }) }),
+			playtimePerDau = answer({ series({}, { 26 }) }),
+			journeyNodes = answer(nodes),
+			dungeonResults = answer(o.dungeonResults or {
+				series({ CustomField1 = "dng_graveyard", CustomField2 = "clear" }, { 900 }),
+				series({ CustomField1 = "dng_graveyard", CustomField2 = "retreat" }, { 120 }),
+				series({ CustomField1 = "dng_tower", CustomField2 = "clear" }, { 160 }),
+				series({ CustomField1 = "dng_tower", CustomField2 = "retreat" }, { 80 }),
+			}),
+			economy = answer({
+				series({ FlowType = "Source", TransactionType = "Gameplay" }, { 900000 }),
+				series({ FlowType = "Source", TransactionType = "TimedReward" }, { 100000 }),
+				series({ FlowType = "Sink", TransactionType = "Shop" }, { 700000 }),
+			}),
+			wallet = answer({ series({}, { 4000, 4300, 4700, 5200, 5600, 6000, 6500 }) }),
+			d30 = answer({ series({}, { o.d30 or 0.02 }) }),
+			peakCcu = answer({ series({}, { 9, 10, 9, 10, 11, 12, 12 }) }),
+			plays = answer({
+				series({ AcquisitionSource = "HomeRecommendation" }, { 700 }),
+				series({ AcquisitionSource = "Search" }, { 120 }),
+			}),
+			RFYPlayThroughRate = answer({ series({}, { o.playThrough or 0.05 }) }),
+			RFYDuration0To60 = answer({ series({}, { o.bounce or 0.2 }) }),
+			RFYD2To7PlayDays = answer({ series({}, { 1.4 }) }),
+			RFYD2To7CoplayDays = answer({ series({}, { 0.1 }) }),
+			newSessions = answer({
+				series({ CustomField1 = "1-5" }, { 500 }),
+				series({ CustomField1 = "10-30" }, { 400 }),
+				series({ CustomField1 = "30-60" }, { 100 }),
+			}),
+			revenue = answer({ series({}, { 90, 100, 80, 110, 120, 100, 100 }) }),
+			payerCvr = answer({ series({}, { o.payerCvr or 0.007 }) }),
+			arppu = answer({ series({}, { 43 }) }),
+			arpdau = answer({ series({}, { o.arpdau or 0.3 }) }),
+			itemRevenue = answer({
+				series({ ProductKey = "pass_vip" }, { 500 }),
+				series({ ProductKey = "prd_locket_first" }, { 100 }),
+			}),
+			crashRate = answer({
+				series({ Platform = "Phone" }, { o.crash or 0.008 }),
+				series({ Platform = "Computer" }, { 0.002 }),
+			}),
+			fps = answer({ series({ Platform = "Phone" }, { 42 }), series({ Platform = "Computer" }, { 59 }) }),
+			-- 取れなかった問い合わせの見本（報告の §8 に出る）
+			broken = { done = true, error = { code = 2001, message = "sample error" } },
+		}
+	do
+		out[id] = a
+	end
+	return out
 end
 
 return Sample

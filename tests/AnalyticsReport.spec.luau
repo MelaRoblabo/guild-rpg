@@ -2,7 +2,10 @@
 -- 毎週の報告（MA-3。tools/analytics）：取り込んだ答え → 指標 → 手引きの判定 → 報告
 -- 答えは資料の形の見本（tools/analytics/Sample）。本物の場所には問い合わせない
 
+local ApiSpec = require("../tools/analytics/ApiSpec")
+local Goal = require("../tools/analytics/Goal")
 local Indicators = require("../tools/analytics/Indicators")
+local Kpi = require("../tools/analytics/Kpi")
 local MasterData = require("../src/core/MasterData")
 local Queries = require("../tools/analytics/Queries")
 local Report = require("../tools/analytics/Report")
@@ -88,15 +91,18 @@ return function(t)
 			expect(string.find(problems[1], "^broken: 2001") ~= nil).toBe(true)
 		end)
 		it(
-			"D-388 問い合わせの id は重ならず、オンボーディングは表のファネルの名前で絞る",
+			"D-388 問い合わせの id は重ならず、資料の決まりに合い、オンボーディングは表のファネルの名前で絞る",
 			function()
 				local seen = {}
 				local onb
-				for _, q in Queries.list("2027-01-01T00:00:00Z", "2027-01-08T00:00:00Z", R) do
+				for _, q in Queries.list("2027-01-01T00:00:00Z", "2027-01-08T00:00:00Z", master) do
 					expect(seen[q.id]).toBe(nil)
 					seen[q.id] = true
 					expect(type(q.body.metric)).toBe("string")
-					if q.id == "onboardingSeconds" then
+					if q.kind == "metric" then
+						expect(ApiSpec.check(q.body)).toBe(nil)
+					end
+					if q.id == `funnelUsers:FunnelName={R.onboardingFunnelName}` then
 						onb = q
 					end
 				end
@@ -170,6 +176,125 @@ return function(t)
 		end)
 	end)
 
+	describe("D-388 資料の決まりに合わない問い合わせは送る前に止まる", function()
+		it(
+			"D-388 絞り込み専用の次元で分ける・必要な絞り込みがない・粒度が違う",
+			function()
+				local function body(metric: string, granularity: string, breakdown: { string }?, dim: string?): any
+					return {
+						metric = metric,
+						granularity = granularity,
+						breakdown = breakdown,
+						filter = if dim then { { dimension = dim, values = { "x" }, operation = "In" } } else nil,
+					}
+				end
+				expect(ApiSpec.check(body("FunnelUserTotalCount", "None", { "FunnelName" })) ~= nil).toBe(true)
+				expect(ApiSpec.check(body("EconomyTransactionAmount", "None", { "FlowType" })) ~= nil).toBe(true)
+				expect(ApiSpec.check(body("ForwardD1Retention", "None")) ~= nil).toBe(true)
+				expect(ApiSpec.check(body("JourneyNodeUserCount", "None", { "ToNode" })) ~= nil).toBe(true)
+				expect(ApiSpec.check(body("CustomEventCount", "None", { "CustomField1" }, "CustomEventName"))).toBe(nil)
+			end
+		)
+		it(
+			"D-388 継続率の窓は、戻ったかが決まっている日まで前へずらす（月・年・うるう日をまたぐ）",
+			function()
+				expect(Queries.shift("2027-01-01T00:00:00Z", -1)).toBe("2026-12-31T00:00:00Z")
+				expect(Queries.shift("2028-03-01T00:00:00Z", -1)).toBe("2028-02-29T00:00:00Z")
+				expect(Queries.shift("2027-01-31T00:00:00Z", 1)).toBe("2027-02-01T00:00:00Z")
+				for _, q in Queries.list("2027-01-01T00:00:00Z", "2027-01-08T00:00:00Z", master) do
+					if q.id == "d7" then
+						expect(q.body.startTime).toBe("2026-12-25T00:00:00Z")
+						expect(q.body.endTime).toBe("2027-01-01T00:00:00Z")
+					end
+				end
+			end
+		)
+	end)
+
+	describe("D-388 目標からの逆算と KPI", function()
+		it("D-388 同時接続と売上の目標から、要る DAU と ARPDAU を出す", function()
+			local goal = {
+				peakCcu = 1000,
+				revenuePerMonth = 30000,
+				daysPerMonth = 30,
+				peakPerAverage = 2,
+				lifetimeWindowDays = 90,
+			}
+			-- 平均 500 人 ＝ DAU × 30 ÷ 1440 → DAU 24,000。1日 1,000 Robux ÷ 24,000
+			local n = Goal.need(goal, { playtime = 30, d1 = 0.2, d7 = 0.08, d30 = 0.03 })
+			expect(near(n.dauForCcu, 24000)).toBe(true)
+			expect(near(n.arpdau, 1000 / 24000)).toBe(true)
+			expect(near(n.newPerDay * n.lifetimeDays, 24000)).toBe(true)
+		end)
+		it("D-388 1人が残す延べ日数は D1・D7・D30 を通る線の合計", function()
+			expect(near(Goal.lifetimeDays(0.2, 0.08, 0.03, 1), 1.2)).toBe(true)
+			local d6, d7 = Goal.lifetimeDays(0.2, 0.08, 0.03, 6), Goal.lifetimeDays(0.2, 0.08, 0.03, 7)
+			expect(near(d7 - d6, 0.08)).toBe(true)
+			local d29, d30 = Goal.lifetimeDays(0.2, 0.08, 0.03, 29), Goal.lifetimeDays(0.2, 0.08, 0.03, 30)
+			expect(near(d30 - d29, 0.03)).toBe(true)
+			expect(Goal.lifetimeDays(0.2, 0, 0, 90)).toBe(1.2)
+		end)
+		it("D-388 最後の段の目安どおりなら、同時接続と売上の目標に両方届く", function()
+			local v: { [string]: number } = {}
+			for _, k in R.kpis do
+				if k.gate then
+					v[k.metric] = k.gate[#k.gate]
+				end
+			end
+			local n = Goal.need(R.goal, { playtime = v.playtimePerDau, d1 = v.d1, d7 = v.d7, d30 = v.d30 })
+			expect(v.arpdau >= n.arpdau).toBe(true)
+			expect(v.payerCvr * v.arppu >= n.arpdau).toBe(true)
+		end)
+		it("D-388 KPI の指標は tools/analytics の指標にある", function()
+			local names = {}
+			for _, n in Indicators.NAMES do
+				names[n] = true
+			end
+			for _, k in R.kpis do
+				expect(names[k.metric] or k.metric).toBe(true)
+			end
+		end)
+		it(
+			"D-388 必須の KPI が通るまで次の段へ進まない。数字がないときも進まない",
+			function()
+				expect(Kpi.stage({}, R)).toBe(1)
+				local I = indicatorsOf({ onboarding = { 1000, 950, 900, 880, 860, 840, 800, 780, 760, 560 } })
+				-- 見本は段1の必須を全部満たし、段2（おすすめの信号と ARPDAU 0.3）で止まる
+				expect(Kpi.stage(I, R)).toBe(2)
+				local bad = indicatorsOf({ crash = 0.05 })
+				expect(Kpi.stage(bad, R)).toBe(1)
+			end
+		)
+		it("D-388 小さいほど良い KPI は、目安以下で通る", function()
+			local function statusOf(I: any, id: string): string
+				for _, r in Kpi.rows(I, R, 1) do
+					if r.kpi.id == id then
+						return r.status
+					end
+				end
+				return "?"
+			end
+			expect(statusOf(indicatorsOf(), "K2")).toBe("pass") -- 0.2 ≤ 中央 0.25
+			expect(statusOf(indicatorsOf({ bounce = 0.3 }), "K2")).toBe("fail")
+			expect(statusOf(indicatorsOf({ bench = {} }), "K2")).toBe("nobar")
+		end)
+		it("D-388 入口ごとの数・初めての購入・アイテムの出入りを出す", function()
+			local I = indicatorsOf()
+			expect(I.storeByPlace.shop.viewed).toBe(420)
+			expect(I.storeByPlace.shop.bought).toBe(8) -- やめた分は入れない
+			expect(I.firstPurchaseByProduct.prd_locket_first).toBe(16)
+			expect(I.firstPurchaseByProduct.pass_vip).toBe(nil) -- 2回目の購入
+			expect(I.itemFlow.itm_potion_appearance_keep.iap).toBe(48)
+			expect(I.itemFlow.itm_potion_appearance_keep.source).toBe(248)
+			expect(near(I.newOver10, 0.5)).toBe(true)
+		end)
+		it("D-388 割合が1を超えたら、単位の疑いを報告に出す", function()
+			local I = indicatorsOf({ payerCvr = 1.2 })
+			local md = Report.build(I, nil, master, { startTime = "s", endTime = "e" }, "{}")
+			expect(string.find(md, "payerCvr が 1 を超えた", 1, true) ~= nil).toBe(true)
+		end)
+	end)
+
 	describe("D-388 報告", function()
 		it("D-388 報告に主な数字・判定・仮説の欄・要約がある", function()
 			local I = indicatorsOf()
@@ -178,8 +303,10 @@ return function(t)
 				{
 					"## 1. 主な数字",
 					"## 2. オンボーディング",
-					"## 5. 手引きに当てはまったもの",
-					"## 7. 仮説",
+					"## 0. 目標までの道",
+					"## 5. 課金と集客",
+					"## 6. 手引きに当てはまったもの",
+					"## 8. 仮説",
 					"```json",
 				}
 			do

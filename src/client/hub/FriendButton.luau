@@ -20,6 +20,7 @@ local Tokens = require("../ui/Tokens")
 local Words = require("../ui/Words")
 local HubState = require("./HubState")
 local Session = require("../Session")
+local Track = require("../Track")
 local master = require("../Master")
 
 local C = Tokens.color
@@ -184,6 +185,7 @@ local function invite()
 			pcall(function()
 				SocialService:PromptGameInvite(player)
 			end)
+			Track.invitePrompted() -- 計測
 		else
 			Motion.reason(circle, Words.friendInviteOff)
 		end

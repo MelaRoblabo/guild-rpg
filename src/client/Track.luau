@@ -24,12 +24,31 @@ local function getRemote(): RemoteEvent?
 	return remote
 end
 
--- reason：gold・warehouse・condition・busy。target：unlock・expansion・hire・rebirth・train・dispatch・merchant・smith
-function Track.blocked(reason: string, target: string)
+local function send(name: string, payload: any)
 	local r = getRemote()
 	if r then
-		r:FireServer("Blocked", { reason = reason, target = target })
+		r:FireServer(name, payload)
 	end
+end
+
+-- reason：gold・warehouse・condition・busy。target：unlock・expansion・hire・rebirth・train・dispatch・merchant・smith
+function Track.blocked(reason: string, target: string)
+	send("Blocked", { reason = reason, target = target })
+end
+
+-- Robux の入口を見た。place：shop・hire・rebirth_bonus・rebirth_face・rebirth_keep・train。kind：page（ショップ）・window（勧めの窓）
+function Track.storeViewed(place: string, kind: string)
+	send("StoreViewed", { place = place, kind = kind })
+end
+
+-- Roblox の購入画面を開いた。product：Products の表の ID
+function Track.storePrompted(place: string, product: string)
+	send("StorePrompted", { place = place, product = product })
+end
+
+-- 招待の窓を開いた
+function Track.invitePrompted()
+	send("InvitePrompted", {})
 end
 
 -- 押せない理由の文言から種類を決める（お金・出かけ中・それ以外の条件）

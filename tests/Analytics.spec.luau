@@ -363,6 +363,57 @@ return function(t)
 				expect(x.sku).toBe("VipDaily")
 			end
 		end)
+		it(
+			"D-458 売っているアイテムを使ったら出、もらったら入り（購入の分は二重に数えない）",
+			function()
+				local s = oldPlayer()
+				s.items.itm_slot_ticket = 5
+				local before = Analytics.snapshot(s)
+				s.items.itm_slot_ticket = 4
+				local e = ofKind(
+					Analytics.collect(before, s, {}, master, { now = T0, command = { type = "HireReroll" } }),
+					"economy"
+				)
+				expect(#e).toBe(1)
+				expect(e[1].flow).toBe("sink")
+				expect(e[1].currency).toBe("itm_slot_ticket")
+				expect(e[1].amount).toBe(1)
+				expect(e[1].sku).toBe("HireReroll")
+			end
+		)
+		it(
+			"D-458 売る物・配る物が数えるアイテムにないと検証で止まる。通貨は10種類まで",
+			function()
+				local raw = Fixtures.clone(master.raw)
+				table.remove(raw.Analytics.economy.items, 1)
+				expect(hasError(raw, "Analytics.economy.items")).toBe(true)
+				raw = Fixtures.clone(master.raw)
+				for i = 1, 10 do
+					table.insert(raw.Analytics.economy.items, raw.Items[i].id)
+				end
+				expect(hasError(raw, "Analytics.economy.items")).toBe(true)
+			end
+		)
+		it("D-387 経済の記録は同じ種類を1つにまとめる（残高は最後の値）", function()
+			local function rec(sku: string, amount: number, balance: number): any
+				return {
+					kind = "economy",
+					flow = "sink",
+					currency = "Gold",
+					amount = amount,
+					balance = balance,
+					transaction = "Shop",
+					sku = sku,
+				}
+			end
+			local pending = {}
+			for _, r in { rec("Train", 10, 90), rec("Train", 20, 70), rec("HireStart", 5, 65) } do
+				Analytics.mergeEconomy(pending, r)
+			end
+			expect(#pending).toBe(2)
+			expect(pending[1].amount).toBe(30)
+			expect(pending[1].balance).toBe(70)
+		end)
 		it("D-387 所持金が変わらなければ送らない", function()
 			local s = oldPlayer()
 			expect(#ofKind(Analytics.collect(Analytics.snapshot(s), s, {}, master, { now = T0 }), "economy")).toBe(0)
@@ -443,6 +494,62 @@ return function(t)
 		end)
 		it("D-390 RiskyDispatch は端末から送れない（サーバーが目安から判定する）", function()
 			expect(Analytics.fromClient("RiskyDispatch", { forecast = "Hard", dungeon = FIRST }, master)).toBe(nil)
+		end)
+	end)
+
+	describe("D-458 課金の計測", function()
+		it(
+			"D-458 購入は、品・その人の何回目か・始めてからの日を送る（商品とゲームパス）",
+			function()
+				local s = oldPlayer()
+				local function buy(cmd: any): any
+					local before = Analytics.snapshot(s)
+					local r = run(s, cmd)
+					return find(Analytics.collect(before, s, r.events, master, { now = T0 }), function(x)
+						return x.name == "Purchased"
+					end)
+				end
+				local a = buy({ type = "GrantPurchase", productId = "prd_locket_first", purchaseId = "p1" })
+				expect(a.fields.product).toBe("prd_locket_first")
+				expect(a.fields.order).toBe("1-2")
+				expect(a.fields.days).toBe("0-1")
+				local b = buy({ type = "SetPass", passId = "pass_vip", owned = true })
+				expect(b.fields.product).toBe("pass_vip")
+				expect(b.fields.order).toBe("2-3")
+			end
+		)
+		it("D-458 端末からの StorePrompted は、入口と品が表にあるものだけ", function()
+			local ok = Analytics.fromClient("StorePrompted", { place = "shop", product = "pass_vip" }, master)
+			expect(ok.fields.product).toBe("pass_vip")
+			expect(Analytics.fromClient("StorePrompted", { place = "shop", product = "x" }, master)).toBe(nil)
+			expect(Analytics.fromClient("StorePrompted", { place = "x", product = "pass_vip" }, master)).toBe(nil)
+			expect(
+				Analytics.fromClient("StoreClosed", { place = "shop", product = "pass_vip", result = "bought" }, master)
+			).toBe(nil)
+			expect(Analytics.fromClient("InvitePrompted", {}, master) ~= nil).toBe(true)
+		end)
+		it("D-458 見た → 開いた → 買った は同じ回、次に見たら新しい回", function()
+			local store = { visit = 0, step = 0, place = "shop" }
+			local v = Analytics.storeStep(store, "Viewed", "k", master)
+			local p = Analytics.storeStep(store, "Prompted", "k", master)
+			local closed = Analytics.storeClosed(store, "pass_vip", true, "k", master)
+			expect(v.step).toBe(1)
+			expect(p.key).toBe(v.key)
+			expect(closed[1].fields.result).toBe("bought")
+			expect(closed[2].step).toBe(3)
+			expect(closed[2].key).toBe(v.key)
+			expect(Analytics.storeStep(store, "Prompted", "k", master).key ~= v.key).toBe(true)
+			expect(#Analytics.storeClosed(store, "pass_vip", false, "k", master)).toBe(1)
+		end)
+		it("D-390 チュートリアルの終わりに、秒の帯と終わり方を送る", function()
+			local s = newPlayer()
+			local before = Analytics.snapshot(s)
+			local r = run(s, { type = "TutorialSkip" }, T0 + 400)
+			local e = find(Analytics.collect(before, s, r.events, master, { now = T0 + 400 }), function(x)
+				return x.name == "TutorialEnded"
+			end)
+			expect(e.fields.how).toBe("skip")
+			expect(e.fields.seconds).toBe("300-600")
 		end)
 	end)
 

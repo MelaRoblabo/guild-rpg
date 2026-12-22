@@ -6,7 +6,9 @@
 --   sender:join(session)                         入ったとき（Session journey の回の ID を作る）
 --   sender:track(session, before, events, opts)  コマンド・時間の進みのあと（before＝core の Analytics.snapshot）
 --   sender:leave(session)                        抜けたとき（SessionEnded）
---   sender:fromClient(session, name, payload)    端末からの知らせ（Track の RemoteEvent。Blocked）
+--   sender:fromClient(session, name, payload)    端末からの知らせ（Track の RemoteEvent。Blocked・StoreViewed など）
+--   sender:promptClosed(session, productId, bought)  Roblox の購入画面が閉じた（Purchases）
+-- 経済の記録は、同じ種類を economyFlushSeconds だけまとめてから送る（長押しのトレーニングで1分の枠を使い切らないため）
 --
 -- Studio では Roblox が受け取らないので、送らずに出力へ書く（[Analytics] で始まる行。作った記録を目で確かめる用）。
 -- 送る量は1分に「perMinuteBase + perMinutePerPlayer × 人数」まで（Roblox の上限）。超えた分は捨てて、1分ごとに数を warn する。
@@ -168,12 +170,43 @@ function Analytics.join(self: any, session: any)
 		journey = { key = HttpService:GenerateGUID(false), sent = {} },
 		startedAt = os.time(),
 		clientTimes = {},
+		economy = {}, -- まとめている経済の記録（Core.mergeEconomy）
+		store = { visit = 0, step = 0, place = "unknown" }, -- Robux の入口のファネル（Core.storeStep）
 	}
 	local ok, records = pcall(Core.onJoin, session.state, self.master, os.time(), session.analytics.journey)
 	if ok then
 		self:send(session.player, records)
 	else
 		warn(`[Analytics] 入ったときの記録を作れなかった（{session.userId}）：{records}`)
+	end
+end
+
+-- まとめた経済の記録を送って空にする
+function Analytics.flushEconomy(self: any, session: any, a: any)
+	local list = a.economy
+	a.economy = {}
+	a.flushing = false
+	self:send(session.player, list)
+end
+
+-- 経済の記録はまとめ、ほかはすぐ送る
+function Analytics.dispatch(self: any, session: any, a: any, records: { any })
+	local now = {}
+	for _, r in records do
+		if r.kind == "economy" then
+			Core.mergeEconomy(a.economy, r)
+		else
+			table.insert(now, r)
+		end
+	end
+	self:send(session.player, now)
+	if #a.economy > 0 and not a.flushing then
+		a.flushing = true
+		task.delay(self.master.analytics.send.economyFlushSeconds, function()
+			if session.analytics == a then -- 抜けたあとは leave が送り終えている
+				self:flushEconomy(session, a)
+			end
+		end)
 	end
 end
 
@@ -191,7 +224,7 @@ function Analytics.track(self: any, session: any, before: any, events: { any }, 
 		forecast = o.forecast,
 	})
 	if ok then
-		self:send(session.player, records)
+		self:dispatch(session, a, records)
 	else
 		warn(`[Analytics] 記録を作れなかった（{session.userId}）：{records}`)
 	end
@@ -203,6 +236,7 @@ function Analytics.leave(self: any, session: any)
 		return
 	end
 	session.analytics = nil
+	self:flushEconomy(session, a)
 	local ok, records = pcall(Core.onLeave, session.state, self.master, os.time(), a.startedAt)
 	if ok then
 		self:send(session.player, records)
@@ -232,6 +266,19 @@ function Analytics.fromClient(self: any, session: any, name: any, payload: any)
 	local record = Core.fromClient(name, payload, self.master)
 	if record then
 		self:send(session.player, { record })
+		if name == "StoreViewed" or name == "StorePrompted" then
+			a.store.place = record.fields.place
+			local step = if name == "StoreViewed" then "Viewed" else "Prompted"
+			self:send(session.player, { Core.storeStep(a.store, step, a.journey.key, self.master) })
+		end
+	end
+end
+
+-- Roblox の購入画面が閉じた。買ったか、やめたか
+function Analytics.promptClosed(self: any, session: any, productId: string, bought: boolean)
+	local a = session.analytics
+	if a then
+		self:send(session.player, Core.storeClosed(a.store, productId, bought, a.journey.key, self.master))
 	end
 end
 

@@ -139,9 +139,24 @@ function Purchases.start(sessions: any, master: any)
 		function(player: Player, robloxId: number, purchased: boolean)
 			local passId = passIds[robloxId]
 			local session = sessions:get(player)
+			if passId and session then
+				sessions.analytics:promptClosed(session, passId, purchased)
+			end
 			if purchased and passId and session then
 				runServerCommand(sessions, session, { type = "SetPass", passId = passId, owned = true })
 				sessions:saveNow(session)
+			end
+		end
+	)
+
+	-- 計測だけ（品を渡すのは ProcessReceipt）
+	MarketplaceService.PromptProductPurchaseFinished:Connect(
+		function(userId: number, robloxId: number, purchased: boolean)
+			local player = Players:GetPlayerByUserId(userId)
+			local session = player and sessions:get(player)
+			local productId = productIds[robloxId]
+			if session and productId then
+				sessions.analytics:promptClosed(session, productId, purchased)
 			end
 		end
 	)

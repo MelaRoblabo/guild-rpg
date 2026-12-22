@@ -93,7 +93,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	else
 		-- チケットが0：値段を添え、押すと Robux の購入画面（D-458 ③⑥）。有料の抽選を買えない人には値段を出さない
 		kind, costText, costIcon = "gold", Offer.cost("itm_slot_ticket") or I.plus, I.ticket
-		Offer.window("itm_slot_ticket")
+		Offer.window("itm_slot_ticket", "hire")
 	end
 	local reroll = Components.button({
 		kind = kind,
@@ -107,7 +107,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		onClick = function()
 			if h.freeRerollsLeft <= 0 and tickets <= 0 then
 				-- チケットを買う（Roblox の購入画面を重ね、閉じるとこの画面に戻る：D-226 ④）
-				Offer.buy("itm_slot_ticket", actions)
+				Offer.buy("itm_slot_ticket", "hire", actions)
 				return
 			end
 			local r = Session.sendAndWait({ type = "HireReroll" })

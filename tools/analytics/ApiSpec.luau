@@ -1,0 +1,568 @@
+--!strict
+-- Analytics Query API の指標の決まり（使う指標だけ）。Roblox の資料 docs/cloud/guides/analytics/metrics（2026-12-18 更新）から抜き出した。
+--   granularities＝選べる粒度。breakdown＝分ける・絞るの両方に使える次元。filterOnly＝絞り込みにしか使えない次元（分けると 400）
+-- Queries の問い合わせは、送る前とテストで ApiSpec.check に通す。Roblox が資料を変えたらここを直す。
+
+local ApiSpec = {}
+
+ApiSpec.METRICS = {
+	DailyActiveUsers = {
+		granularities = { "OneDay", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AcquisitionSource",
+			"AgeGroupV2",
+			"Country",
+			"FirstPlayAcquisitionSource",
+			"Gender",
+			"IsNewUser",
+			"Locale",
+			"OperatingSystem",
+			"Platform",
+			"UserO18Eligibility",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	MonthlyActiveUsers = {
+		granularities = { "OneDay" },
+		breakdown = {
+			"AgeGroupV2",
+			"Country",
+			"FirstPlayAcquisitionSource",
+			"Gender",
+			"IsNewUser",
+			"Locale",
+			"OperatingSystem",
+			"Platform",
+			"UserO18Eligibility",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	DauMauStickiness = {
+		granularities = { "OneDay" },
+		breakdown = {
+			"AgeGroupV2",
+			"Country",
+			"FirstPlayAcquisitionSource",
+			"Gender",
+			"Locale",
+			"OperatingSystem",
+			"Platform",
+			"UserO18Eligibility",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	ForwardD1Retention = {
+		granularities = { "OneDay" },
+		breakdown = {
+			"AcquisitionSource",
+			"AgeGroupV2",
+			"Country",
+			"FirstPlayAcquisitionSource",
+			"Gender",
+			"Locale",
+			"OperatingSystem",
+			"Platform",
+			"UserO18Eligibility",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	ForwardD7Retention = {
+		granularities = { "OneDay" },
+		breakdown = {
+			"AcquisitionSource",
+			"AgeGroupV2",
+			"Country",
+			"FirstPlayAcquisitionSource",
+			"Gender",
+			"Locale",
+			"OperatingSystem",
+			"Platform",
+			"UserO18Eligibility",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	ForwardD30Retention = {
+		granularities = { "OneDay" },
+		breakdown = {
+			"AcquisitionSource",
+			"AgeGroupV2",
+			"Country",
+			"FirstPlayAcquisitionSource",
+			"Gender",
+			"Locale",
+			"OperatingSystem",
+			"Platform",
+			"UserO18Eligibility",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	AverageSessionLengthMinutes = {
+		granularities = { "OneDay", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AgeGroupV2",
+			"Country",
+			"FirstPlayAcquisitionSource",
+			"Gender",
+			"IsNewUser",
+			"Locale",
+			"OperatingSystem",
+			"Platform",
+			"UserO18Eligibility",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	AveragePlayTimeMinutesPerDAU = {
+		granularities = { "OneDay", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AgeGroupV2",
+			"Country",
+			"FirstPlayAcquisitionSource",
+			"Gender",
+			"IsNewUser",
+			"Locale",
+			"OperatingSystem",
+			"Platform",
+			"UserO18Eligibility",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	AverageRevenuePerUser = {
+		granularities = { "OneDay", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AgeGroupV2",
+			"Country",
+			"Gender",
+			"Locale",
+			"OperatingSystem",
+			"Platform",
+			"UserO18Eligibility",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	AverageRevenuePerPayingUser = {
+		granularities = { "OneDay", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AgeGroupV2",
+			"Country",
+			"Gender",
+			"Locale",
+			"OperatingSystem",
+			"Platform",
+			"UserO18Eligibility",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	PayingUsersCVR = {
+		granularities = { "OneDay", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AgeGroupV2",
+			"Country",
+			"Gender",
+			"Locale",
+			"OperatingSystem",
+			"Platform",
+			"UserO18Eligibility",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	PayingUsers = {
+		granularities = { "OneDay", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AgeGroupV2",
+			"Country",
+			"Gender",
+			"Locale",
+			"OperatingSystem",
+			"Platform",
+			"UserO18Eligibility",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	DailyRevenue = {
+		granularities = { "OneDay", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AgeGroupV2",
+			"BalanceType",
+			"Country",
+			"Gender",
+			"Locale",
+			"OperatingSystem",
+			"Platform",
+			"RevenueSource",
+			"UserO18Eligibility",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	ItemMonetizationRevenue = {
+		granularities = { "OneHour", "OneDay", "None" },
+		breakdown = {
+			"CollectibleItemTargetType",
+			"CollectibleItemTargetTypeId",
+			"CollectibleItemType",
+			"ProductKey",
+			"ProductType",
+			"SalesLocation",
+		},
+		filterOnly = {},
+	},
+	UniqueUsersWithImpressions = {
+		granularities = { "OneDay", "None" },
+		breakdown = {
+			"AcquisitionSource",
+			"AgeGroupV2",
+			"Gender",
+			"IsNewUser",
+			"OperatingSystem",
+			"Platform",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	UniqueUsersWithPlaySessions = {
+		granularities = { "OneDay", "None", "OneWeek" },
+		breakdown = {
+			"AcquisitionSource",
+			"AgeGroupV2",
+			"FunnelSource",
+			"Gender",
+			"IsNewUser",
+			"OperatingSystem",
+			"Platform",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	QualifiedEndToEndCVR = {
+		granularities = { "OneDay", "None" },
+		breakdown = {
+			"AcquisitionSource",
+			"AgeGroupV2",
+			"Gender",
+			"IsNewUser",
+			"OperatingSystem",
+			"Platform",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
+	RFYPlayThroughRate = {
+		granularities = { "OneDay" },
+		breakdown = { "AgeGroupV2", "Gender" },
+		filterOnly = {},
+	},
+	RFYDuration0To60 = {
+		granularities = { "OneDay" },
+		breakdown = { "AgeGroupV2", "Gender" },
+		filterOnly = {},
+	},
+	RFYDuration61To180 = {
+		granularities = { "OneDay" },
+		breakdown = { "AgeGroupV2", "Gender" },
+		filterOnly = {},
+	},
+	RFYD1Playtime = {
+		granularities = { "OneDay" },
+		breakdown = { "AgeGroupV2", "Gender" },
+		filterOnly = {},
+	},
+	RFYD2To7Playtime = {
+		granularities = { "OneDay" },
+		breakdown = { "AgeGroupV2", "Gender" },
+		filterOnly = {},
+	},
+	RFYD8To28Playtime = {
+		granularities = { "OneDay" },
+		breakdown = { "AgeGroupV2", "Gender" },
+		filterOnly = {},
+	},
+	RFYD2To7PlayDays = {
+		granularities = { "OneDay" },
+		breakdown = { "AgeGroupV2", "Gender" },
+		filterOnly = {},
+	},
+	RFYD8To28PlayDays = {
+		granularities = { "OneDay" },
+		breakdown = { "AgeGroupV2", "Gender" },
+		filterOnly = {},
+	},
+	RFYD2To7CoplayDays = {
+		granularities = { "OneDay" },
+		breakdown = { "AgeGroupV2", "Gender" },
+		filterOnly = {},
+	},
+	RFYD2To7QualifiedPlaySessions = {
+		granularities = { "OneDay" },
+		breakdown = { "AgeGroupV2", "Gender" },
+		filterOnly = {},
+	},
+	RFYD2To7SpendDays = {
+		granularities = { "OneDay" },
+		breakdown = { "AgeGroupV2", "Gender" },
+		filterOnly = {},
+	},
+	RFYD2To7RobuxSpend = {
+		granularities = { "OneDay" },
+		breakdown = { "AgeGroupV2", "Gender" },
+		filterOnly = {},
+	},
+	PeakConcurrentPlayers = {
+		granularities = { "OneMinute", "HalfHour", "OneHour", "OneDay" },
+		breakdown = { "MemoryGroup", "OperatingSystem", "Place", "PlaceVersion", "Platform" },
+		filterOnly = {},
+	},
+	ClientCrashRate15m = {
+		granularities = { "OneMinute", "HalfHour", "OneHour", "OneDay" },
+		breakdown = { "MemoryGroup", "OperatingSystem", "Place", "PlaceVersion", "Platform" },
+		filterOnly = {},
+	},
+	ClientFpsAvg = {
+		granularities = { "OneMinute", "HalfHour", "OneHour", "OneDay" },
+		breakdown = { "MemoryGroup", "OperatingSystem", "Place", "PlaceVersion", "Platform" },
+		filterOnly = {},
+	},
+	ServerFrameRateAvg = {
+		granularities = { "OneMinute", "HalfHour", "OneHour", "OneDay" },
+		breakdown = { "Place" },
+		filterOnly = {},
+	},
+	ServerCrashCount = {
+		granularities = { "OneMinute", "HalfHour", "OneHour", "OneDay" },
+		breakdown = { "CrashType", "Place" },
+		filterOnly = {},
+	},
+	FunnelUserTotalCount = {
+		granularities = { "None" },
+		breakdown = { "FunnelStep" },
+		filterOnly = {
+			"AgeGroup",
+			"CustomField1",
+			"CustomField2",
+			"CustomField3",
+			"FunnelName",
+			"Gender",
+			"IsNewUser",
+			"OperatingSystem",
+			"PayerStatus",
+			"Platform",
+		},
+	},
+	CustomEventCount = {
+		granularities = { "OneDay", "OneHour", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AgeGroup",
+			"CustomField1",
+			"CustomField2",
+			"CustomField3",
+			"Gender",
+			"IsNewUser",
+			"OperatingSystem",
+			"PayerStatus",
+			"Platform",
+		},
+		filterOnly = { "CustomEventName" },
+	},
+	CustomEventCountUser = {
+		granularities = { "OneDay", "OneHour", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AgeGroup",
+			"CustomField1",
+			"CustomField2",
+			"CustomField3",
+			"Gender",
+			"IsNewUser",
+			"OperatingSystem",
+			"PayerStatus",
+			"Platform",
+		},
+		filterOnly = { "CustomEventName" },
+	},
+	CustomEventSumValue = {
+		granularities = { "OneDay", "OneHour", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AgeGroup",
+			"CustomField1",
+			"CustomField2",
+			"CustomField3",
+			"Gender",
+			"IsNewUser",
+			"OperatingSystem",
+			"PayerStatus",
+			"Platform",
+		},
+		filterOnly = { "CustomEventName" },
+	},
+	JourneyNodeUserCount = {
+		granularities = { "None" },
+		breakdown = {
+			"AgeGroup",
+			"CustomField1",
+			"CustomField2",
+			"CustomField3",
+			"FromNode",
+			"FromStage",
+			"Gender",
+			"IsNewUser",
+			"JourneyName",
+			"JourneyVersion",
+			"OperatingSystem",
+			"PayerStatus",
+			"Platform",
+		},
+		filterOnly = {},
+	},
+	EconomyTransactionAmount = {
+		granularities = { "OneDay", "OneHour", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AgeGroup",
+			"CustomField1",
+			"CustomField2",
+			"CustomField3",
+			"FlowType",
+			"Gender",
+			"IsNewUser",
+			"ItemSku",
+			"OperatingSystem",
+			"PayerStatus",
+			"Platform",
+			"TransactionType",
+		},
+		filterOnly = { "CurrencyType" },
+	},
+	EconomyAverageWalletBalance = {
+		granularities = { "OneDay", "OneHour", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AgeGroup",
+			"CustomField1",
+			"CustomField2",
+			"CustomField3",
+			"Gender",
+			"IsNewUser",
+			"OperatingSystem",
+			"PayerStatus",
+			"Platform",
+		},
+		filterOnly = { "CurrencyType" },
+	},
+} :: { [string]: { granularities: { string }, breakdown: { string }, filterOnly: { string } } }
+
+-- 必ず絞り込みが要る次元（指標の名前の頭 → 次元）。絞らないと違うものが混ざるか、400 になる
+local REQUIRED = {
+	{ prefix = "Funnel", dimension = "FunnelName" },
+	{ prefix = "CustomEvent", dimension = "CustomEventName" },
+	{ prefix = "Economy", dimension = "CurrencyType" },
+}
+
+-- 問い合わせの本文が決まりに合っているか。合っていれば nil、違えばわけ
+function ApiSpec.check(body: { [string]: any }): string?
+	local m = ApiSpec.METRICS[body.metric]
+	if m == nil then
+		return `知らない指標: {tostring(body.metric)}`
+	end
+	if not table.find(m.granularities, body.granularity) then
+		return `{body.metric}: 粒度 {tostring(body.granularity)} は選べない`
+	end
+	for _, d in body.breakdown or {} do
+		if not table.find(m.breakdown, d) then
+			return `{body.metric}: {d} では分けられない`
+		end
+	end
+	local filtered: { [string]: boolean } = {}
+	for _, f in body.filter or {} do
+		if not table.find(m.breakdown, f.dimension) and not table.find(m.filterOnly, f.dimension) then
+			return `{body.metric}: {f.dimension} では絞れない`
+		end
+		filtered[f.dimension] = true
+	end
+	for _, r in REQUIRED do
+		if string.sub(body.metric, 1, #r.prefix) == r.prefix and not filtered[r.dimension] then
+			return `{body.metric}: {r.dimension} の絞り込みが要る`
+		end
+	end
+	if body.limit and (body.granularity ~= "None" or #(body.breakdown or {}) == 0) then
+		return `{body.metric}: limit は粒度 None で分けるときだけ`
+	end
+	return nil
+end
+
+return ApiSpec

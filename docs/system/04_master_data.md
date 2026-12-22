@@ -424,19 +424,19 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 
 ゲームの動きには使わない、計測（Roblox AnalyticsService）のための表。出来事を記録に変えるのは `src/core/Analytics`（状態を持たない）、送るのは `src/server/Analytics`（MA-2）。設計は `docs/reports/Analytics_design.md`、どの数字を見てどの値を変えるかは `docs/reports/Analytics_playbook.md`。
 
-- `limits`：Roblox の上限（ファネル10本・1本100段、独自のイベント100個・項目3つ、Journeys の段10・分かれ道10、名前50字）。Roblox が変えたらここを直す。
+- `limits`：Roblox の上限（ファネル10本・1本100段、独自のイベント100個・項目3つ、Journeys の段10・分かれ道10、名前50字、経済の通貨10種類）。Roblox が変えたらここを直す。
 - `bands`：項目の値を丸める帯（下限の昇順）。値は「下限-次の下限」、最後は「下限+」の文字（`Analytics.band`）。ID や数をそのまま送らない（項目の値は全部で8,000まで）。
 - `onboarding`：オンボーディングのファネルの段。`chapter`（チュートリアルの章に入ったら）か `on`（`join`・`tutorialDone`・`firstOwnDispatch`）。
-- `funnels`：流れのファネル（雇う・転生・旅の商人・宝箱を開ける）。回ごとの ID は回数の累計から作る。
+- `funnels`：流れのファネル（雇う・転生・旅の商人・宝箱を開ける・Robux の入口 Purchase）。回ごとの ID は回数の累計から作る。
 - `journeys`：段の並びと分かれ道。`once`（1人1回。セーブの `analytics.once` に印：03章）か `session`（遊ぶたび）。
 - `progressionPath`：進行のイベントの道の名前。普通のダンジョンだけ数える。
-- `economy`：通貨の名前、コマンドごとの取引の種類（`Enum.AnalyticsEconomyTransactionType` の名前）、時間が進んで入った分と、その他。
-- `customEvents`：独自のイベントの名前と項目。`from = "client"` は端末から知らせる命令で作る（MA-2）、`from = "leave"` は抜けたとき。
+- `economy`：通貨の名前、コマンドごとの取引の種類（`Enum.AnalyticsEconomyTransactionType` の名前）、時間が進んで入った分と、その他。`items` は出入りを数えるアイテム（Robux で売る物・配る物と強化石。通貨はアイテムの ID）。
+- `customEvents`：独自のイベントの名前と項目。`from = "client"` は端末から知らせる命令で作る（MA-2）、`from = "leave"` は抜けたとき、`from = "server"` はサーバーの Roblox の知らせ（購入画面が閉じた）。ファネルの項目は最初の段の値しか見られないので、途中の段で分けたい数は独自のイベントで送る。
 - `clientValues`：端末から知らせるイベント（`from = "client"`）の値の候補。これ以外は捨てる（`Analytics.fromClient`）。
 - `riskyForecasts`：RiskyDispatch にする目安の段（Forecast の段 → 送る値）。自分で送り出す直前の目安で判定する（サーバー）。
-- `send`：送る量。1分の上限 `perMinuteBase + perMinutePerPlayer × 人数`（Roblox の上限）と、1人が端末から知らせてよい回数 `clientPerMinute`（1分あたり）。
+- `send`：送る量。1分の上限 `perMinuteBase + perMinutePerPlayer × 人数`（Roblox の上限）と、1人が端末から知らせてよい回数 `clientPerMinute`（1分あたり）、経済の記録をまとめる秒 `economyFlushSeconds`。
 - `overrides`：A/B テストで上書きできる値（D-389。11章 §11）。1行は `config`（ConfigService のキー）・`path`（src/data の中の場所）・`min`・`max`・`integer`。今は空（テストを決めたときに足す）。
-- 検証：名前の字（英数字と `._-`、先頭に `_` なし、50字まで）、帯の昇順、章の昇順、ファネルの本数、Journeys の once と session のどちらか片方・段と分かれ道の数・重複、取引の種類、独自のイベントの数と項目の数、`clientValues` は端末から作るイベントの項目だけ、`riskyForecasts` の段、`send` の数、`overrides` のキーの字と重複・場所に数があること・今の値が範囲の中にあること。
+- 検証：名前の字（英数字と `._-`、先頭に `_` なし、50字まで）、帯の昇順、章の昇順、ファネルの本数、Journeys の once と session のどちらか片方・段と分かれ道の数・重複、取引の種類、独自のイベントの数と項目の数、`clientValues` は端末から作るイベントの項目だけ、`riskyForecasts` の段、`send` の数、`economy.items` に売る物・配る物が全部あり通貨の上限までか、`overrides` のキーの字と重複・場所に数があること・今の値が範囲の中にあること。
 
 ## 17. 毎週の報告の判定（AnalyticsReport.luau、MA-3。D-388・D-390）
 
@@ -445,6 +445,8 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 - `onboardingFunnelName`：Analytics Query API でのオンボーディングのファネルの名前（資料にないので、最初の取り込みで確かめる）。
 - `tutorialSecondsExpected`：チュートリアルを終えるまでの想定の秒（手引き §2.2 の約5分）。P2 はこの2倍と比べる。
 - `bigChange`：前の週から「大きく変わった」とする差の割合（報告の先頭に印）。
+- `goal`：目標（同時接続の最大・月の Robux）と、逆算に使う仮の値。計算は `tools/analytics/Goal`。
+- `stages`・`kpis`：段の名前と KPI の表（`docs/reports/KPI_design.md` §4）。`gate` は段ごとの目安、`lower` は小さいほど良い、`bench` は Benchmarks API の指標、`must` は次の段へ進むのに必須、`lever` は目標の掛け算の項。`gate` は後の段ほど厳しく、`gate` か `bench` のどちらかが要る。
 - `rules`：手引き §3 の P1〜P15。`kind = "auto"` は指標（`metric`）を `op`（`>` `>=` `<` `<=`）と `value` で判定する。`kind = "observe"` は手引きにしきい値の数がない、または分析で取れないもので、判定せず `look` の数字を並べて人が見る（`why` にわけ）。`think`・`try`・`next`・`check` は手引きの欄。
 - 検証：P と番号、重複、kind、auto の metric・op・value、observe の why、欄の文字。指標の名前が `tools/analytics/Indicators` にあることはテスト（`tests/AnalyticsReport.spec.luau`）で確かめる。
 

@@ -3,6 +3,7 @@
 --   POST https://apis.roblox.com/analytics-query-api/v1/universes/{universe}/metrics
 --   202 なら答えの path を GET https://apis.roblox.com/analytics-query-api/{path} で done になるまで待つ
 -- 上限は POST が1分に30回（キーの持ち主ごと）なので、問い合わせの間を空ける。待ちの間隔と最大の待ちは資料にないので、ここで決める。
+--   POST https://apis.roblox.com/analytics-benchmark/v1/universes/{universe}/benchmarks（ほかのゲームとの比べ。すぐ答えが返る）
 -- まだ本物の場所では試していない（最初の取り込みで確かめる）。
 
 local net = require("@lune/net")
@@ -12,6 +13,7 @@ local task = require("@lune/task")
 local Client = {}
 
 local BASE = "https://apis.roblox.com/analytics-query-api"
+local BENCHMARK = "https://apis.roblox.com/analytics-benchmark"
 local GAP_SECONDS = 2.1 -- POST の間（1分に30回まで）
 local POLL_SECONDS = 2
 local POLL_TRIES = 90
@@ -50,6 +52,15 @@ function Client.query(universe: string, key: string, body: any): any
 	return answer
 end
 
+-- ほかのゲームとの比べ → 答え
+function Client.benchmark(universe: string, key: string, body: any): any
+	local status, answer = call("POST", `{BENCHMARK}/v1/universes/{universe}/benchmarks`, key, body)
+	if status ~= 200 then
+		return { done = true, error = { code = status, message = "比べる数字を取れなかった" } }
+	end
+	return answer
+end
+
 -- 問い合わせの一覧をまとめて → { [id] = 答え }
 function Client.run(universe: string, key: string, queries: { any }, log: ((string) -> ())?): { [string]: any }
 	local out = {}
@@ -60,7 +71,9 @@ function Client.run(universe: string, key: string, queries: { any }, log: ((stri
 		if log then
 			log(`  {i}/{#queries} {q.id}（{q.body.metric}）`)
 		end
-		out[q.id] = Client.query(universe, key, q.body)
+		out[q.id] = if q.kind == "benchmark"
+			then Client.benchmark(universe, key, q.body)
+			else Client.query(universe, key, q.body)
 	end
 	return out
 end

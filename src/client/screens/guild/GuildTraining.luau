@@ -812,11 +812,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 		if reason == Words.reason.notEnoughGold then
 			-- ゴールドが足りない瞬間の入口：トレーニングチケット（D-458 ③⑥）
-			local offer = Offer.button(Training.TICKET)
+			local offer = Offer.button(Training.TICKET, "train")
 			if offer then
 				offer.LayoutOrder = 1
 				offer.Parent = actions
-				Offer.window(Training.TICKET)
+				Offer.window(Training.TICKET, "train")
 			end
 		end
 		-- 「Hold to repeat」は Train の真上に、面とボタンの間の余白に置く

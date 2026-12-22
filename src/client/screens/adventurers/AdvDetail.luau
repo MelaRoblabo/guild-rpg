@@ -813,7 +813,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			if why == Words.reason.notEnoughGold then
 				-- ゴールドが足りない瞬間の入口：トレーニングチケット（D-458 ③⑥）
-				local offer = Offer.button(Training.TICKET)
+				local offer = Offer.button(Training.TICKET, "train")
 				if offer then
 					offer.LayoutOrder = 2
 					offer.Parent = actions

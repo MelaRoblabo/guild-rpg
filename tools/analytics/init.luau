@@ -22,6 +22,7 @@ local serde = require("@lune/serde")
 
 local Data = require("../src/data")
 local MasterData = require("../src/core/MasterData")
+local ApiSpec = require("@self/ApiSpec")
 local Client = require("@self/Client")
 local Indicators = require("@self/Indicators")
 local Journeys = require("@self/Journeys")
@@ -120,7 +121,7 @@ local function writeReport(answers: { [string]: any }, name: string, meta: any)
 	fs.writeFile(`out/analytics/{name}.md`, md)
 	print(`out/analytics/{name}.md（報告）と {name}.json（次の週と比べる要約）に書いた`)
 	if #problems > 0 then
-		print(`取れなかった問い合わせ {#problems} 件（報告の §8）`)
+		print(`取れなかった問い合わせ {#problems} 件（報告の §9）`)
 	end
 end
 
@@ -145,7 +146,13 @@ local function fetch()
 		error("--universe（または ROBLOX_UNIVERSE_ID）と環境変数 ROBLOX_ANALYTICS_KEY が要る")
 	end
 	local master = MasterData.load(Data)
-	local queries = Queries.list(`{s}T00:00:00Z`, `{e}T00:00:00Z`, master.analyticsReport)
+	local queries = Queries.list(`{s}T00:00:00Z`, `{e}T00:00:00Z`, master)
+	for _, q in queries do
+		local why = if q.kind == "metric" then ApiSpec.check(q.body) else nil
+		if why then
+			error(`問い合わせ {q.id} が資料の決まりに合わない：{why}`)
+		end
+	end
 	print(`{#queries} 件を問い合わせる（1分に30回まで）`)
 	local answers = Client.run(universe, key, queries, print)
 	fs.writeDir("out/analytics")

@@ -3,6 +3,7 @@
 -- 指標の名前は src/data/AnalyticsReport.luau の rules（metric・look）が使う。名前を変えたら表も直す。
 -- 値は数（割合は 0〜1）か、分布の表 { [値] = 数 }、または文字。取れないときは入れない（nil）。
 
+local Goal = require("./Goal")
 local Snapshot = require("./Snapshot")
 
 local Indicators = {}
@@ -10,6 +11,7 @@ local Indicators = {}
 Indicators.NAMES = {
 	"dau",
 	"dauDays",
+	"days",
 	"newUsers",
 	"d1",
 	"d7",
@@ -40,6 +42,56 @@ Indicators.NAMES = {
 	"walletGrowth",
 	"levelCapByDays",
 	"warehouseFullPerDau",
+	-- KPI（docs/reports/KPI_design.md §4）
+	"mau",
+	"stickiness",
+	"d30",
+	"d1BySource",
+	"d1ByPlatform",
+	"peakCcu",
+	"peakPerAverage",
+	"dauByPlatform",
+	"dauByCountry",
+	"impressionsBySource",
+	"playsBySource",
+	"qualifiedPlayRateBySource",
+	"rfyPlayThrough",
+	"rfyBounce60",
+	"rfyBounce180",
+	"rfyPlaytimeD1",
+	"rfyPlaytime2to7",
+	"rfyPlaytime8to28",
+	"rfyPlayDays2to7",
+	"rfyPlayDays8to28",
+	"rfyCoplay2to7",
+	"rfySessions2to7",
+	"rfySpendDays2to7",
+	"rfySpend2to7",
+	"tutorialDoneRate",
+	"firstOwnDispatchRate",
+	"newOver10",
+	"revenue",
+	"revenuePerMonth",
+	"revenueBySource",
+	"payerCvr",
+	"arppu",
+	"arpdau",
+	"arpdauByPlatform",
+	"arpdauByCountry",
+	"itemRevenue",
+	"purchaseFunnel",
+	"storeByPlace",
+	"firstPurchaseByDays",
+	"firstPurchaseByProduct",
+	"firstClearUsers",
+	"economyBySku",
+	"itemFlow",
+	"invitesPerDau",
+	"crashRate",
+	"fpsWorst",
+	"serverFps",
+	"serverCrash",
+	"benchmarks",
 }
 
 local function lower(s: string?): string
@@ -86,6 +138,31 @@ local function ratio(a: number?, b: number?): number?
 		return nil
 	end
 	return a / b
+end
+
+-- 最初の系列に f を当てる（系列が1つの指標）
+local function first(list: { Snapshot.Series }?, f: (Snapshot.Series) -> number?): number?
+	return if list and list[1] then f(list[1]) else nil
+end
+
+-- 次元 dim の値ごとの平均（率は足せない）
+local function meanByDim(list: { Snapshot.Series }?, dim: string): { [string]: number }?
+	if list == nil then
+		return nil
+	end
+	local out = {}
+	for _, s in list do
+		out[s.dims[dim] or "?"] = Snapshot.mean(s)
+	end
+	return out
+end
+
+local function extreme(t: { [string]: number }?, pick: (number, number) -> number): number?
+	local best: number? = nil
+	for _, v in t or {} do
+		best = if best then pick(best, v) else v
+	end
+	return best
 end
 
 -- 帯「lo-hi」「lo+」の下限
@@ -138,6 +215,7 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 	if dau then
 		I.dau = Snapshot.mean(dau)
 		I.dauDays = Snapshot.sum(dau)
+		I.days = #dau.points
 	end
 	if series.dauByNew then
 		I.newUsers = total(only(series.dauByNew, { IsNewUser = "true" }))
@@ -175,6 +253,8 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 			if doneStep > 0 and onb[doneStep + 1] then
 				I.firstOwnDispatchChurn = ratio(st[doneStep] - st[doneStep + 1], st[doneStep])
 			end
+			I.tutorialDoneRate = ratio(st[doneStep], st[1])
+			I.firstOwnDispatchRate = if I.firstOwnDispatchChurn then 1 - I.firstOwnDispatchChurn else nil
 			-- P3：Skip 率（締めに届いた人のうち Skip した人）
 			if series.customUsers and doneStep > 0 then
 				I.skipRate =
@@ -192,8 +272,12 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 		end
 	end
 	-- P2：締めに届いた人の「入ってからの秒」の中央の帯
-	if series.onboardingSeconds and doneStep > 0 then
-		local dist = byDim(only(series.onboardingSeconds, { FunnelStep = tostring(doneStep) }), "CustomField1")
+	-- （Skip しないで終えた人。ファネルの項目は最初の段の値しか残らないので、独自のイベントで見る）
+	if series.customUsers then
+		local dist = byDim(
+			only(series.customUsers, { CustomEventName = "TutorialEnded", CustomField2 = "done" }),
+			"CustomField1"
+		)
 		local med = medianBand(dist)
 		if med then
 			I.tutorialSecondsMedian = med
@@ -203,7 +287,7 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 
 	-- Journeys（D-387 ③）
 	if series.journeyNodes then
-		local nodes = byDim(only(series.journeyNodes, { JourneyName = "FirstDay" }), "ToNode")
+		local nodes = byDim(only(series.journeyNodes, { JourneyName = "FirstDay" }), "FromNode")
 		if next(nodes) then
 			I.firstDayNodes = nodes
 			local cl, rt = nodes.Cleared or 0, nodes.Retreated or 0
@@ -276,6 +360,149 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 	local w = series.wallet and series.wallet[1]
 	if w and #w.points >= 2 and w.points[1].value > 0 then
 		I.walletGrowth = w.points[#w.points].value / w.points[1].value - 1
+	end
+
+	-- 継続・人数（KPI）
+	I.mau = first(series.mau, function(s)
+		return Snapshot.lastMean(s, 1)
+	end)
+	I.stickiness = first(series.stickiness, Snapshot.mean)
+	I.d30 = first(series.d30, Snapshot.mean)
+	I.d1BySource = meanByDim(series.d1BySource, "FirstPlayAcquisitionSource")
+	I.d1ByPlatform = meanByDim(series.d1ByPlatform, "Platform")
+	I.dauByPlatform = meanByDim(series.dauByPlatform, "Platform")
+	I.dauByCountry = meanByDim(series.dauByCountry, "Country")
+	I.peakCcu = first(series.peakCcu, Snapshot.max)
+	if I.peakCcu and I.dau and I.playtimePerDau then
+		-- 1日の最大の平均 ÷ 平均の同時接続
+		local daily = first(series.peakCcu, Snapshot.mean)
+		I.peakPerAverage = ratio(daily, Goal.averageCcu(I.dau, I.playtimePerDau))
+	end
+
+	-- 集客
+	I.impressionsBySource = series.impressions and byDim(series.impressions, "AcquisitionSource")
+	I.playsBySource = series.plays and byDim(series.plays, "AcquisitionSource")
+	I.qualifiedPlayRateBySource = meanByDim(series.qualifiedPlayRate, "AcquisitionSource")
+	for key, metric in
+		{
+			rfyPlayThrough = "RFYPlayThroughRate",
+			rfyBounce60 = "RFYDuration0To60",
+			rfyBounce180 = "RFYDuration61To180",
+			rfyPlaytimeD1 = "RFYD1Playtime",
+			rfyPlaytime2to7 = "RFYD2To7Playtime",
+			rfyPlaytime8to28 = "RFYD8To28Playtime",
+			rfyPlayDays2to7 = "RFYD2To7PlayDays",
+			rfyPlayDays8to28 = "RFYD8To28PlayDays",
+			rfyCoplay2to7 = "RFYD2To7CoplayDays",
+			rfySessions2to7 = "RFYD2To7QualifiedPlaySessions",
+			rfySpendDays2to7 = "RFYD2To7SpendDays",
+			rfySpend2to7 = "RFYD2To7RobuxSpend",
+		}
+	do
+		I[key] = first(series[metric], function(s)
+			return Snapshot.lastMean(s, 7)
+		end)
+	end
+	if series.newSessions then
+		local all, long = 0, 0
+		for band, n in byDim(series.newSessions, "CustomField1") do
+			local lo = bandLow(band)
+			if lo then
+				all += n
+				long += if lo >= 10 then n else 0
+			end
+		end
+		I.newOver10 = ratio(long, all)
+	end
+
+	-- 課金
+	local rev = series.revenue and series.revenue[1]
+	if rev and #rev.points > 0 then
+		I.revenue = Snapshot.sum(rev)
+		I.revenuePerMonth = (Snapshot.mean(rev) :: number) * R.goal.daysPerMonth
+	end
+	I.revenueBySource = series.revenueBySource and byDim(series.revenueBySource, "RevenueSource")
+	I.payerCvr = first(series.payerCvr, Snapshot.mean)
+	I.arppu = first(series.arppu, Snapshot.mean)
+	I.arpdau = first(series.arpdau, Snapshot.mean)
+	I.arpdauByPlatform = meanByDim(series.arpdauByPlatform, "Platform")
+	I.arpdauByCountry = meanByDim(series.arpdauByCountry, "Country")
+	I.itemRevenue = series.itemRevenue and byDim(series.itemRevenue, "ProductKey")
+	if series.funnelUsers then
+		local st = steps(only(series.funnelUsers, { FunnelName = "Purchase" }), #A.funnels.Purchase)
+		if st[1] > 0 then
+			I.purchaseFunnel = st
+		end
+	end
+	-- 入口ごとの 見た人・開いた人・買った回数
+	if cu and cc then
+		local places: { [string]: { viewed: number, prompted: number, bought: number } } = {}
+		for _, p in A.clientValues.StoreViewed.place do
+			places[p] = {
+				viewed = total(only(cu, { CustomEventName = "StoreViewed", CustomField1 = p })),
+				prompted = total(only(cu, { CustomEventName = "StorePrompted", CustomField1 = p })),
+				bought = total(
+					only(cc, { CustomEventName = "StoreClosed", CustomField1 = p, CustomField3 = "bought" })
+				),
+			}
+		end
+		I.storeByPlace = places
+	end
+	if cu then
+		-- 帯の下限が 1 のもの＝初めての購入
+		local firsts = {}
+		for _, s in only(cu, { CustomEventName = "Purchased" }) do
+			if bandLow(s.dims.CustomField2 or "") == 1 then
+				table.insert(firsts, s)
+			end
+		end
+		I.firstPurchaseByProduct = byDim(firsts, "CustomField1")
+		I.firstPurchaseByDays = byDim(firsts, "CustomField3")
+		I.firstClearUsers = byDim(only(cu, { CustomEventName = "FirstClear" }), "CustomField1")
+		I.invitesPerDau = ratio(total(only(cu, { CustomEventName = "InvitePrompted" })), I.dauDays)
+	end
+
+	-- 経済：何に使ったか・売っているアイテムの出入り
+	if series.economyBySku then
+		local by = {}
+		for _, s in series.economyBySku do
+			local k = `{s.dims.FlowType or "?"}:{s.dims.ItemSku or "?"}`
+			by[k] = (by[k] or 0) + Snapshot.sum(s)
+		end
+		I.economyBySku = by
+	end
+	if series.itemFlow then
+		local flow: { [string]: { source: number, sink: number, iap: number } } = {}
+		for _, s in series.itemFlow do
+			local id = s.dims.CurrencyType or "?"
+			local e = flow[id] or { source = 0, sink = 0, iap = 0 }
+			flow[id] = e
+			local n = Snapshot.sum(s)
+			if lower(s.dims.FlowType) == "sink" then
+				e.sink += n
+			else
+				e.source += n
+				e.iap += if lower(s.dims.TransactionType) == "iap" then n else 0
+			end
+		end
+		I.itemFlow = flow
+	end
+
+	-- 動き：端末ごとのいちばん悪い値
+	I.crashRate = extreme(meanByDim(series.crashRate, "Platform"), math.max)
+	I.fpsWorst = extreme(meanByDim(series.fps, "Platform"), math.min)
+	I.serverFps = first(series.serverFps, Snapshot.mean)
+	I.serverCrash = first(series.serverCrash, Snapshot.sum)
+
+	-- ほかのゲームとの比べ：[指標][パーセンタイル] = 最後の7日の平均
+	if series.bench then
+		local bench: { [string]: { [string]: number } } = {}
+		for _, s in series.bench do
+			local m, p = s.dims.Metric or "?", s.dims.Percentile or "?"
+			bench[m] = bench[m] or {}
+			bench[m][p] = Snapshot.lastMean(s, 7) :: number
+		end
+		I.benchmarks = bench
 	end
 	return I
 end

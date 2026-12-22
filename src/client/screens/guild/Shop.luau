@@ -23,6 +23,7 @@ local Screen = require("../Screen")
 local Session = require("../../Session")
 local Store = require("../../shop/Store")
 local Tokens = require("../../ui/Tokens")
+local Track = require("../../Track")
 local Words = require("../../ui/Words")
 local master = require("../../Master")
 
@@ -310,7 +311,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				name = "Buy",
 				reason = if e.ready then nil else Words.reason.robuxSoon,
 				onClick = function()
-					Store.prompt(e)
+					Store.prompt(e, "shop")
 				end,
 			})
 		end
@@ -579,6 +580,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	end)
 
 	render()
+	Track.storeViewed("shop", "page") -- 計測
 	return { frame = frame, scrim = 1 }
 end
 
