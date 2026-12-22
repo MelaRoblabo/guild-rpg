@@ -451,10 +451,10 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 ## 18. BGM（Music.luau、D-392）
 
 - `tracks`：曲の id → `asset`（rbxassetid）・`file`（元の MP3、`assets/bgm`）。曲はグループの持ち物で上げた音声。
-- `main`：通常の画面の曲（曲が終わるたびにこの中からランダム）。`guild`・`raid`・`merchant`・`smith`：ギルド・レイドボス・旅の商人・伝説の鍛冶屋の曲（地図に現れたら1回。重なったらレイド → 商人 → 鍛冶屋の順）。
+- `main`：通常の画面の曲（曲が終わるたびにこの中からランダム）。`guild`・`raid`・`merchant`・`smith`・`rareDungeon`：ギルド・レイドボス・旅の商人・伝説の鍛冶屋・レアダンジョンの曲（地図に現れたら1回。重なったらレイド → 商人 → 鍛冶屋 → レアダンジョンの順）。
 - `guildScreens`：ギルドの曲にする画面（Nav の id。重なりのどこかに開いている間）。
 - `fadeSeconds`：切り替えのフェードの秒。`volume`：音楽の音量が最大のときの Sound.Volume（設定の musicVolume ÷ volumeSteps を掛ける）。
-- 検証：asset の形、main・guild・raid・merchant・smith が tracks にあること、数の範囲。曲の決め方は `src/client/audio/MusicPlan`（テスト `tests/ClientMusic.spec.luau`）。
+- 検証：asset の形、main・guild・raid・merchant・smith・rareDungeon が tracks にあること、数の範囲。曲の決め方は `src/client/audio/MusicPlan`（テスト `tests/ClientMusic.spec.luau`）。
 
 ## 19. 効果音（Sounds.luau、D-393）
 

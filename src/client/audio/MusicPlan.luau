@@ -3,26 +3,34 @@
 -- 鳴らすのは Music.luau。ここは「今流すべき曲」と「頭から流すか（続きからか）」を返すだけ。
 --
 --   local plan = MusicPlan.new(music, pick)   pick(n) は 1〜n の番号を返す（ランダム。テストでは決まった番号）
---   plan:step({ inGuild, raid, merchant, smith, ended }) → { track, fromStart }
+--   plan:step({ inGuild, raid, merchant, smith, rareDungeon, ended }) → { track, fromStart }
 --     inGuild   ギルドの画面が開いているか
 --     raid      地図に出ているレイドボスの時間帯の番号（なければ nil）
 --     merchant  地図に出ている旅の商人の時間帯の番号（なければ nil）
 --     smith     地図に出ている伝説の鍛冶屋の時間帯の番号（なければ nil。商人と同じ決まり：D-484）
+--     rareDungeon  地図に出ているレアダンジョンの時間帯の番号（なければ nil。商人と同じ決まり）
 --     ended     いま終わった曲の id（なければ nil）
 --
 -- 決まり：
---   - 新しいレイドボス・商人が現れたら、その曲を1回流す（終わったら main へ）。現れたときギルドを開いていたら、閉じたときに
---     まだ地図にいれば流す。重なったらレイド → 商人 → 鍛冶屋の順。流し始めたら「流した」とする（途中でギルドを開いて戻っても、もう一度は流さない）
+--   - 新しいイベントが現れたら、その曲を1回流す（終わったら main へ）。現れたときギルドを開いていたら、閉じたときに
+--     まだ地図にいれば流す。重なったらレイド → 商人 → 鍛冶屋 → レアダンジョンの順。流し始めたら「流した」とする（途中でギルドを開いて戻っても、もう一度は流さない）
 --   - イベントの曲は最後まで流す。主が地図から去っても続けるが、そのとき次のイベントが待っていれば、すぐ次の曲へ
 --   - ギルドを開いている間はギルドの曲（終わったら頭からもう一度）
 --   - それ以外は main。終わるたびにランダムに次の曲。ギルドやイベントの曲のあとに戻るときは、止めた main の続きから
 
-local EVENTS = { "raid", "merchant", "smith" } -- 現れたら1回流す曲（流す順。Music の鍵と同じ）
+local EVENTS = { "raid", "merchant", "smith", "rareDungeon" } -- 現れたら1回流す曲（流す順。Music の鍵と同じ）
 
 local MusicPlan = {}
 MusicPlan.__index = MusicPlan
 
-export type Input = { inGuild: boolean, raid: number?, merchant: number?, smith: number?, ended: string? }
+export type Input = {
+	inGuild: boolean,
+	raid: number?,
+	merchant: number?,
+	smith: number?,
+	rareDungeon: number?,
+	ended: string?,
+}
 export type Output = { track: string, fromStart: boolean }
 
 function MusicPlan.new(music: any, pick: (number) -> number)
@@ -42,7 +50,9 @@ local function decide(self: any, input: Input): (string, boolean)
 	-- 新しい現れを覚える
 	for _, kind in EVENTS do
 		local slot = (input :: any)[kind]
-		if slot ~= nil and slot ~= self.seen[kind] then
+		local last = self.seen[kind]
+		-- 新しいほうが先に去って前の時間帯に戻っても（前のパーティがまだいる）、新しい現れとは数えない
+		if slot ~= nil and (last == nil or slot > last) then
 			self.pending[kind] = slot
 		end
 		self.seen[kind] = slot

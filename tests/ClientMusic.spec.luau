@@ -112,6 +112,34 @@ return function(t)
 			end
 		)
 		it(
+			"D-392 レアダンジョンも同じ。現れたら1回、終わったらメインへ。重なったら最後",
+			function()
+				local p = newPlan()
+				map(p)
+				local r = map(p, { rareDungeon = 3 })
+				expect(r.track).toBe(M.rareDungeon)
+				expect(r.fromStart).toBe(true)
+				expect(map(p, { rareDungeon = 3 }).track).toBe(M.rareDungeon) -- 最後まで
+				expect(map(p, { rareDungeon = 3, ended = M.rareDungeon }).track).toBe(M.main[1])
+				expect(map(p, { rareDungeon = 3 }).track).toBe(M.main[1]) -- まだ地図にあっても繰り返さない
+				map(p) -- 去った
+				expect(map(p, { smith = 5, rareDungeon = 6 }).track).toBe(M.smith)
+				expect(map(p, { rareDungeon = 6 }).track).toBe(M.rareDungeon) -- 鍛冶屋が去れば、待たずに切り替える
+			end
+		)
+		it(
+			"D-392 新しいほうが先に去って前の時間帯に戻っても、もう一度は流さない",
+			function()
+				local p = newPlan()
+				map(p)
+				map(p, { rareDungeon = 3 })
+				map(p, { rareDungeon = 3, ended = M.rareDungeon })
+				expect(map(p, { rareDungeon = 4 }).track).toBe(M.rareDungeon)
+				map(p, { rareDungeon = 4, ended = M.rareDungeon })
+				expect(map(p, { rareDungeon = 3 }).track).toBe(M.main[1])
+			end
+		)
+		it(
 			"D-392 商人がまだ地図にいる間は、レイドが現れても商人の曲を最後まで",
 			function()
 				local p = newPlan()

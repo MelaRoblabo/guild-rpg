@@ -220,4 +220,33 @@ function MapEvent.rareDungeonTarget(state: any, master: any): { dungeonId: strin
 	return { dungeonId = strength.id, pileKey = Chest.RARE_PREFIX .. above.id }
 end
 
+-- 地図に水晶の祠が出ているレアダンジョン：{ { eventSlot } }。新しい時間帯が先（商人の Merchant.presence と同じ使い方）
+--   出発できる間と、パーティが向かっている・中にいる間（帰り道に入るまで：D-304）
+function MapEvent.rarePresence(state: any, now: number, master: any): { any }
+	local slots: { [number]: boolean } = {}
+	local cur = MapEvent.status(now, master, state).current
+	if cur.open and cur.kind == "rareDungeon" then
+		slots[cur.eventSlot] = true
+	end
+	for _, e in state.expeditions or {} do
+		local pile = e.chestPile
+		if
+			e.eventSlot
+			and type(pile) == "string"
+			and string.sub(pile, 1, #Chest.RARE_PREFIX) == Chest.RARE_PREFIX
+			and now < e.returnAt - (if e.log then e.log.travelSeconds or 0 else 0)
+		then
+			slots[e.eventSlot] = true
+		end
+	end
+	local out = {}
+	for slot in slots do
+		table.insert(out, { eventSlot = slot })
+	end
+	table.sort(out, function(a, b)
+		return a.eventSlot > b.eventSlot
+	end)
+	return out
+end
+
 return MapEvent

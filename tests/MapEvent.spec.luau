@@ -389,6 +389,32 @@ return function(t)
 			expect(Chest.pileTotal(s, "dng_graveyard")).toBe(0)
 		end)
 		it(
+			"D-304 祠が地図に出ているのは、出発できる間と、パーティが帰り道に入るまで（曲の切り替えに使う）",
+			function()
+				local slot = findSlot("rareDungeon")
+				local s = newState()
+				clearUpTo(s, 1)
+				local function slots(now: number): { number }
+					local out = {}
+					for _, x in Game.query.rarePresence(s, now, master) do
+						table.insert(out, x.eventSlot)
+					end
+					return out
+				end
+				expect(slots(startOf(slot))[1]).toBe(slot)
+				local closeAt = Game.query.mapEventAt(slot, master, s).closeAt
+				expect(#slots(closeAt)).toBe(0) -- 誰も送っていなければ、締め切りで消える
+				exec(s, { type = "DispatchEvent", partyIndex = 1, eventSlot = slot }, closeAt - 1)
+				local e = expeditionOf(s, 1)
+				local leaves = e.returnAt - e.log.travelSeconds
+				expect(leaves > closeAt).toBe(true)
+				expect(slots(leaves - 1)[1]).toBe(slot) -- 締め切りの後も、中にいる間は出ている
+				for _, x in slots(leaves) do
+					expect(x ~= slot).toBe(true) -- 帰り道に入ったら消える
+				end
+			end
+		)
+		it(
 			"D-152 D-173 D-471 宝箱の数は rareDungeonChestMult 倍（端数は確率で切り上げ）。倍率があってもなくても元の箱と本体の乱数は同じ",
 			function()
 				local s = newState()

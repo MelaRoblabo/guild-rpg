@@ -3037,6 +3037,11 @@ function Game.query.smithPresence(state: any, now: number, master: any): { any }
 	return Smith.presence(state, now, master)
 end
 
+-- マップに出ているレアダンジョンの祠（D-304。MapEvent.rarePresence）
+function Game.query.rarePresence(state: any, now: number, master: any): { any }
+	return MapEvent.rarePresence(state, now, master)
+end
+
 -- その装備の鍛冶1回の費用と確率（D-485）：{ gold, stones, success, great, down, fail }。最大のグレードなら nil
 function Game.query.forgeQuote(state: any, equipmentUid: string, master: any): any?
 	local item = state.equipment[equipmentUid]

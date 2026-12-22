@@ -6,8 +6,9 @@
 --   raid      マップにレイドボスが現れたとき1回。終わったら main へ
 --   merchant  マップに旅の商人が現れたとき1回。終わったら main へ
 --   smith     マップに伝説の鍛冶屋が現れたとき1回。終わったら main へ（D-484）
+--   rareDungeon  マップにレアダンジョン（水晶の祠）が現れたとき1回。終わったら main へ
 -- ギルドを開いている間に現れた分は、閉じて地図に戻ったとき、まだ地図にいれば流す（ユーザーの判断 2026-12-05）。
--- そろっていればレイド → 商人 → 鍛冶屋の順。チュートリアル中は地図のイベントを出さないので、その間は流さない（Interrupts）。
+-- そろっていればレイド → 商人 → 鍛冶屋 → レアダンジョンの順。チュートリアル中は地図のイベントを出さないので、その間は流さない（Interrupts）。
 
 return {
 	tracks = {
@@ -17,12 +18,14 @@ return {
 		raid01 = { asset = "rbxassetid://97205216706110", file = "guild RPG RadeBOSS01.mp3" },
 		merchant01 = { asset = "rbxassetid://110308555215253", file = "guild RPG merchant BGM01.mp3" },
 		smith01 = { asset = "rbxassetid://92494769660416", file = "The Forge Beyond the Wastes" },
+		rare01 = { asset = "rbxassetid://129319097885350", file = "The Arcane Crystal Sanctuary" },
 	},
 	main = { "main01", "main02" },
 	guild = "guild01",
 	raid = "raid01",
 	merchant = "merchant01",
 	smith = "smith01",
+	rareDungeon = "rare01",
 	-- ギルドの曲にする画面（Nav の画面の id。どれかが重なりのどこかに開いている間）。
 	-- ギルドの中の画面（拡張・訓練・ショップ・設定）はギルドの上に重なるので GuildHall だけでよい。
 	-- 設定はマップの右上からも開くので入れない（そのときはメインの曲のまま）

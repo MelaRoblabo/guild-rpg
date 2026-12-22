@@ -3,7 +3,7 @@
 --   - 曲ごとに Sound を1つ作って SoundService に置き、使い回す（止めた main は続きから）。
 --   - 切り替えは、前の曲を fadeSeconds で小さくして止め、同時に次の曲を 0 から大きくする（バチッと切り替えない）。
 --   - 音量は設定の音楽の音量（musicVolume ÷ volumeSteps）× Music.volume。設定を変えたらすぐ合わせる。
---   - 見るもの：ギルドの画面が開いているか（Nav）、地図のレイドボス・旅の商人・伝説の鍛冶屋（Game.query の presence。
+--   - 見るもの：ギルドの画面が開いているか（Nav）、地図のレイドボス・旅の商人・伝説の鍛冶屋・レアダンジョン（Game.query の presence。
 --     チュートリアル中は地図のイベントを出さないので見ない：Interrupts）、曲の終わり（Sound.Ended）。1秒ごとと、画面が変わったときに決め直す。
 
 local SoundService = game:GetService("SoundService")
@@ -131,17 +131,26 @@ end
 
 local function step(ended: string?)
 	local view = Session.view
-	local raid, merchant, smith = nil, nil, nil
+	local raid, merchant, smith, rare = nil, nil, nil, nil
 	if view and Interrupts.allowed("mapEvent") then
 		local now = Session.now()
 		local okR, r = pcall(Game.query.raidPresence, view, now, master)
 		local okM, mp = pcall(Game.query.merchantPresence, view, now, master)
 		local okS, sp = pcall(Game.query.smithPresence, view, now, master)
+		local okD, dp = pcall(Game.query.rarePresence, view, now, master)
 		raid = if okR then firstSlot(r) else nil
 		merchant = if okM then firstSlot(mp) else nil
 		smith = if okS then firstSlot(sp) else nil
+		rare = if okD then firstSlot(dp) else nil
 	end
-	play(plan:step({ inGuild = inGuild(), raid = raid, merchant = merchant, smith = smith, ended = ended }))
+	play(plan:step({
+		inGuild = inGuild(),
+		raid = raid,
+		merchant = merchant,
+		smith = smith,
+		rareDungeon = rare,
+		ended = ended,
+	}))
 end
 
 onEnded = function(id: string)
