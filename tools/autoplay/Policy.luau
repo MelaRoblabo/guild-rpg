@@ -10,12 +10,16 @@
 local Expedition = require("../../src/core/Expedition")
 local Formulas = require("../../src/core/Formulas")
 local Game = require("../../src/core/Game")
+local GreatDungeon = require("../../src/core/GreatDungeon")
+local Growth = require("../../src/core/Growth")
+local JobChange = require("../../src/core/JobChange")
 local Requirement = require("../../src/core/Requirement")
 local Inventory = require("../../src/core/Inventory")
 local Party = require("../../src/core/Party")
 local Rebirth = require("../../src/core/Rebirth")
 local Rng = require("../../src/core/Rng")
 local Training = require("../../src/core/Training")
+local Flow = require("./Flow")
 
 local Policy = {}
 
@@ -86,9 +90,14 @@ export type Ctx = { now: number, master: any, online: boolean, friendCount: numb
 local behavior: { [string]: any } = {
 	mapEvents = true,
 	merchant = true,
+	smith = true, -- 伝説の鍛冶屋（D-484）
+	smithBudgetShare = 0.3,
+	smithStoneStock = 30,
 	merchantBudgetShare = 0.3,
 	bulkSell = true,
 	faceItemShare = 0,
+	great = false, -- 大型ダンジョンに挑み、指南書で転職する（終盤の計測。成績表の目標は false で測る）
+	greatMinutesPerDay = 30, -- 大型ダンジョンに使う1日の上限（分）。これを過ぎたら新しく出さない
 	chaseQuests = false, -- 出ているクエストの雇用・トレーニングを、要らなくてもこなす（D-434 の計測）
 }
 
@@ -103,6 +112,12 @@ end
 local listener: ((any, any, any, any, number?) -> ())? = nil
 function Policy.setListener(fn: ((any, any, any, any, number?) -> ())?)
 	listener = fn
+end
+
+-- 供給と消費の記録（tools/autoplay/Flow.luau）。nil なら記録しない
+local flow: any = nil
+function Policy.setFlow(f: any)
+	flow = f
 end
 
 -- 装備の点（下で定義。exec が装備の更新の幅を記録するのに使う）
@@ -135,7 +150,15 @@ local function exec(state: any, cmd: any, ctx: Ctx): any
 			end
 		end
 	end
+	local before = if flow then Flow.snapshot(flow, state) else nil
 	local r = Game.execute(state, cmd, ctx)
+	if before then
+		if r.ok then
+			Flow.record(flow, before, state, cmd.type)
+		else
+			Flow.failed(flow, cmd.type, r.error)
+		end
+	end
 	if listener and r.ok then
 		(listener :: any)(state, cmd, r, extra, ctx.now) -- 5つ目は時刻（MX の出来事の記録用）
 	end
@@ -456,7 +479,7 @@ local function buyFromMerchant(state: any, ctx: Ctx)
 		return
 	end
 	local master = ctx.master
-	local cur = Game.query.mapEvent(ctx.now, master).current
+	local cur = Game.query.mapEvent(ctx.now, master, state).current
 	if cur.kind == "merchant" and cur.open then
 		for i = #state.parties, 1, -1 do
 			if not Party.isBusy(state, i) and not Party.isEmpty(state.parties[i]) then
@@ -523,7 +546,9 @@ shopAt = function(state: any, ctx: Ctx, eventSlot: number)
 	for _, sup in m.supplies or {} do
 		for _ = 1, sup.stock do
 			local budget = (state.gold - rebirthReserve(state, master)) * behavior.merchantBudgetShare
-			if sup.price > budget then
+			local enough = sup.itemId == master.K.smith.stoneItemId
+				and (state.items[sup.itemId] or 0) >= behavior.smithStoneStock -- 強化石は足りている間は買わない
+			if sup.price > budget or enough then
 				break
 			end
 			local r =
@@ -535,12 +560,69 @@ shopAt = function(state: any, ctx: Ctx, eventSlot: number)
 	end
 end
 
+-- 鍛冶（D-485）：パーティが付けている装備から、費用の割に強くなる品を選んで続ける。
+-- 予算は所持金 × smithBudgetShare（転生の備えは除かない：来るのがまれなので、来たら少しは使う）
+local FORGE_SLOT_WEIGHT = { weapon = 0.55, armor = 0.2, sub = 0.2 }
+local function forgeAt(state: any, ctx: Ctx, partyIndex: number, left: number)
+	local master = ctx.master
+	local K = master.K
+	for _ = 1, left do
+		local budget = state.gold * behavior.smithBudgetShare
+		local best, bestValue = nil, 0
+		for _, p in state.parties do
+			for _, uid in p.slots do
+				local adv = if uid ~= Party.EMPTY then state.adventurers[uid] else nil
+				for slot, weight in FORGE_SLOT_WEIGHT do
+					local itemUid = if adv then adv.equipment[slot] else nil
+					local item = if itemUid then state.equipment[itemUid] else nil
+					local q = if item then Game.query.forgeQuote(state, item.uid, master) else nil
+					if q and q.gold <= budget then
+						local power = K.equipRarityMult[item.rarity] * K.equipTierMult ^ ((item.itemLevel or 1) - 1)
+						local v = weight * (q.success + 2 * q.great - q.down) * power / math.sqrt(q.gold)
+						if v > bestValue or (v == bestValue and best and item.uid < best) then
+							best, bestValue = item.uid, v
+						end
+					end
+				end
+			end
+		end
+		if best == nil then
+			return
+		end
+		if not exec(state, { type = "Forge", partyIndex = partyIndex, equipmentUid = best }, ctx).ok then
+			return
+		end
+	end
+end
+
+-- 伝説の鍛冶屋（D-484）：出ていれば空いているパーティを送り、着いたら鍛冶をして帰る。強化石がなければ送らない
+local function visitSmith(state: any, ctx: Ctx)
+	local master = ctx.master
+	if not behavior.smith or state.smith == nil then
+		return
+	end
+	for _, s in Game.query.smithPresence(state, ctx.now, master) do
+		if s.phase == "open" and (state.items[master.K.smith.stoneItemId] or 0) > 0 then
+			for i = #state.parties, 1, -1 do
+				if not Party.isBusy(state, i) and not Party.isEmpty(state.parties[i]) then
+					if exec(state, { type = "DispatchEvent", partyIndex = i, eventSlot = s.eventSlot }, ctx).ok then
+						break
+					end
+				end
+			end
+		elseif s.phase == "here" then
+			forgeAt(state, ctx, s.partyIndex, s.left)
+			exec(state, { type = "LeaveSmith", partyIndex = s.partyIndex }, ctx) -- 5回行ったあとはもう帰り始めている（失敗してよい）
+		end
+	end
+end
+
 -- 今の時間帯のマップイベントがレアダンジョン・レイドで出発できるなら、その時間帯（nil なら出ていない）
-local function openEventSlot(ctx: Ctx): number?
+local function openEventSlot(state: any, ctx: Ctx): number?
 	if not behavior.mapEvents then
 		return nil
 	end
-	local cur = Game.query.mapEvent(ctx.now, ctx.master).current
+	local cur = Game.query.mapEvent(ctx.now, ctx.master, state).current
 	if cur.open and (cur.kind == "rareDungeon" or cur.kind == "raid") then
 		return cur.eventSlot
 	end
@@ -826,13 +908,143 @@ end
 -- パーティごとに最後に選んだ普通のダンジョン（ログアウトのときの自動再派遣の行き先）
 local lastDungeon: { [number]: string } = {}
 
+-- 大型ダンジョンと転職（behavior.great のときだけ） ------------------------------
+
+-- 系統の中の転職の順番（基本職 → レア職 → 上位ジョブ）。マスターデータから作るので、職が増えてもそのまま使う
+local function jobTier(job: any): number
+	return if job.isUpper then 3 elseif job.isRare then 2 else 1
+end
+
+-- 今の職の上限に届いた人が次になりたい職（1つ上の段）。なければ空
+local function wantedJobs(adv: any, master: any): { string }
+	local out = {}
+	local job = master.jobs[adv.jobId]
+	if adv.level < Growth.jobLevelCap(adv, master) then
+		return out
+	end
+	for _, j in master.raw.Jobs do
+		if j.line == job.line and jobTier(j) == jobTier(job) + 1 and JobChange.check(adv, j.id, master) == nil then
+			table.insert(out, j.id)
+		end
+	end
+	return out
+end
+
+local function sortedUids(state: any): { string }
+	local uids = {}
+	for uid in state.adventurers do
+		table.insert(uids, uid)
+	end
+	table.sort(uids)
+	return uids
+end
+
+local function changeJobs(state: any, ctx: Ctx)
+	for _, uid in sortedUids(state) do
+		if Party.find(state, uid) and not Party.isAdventurerBusy(state, uid) then
+			for _, jobId in wantedJobs(state.adventurers[uid], ctx.master) do
+				if (state.items[JobChange.potionId(jobId)] or 0) > 0 then
+					if exec(state, { type = "ChangeJob", adventurerUid = uid, jobId = jobId }, ctx).ok then
+						break
+					end
+				end
+			end
+		end
+	end
+end
+
+-- 1日の使った秒と、その日に失敗した初挑戦（同じ日には繰り返さない）
+local greatRec = { day = -1, used = 0, startAt = 0, failed = {} :: { [string]: boolean } }
+
+local function greatDay(now: number)
+	local day = now // 86400
+	if greatRec.day ~= day then
+		greatRec.day, greatRec.used, greatRec.failed = day, 0, {}
+	end
+end
+
+-- キャンプ：次の層の見込みが Safe・Fair なら進む。それ以外は引き返す（D-447：何度も賭けない）
+local function greatCamps(state: any, ctx: Ctx)
+	for i = 1, #state.parties do
+		local e = Game.query.expeditionOf(state, i)
+		if e and GreatDungeon.isCamping(e, ctx.now) then
+			local f = Game.query.forecast(state, i, e.dungeonId, ctx.master, ctx.now)
+			local go = f ~= nil and (f.grade == "safe" or f.grade == "fair")
+			exec(state, { type = if go then "GreatDeeper" else "GreatReturn", partyIndex = i }, ctx)
+		end
+	end
+end
+
+-- 行き先：まだ走破していない一番深い所（その日に失敗していなければ）→ 欲しい指南書が出る所 → 一番深い所。
+-- 1層目の見込みが Safe・Fair の所だけ。同時に挑むのは1パーティだけ（張り付いて選ぶため）
+local function chooseGreat(state: any, partyIndex: number, ctx: Ctx): string?
+	local master = ctx.master
+	greatDay(ctx.now)
+	for _, e in state.expeditions do
+		if e.great then
+			return nil
+		end
+	end
+	if greatRec.startAt > 0 then
+		greatRec.used += ctx.now - greatRec.startAt
+		greatRec.startAt = 0
+	end
+	if greatRec.used >= behavior.greatMinutesPerDay * 60 then
+		return nil
+	end
+	local wanted: { [string]: boolean } = {}
+	for _, uid in sortedUids(state) do
+		if Party.find(state, uid) then
+			for _, jobId in wantedJobs(state.adventurers[uid], master) do
+				if (state.items[JobChange.potionId(jobId)] or 0) == 0 then
+					wanted[jobId] = true
+				end
+			end
+		end
+	end
+	local best, bestScore = nil, -1
+	for depth, d in master.greatDungeonList do
+		if not state.unlockedDungeons[d.id] then
+			continue
+		end
+		local score = depth
+		if not state.clearedDungeons[d.id] then
+			if greatRec.failed[d.id] then
+				continue
+			end
+			score += 10000
+		end
+		for _, t in d.jobPotionTargets or {} do
+			score += if wanted[t.id] then 100 else 0
+		end
+		for _, id in (d.clearJobManuals and d.clearJobManuals.jobs) or {} do
+			score += if wanted[id] then 100 else 0
+		end
+		if score > bestScore then
+			local f = Game.query.forecast(state, partyIndex, d.id, master, ctx.now)
+			if f and (f.grade == "safe" or f.grade == "fair") then
+				best, bestScore = d.id, score
+			end
+		end
+	end
+	return best
+end
+
 -- 空いているパーティを出す。マップイベント（レアダンジョン・レイド）が出ていて、まだ参加していなければそちらへ（D-152）
 local function dispatchIdle(state: any, ctx: Ctx, rng: Rng.Rng, stats: any)
-	local slot = openEventSlot(ctx)
+	local slot = openEventSlot(state, ctx)
 	for i = 1, #state.parties do
 		if not Party.isBusy(state, i) and not Party.isEmpty(state.parties[i]) then
 			local sent = false
-			if slot then
+			if behavior.great then
+				local g = chooseGreat(state, i, ctx)
+				if g and exec(state, { type = "Dispatch", partyIndex = i, dungeonId = g }, ctx).ok then
+					greatRec.startAt = ctx.now
+					greatRec.failed[g] = true -- 走破すれば未走破の扱いでなくなるので、この印は効かない
+					sent = true
+				end
+			end
+			if slot and not sent then
 				local r = exec(state, { type = "DispatchEvent", partyIndex = i, eventSlot = slot }, ctx)
 				if r.ok then
 					sent = true
@@ -856,12 +1068,17 @@ function Policy.manage(state: any, ctx: Ctx, rng: Rng.Rng, stats: any)
 	pressFriend(state, ctx)
 	claimHauls(state, ctx)
 	openAll(state, ctx)
+	if behavior.great then
+		greatCamps(state, ctx)
+		changeJobs(state, ctx)
+	end
 	equipBest(state, ctx)
 	sellJunk(state, ctx)
 	buyExpansions(state, ctx)
 	rebirthCapped(state, ctx, stats)
 	hireIfNeeded(state, ctx, stats)
 	buyFromMerchant(state, ctx)
+	visitSmith(state, ctx)
 	trainBehind(state, ctx, stats)
 	chaseQuests(state, ctx, stats)
 	arrangeParties(state, ctx)
@@ -873,8 +1090,12 @@ end
 function Policy.glance(state: any, ctx: Ctx, rng: Rng.Rng, stats: any)
 	-- 出発の前にパーティの宝箱を山へ移す（開けないまま出ると受け取り箱へ回り、前の作りと時機がずれる：D-302）
 	claimHauls(state, ctx)
+	if behavior.great then
+		greatCamps(state, ctx)
+	end
 	pressFriend(state, ctx)
 	buyFromMerchant(state, ctx)
+	visitSmith(state, ctx)
 	dispatchIdle(state, ctx, rng, stats)
 end
 

@@ -2,7 +2,8 @@
 -- 成績表の1回分（MB）：自動プレイ（1日の流れ）を1つの型・seed で回し、指標を JSON で書く
 -- tools/balance（init.luau）が別のプロセスとして並べて起動する。直接使うときは：
 --   lune run tools/balance/worker -- --profile core --seed 1 --days 45 --metrics daysToMaxGrowth,shareGold --out out/balance/x.json
---   [--friends N] [--set パス=値 ...]
+--   --metrics all なら計算できる指標を全部出す（目標の表が変わっても回し直さなくてよい）
+--   [--friends N] [--record 出力.json] [--great yes] [--set パス=値 ...]
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -18,6 +19,8 @@ local Policy = require("../autoplay/Policy")
 local Schedule = require("../autoplay/Schedule")
 local Metrics = require("./Metrics")
 local Overrides = require("./Overrides")
+local Record = require("./Record")
+local Flow = require("../autoplay/Flow")
 
 local opts: any = { profile = "core", seed = 1, days = 30, policy = "greedy", metrics = {}, sets = {} }
 do
@@ -42,6 +45,10 @@ do
 			table.insert(opts.sets, Overrides.parse(v))
 		elseif k == "--out" then
 			opts.out = v
+		elseif k == "--record" then
+			opts.record = v -- 節目・日ごとの供給と消費も書く（tools/balance/lab.py）
+		elseif k == "--great" then
+			opts.great = v == "yes" -- 大型ダンジョンと転職もする
 		elseif k == "--timeline-out" then
 			opts.timelineOut = v
 		else
@@ -56,6 +63,14 @@ Overrides.apply(Data, opts.sets)
 local master = MasterData.load(Data)
 Policy.use(Schedule.profilePolicy[opts.profile] or opts.policy)
 Policy.configure(Schedule.behavior)
+Policy.configure({ great = opts.great == true })
+if opts.metrics[1] == "all" then
+	opts.metrics = {}
+	for name in Metrics.autoplay do
+		table.insert(opts.metrics, name)
+	end
+	table.sort(opts.metrics)
+end
 
 local started = os.clock()
 -- 体験の指標（MX）と進み方の指標（MR-1）：出来事を記録する。
@@ -66,8 +81,18 @@ local expTrace = Experience.collector(exp)
 local prog = Progress.new()
 local progTrace = Progress.collector(prog)
 local expDone = false
+local rec = Record.new(master)
+local recTrace = Record.trace(rec)
+if opts.record then
+	local flow = Flow.new(master)
+	opts.flow = flow
+	opts.onDayEnd = function(state: any, day: number, _t: number)
+		Record.day(rec, state, day, Flow.takeDay(flow), Flow.snapshot(flow, state))
+	end
+end
 opts.trace = function(ev: any, online: boolean)
 	progTrace(ev, online)
+	recTrace(ev, online)
 	if expDone then
 		return
 	end
@@ -86,6 +111,9 @@ r.progress = Progress.finish(prog, r, master, Settings)
 local metrics = Metrics.computeAutoplay(r, opts.metrics)
 if opts.timelineOut then
 	fs.writeFile(opts.timelineOut, serde.encode("json", Experience.timeline(exp), true))
+end
+if opts.record then
+	fs.writeFile(opts.record, serde.encode("json", Record.finish(rec), false))
 end
 fs.writeFile(
 	opts.out,

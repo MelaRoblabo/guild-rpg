@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>バランスの実験室</title>
+<style>
+:root{color-scheme:light;--page:#f6f6f5;--surface:#fff;--text:#191919;--sub:#666;--line:#e4e4e2;--s1:#257de0;--s2:#f47230;--s3:#00b894;--good:#0aac23;--bad:#dc3c3d}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#111;--surface:#191919;--text:#efefef;--sub:#9c9c9c;--line:#333;--s1:#338ced;--s2:#e76624;--s3:#00a888}}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text);font:15px/1.6 system-ui,"Yu Gothic UI",sans-serif}
+main{max-width:1120px;margin:auto;padding:24px 16px 64px}h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:0 0 2px}
+p{margin:0 0 12px;color:var(--sub);font-size:13px}section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;margin-top:16px}
+nav{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:0;background:var(--page);padding:12px 0;z-index:2}
+button{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--s1);box-shadow:inset 0 0 0 1px var(--s1);font-weight:600}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+th{color:var(--sub);font-weight:500;font-size:13px}td:first-child,th:first-child{text-align:left;white-space:normal}td.l,th.l{text-align:left}small{color:var(--sub);display:block;font-size:12px}
+.key{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;margin-bottom:8px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--sub);font-size:12px}svg .name{fill:var(--text)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}
+#tip{position:fixed;pointer-events:none;background:var(--text);color:var(--surface);padding:6px 10px;border-radius:6px;font-size:13px;white-space:pre-line;display:none;z-index:9}
+.changed{font-weight:600}
+</style></head><body><main><h1>バランスの実験室</h1><div id="runs"></div><nav id="nav" aria-label="遊び方の型"></nav><div id="body"></div></main><div id="tip"></div>
+<script>
+const RUNS=/*DATA*/null;
+const LABEL={player:'人に近い（1日目に23時間）',light:'ライト（1日15分）',core:'コア（1日約1時間）',heavy:'ヘビー（1日約4時間）'};
+const PER={light:15,core:63,heavy:246,player:1380};
+const RES={gold:'ゴールド',ticket:'ステータススロットチケット',training_ticket:'トレーニングチケット',potion_appearance_change:'手鏡',potion_appearance_keep:'ロケット',potion_job:'職業の指南書'};
+const WHY={return:'冒険から帰還',offline:'留守番の冒険',OpenChests:'宝箱を開ける',Sell:'装備を売る',BulkSell:'装備をまとめて売る',ClaimQuest:'クエスト',ClaimQuestBonus:'クエストのボーナス',ClaimLogin:'ログインボーナス',ClaimPlaytime:'プレイ時間の報酬',ClaimRaidReward:'レイドの報酬',ClaimInbox:'受け取り箱',ClaimHaul:'持ち帰った品',ClaimFriendReward:'フレンド',HireStart:'雇用',HireReroll:'雇用の引き直し',HireRerollCandidates:'候補の引き直し',RebirthStart:'転生',RebirthReroll:'転生の引き直し',RebirthAppearanceReroll:'顔の引き直し',Train:'トレーニング',BuyExpansion:'ギルドの拡張',UnlockDungeon:'ダンジョンの先行解放',BuyFromMerchant:'旅の商人',ChangeJob:'転職'};
+const KIND={dungeon:'ダンジョン',great:'大型ダンジョン',rebirth:'転生',level:'レベル',expansion:'拡張',growth:'育成',job:'転職',unique:'ユニーク',rarity:'宝箱',unlock:'解放'};
+const COLOR=['var(--s1)','var(--s2)','var(--s3)'];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=v=>{const a=Math.abs(v);return a>=1e8?(v/1e8).toFixed(2)+'億':a>=1e4?(v/1e4).toFixed(1)+'万':a>=100?Math.round(v).toLocaleString():a>=10?v.toFixed(1):v.toFixed(2)};
+const hour=h=>h<1?Math.round(h*60)+'分':h.toFixed(1)+'時間';
+const unit=(v,u)=>u==='h'?hour(v):v.toFixed(1)+'日';
+const scenName=s=>{const [p,...f]=s.split('+');return (LABEL[p]||p)+(f.includes('great')?'＋大型・転職':'')+(f.includes('friend')?'＋友達1人':'')};
+const scens=[...new Set(RUNS.flatMap(r=>Object.keys(r.scenarios)))];
+let cur=scens.find(s=>s==='core')||scens[0];
+const has=()=>RUNS.map((r,i)=>({r,i,s:r.scenarios[cur]})).filter(x=>x.s);
+const legend=()=>RUNS.length<2?'':'<div class="legend">'+has().map(x=>`<span><i class="key" style="background:${COLOR[x.i]}"></i>${esc(x.r.name)}</span>`).join('')+'</div>';
+const cell=(v,u)=>!v||!v.n?'<td>未到達</td>':`<td>${unit(v.mid,u)}<small>${v.n<v.of?`${v.of}回中${v.n}回が到達 `:''}${v.of>1?`${unit(v.min,u)}〜${unit(v.max,u)}`:''}</small></td>`;
+// 2つの実行の差。標準誤差を合わせた幅の2倍以内は、seed の揺れとみなす
+function diff(a,b,u){if(!a||!b||!a.n||!b.n)return '<td>—</td>';const d=b.mean-a.mean,se=Math.hypot(a.se||0,b.se||0);
+ if(a.se==null||b.se==null)return `<td>${d>=0?'+':'−'}${unit(Math.abs(d),u)}<small>揺れは不明</small></td>`;
+ if(Math.abs(d)<=2*se)return '<td>≒<small>揺れの範囲</small></td>';return `<td class="changed">${d>=0?'+':'−'}${unit(Math.abs(d),u)}<small>平均の差</small></td>`}
+const headCols=()=>has().map(x=>`<th><i class="key" style="background:${COLOR[x.i]}"></i>${esc(x.r.name)}</th>`).join('')+(has().length>1?`<th>差（${esc(has()[0].r.name)} → ${esc(has().at(-1).r.name)}）</th>`:'');
+function rows(list,get,u){const h=has();return list.map(it=>{const v=h.map(x=>get(x.s,it.key));const uu=it.unit||u;return `<tr><td>${esc(it.name)}</td>${v.map(x=>cell(x,uu)).join('')}${h.length>1?diff(v[0],v.at(-1),uu):''}</tr>`}).join('')}
+function headSection(){const h=has();return `<section><h2>総プレイ時間と区切り</h2><p>時間は、ゲームを開いて遊んでいる時間だけの累計（留守は含まない）。大きい数字は中央値、小さい字は最小〜最大。「やることがなくなる」＝最後の通常ダンジョンを踏破し、装備の更新も1日1回を下回った時点${cur.includes('great')?'。このボットは大型ダンジョンと転職もする':'。大型ダンジョンと転職の遊びは含まない'}。</p>
+<div class="scroll"><table><tr><th>指標</th>${headCols()}</tr>${rows(h[0].s.head,(s,k)=>(s.head.find(x=>x.key===k)||{}).v)}</table></div></section>`}
+function markList(kinds){const m=new Map();has().forEach(x=>x.s.marks.forEach(k=>{if(kinds.includes(k.kind)&&!m.has(k.key))m.set(k.key,k)}));return [...m.values()].sort((a,b)=>a.h.mid-b.h.mid)}
+const getMark=(s,k)=>(s.marks.find(m=>m.key===k)||{}).h;
+function dots(list){const h=has(),L=250,W=1000,R=70,T=26,H=Math.max(24,12*h.length+12);const all=list.flatMap(m=>h.map(x=>getMark(x.s,m.key)).filter(Boolean));
+ const lo=Math.max(.01,Math.min(...all.map(a=>a.min))),hi=Math.max(...all.map(a=>a.max));const X=v=>L+(Math.log(Math.max(v,lo))-Math.log(lo))/(Math.log(hi)-Math.log(lo)||1)*(W-L-R);
+ let g='';for(const t of [1/60,5/60,.25,.5,1,2,5,10,20,50,100,200,500])if(t>=lo&&t<=hi)g+=`<line x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${T+H*list.length}" stroke="var(--line)"/><text x="${X(t)}" y="16" text-anchor="middle">${hour(t).replace('.0','')}</text>`;
+ list.forEach((m,r)=>{const y=T+H*r;g+=`<text class="name" x="${L-12}" y="${y+H/2+4}" text-anchor="end">${esc(m.name)}</text>`;h.forEach((x,j)=>{const v=getMark(x.s,m.key);if(!v)return;const cy=y+H/2+(j-(h.length-1)/2)*12;
+ const s=x.s.marks.find(k=>k.key===m.key);g+=`<g data-tip="${esc(m.name)}\n${esc(x.r.name)}：${hour(v.mid)}（${hour(v.min)}〜${hour(v.max)}）\n始めてから${s.d.mid.toFixed(1)}日 ・ ${v.of}回中${v.n}回が到達"><rect x="${X(v.min)-12}" y="${cy-10}" width="${X(v.max)-X(v.min)+24}" height="20" fill="transparent"/><line x1="${X(v.min)}" x2="${X(v.max)}" y1="${cy}" y2="${cy}" stroke="${COLOR[x.i]}" stroke-width="2" stroke-linecap="round"/><circle cx="${X(v.mid)}" cy="${cy}" r="5" fill="${COLOR[x.i]}" stroke="var(--surface)" stroke-width="2"/></g>`;if(h.length===1)g+=`<text x="${X(v.max)+12}" y="${cy+4}">${hour(v.mid)}</text>`})});
+ return `<svg viewBox="0 0 ${W} ${T+H*list.length+6}" role="img" aria-label="到達までの時間">${g}</svg>`}
+function markSection(){const main=markList(['dungeon','great']),rest=markList(['rebirth','level','expansion','growth','job','unique','rarity']);
+ return `<section><h2>ダンジョンの初回踏破までの時間</h2><p>遊んだ時間の累計。点が中央値、線が最小〜最大。右へ行くほど1目盛りが大きい（対数）。</p>${legend()}<div class="scroll"><div style="min-width:720px">${main.length?dots(main):'なし'}</div></div>
+<details><summary>表で見る</summary><div class="scroll"><table><tr><th>ダンジョン</th>${headCols()}</tr>${rows(main,getMark,'h')}</table></div></details></section>
+<section><h2>そのほかの節目</h2><p>転生・レベル・拡張・初めての宝箱など。遊んだ時間の累計。</p><div class="scroll"><table><tr><th>節目</th>${headCols()}</tr>${rows(rest.map(m=>({...m,name:`${KIND[m.kind]}：${m.name}`})),getMark,'h')}</table></div></section>`}
+function line(title,note,key){const h=has(),W=520,H=230,L=64,B=28,T=10,R=14;const all=h.flatMap(x=>x.s.daily.map(d=>key(d)));const hi=Math.max(...all,1),n=Math.max(...h.map(x=>x.s.daily.length));if(n<2)return '';
+ const step=10**Math.floor(Math.log10(hi)),s=[1,2,5,10].map(k=>k*step/2).find(k=>hi/k<=5)||step*5;const top=Math.ceil(hi/s)*s,X=d=>L+(d-1)/(n-1)*(W-L-R),Y=v=>T+(1-v/top)*(H-T-B);
+ let g='';for(let v=0;v<=top+1e-9;v+=s)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${v>=1e4||v===0?num(v).replace('.00','').replace(/\.0(?=万)/,''):+v.toFixed(2)}</text>`;
+ const xs=Math.max(1,Math.ceil(n/6));for(let d=1;d<=n;d+=xs)g+=`<text x="${X(d)}" y="${H-8}" text-anchor="middle">${d}日目</text>`;
+ h.forEach(x=>g+=`<polyline fill="none" stroke="${COLOR[x.i]}" stroke-width="2" stroke-linejoin="round" points="${x.s.daily.map(d=>X(d.day)+','+Y(key(d))).join(' ')}"/>`);
+ for(let d=1;d<=n;d++)g+=`<rect x="${X(d)-(W-L-R)/(n-1)/2}" y="${T}" width="${(W-L-R)/(n-1)}" height="${H-T-B}" fill="transparent" data-tip="${d}日目\n${h.map(x=>x.s.daily[d-1]?esc(x.r.name)+'：'+num(key(x.s.daily[d-1])):'').join('\n')}"/>`;
+ return `<div><h2>${title}</h2><p>${note}</p><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">${g}</svg></div>`}
+function flowTable(res,side){const h=has(),m={};h.forEach(x=>Object.entries((x.s.resources[res]||{})[side]||{}).forEach(([k,v])=>m[k]=Math.max(m[k]||0,v)));const keys=Object.keys(m).sort((a,b)=>m[b]-m[a]);
+ const val=(x,k)=>((x.s.resources[res]||{})[side]||{})[k]||0,tot=x=>keys.reduce((a,k)=>a+val(x,k),0);
+ return `<div class="scroll"><table><tr><th>${side==='in'?'入り（1日あたり）':'使い道（1日あたり）'}</th>${h.map(x=>`<th><i class="key" style="background:${COLOR[x.i]}"></i>${esc(x.r.name)}</th>`).join('')}</tr>${keys.map(k=>`<tr><td>${esc(WHY[k]||k)}</td>${h.map(x=>`<td>${num(val(x,k))}<small>${tot(x)?(val(x,k)/tot(x)*100).toFixed(0)+'%':''}</small></td>`).join('')}</tr>`).join('')}<tr><td><b>合計</b></td>${h.map(x=>`<td><b>${num(tot(x))}</b></td>`).join('')}</tr></table></div>`}
+function goldSection(){const w=has()[0].s.window;return `<section><h2>ゴールドの供給と消費</h2><p>やることがなくなる日まで（未到達なら測った最後の日まで。約${Math.round(w)}日間）の、1日あたりの平均。</p>${legend()}<div class="cols">${flowTable('gold','in')}${flowTable('gold','out')}</div>
+<div class="cols" style="margin-top:20px">${line('手元のゴールド','その日の終わりの残高',d=>d.gold)}${line('使った割合','その日に使った額 ÷ その日の収入（1で釣り合い）',d=>d.goldIn?d.goldOut/d.goldIn:0)}</div></section>`}
+function itemSection(){const h=has(),keys=[...new Set(h.flatMap(x=>Object.keys(x.s.resources)))].filter(k=>k!=='gold');const sum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
+ return `<section><h2>消費アイテムの供給と消費</h2><p>1日あたりの平均。「使った割合」は手に入れた数のうち使った数。ボットは自分の決まりで使うので、余りは「使い道が足りない」のほかに「ボットが使わない」こともある。</p><div class="scroll"><table><tr><th>アイテム</th><th class="l">実行</th><th>入り／日</th><th>使う／日</th><th>使った割合</th><th>最後の持ち数</th><th class="l">主な入手先</th><th class="l">主な使い道</th></tr>${keys.flatMap(k=>h.filter(x=>x.s.resources[k]).map((x,i)=>{const r=x.s.resources[k],top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,2).map(e=>esc(WHY[e[0]]||e[0])).join('・')||'—';return `<tr><td>${i?'':esc(RES[k]||k)}</td><td class="l"><i class="key" style="background:${COLOR[x.i]}"></i>${esc(x.r.name)}</td><td>${num(sum(r.in))}</td><td>${num(sum(r.out))}</td><td>${r.use.n?Math.round(r.use.mean*100)+'%':'—'}</td><td>${num(r.end.mid)}</td><td class="l">${top(r.in)}</td><td class="l">${top(r.out)}</td></tr>`})).join('')}</table></div></section>`}
+function targetSection(){const M={pass:'<span style="color:var(--good)">●</span> 範囲内',fail:'<span style="color:var(--bad)">▲</span> 外れ'};const map=new Map();RUNS.forEach((r,i)=>r.judged.forEach(j=>{if(!M[j.status])return;const k=j.id+'/'+j.profile;if(!map.has(k))map.set(k,{j,v:[]});map.get(k).v[i]=j}));
+ return `<section><h2>決めてある目標との比べ</h2><p>目標は src/data/BalanceTargets.luau。すべての型をまとめて出す（大型ダンジョンなしのボットで測る）。</p><div class="scroll"><table><tr><th>目標</th><th class="l">型</th><th class="l">目安</th>${RUNS.map((r,i)=>`<th class="l"><i class="key" style="background:${COLOR[i]}"></i>${esc(r.name)}</th>`).join('')}</tr>${[...map.values()].map(({j,v})=>`<tr><td>${esc(j.name)}</td><td class="l">${esc((LABEL[j.profile]||'1回の冒険').split('（')[0])}</td><td class="l" style="white-space:normal">${esc(j.goal)}</td>${RUNS.map((_,i)=>v[i]?`<td class="l" style="white-space:normal">${M[v[i].status]}<small>${esc(v[i].summary)}${Object.values(v[i].details).filter(d=>d.status==='fail').map(d=>`<br>${esc(d.key)}：${d.now.mean.toFixed(2)}（${esc(d.goal)}）`).join('')}</small></td>`:'<td class="l">—</td>').join('')}</tr>`).join('')}</table></div></section>`}
+function draw(){document.getElementById('nav').innerHTML=scens.map(s=>`<button data-s="${s}" aria-pressed="${s===cur}">${esc(scenName(s))}</button>`).join('');
+ document.getElementById('body').innerHTML=headSection()+markSection()+goldSection()+itemSection()+targetSection()}
+document.getElementById('runs').innerHTML=RUNS.map((r,i)=>`<p><i class="key" style="background:${COLOR[i]}"></i><b style="color:var(--text)">${esc(r.name)}</b>　${r.date}・コミット ${r.commit}・各${r.seeds}回${r.sets.length?'・変えた値：'+esc(r.sets.join('、')):''}</p>`).join('');
+document.getElementById('nav').onclick=e=>{const b=e.target.closest('button');if(b){cur=b.dataset.s;draw()}};
+const tip=document.getElementById('tip');document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(!t){tip.style.display='none';return}tip.textContent=t.dataset.tip;tip.style.display='block';tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=Math.min(e.clientY+14,innerHeight-tip.offsetHeight-8)+'px'});
+draw();
+</script></body></html>

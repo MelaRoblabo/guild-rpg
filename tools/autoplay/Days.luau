@@ -19,6 +19,7 @@ local MapEvent = require("../../src/core/MapEvent")
 local Party = require("../../src/core/Party")
 local Rebirth = require("../../src/core/Rebirth")
 local Rng = require("../../src/core/Rng")
+local Flow = require("./Flow")
 local Ledger = require("./Ledger")
 local Policy = require("./Policy")
 local Schedule = require("./Schedule")
@@ -140,6 +141,19 @@ function Days.run(opts: any, master: any): any
 			end
 		end
 	end
+	local function ctx(t: number, online: boolean): any
+		return { now = t, master = master, online = online, friendCount = friends }
+	end
+	-- 供給と消費の記録（opts.flow：tools/autoplay/Flow.luau）。数えるだけで、行動は変えない
+	Policy.setFlow(opts.flow)
+	local function advance(t: number, online: boolean): { any }
+		local before = if opts.flow then Flow.snapshot(opts.flow, state) else nil
+		local evs = Game.advance(state, ctx(t, online))
+		if before then
+			Flow.record(opts.flow, before, state, if online then "return" else "offline")
+		end
+		return evs
+	end
 	Policy.setListener(function(st, cmd, r, extra, now)
 		Ledger.onCommand(ledger, st, cmd, r, extra)
 		if trace and r and r.ok then
@@ -156,9 +170,6 @@ function Days.run(opts: any, master: any): any
 		timeline = {},
 		face = { acc = 0, wanted = 0, lockets = 0, mirrors = 0, short = 0 }, -- 顔の道具を使った数（D-405 ⑥）
 	}
-	local function ctx(t: number, online: boolean): any
-		return { now = t, master = master, online = online, friendCount = friends }
-	end
 	local function expToNext(lv: number, rb: number, jobId: string?): number
 		return Formulas.expToNext(lv, K, rb, Formulas.jobExpMult(jobId, master)) -- D-406
 	end
@@ -189,7 +200,7 @@ function Days.run(opts: any, master: any): any
 
 	local function stepOnline(t: number): { any }
 		local snap = Ledger.expSnapshot(state)
-		local evs = Game.advance(state, ctx(t, true))
+		local evs = advance(t, true)
 		ledger.value.online.exp += Ledger.expGained(state, snap, expToNext)
 		Ledger.onAdvance(ledger, evs)
 		watchEvents(evs)
@@ -203,7 +214,7 @@ function Days.run(opts: any, master: any): any
 		for _, e in state.expeditions do
 			t = math.min(t, e.returnAt)
 			-- 商人に着く時刻（着いたら買って帰る：D-274）
-			if e.merchant and e.leaveAt == nil and e.arriveAt > now then
+			if (e.merchant or e.smith) and e.leaveAt == nil and e.arriveAt > now then
 				t = math.min(t, e.arriveAt)
 			end
 		end
@@ -214,6 +225,7 @@ function Days.run(opts: any, master: any): any
 			local kind = MapEvent.eventAt(slot, master, state).kind
 			if
 				(kind == "merchant" and idle and Schedule.behavior.merchant)
+				or (kind == "smith" and idle)
 				or ((kind == "rareDungeon" or kind == "raid") and idle and Schedule.behavior.mapEvents)
 			then
 				t = MapEvent.startOf(slot, K)
@@ -290,7 +302,7 @@ function Days.run(opts: any, master: any): any
 				-- 留守番の探索は経験値を得ない（D-280）。留守の計算の中で増えた経験値は、ログアウトの前にオンラインで
 				-- 出した探索が帰還した分だけなので、すべてオンラインの価値に数える
 				local snap = Ledger.expSnapshot(state)
-				local evs = Game.advance(state, ctx(loginAt, false))
+				local evs = advance(loginAt, false)
 				ledger.value.online.exp += Ledger.expGained(state, snap, expToNext)
 				Ledger.onAdvance(ledger, evs)
 				watchEvents(evs)
@@ -317,6 +329,7 @@ function Days.run(opts: any, master: any): any
 						ev.type == "ExpeditionReturned"
 						or ev.type == "RaidReturned"
 						or ev.type == "MerchantReturned"
+						or ev.type == "SmithReturned"
 					then
 						returned = true
 						break

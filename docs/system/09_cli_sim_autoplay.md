@@ -148,6 +148,27 @@ lune run tools/balance -- --quick                       # 動くかだけ（tool
 - 基準（D-295）：`tools/balance/Baseline.json`。`--save-baseline` で、その回に回した目標の値だけを置き換える（上書き・`--quick` のときは保存しない）。成績表のすべての行に「基準との差」を出す。
 - 出力：`out/balance/<日時>.md`（成績表）と `.json`（平均・最小・最大）、`out/balance/<日時>/`（各回の指標）。
 
+### バランスの実験室（tools/balance/lab.py）— 運用中の確認の入口
+
+数値・ダンジョン・装備・職・上限レベルを変えたら、ふだんはこれを回す。計測は worker（上と同じ自動プレイ。本物の `src/core` を動かす）が行い、Python（標準ライブラリだけ）は回し方・使い回し・比較・画面を受け持つ。計算式を Python に写さない。
+
+```bash
+python tools/balance/lab.py run --preset start            # 序盤だけ（約30秒）
+python tools/balance/lab.py run --preset quick            # 序盤＋コア
+python tools/balance/lab.py run --name 現行               # ふだんの確認（standard：4つの型 × 3 seed）
+python tools/balance/lab.py run --name 案1 --set Constants.hireCost=200 --vs 現行   # 変えて比べる
+python tools/balance/lab.py run --preset full             # 区切り（5 seed・友達あり・大型ダンジョンと転職もするボット）
+python tools/balance/lab.py compare 現行 案1              # 保存した実行を並べる（回さない。3つまで）
+python tools/balance/lab.py list / stop                   # 一覧／止める
+```
+
+- 出るもの（画面 `out/lab/report.html`）：総プレイ時間、ダンジョンの初回踏破などの節目までの時間（遊んだ時間の累計と暦の日数）、ゴールドの入りと使い道、消費アイテムの入り・使う数・余り、決めてある目標の合否。2つ以上並べると差も出し、標準誤差を合わせた幅の2倍以内は「揺れの範囲」とする。
+- 供給と消費（`tools/autoplay/Flow.luau`）：コマンドと advance の前後の持ち数の差を、理由（コマンドの名前）ごとに数える。新しいコマンド・種類のアイテムも直さずに数える。節目（`tools/balance/Record.luau`）はマスターデータから名前を引くので、足したダンジョン・拡張・上限レベルもそのまま出る。
+- 足したものを**ボットが使うか**は別の話。新しい行動が要る仕組みは `tools/autoplay/Policy.luau` に足す。`+great`（例：`--scenarios heavy+great`）は、大型ダンジョン（見込みが Safe・Fair なら進む。1日30分まで・同時に1パーティ）と指南書での転職もする。目標の合否には使わない（D-451：目標は指南書なしで決めてある）。
+- PC の負担：優先度は「低」（ほかのアプリがいつも先）。並べる数は、PC を使っている間は CPU の6分の1、3分さわらなければ半分（`--mode gentle`／`fast` で固定）。空きメモリが 4GB を切ったら新しく始めない。止めても済んだ分は残り、同じ命令で続きから回せる。
+- 使い回し：core・data・自動プレイのコードと値の上書きが同じ計測は、前の結果を使う（`out/lab/cache/`）。目標や音・画像・訳だけの変更では回し直さない。
+- 基準の保存・体験スコア・履歴は、今までどおり `lune run tools/balance`。
+
 ### 進み方の計測（MR-1。D-405）
 
 `tools/balance/Progress.luau` が出来事の記録（`opts.trace`）を最大の育成の後も含めて最後まで集め、次を出す。測り方の設定（窓の日数・区切りの分など）は `tools/balance/Settings.luau`。
