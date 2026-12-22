@@ -108,7 +108,7 @@
 | `sellGradeCoef` | 0.5（仮） | 06章 |
 | `equipRarityMult` | 1.0 / 1.3 / 1.7 / 2.2 / 3.0 / 4.0 / 5.3 / 7.0（仮。レアリティの数だけ。7・8段目は MX-4 B案） | Q-020, D-085, D-407 |
 | `equipGradeCoef` / `equipTierMult` | 0.10 / 1.30（仮） | Q-020, D-069 |
-| （`guildExp*`・`guildLevelMax`） | ギルドLvとともに廃止。拡張の条件は Expansions の `requires`（全段。D-414 で `requiresClear` から替えた。種類は初回踏破 `cleared`・踏破の回数の累計 `clears`・転生の回数の累計 `rebirths`。D-420：1〜4番目と12番目の初回踏破で開く段は `cleared` のまま、5〜11番目の段は `rebirths`（10・18・32・50・65・82・98）にして、そのダンジョンと次のダンジョンの初回踏破の間に置く。`requiresClear` が残っていたらエラー） | D-325, D-414, D-420 |
+| （`guildExp*`・`guildLevelMax`） | ギルドLvとともに廃止。拡張の条件は Expansions の `requires`（全段。D-414 で `requiresClear` から替えた。種類は初回踏破 `cleared`・踏破の回数の累計 `clears`・転生の回数の累計 `rebirths`。D-420：1〜4番目と12番目の初回踏破で開く段は `cleared` のまま、5〜11番目の段は `rebirths`（3・6・10・15・20・25・30：D-489）にして、そのダンジョンと次のダンジョンの初回踏破の間に置く。`requiresClear` が残っていたらエラー） | D-325, D-414, D-420, D-489 |
 | `merchantSupplies` | 旅の商人の数量限定の品：`{ itemId, count, stock, chance, goldMult }`。`needsSmith` の行（強化石：D-486）は鍛冶屋を解放した後だけ並び、必ず最後に置く。在庫（stock）が残っているかぎり1回 count 個ずつ何度でも買える。価格＝基準のダンジョンの rewardGoldBase × goldMult。仮（チケット1枚ずつ・在庫8・必ず・×10）。強化石の数・確率・価格（3個・30%・×30）は決定。手鏡・ロケットは売らない | D-325, D-328, D-329 |
 | `smithOpen` | true（伝説の鍛冶屋を出すか。false なら解放されず、強化石も手に入らない。2026-12-22 にオン。D-484） | D-484 |
 | `smith` | 伝説の鍛冶屋の決まり：`slotChance`（1/9）・`firstVisitEverySlots`（3）・`starterStones`（5）・`forgesPerVisit`（5）・`raidJoinStones`（2）・`raidDefeatStones`（3）・`maxGrade`（6）・`baseGold`（レアリティごとの基本額）・`gradeMult`・`odds`（グレードごとの success・great・down）。数はすべて決定（計測のうえ 2026-12-22）。式は06章 §12b | D-484〜D-486 |
