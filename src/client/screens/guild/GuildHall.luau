@@ -16,7 +16,6 @@ local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local ExpandInfo = require("../../guild/ExpandInfo")
 local HallInfo = require("../../guild/HallInfo")
-local Dim = require("../../ui/Dim")
 local Guide = require("../../hub/Guide")
 local TutorialFlow = require("../../tutorial/TutorialFlow")
 local Nav = require("../../ui/Nav")
@@ -293,9 +292,9 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				api.open("Expand")
 			end,
 		})
-		-- チュートリアル中、今の章で使わない入口は薄くする（押すと1行の理由：D-375・D-264）
-		Dim.set(training, TutorialFlow.blockReason("GuildTraining") ~= nil)
-		Dim.set(upgrades, TutorialFlow.blockReason("Expand") ~= nil)
+		-- チュートリアル中、今の章で使わない入口は隠す（D-496）
+		training.Visible = TutorialFlow.blockReason("GuildTraining") == nil
+		upgrades.Visible = TutorialFlow.blockReason("Expand") == nil
 	end
 	render()
 	local conn = Session.changed:connect(render)

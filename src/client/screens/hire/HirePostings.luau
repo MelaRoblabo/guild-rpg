@@ -12,7 +12,7 @@
 --   - 右下の並び（D-310）：Cancel（茶）・Reroll（金、費用は雇用費と同じ hireCost：D-311）・Hire。
 --     Reroll はゴールドを払って候補を全員引き直す（面接の前だけ）。足りなければ押せない色で、押すと理由。
 --     Cancel は雇用をやめて閉じる（雇用費は戻らない）。右上の × も Cancel と同じ。
---     雇う前のチュートリアル中は Cancel を押せない色（押すと理由）にし、× は雇用を残して閉じるだけ（D-435 ①）。
+--     雇う前のチュートリアル中は Cancel と、ゴールドが足りない Reroll を隠し（D-496）、× は雇用を残して閉じるだけ（D-435 ①）。
 
 local TweenService = game:GetService("TweenService")
 
@@ -20,7 +20,6 @@ local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local HubState = require("../../hub/HubState")
 local Formation = require("@game/ReplicatedStorage/Core/Formation")
-local Lines = require("../../tutorial/Lines")
 local Tutorial = require("@game/ReplicatedStorage/Core/Tutorial")
 local HireCommon = require("./HireCommon")
 local Motion = require("../../ui/Motion")
@@ -574,17 +573,18 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		rerollFace.Active = true -- 押せない色でも押せて理由を出す（D-264 ②）
 	end
 	reroll.LayoutOrder = 2
+	reroll.Visible = canReroll or not cancelLocked
 	reroll.Parent = actions
 	local cancel = Components.button({
-		kind = if cancelLocked then "disabled" else "brown",
+		kind = "brown",
 		width = 180,
 		label = Words.cancel,
 		name = "Cancel",
 		glyph = "B",
-		reason = if cancelLocked then Lines.text("tut_ui_locked") else nil,
 		onClick = cancelHire,
 	})
 	cancel.LayoutOrder = 1
+	cancel.Visible = not cancelLocked
 	cancel.Parent = actions
 	-- 所持金が変わったら Reroll の色を合わせる（足りなければ押せない色）
 	local goldConn = Session.changed:connect(function(v: any)

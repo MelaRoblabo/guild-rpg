@@ -29,7 +29,6 @@ local Intro = require("../Intro")
 local Hints = require("../tutorial/Hints")
 local RewardBurst = require("../ui/RewardBurst")
 local TutorialFlow = require("../tutorial/TutorialFlow")
-local Dim = require("../ui/Dim")
 local Login = require("@game/ReplicatedStorage/Core/Login")
 local AdvCommon = require("./adventurers/AdvCommon")
 local Roster = require("../adventurers/Roster")
@@ -92,7 +91,7 @@ local loginHolder: Frame -- Login ボタン（今日のログインボーナス�
 local loginBadge: TextLabel -- Login ボタンの赤い丸（D-357）
 local playChip: Frame? = nil -- プレイ時間の次の報酬と残り（D-331 ①）
 -- チュートリアル中に薄くする入口（D-375）：ボタン → 開く画面の id（id が nil のものはいつも薄くする）
-local entryButtons: { { button: GuiObject, id: string?, radius: number } } = {}
+local entryButtons: { { button: GuiObject, id: string? } } = {} -- チュートリアル中、今の章で使わなければ隠す入口（D-496）
 local guildButton: GuiObject? = nil -- 下メニューのギルド（チュートリアルの雇う章で光らせる）
 local warehouseButton: GuiObject? = nil -- 下メニューの倉庫（転職で装備が移ったら点滅：D-452）
 local playText: TextLabel? = nil
@@ -940,15 +939,13 @@ local function buildEdges(parent: Frame)
 	shopEntry.AnchorPoint = Vector2.new(1, 0)
 	shopEntry.ZIndex = 20
 	shopEntry.Parent = parent
-	table.insert(entryButtons, { button = shopEntry, id = "Shop", radius = 16 })
+	table.insert(entryButtons, { button = shopEntry, id = "Shop" })
 	-- 上の帯に合わせて大きさと位置を決める（D-308）。丸は Roblox の上の帯のボタンと同じ画面の大きさ（44px）、
 	-- 語は 13px。Canvas は UIScale で縮むので、画面の px を基準の単位に直して置く
 	local holders = { loginH, postH, questHolder, friendHolder, gearHolder }
-	table.insert(entryButtons, { button = loginBtn, id = "LoginCalendar", radius = 99 })
-	table.insert(entryButtons, { button = post, id = "Post", radius = 99 })
-	table.insert(entryButtons, { button = quest, id = "Quests", radius = 99 })
-	table.insert(entryButtons, { button = friendHolder:FindFirstChild("Circle") :: GuiObject, radius = 99 })
-	table.insert(entryButtons, { button = pc, id = "Playtime", radius = 12 })
+	-- Login・Post・プレイ時間は出す条件が別にあるので、それぞれの更新で隠す（D-496）
+	table.insert(entryButtons, { button = questHolder, id = "Quests" })
+	table.insert(entryButtons, { button = friendHolder })
 	local function placeTopRow()
 		-- 大きさ・高さは所持金の札と同じ値（帯の真ん中より少し下げる：クエストの札が画面の上の端からはみ出さないように）
 		local m = GoldBand.metrics()
@@ -1059,7 +1056,7 @@ local function buildEdges(parent: Frame)
 		b.Name = ({ "Guild", "Adventurers", "Warehouse" })[i]
 		b.LayoutOrder = i
 		b.Parent = menu
-		table.insert(entryButtons, { button = b, id = ({ "GuildHall", "AdvList", "Warehouse" })[i], radius = 33 })
+		table.insert(entryButtons, { button = b, id = ({ "GuildHall", "AdvList", "Warehouse" })[i] })
 		if i == 1 then
 			guildButton = b
 			-- ギルド（S-20 は M8-6）。それまでは雇用の受付（S-21a）を直接開く
@@ -1216,6 +1213,9 @@ local function refreshStatic(view: any)
 		hasInbox = true
 		break
 	end
+	if TutorialFlow.blockReason("Post") ~= nil then
+		hasInbox = false -- チュートリアル中は隠す（D-496）
+	end
 	-- 受け取る物があれば Post ボタンを出す（D-356。宝箱ボタンの「!」はやめた）。現れたときは2回弾む
 	if hasInbox and not postHolder.Visible then
 		postHolder.Visible = true
@@ -1285,10 +1285,10 @@ local function refreshGuide(view: any)
 	Guide.markOver(questButton, Guide.is("quests") and Nav.depth() == 0, 33, layer, 19)
 	-- チュートリアルの雇う章：下メニューのギルド（D-372 ②）
 	Guide.mark(guildButton, Guide.is("guild") and Nav.depth() == 0, 33, true)
-	-- チュートリアル中、今の章で使わない入口は薄くする（押すと1行の理由：D-375・D-264）
+	-- チュートリアル中、今の章で使わない入口は隠す（気が散らないように：D-496）
 	local active = view.tutorial ~= nil and not view.tutorial.done
 	for _, e in entryButtons do
-		Dim.set(e.button, active and (e.id == nil or TutorialFlow.blockReason(e.id) ~= nil))
+		e.button.Visible = not (active and (e.id == nil or TutorialFlow.blockReason(e.id) ~= nil))
 	end
 end
 
@@ -1296,6 +1296,10 @@ end
 local function refreshPlaytime(view: any)
 	local chip = playChip
 	if chip == nil then
+		return
+	end
+	if TutorialFlow.blockReason("Playtime") ~= nil then
+		chip.Visible = false -- チュートリアル中は隠す（D-496）
 		return
 	end
 	local q = Game.query.playtime(view, master)

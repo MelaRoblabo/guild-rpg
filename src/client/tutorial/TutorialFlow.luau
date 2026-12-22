@@ -4,7 +4,7 @@
 --     章の中のどの行まで進んだかは、この端末だけで持つ。
 --   - 章ごとに受付嬢の行を出し（ui：NoraTalk）、今押す所を光らせる（hub/Guide の輪と指：D-244 ① を置き換え）。
 --   - タップ・操作で済んだ章は TutorialStep で送る。出発・帰還・雇用で進む章はサーバーが出来事で進める。
---   - 今の章で使わない入口は押すと1行の理由（"Finish the tutorial first"：D-375・D-264）。Nav の見張り（Nav.guard）で止める。
+--   - 今の章で使わない入口は隠す（D-496）。ほかの道から開こうとしたときは1行の理由（"Finish the tutorial first"：D-375・D-264）。Nav の見張り（Nav.guard）で止める。
 --   - 洞窟の模型の現れ・崩れ・古い墓地の現れ（D-373・D-375）は 3D マップ（World3D）に頼む。
 --   - 文は端末の言語（7言語。ないときは英語：D-377・D-384）。声があれば読み上げる（Tutorial.voice。まだ空）。
 
@@ -329,7 +329,7 @@ function TutorialFlow.equipMarked()
 	end
 end
 
--- 入口を今開けないときの理由（開けるなら nil）。Hub の入口を薄くするのにも使う
+-- 入口を今開けないときの理由（開けるなら nil）。Hub・ギルドの入口を隠すのにも使う：D-496
 function TutorialFlow.blockReason(id: string, params: any?): string?
 	if not Interrupts.tutorialActive() then
 		return nil
