@@ -5,12 +5,14 @@
 --   - 読み込み画面が窓を開き始めたら（LoadReveal）カメラを高い真上から地図の俯瞰へ降ろし、効果音を鳴らす。
 --   - 窓が開き終わったら（LoadDone）、待たせていたもの（ログインのまとめ・受付嬢の会話）を始めてよい。
 --   読み込み画面がない・壊れたときも、終わりの合図から FALLBACK 秒で先へ進む（画面に閉じ込めない）。
+--   読み込み画面がまだ出ている間は、終わりの演出の途中なので待つ（長くても STUCK 秒まで）。
 
 local Players = game:GetService("Players")
 
 local Intro = {}
 
 local FALLBACK = 5 -- 画面の動きの値（ゲームの数値ではない）
+local STUCK = 40
 
 local player = Players.LocalPlayer
 local done = false
@@ -77,7 +79,12 @@ end
 function Intro.ready()
 	player:SetAttribute("LoadProgress", 1)
 	player:SetAttribute("LoadReady", true)
-	task.delay(FALLBACK, function()
+	task.spawn(function()
+		local waited = task.wait(FALLBACK)
+		local playerGui = player:FindFirstChildOfClass("PlayerGui")
+		while not done and waited < STUCK and playerGui and playerGui:FindFirstChild("LoadingScreen") do
+			waited += task.wait(0.2)
+		end
 		if not done then
 			revealed = true
 			finish()

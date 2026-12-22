@@ -257,7 +257,20 @@ do
 
 	Intro.watch(function()
 		if not Motion.reduced() then
-			MapCamera.intro()
+			-- 「写本」の読み込み画面は朝日へ飛び込んで終わるので、地図の上を飛んで街へ近づく。着いたら知らせる（画面の部品を戻す）
+			local objects = Workspace:FindFirstChild("MAP Object")
+			local guild = objects and objects:FindFirstChild("Guild")
+			if Players.LocalPlayer:GetAttribute("LoadStyle") == "book" and guild and guild:IsA("PVInstance") then
+				MapCamera.fly(guild:GetPivot().Position)
+				task.spawn(function()
+					while MapCamera.introPlaying() do
+						task.wait()
+					end
+					Players.LocalPlayer:SetAttribute("LoadLanded", true)
+				end)
+			else
+				MapCamera.intro()
+			end
 		end
 		Sfx.play("loading_reveal")
 	end)

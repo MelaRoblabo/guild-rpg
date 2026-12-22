@@ -16,6 +16,8 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local FlightPlan = require("./FlightPlan")
+
 local MapCamera = {}
 
 -- 画面の動きの値（ゲームの数値ではない）
@@ -61,6 +63,7 @@ local orbiting = false
 local orbitVel = 0 -- 今の旋回の速さ。物へ移る間・面を開いた間も止めない（自分で動かしたときだけ 0 に）
 type Pose = { f: Vector3, d: number, p: number, y: number? }
 local tween: { t: number, from: Pose, to: Pose, time: number?, intro: boolean?, dive: boolean? }? = nil
+local flight: { t: number, at: Vector3, keys: { FlightPlan.Key } }? = nil -- 街へ近づく入り（写本）
 local enabled = false
 local follow: (() -> Vector3?)? = nil -- 寄った物が動くとき（馬車）、その位置を毎フレーム返す
 
@@ -99,6 +102,7 @@ end
 local function stopAuto()
 	orbiting = false
 	tween = nil
+	flight = nil
 	follow = nil
 	orbitVel = 0
 end
@@ -162,6 +166,7 @@ end
 -- 移る間も旋回は続ける（画面を切り替えたり寄せる物を変えたりしても、回る動きが一瞬止まらないように）
 -- toDist を渡すと、寄ったときの距離を変える（小さな生き物に近く寄る：管理者の道具）
 function MapCamera.focus(pos: Vector3, getPos: (() -> Vector3?)?, toDist: number?)
+	flight = nil
 	tween = {
 		t = 0,
 		from = { f = focus, d = dist, p = pitch },
@@ -173,6 +178,7 @@ end
 -- 物へ飛び込む（ギルドを開く前：D-432）。だんだん速く低く寄る。戻り値は画面を切り替えるまでの秒
 -- （途中で触ってカメラが止まっても、呼んだ側はこの秒で開く）
 function MapCamera.dive(pos: Vector3): number
+	flight = nil
 	tween = {
 		t = 0,
 		from = { f = focus, d = dist, p = pitch },
@@ -204,8 +210,18 @@ function MapCamera.intro()
 	follow = nil
 end
 
+-- 読み込み画面「写本」のあとの入り：地図の上を低く飛び、ダンジョンの間を抜けて、街（at）を回り込みながら着く（FlightPlan）。
+-- 着いた所は focus(at) と同じ構図で、そのまま旋回を続ける
+function MapCamera.fly(at: Vector3)
+	stopAuto()
+	flight = { t = 0, at = at, keys = FlightPlan.keys(FOCUS_DIST, math.deg(FOCUS_PITCH)) }
+end
+
 -- 入りの動きの途中か（ログインのまとめは、入りが終わってから出す）
 function MapCamera.introPlaying(): boolean
+	if flight then
+		return true
+	end
 	local tw = tween
 	return tw ~= nil and tw.intro == true
 end
@@ -523,11 +539,23 @@ RunService:BindToRenderStep("GuildMapCamera", Enum.RenderPriority.Camera.Value +
 	if cam == nil then
 		return
 	end
+	local fl = flight
+	if fl then
+		fl.t += dt
+		local v = FlightPlan.at(fl.keys, fl.t, math.deg(ORBIT_SPEED))
+		focus = clampFocus(fl.at + Vector3.new(v.x, 0, v.z))
+		dist, pitch, yaw = v.d, math.rad(v.pitch), math.rad(v.yaw)
+		if fl.t >= FlightPlan.TIME then
+			flight = nil
+			orbiting = true
+			orbitVel = ORBIT_SPEED
+		end
+	end
 	local tw = tween
 	-- 動く物を追うときは、行き先をその物の今の位置にする
 	local target = if follow then follow() else nil
 	-- 旋回：物へ移っている間も回り続ける。止まっていたとき（自分で動かした後）はなめらかに速さを上げる
-	if (tw and not tw.intro) or orbiting then
+	if fl == nil and ((tw and not tw.intro) or orbiting) then
 		orbitVel = math.min(ORBIT_SPEED, orbitVel + ORBIT_SPEED * dt / ORBIT_RAMP)
 		yaw += dt * orbitVel
 	end
