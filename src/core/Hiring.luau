@@ -26,7 +26,8 @@ local function rollCandidate(
 	master: any,
 	now: number,
 	takenUniques: { [string]: boolean },
-	takenNames: { [string]: boolean }
+	takenNames: { [string]: boolean },
+	ownedNames: { [string]: boolean }
 ): any
 	local u = Visitor.roll(state, rng, master, now, takenUniques)
 	if u then
@@ -42,7 +43,7 @@ local function rollCandidate(
 	end
 	local job = rng:pickWeighted(master.raw.Jobs, hireWeightOf)
 	local look = Appearance.roll(nil, job.outfitClass, rng, master)
-	local name = Appearance.rollName(look.gender, look.looks, rng, master, takenNames)
+	local name = Appearance.rollName(look.gender, look.looks, rng, master, takenNames, ownedNames)
 	local gift = rng:pickWeighted(master.giftList, weightOf)
 	return {
 		kind = "general",
@@ -59,8 +60,12 @@ function Hiring.rollCandidates(state: any, rng: Rng.Rng, master: any, now: numbe
 	local out = {}
 	local taken = {}
 	local takenNames = {} -- 同じ回の候補で名前を重ねない（D-260）
+	local ownedNames = {} -- 在籍中の人とも重ねない（D-510）
+	for _, adv in state.adventurers do
+		ownedNames[adv.name] = true
+	end
 	for _ = 1, state.expansions.candidateSlots do
-		local c = rollCandidate(state, rng, master, now, taken, takenNames)
+		local c = rollCandidate(state, rng, master, now, taken, takenNames, ownedNames)
 		takenNames[c.name] = true
 		table.insert(out, c)
 	end
@@ -82,7 +87,7 @@ function Hiring.rollCandidates(state: any, rng: Rng.Rng, master: any, now: numbe
 					local look = Appearance.roll(c.gender, job.outfitClass, rng, master, nil, want)
 					takenNames[c.name] = nil
 					c.appearanceId = look.appearanceId
-					c.name = Appearance.rollName(look.gender, look.looks, rng, master, takenNames)
+					c.name = Appearance.rollName(look.gender, look.looks, rng, master, takenNames, ownedNames)
 					takenNames[c.name] = true
 					break
 				end

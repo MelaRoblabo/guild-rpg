@@ -45,27 +45,36 @@ function Appearance.roll(
 end
 
 -- 名前を抽選する（D-054：亜人は亜人用のリスト）
--- taken：使ってほしくない名前（同じ回の候補と重ねない：D-260）。引いた名前が taken にあれば、
--- taken を除いた候補から1回だけ引き直す（重ならないときの乱数の消費は今までどおり）。除くと空なら最初の名前のまま
+-- taken：同じ回の候補の名前（D-260）。owned：ギルドに在籍中の人の名前（D-510）。引いた名前がどちらかにあれば、
+-- 両方を除いた候補から1回だけ引き直す（重ならないときの乱数の消費は今までどおり）。
+-- 除くと空なら taken だけを除き、それも空なら最初の名前のまま
 function Appearance.rollName(
 	gender: string,
 	looks: string,
 	rng: Rng.Rng,
 	master: any,
-	taken: { [string]: boolean }?
+	taken: { [string]: boolean }?,
+	owned: { [string]: boolean }?
 ): string
 	local names = master.raw.Names
 	local list = if looks == "dem" then names.dem else names[gender]
 	local name = rng:pickWeighted(list, uniform)
-	if taken == nil or not taken[name] then
+	local function has(set: { [string]: boolean }?, n: string): boolean
+		return set ~= nil and set[n] == true
+	end
+	if not has(taken, name) and not has(owned, name) then
 		return name
 	end
-	local rest = {}
+	local free, notTaken = {}, {}
 	for _, n in list do
-		if not taken[n] then
-			table.insert(rest, n)
+		if not has(taken, n) then
+			table.insert(notTaken, n)
+			if not has(owned, n) then
+				table.insert(free, n)
+			end
 		end
 	end
+	local rest = if #free > 0 then free else notTaken
 	if #rest == 0 then
 		return name
 	end

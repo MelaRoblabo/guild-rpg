@@ -322,6 +322,55 @@ return function(t)
 				end
 			end
 		end)
+		it("D-510 在籍中の人の名前は候補に出ない。候補どうしも重ならない", function()
+			local s = newState(1000)
+			s.expansions.candidateSlots = 3
+			local uid = s.parties[1].slots[1]
+			local owned = {}
+			for _, key in { "m", "f", "dem" } do
+				for i, name in master.raw.Names[key] do
+					if i > 6 then -- 6つだけ残す（最初の冒険者が使う分を除いても、候補3人が引ける数）
+						local adv = table.clone(s.adventurers[uid])
+						adv.name = name
+						s.adventurers["test_" .. key .. i] = adv
+						owned[name] = true
+					end
+				end
+			end
+			for _, adv in s.adventurers do
+				owned[adv.name] = true
+			end
+			for seed = 1, 300 do
+				local seen = {}
+				for _, c in Hiring.rollCandidates(s, Rng.new(seed), master, T0) do
+					expect(owned[c.name]).toBe(nil)
+					expect(seen[c.name]).toBe(nil)
+					seen[c.name] = true
+				end
+			end
+		end)
+		it("D-510 残りの名前がなければ、同じ回の候補とだけ重ねない", function()
+			local rng = Rng.new(15)
+			local list = master.raw.Names.m
+			local owned, taken = {}, {}
+			for i, name in list do
+				owned[name] = true
+				taken[name] = i > 1 or nil
+			end
+			for _ = 1, 50 do
+				expect(Appearance.rollName("m", "nor", rng, master, taken, owned)).toBe(list[1])
+			end
+		end)
+		it("D-510 名前は各80件で、全部のリストを通して重ならない", function()
+			local seen = {}
+			for _, key in { "m", "f", "dem" } do
+				expect(#master.raw.Names[key]).toBe(80)
+				for _, name in master.raw.Names[key] do
+					expect(seen[name]).toBe(nil)
+					seen[name] = true
+				end
+			end
+		end)
 	end)
 
 	describe("解雇（Q-020）・名前の変更はない（D-324）", function()
