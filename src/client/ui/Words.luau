@@ -62,6 +62,7 @@ local Words = {
 	odds = "Odds",
 	quests = "Quests",
 	settings = "Settings",
+	feedback = "Feedback", -- 右上：Roblox の Feedback の窓（D-511）
 	friends = "Friends",
 	-- フレンドの宝箱（D-430）
 	friendTomorrow = "Again tomorrow",
@@ -125,6 +126,7 @@ Words.reason = {
 	prevLocked = "Unlock the previous dungeon first", -- D-279（前のダンジョンが未解放）
 	inRebirth = "Finish the rebirth first", -- 転生の途中の人がいるパーティは出発できない（D-323・D-264 ②）
 	continueRebirth = "Continue your rebirth", -- 続きが残っていたら知らせて転生の画面へ（D-323）
+	feedbackOff = "Feedback isn't available right now", -- Roblox の Feedback の窓を出せない
 	alreadyBest = "This is already your best party", -- おまかせ編成で変わるものがない（D-463 ②）
 }
 

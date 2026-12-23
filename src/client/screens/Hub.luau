@@ -22,6 +22,7 @@ local PartyIcon = require("../ui/PartyIcon")
 local MapCamera = require("../hub/MapCamera")
 local World3D = require("../hub/World3D")
 local EventWorld = require("../hub/EventWorld")
+local FeedbackPrompt = require("../hub/FeedbackPrompt")
 local FriendButton = require("../hub/FriendButton")
 local ShopEntry = require("../shop/ShopEntry")
 local Nav = require("../ui/Nav")
@@ -930,11 +931,18 @@ local function buildEdges(parent: Frame)
 	gear.Activated:Connect(function()
 		Nav.open("Settings") -- S-61（M8-6）
 	end)
+	-- Feedback（D-511）：Settings とゴールドの間。プレイヤーの声を聞く Roblox 公式の窓を出す
+	local feedbackHolder, feedback = topButton("✎", Words.feedback, "alert")
+	feedbackHolder.LayoutOrder = 4
+	feedbackHolder.Parent = topRight
+	feedback.Activated:Connect(function()
+		FeedbackPrompt.open(feedback)
+	end)
 	-- 所持金（D-308・D-365）：ゲーム全体で1つの札（ui/GoldBand）を、すべての画面の上の帯の右端に出す。
 	-- この列には札と同じ幅の空きを置き、ほかのボタンを札の左へ並べる
 	GoldBand.mount()
 	local gold = GoldBand.slot()
-	gold.LayoutOrder = 4
+	gold.LayoutOrder = 5
 	gold.Parent = topRight
 	-- プレイ時間（D-331 ①・D-356）：右上の並びのすぐ下に、時計＋次の段までの残り「11m」。
 	-- 届いた段があれば金の「Claim」で脈打つ。触るとプレイ時間の画面。全部受け取ったら出さない
@@ -963,10 +971,11 @@ local function buildEdges(parent: Frame)
 	table.insert(entryButtons, { button = shopEntry, id = "Shop" })
 	-- 上の帯に合わせて大きさと位置を決める（D-308）。丸は Roblox の上の帯のボタンと同じ画面の大きさ（44px）、
 	-- 語は 13px。Canvas は UIScale で縮むので、画面の px を基準の単位に直して置く
-	local holders = { loginH, postH, questHolder, friendHolder, gearHolder }
+	local holders = { loginH, postH, questHolder, friendHolder, gearHolder, feedbackHolder }
 	-- Login・Post・プレイ時間は出す条件が別にあるので、それぞれの更新で隠す（D-496）
 	table.insert(entryButtons, { button = questHolder, id = "Quests" })
 	table.insert(entryButtons, { button = friendHolder })
+	table.insert(entryButtons, { button = feedbackHolder })
 	local function placeTopRow()
 		-- 大きさ・高さは所持金の札と同じ値（帯の真ん中より少し下げる：クエストの札が画面の上の端からはみ出さないように）
 		local m = GoldBand.metrics()
