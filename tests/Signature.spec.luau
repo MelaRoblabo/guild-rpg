@@ -225,18 +225,23 @@ return function(t)
 	end)
 
 	describe("名前・演出・売却（D-411）", function()
-		it("D-411 名前は特産品の名前、開封演出の点に chestFxSignatureScore が足される", function()
-			local sig = sigOf("travelCut")
-			local plain = { baseId = sig.baseId, rarity = 2, grade = 0, itemLevel = 3 }
-			local item = { baseId = sig.baseId, rarity = 2, grade = 0, itemLevel = 3, signatureId = sig.id }
-			expect(EquipmentLook.nameEn(item, master)).toBe(sig.nameEn)
-			expect(EquipmentLook.nameEn(plain, master) ~= sig.nameEn).toBe(true)
-			expect(ChestFx.enchantTotal(item, master) - ChestFx.enchantTotal(plain, master)).toBe(
-				K.chestFxSignatureScore
-			)
-			expect(ChestFx.odds(item, master) > ChestFx.odds(plain, master)).toBe(true)
-		end)
-		it("D-411 D-468 特産品は線より下でも自動売却で売らない", function()
+		it(
+			"D-411 D-505 名前は特産品の名前、開封演出の倍率に chestFxSignatureMult が掛かる",
+			function()
+				local sig = sigOf("travelCut")
+				local plain = { baseId = sig.baseId, rarity = 2, grade = 0, itemLevel = 3 }
+				local item = { baseId = sig.baseId, rarity = 2, grade = 0, itemLevel = 3, signatureId = sig.id }
+				expect(EquipmentLook.nameEn(item, master)).toBe(sig.nameEn)
+				expect(EquipmentLook.nameEn(plain, master) ~= sig.nameEn).toBe(true)
+				local s = newState()
+				expect(K.chestFxSignatureMult > 1).toBe(true)
+				expect(ChestFx.ratio(s, item, master)).toBeCloseTo(
+					ChestFx.ratio(s, plain, master) * K.chestFxSignatureMult,
+					1e-9
+				)
+			end
+		)
+		it("D-411 D-504 特産品は線より下でも自動売却で売らない", function()
 			local s = newState()
 			local sig = sigOf("chestRankUp")
 			local item = Inventory.newEquipment(
@@ -244,10 +249,10 @@ return function(t)
 				{ baseId = sig.baseId, rarity = 1, grade = 0, itemLevel = 1, signatureId = sig.id }
 			)
 			local plain = Inventory.newEquipment(s, { baseId = sig.baseId, rarity = 1, grade = 0, itemLevel = 1 })
-			local line = AutoSell.score(item, master) * 10 -- 両方とも線より下
+			local lines = { weapon = 1e9, armor = 1e9, sub = 1e9, utility = 1e9 } -- 両方とも線より下
 			expect(item.signatureId).toBe(sig.id)
-			expect(AutoSell.wants(item, line, master)).toBe(false)
-			expect(AutoSell.wants(plain, line, master)).toBe(true)
+			expect(AutoSell.wants(s, item, lines, master)).toBe(false)
+			expect(AutoSell.wants(s, plain, lines, master)).toBe(true)
 		end)
 	end)
 end

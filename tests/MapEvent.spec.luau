@@ -3,7 +3,6 @@
 -- レイドボス（D-152, D-179, D-164）、旅の商人（D-152, D-167, D-175, D-179）、留守中（D-161）、セーブの移行
 local serde = require("@lune/serde")
 
-local AutoSell = require("../src/core/AutoSell")
 local Chest = require("../src/core/Chest")
 local CommandText = require("../src/core/CommandText")
 local DailyTrait = require("../src/core/DailyTrait")
@@ -18,6 +17,7 @@ local MasterData = require("../src/core/MasterData")
 local Merchant = require("../src/core/Merchant")
 local Migration = require("../src/core/Migration")
 local Party = require("../src/core/Party")
+local Power = require("../src/core/Power")
 local Protocol = require("../src/core/Protocol")
 local Raid = require("../src/core/Raid")
 local Data = require("../src/data")
@@ -1005,7 +1005,7 @@ return function(t)
 			end
 		)
 		it(
-			"D-474 商人の少し良い品（merchantUpgrade）：品ぞろえに必ず1品、平均より良い品がある（たいていは平均×min〜max）。ほかの品は変えない",
+			"D-474 D-505 商人の少し良い品（merchantUpgrade）：品ぞろえに必ず1品、平均より良い品がある（たいていは平均×min〜max）。ほかの品は変えない",
 			function()
 				local list = master.dungeonList
 				local s = newState(11)
@@ -1013,25 +1013,28 @@ return function(t)
 				local slot = MapEvent.slotOf(T0, K)
 				local U = K.merchantUpgrade
 				-- 平均を固定する（派遣したときに写した値）：6番目のダンジョンのレア+0 が真ん中に来る値
-				local avg = AutoSell.score({ rarity = 3, grade = 0, itemLevel = list[6].tier }, master)
-					/ ((U.min + U.max) / 2)
+				local avgs = Merchant.powerAverages(s, master)
+				for slotName, baseId in { weapon = "eq_wpn_sword", armor = "eq_arm_leather", sub = "eq_sub_buckler" } do
+					local mid = { baseId = baseId, rarity = 3, grade = 0, itemLevel = list[6].tier }
+					avgs[slotName] = Power.base(mid, master) / ((U.min + U.max) / 2)
+				end
 				local fake = { merchant = true, eventSlot = 0, dungeonIds = Merchant.currentDungeonIds(s, master) }
 				s.expeditions.fake_merchant = fake
 				local inRangeSlots = 0
 				for i = 0, 40 do
 					fake.eventSlot = slot + i
-					fake.scoreAverage = nil -- 写す前の版の記録：入れ替えない
+					fake.powerAverages = nil -- 写す前の版の記録：入れ替えない
 					local plain = Merchant.goods(s, slot + i, master)
-					fake.scoreAverage = avg
+					fake.powerAverages = avgs
 					local g = Merchant.goods(s, slot + i, master)
 					expect(#g).toBe(#plain)
 					local hit, better = 0, 0
 					for k, x in g do
-						local sc = AutoSell.score(x.item, master)
-						if sc >= avg * U.min and sc <= avg * U.max then
+						local r = Power.base(x.item, master) / avgs[master.equipmentBases[x.item.baseId].slot]
+						if r >= U.min and r <= U.max then
 							hit += 1
 						end
-						if sc > avg then
+						if r > 1 then
 							better += 1
 						end
 						if k < #g then

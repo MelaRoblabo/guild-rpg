@@ -234,19 +234,23 @@ return function(t)
 			return counts, n
 		end
 		it(
-			"D-440 統計: パーティの誰かが付けられる基本から等確率（人数で重ならない）",
+			"D-440 D-505 統計: パーティの誰かの職業に合い、戦力に入る基本から等確率（人数で重ならない）",
 			function()
-				local s = newState() -- 戦士・盗賊・魔法使い・僧侶 各1人：13種すべてが候補
+				local s = newState() -- 戦士・盗賊・魔法使い・僧侶 各1人：風の指輪と修練の護符のほかすべてが候補
 				strongGear(s)
 				local counts, n = pityShares(s)
-				local bases = master.raw.EquipmentBases
-				for _, b in bases do
-					expect((counts[b.id] or 0) / n).toBeCloseTo(1 / #bases, 0.012)
+				local total = #master.raw.EquipmentBases - 2
+				for _, b in master.raw.EquipmentBases do
+					if b.id == "eq_sub_ring_wind" or b.id == "eq_sub_amulet_learning" then
+						expect(counts[b.id]).toBe(nil)
+					else
+						expect((counts[b.id] or 0) / n).toBeCloseTo(1 / total, 0.013)
+					end
 				end
 			end
 		)
 		it(
-			"D-440 統計: パーティが戦士だけなら、戦士の付けられる基本だけから等確率",
+			"D-440 D-505 統計: パーティが戦士だけなら、戦士に合い戦力に入る基本だけから等確率",
 			function()
 				local s = newState()
 				strongGear(s)
@@ -259,7 +263,7 @@ return function(t)
 				local counts, n = pityShares(s)
 				local allowed = 0
 				for _, b in master.raw.EquipmentBases do
-					if Inventory.canEquip("job_warrior", b.id, master) then
+					if Inventory.fitsJob("job_warrior", b.id, master) then
 						allowed += 1
 					else
 						expect(counts[b.id]).toBe(nil)

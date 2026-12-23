@@ -1,20 +1,19 @@
 --!strict
--- 開封演出の出し分け（D-317・D-364・D-402、docs/system/06_formulas.md §25）。状態を持たない（関数の集合）。
---   演出を出すか（門）は「誰かが強くなるか」（D-364）、どれだけ派手か（段）は凄さの数字（D-400）の比（D-402）で決める。
---   基準点（枠ごと）：全パーティの人がその枠に今付けている品の価値点の中央値。空いた枠と、その山の最低装備
---                    （コモン+0、山のアイテムレベル）より弱い装備は、最低装備の点として数える（序盤だけ効く下駄）
---   門（演出を出すか）：① 価値点が基準点を上回る
---                      ② その品で装備が良くなる人がいる（付けられて、今の装備より価値点が低い）。
---                         1回の開封の中では、同じ枠の品を価値点の高い順に、良くなる人へ1人ずつ割り当てる。
+-- 開封演出の出し分け（D-317・D-364・D-505、docs/system/06_formulas.md §25）。状態を持たない（関数の集合）。
+--   演出を出すか（門）は「誰かの戦力が上がるか」（D-364・D-505）、どれだけ派手か（段）は品の倍率（D-505）で決める。
+--   倍率 = 品の戦力 ÷ 同じ種類の最低の品（コモン+0・エンチャントなし）の戦力（ChestFx.ratio）。どのダンジョンでも同じ尺度になる
+--   基準点（枠ごと）：全パーティの人がその枠に今付けている品の倍率の中央値。最低の品はその山のアイテムレベルで数え、
+--                    空いた枠とそれより弱い装備は 1 倍として数える（序盤だけ効く下駄）
+--   門（演出を出すか）：① 倍率が基準点を上回る
+--                      ② 付けると戦力が上がる人がいる（職業に合う人だけ：D-501）。
+--                         1回の開封の中では、同じ枠の品を倍率の高い順に、戦力が一番上がる人へ1人ずつ割り当てる。
 --                         割り当てる人が残っていない品は門を通らない（同じ束の重複を除く）
---   段（どれだけ派手か）：凄さの数字からダンジョンを除いた桁（ChestFx.oddsDigits。chestFxLevelDigits の線）。
---                      どの線にも届かなければ一覧（D-363）。D-364 の「基準点を上回った点」で決めるのはやめた（D-402）
+--   段（どれだけ派手か）：倍率（chestFxLevelRatios の線）。どの線にも届かなければ一覧（D-363）。
 --                      一覧は宝箱一覧の GUI だけで見せ、3D の舞台（明かす画面）へは行かない
---   価値点 = chestFxScorePerTier × log(性能の倍率) / log(equipTierMult) + エンチャントの点の合計（chestFxEnchantScore。D-410）
 
-local Formulas = require("./Formulas")
 local Inventory = require("./Inventory")
 local Party = require("./Party")
+local Power = require("./Power")
 local Rng = require("./Rng")
 
 local ChestFx = {}
@@ -29,11 +28,11 @@ ChestFx.MAX = 5
 
 local EPS = 1e-9
 
-export type Context = { baselines: { [string]: number }, floor: number }
+export type Context = { baselines: { [string]: number } }
 
--- 段の数（最上位の段）。chestFxLevelDigits の線の数 + 1
+-- 段の数（最上位の段）。chestFxLevelRatios の線の数 + 1
 function ChestFx.maxLevel(K: any): number
-	return #K.chestFxLevelDigits + 1
+	return #K.chestFxLevelRatios + 1
 end
 
 -- 3D の舞台で見せる段か（D-363：一覧の段は宝箱一覧の GUI だけ）
@@ -41,78 +40,14 @@ function ChestFx.uses3D(level: number): boolean
 	return level >= ChestFx.SMALL
 end
 
--- 強さの点（10点 ＝ アイテムレベル1つ分。06章 §2 の性能の倍率から出す）
-function ChestFx.strength(rarity: number, grade: number, itemLevel: number, K: any): number
-	local m = Formulas.equipMult(rarity, grade, itemLevel, K)
-	return K.chestFxScorePerTier * math.log(m) / math.log(K.equipTierMult)
-end
-
--- エンチャントの点（行の fxScore があればそれ、なければ効果の種類×ランクの表）
-function ChestFx.enchantScore(modifierId: string?, master: any): number
-	if modifierId == nil then
-		return 0
-	end
-	local m = master.modifiers[modifierId]
-	if m == nil then
-		return 0
-	end
-	if type(m.fxScore) == "number" then
-		return m.fxScore
-	end
-	local row = master.K.chestFxEnchantScore[m.effect.kind]
-	return if row then row[m.tier] or 0 else 0
-end
-
--- 品のエンチャントの点の合計（D-410：エンチャントは複数つく）
-function ChestFx.enchantTotal(item: any, master: any): number
-	local sum = 0
-	for _, id in Inventory.modifierIds(item) do
-		sum += ChestFx.enchantScore(id, master)
-	end
-	if item.signatureId then
-		sum += master.K.chestFxSignatureScore or 0 -- 特産品の固有の効果（D-411）
-	end
-	return sum
-end
-
--- 品の価値点
-function ChestFx.value(item: any, master: any): number
-	return ChestFx.strength(item.rarity, item.grade or 0, item.itemLevel or 1, master.K)
-		+ ChestFx.enchantTotal(item, master)
-end
-
--- 装備の種類の桁（EquipmentBases.scoreDigits。戦闘への貢献に合わせて指輪・護符を下げる：D-475）
-local function baseDigits(item: any, master: any): number
-	local base = if item.baseId then master.equipmentBases[item.baseId] else nil
-	return if base and base.scoreDigits then base.scoreDigits else 0
-end
-
--- 凄さの数字「1/N」の N（D-400・06章 §25c）。本当の確率ではなく、品の中身だけで決める（どの宝箱から出ても同じ）
-function ChestFx.odds(item: any, master: any): number
-	local O = master.K.chestOdds
-	local digits = O.baseDigits
-		+ O.perItemLevel * ((item.itemLevel or 1) - 1)
-		+ O.perRarity * (item.rarity - 1)
-		+ O.perGrade * (item.grade or 0)
-		+ O.perEnchantPoint * ChestFx.enchantTotal(item, master)
-		+ baseDigits(item, master)
-	return math.max(1, math.floor(10 ^ digits + 0.5))
-end
-
--- 装備スコア（D-468）：開封で「1/N」と出している N の開発上の名前（プレイヤーには名前を見せない）。式は ChestFx.odds と同じ。
--- 自動売却・倉庫の Bulk Sell の線に使う（AutoSell）
-function ChestFx.equipScore(item: any, master: any): number
-	return ChestFx.odds(item, master)
-end
-
--- 段を決める桁（D-402）：凄さの数字の桁からダンジョン（アイテムレベル）と土台を除いたもの。
--- ＝ log10（その品の 1/N ÷ 同じ山の一番下の品 コモン+0・なし の 1/N）
-function ChestFx.oddsDigits(item: any, master: any): number
-	local O = master.K.chestOdds
-	return O.perRarity * (item.rarity - 1)
-		+ O.perGrade * (item.grade or 0)
-		+ O.perEnchantPoint * ChestFx.enchantTotal(item, master)
-		+ baseDigits(item, master)
+-- 品の倍率（D-505）：戦力が、同じ種類の最低の品（コモン+0・エンチャントなし）の何倍か。
+--   tier：比べる最低の品のアイテムレベル（省けばその品と同じ）。戦力に入らない品は 1 倍。
+--   特産品は、戦力に出ない固有の効果の分だけ chestFxSignatureMult を掛ける（D-411）
+function ChestFx.ratio(state: any, item: any, master: any, tier: number?): number
+	local low = { baseId = item.baseId, rarity = 1, grade = 0, itemLevel = tier or item.itemLevel or 1 }
+	local floor = Power.item(state, low, master)
+	local r = if floor > 0 then Power.item(state, item, master) / floor else 1
+	return if item.signatureId then r * master.K.chestFxSignatureMult else r
 end
 
 local function slotOf(item: any, master: any): string?
@@ -150,15 +85,9 @@ local function median(list: { number }): number
 	return (list[n // 2] + list[n // 2 + 1]) / 2
 end
 
--- その山の最低装備の価値点（コモン+0、山のアイテムレベル。基準点の下駄：D-364）
-function ChestFx.floor(source: any, master: any): number
-	return ChestFx.strength(1, 0, source.dungeon.tier, master.K)
-end
-
--- 枠ごとの基準点：全パーティの人がその枠に今付けている品の価値点の中央値（D-317）。
--- 空いた枠と floor より弱い装備は floor として数える（D-364。floor を省けば 0）。誰もいなければ floor
-function ChestFx.baselines(state: any, master: any, floor: number?): { [string]: number }
-	local low = floor or 0
+-- 枠ごとの基準点：全パーティの人がその枠に今付けている品の倍率の中央値（D-317）。
+-- tier：その山のアイテムレベル。空いた枠と、その山の最低の品より弱い装備は 1 倍として数える（D-364）。誰もいなければ 1
+function ChestFx.baselines(state: any, master: any, tier: number?): { [string]: number }
 	local values: { [string]: { number } } = {}
 	for _, slot in Inventory.SLOTS do
 		values[slot] = {}
@@ -167,45 +96,47 @@ function ChestFx.baselines(state: any, master: any, floor: number?): { [string]:
 		for _, slot in Inventory.SLOTS do
 			local uid = adv.equipment[slot]
 			local item = if uid then state.equipment[uid] else nil
-			local v = if item then ChestFx.value(item, master) else low
-			table.insert(values[slot], math.max(v, low))
+			table.insert(values[slot], if item then math.max(1, ChestFx.ratio(state, item, master, tier or 1)) else 1)
 		end
 	end
 	local out = {}
 	for slot, list in values do
-		out[slot] = if #list > 0 then median(list) else low
+		out[slot] = if #list > 0 then median(list) else 1
 	end
 	return out
 end
 
--- 門を通るか。2つ目の戻り値は基準点を上回る幅（価値点 − 基準点）
+-- その人が付けたら上がる戦力（職業に合わない人は 0：D-501）
+local function gainFor(state: any, adv: any, item: any, master: any): number
+	if not Inventory.fitsJob(adv.jobId, item.baseId, master) then
+		return 0
+	end
+	return (Power.gain(state, adv, item, master))
+end
+
+-- 門を通るか。2つ目の戻り値は基準点を上回る幅（倍率 − 基準点）
 function ChestFx.passes(state: any, item: any, baselines: { [string]: number }, master: any): (boolean, number)
 	local slot = slotOf(item, master)
 	if slot == nil then
 		return false, 0
 	end
-	local v = ChestFx.value(item, master)
-	local margin = v - (baselines[slot] or 0)
+	local margin = ChestFx.ratio(state, item, master) - (baselines[slot] or 1)
 	if margin <= EPS then
 		return false, margin
 	end
 	for _, adv in members(state) do
-		if Inventory.canEquip(adv.jobId, item.baseId, master) then
-			local curUid = adv.equipment[slot]
-			local cur = if curUid and curUid ~= item.uid then state.equipment[curUid] else nil
-			if cur == nil or v > ChestFx.value(cur, master) + EPS then
-				return true, margin
-			end
+		if gainFor(state, adv, item, master) > 0 then
+			return true, margin
 		end
 	end
 	return false, margin
 end
 
--- 段：凄さの数字の比の桁（ChestFx.oddsDigits）で決める（D-402）。どの線にも届かなければ一覧（D-363）
-function ChestFx.level(digits: number, K: any): number
+-- 段：品の倍率（ChestFx.ratio）で決める（D-505）。どの線にも届かなければ一覧（D-363）
+function ChestFx.level(ratio: number, K: any): number
 	local level = ChestFx.LIST
-	for i, m in K.chestFxLevelDigits do
-		if digits + EPS >= m then
+	for i, m in K.chestFxLevelRatios do
+		if ratio + EPS >= m then
 			level = i + 1
 		end
 	end
@@ -215,16 +146,15 @@ end
 -- 開封1回ぶんの下ごしらえ（開け始めに1回。途中で付け替えても変えない）
 --   source：Chest.pileSource の戻り値（dungeon・rarityWeights）
 function ChestFx.context(state: any, source: any, master: any): Context
-	local floor = ChestFx.floor(source, master)
-	return { baselines = ChestFx.baselines(state, master, floor), floor = floor }
+	return { baselines = ChestFx.baselines(state, master, source.dungeon.tier) }
 end
 
--- 1回の開封の箱すべての段を決める（D-364・D-402）。results は開けた順の箱（equipmentUids を持つ）。
--- 箱ごとに fxLevel・fxUid・fxMargin（演出なしなら 0・nil・nil）を書き込む。fxMargin は段を決めた桁（D-402）。
---   ① 基準点を上回る品を集め、価値点の高い順（同じなら開けた順）に並べる
---   ② 品ごとに、付けられて今の装備より価値点が低く、まだ割り当てていない人のうち、今の装備が一番弱い人に割り当てる。
+-- 1回の開封の箱すべての段を決める（D-364・D-505）。results は開けた順の箱（equipmentUids を持つ）。
+-- 箱ごとに fxLevel・fxUid・fxMargin（演出なしなら 0・nil・nil）を書き込む。fxMargin は段を決めた倍率。
+--   ① 基準点を上回る品を集め、倍率の高い順（同じなら開けた順）に並べる
+--   ② 品ごとに、まだ割り当てていない人のうち、付けると戦力が一番上がる人に割り当てる。
 --      割り当てられた品だけが門を通る（同じ束で同じ人を何度も強くする品は数えない）
---   ③ 箱の段は、門を通った品のうち凄さの数字の比の桁（ChestFx.oddsDigits）が一番大きい品で決める（D-402）
+--   ③ 箱の段は、門を通った品のうち倍率が一番大きい品で決める
 function ChestFx.assign(state: any, results: { any }, ctx: Context, master: any)
 	local cands = {}
 	for i, res in results do
@@ -233,10 +163,9 @@ function ChestFx.assign(state: any, results: { any }, ctx: Context, master: any)
 			local item = state.equipment[uid]
 			local slot = if item then slotOf(item, master) else nil
 			if item and slot then
-				local v = ChestFx.value(item, master)
-				local margin = v - (ctx.baselines[slot] or 0)
-				if margin > EPS then
-					table.insert(cands, { res = res, item = item, slot = slot, value = v, margin = margin, i = i })
+				local v = ChestFx.ratio(state, item, master)
+				if v - (ctx.baselines[slot] or 1) > EPS then
+					table.insert(cands, { res = res, item = item, slot = slot, value = v, i = i })
 				end
 			end
 		end
@@ -251,29 +180,26 @@ function ChestFx.assign(state: any, results: { any }, ctx: Context, master: any)
 	local used: { [string]: { [any]: boolean } } = {}
 	for _, c in cands do
 		used[c.slot] = used[c.slot] or {}
-		local pick, pickV = nil, math.huge
+		local pick, pickGain = nil, 0
 		for _, adv in people do
-			if not used[c.slot][adv] and Inventory.canEquip(adv.jobId, c.item.baseId, master) then
-				local curUid = adv.equipment[c.slot]
-				local cur = if curUid and curUid ~= c.item.uid then state.equipment[curUid] else nil
-				local cv = if cur then ChestFx.value(cur, master) else -math.huge
-				if cv + EPS < c.value and cv < pickV then
-					pick, pickV = adv, cv
+			if not used[c.slot][adv] then
+				local g = gainFor(state, adv, c.item, master)
+				if g > pickGain then
+					pick, pickGain = adv, g
 				end
 			end
 		end
 		if pick then
 			used[c.slot][pick] = true
 			local res = c.res
-			local digits = ChestFx.oddsDigits(c.item, master)
-			if res.fxMargin == nil or digits > res.fxMargin + EPS then
-				res.fxLevel, res.fxUid, res.fxMargin = ChestFx.level(digits, master.K), c.item.uid, digits
+			if res.fxMargin == nil or c.value > res.fxMargin + EPS then
+				res.fxLevel, res.fxUid, res.fxMargin = ChestFx.level(c.value, master.K), c.item.uid, c.value
 			end
 		end
 	end
 end
 
--- 明かす順（D-143・D-317・D-364）：段の低い順、同じ段は段を決めた桁（fxMargin：D-402）の小さい順、同じなら開けた順。最後が一番派手
+-- 明かす順（D-143・D-317・D-364）：段の低い順、同じ段は段を決めた倍率（fxMargin：D-505）の小さい順、同じなら開けた順。最後が一番派手
 --   開封の結果（fxLevel・fxMargin・order を持つもの）どうしを比べる。画面でも山をまたいで並べるのに使う
 function ChestFx.revealOrder(x: any, y: any): boolean
 	local lx, ly = x.fxLevel or 0, y.fxLevel or 0

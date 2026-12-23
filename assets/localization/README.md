@@ -6,9 +6,9 @@ D-436。Roblox の Localization Table に上げる CSV と、訳の方針。2026
 
 | ファイル | 中身 |
 | --- | --- |
-| `SendHeroesForLoot_all.csv` | 全 1,274 行（見直し用。表計算ソフトで開く） |
+| `SendHeroesForLoot_all.csv` | 全 1,434 行（見直し用。表計算ソフトで開く） |
 | `SendHeroesForLoot_upload_1.csv`・`_2.csv` | 上げる用。1回の上げは 1,000 行までなので 900 行ずつに分けた |
-| `SendHeroesForLoot_upload_fix.csv`・`_great.csv`・`_jobchange.csv`・`_jobability.csv`・`_jobchangefx.csv`・`_shop.csv`・`_engage.csv`・`_formation.csv`・`_chestbonus.csv`・`_autosell.csv`・`_smith.csv`・`_roles.csv` | あとから足した行だけの上げる用（`_jobchange` は上位ジョブ4職・指南書4冊・転職の画面の語：D-449・D-450。`_jobability` は転職の面の上限レベルと上位ジョブの特殊能力：D-452。`_jobchangefx` は転職の演出の結果の1枚：D-453。2026-12-16。`_shop` はショップの語12行とトレーニングチケットの名前・説明：D-458・D-459。2026-12-17。トレーニングチケットの使い道「Training」は UI.training に寄せた。`_engage` はお気に入り・コミュニティの語11行：D-462。2026-12-17。`_formation` はおまかせ編成の語2行：D-463。2026-12-17。`_chestbonus` は探索の再生で宝箱が増えたときの語3行：D-471。2026-12-20。`_autosell` は自動売却・Bulk Sell のバーの語2行：D-468。2026-12-20。`_smith` は伝説の鍛冶屋の語15行・強化石3行・案内2行：D-484〜D-486。2026-12-22。`_roles` は求人票の役割の語10行と転生のやり方の窓の語6行、ギルドの説明の語13行と「所属」をやめた日本語3行、レアダンジョンに行けない理由1行：D-495・D-497・D-499。2026-12-22） |
+| `SendHeroesForLoot_upload_fix.csv`・`_great.csv`・`_jobchange.csv`・`_jobability.csv`・`_jobchangefx.csv`・`_shop.csv`・`_engage.csv`・`_formation.csv`・`_chestbonus.csv`・`_autosell.csv`・`_smith.csv`・`_roles.csv`・`_power.csv` | あとから足した行だけの上げる用（`_jobchange` は上位ジョブ4職・指南書4冊・転職の画面の語：D-449・D-450。`_jobability` は転職の面の上限レベルと上位ジョブの特殊能力：D-452。`_jobchangefx` は転職の演出の結果の1枚：D-453。2026-12-16。`_shop` はショップの語12行とトレーニングチケットの名前・説明：D-458・D-459。2026-12-17。トレーニングチケットの使い道「Training」は UI.training に寄せた。`_engage` はお気に入り・コミュニティの語11行：D-462。2026-12-17。`_formation` はおまかせ編成の語2行：D-463。2026-12-17。`_chestbonus` は探索の再生で宝箱が増えたときの語3行：D-471。2026-12-20。`_autosell` は自動売却・Bulk Sell のバーの語2行：D-468。2026-12-20。`_smith` は伝説の鍛冶屋の語15行・強化石3行・案内2行：D-484〜D-486。2026-12-22。`_roles` は求人票の役割の語10行と転生のやり方の窓の語6行、ギルドの説明の語13行と「所属」をやめた日本語3行、レアダンジョンに行けない理由1行：D-495・D-497・D-499。2026-12-22。`_power` は戦力・自動装備・狙われやすさ・商人の到着・売る線の語11行：D-500〜D-504。2026-12-23） |
 | `key_aliases.json` | 同じ英語を1行にまとめたときに消えた Key（残った Key → まとめた Key の一覧） |
 | `style_guide.md` | 訳し手に渡した決まり（英語） |
 | `notes/<言語>.md` | 言語ごとの用語の対訳表・品名の型・名前の付け方・迷った所 |

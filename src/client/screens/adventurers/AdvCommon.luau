@@ -1,10 +1,10 @@
 --!strict
 -- 冒険者の画面（S-40・S-41）で共有するもの：deps、アイコン、パーティの状態の印。
 
-local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
 local Party = require("@game/ReplicatedStorage/Core/Party")
+local Power = require("@game/ReplicatedStorage/Core/Power")
 local HubState = require("../../hub/HubState")
 local PartyIcon = require("../../ui/PartyIcon")
 
@@ -14,7 +14,7 @@ AdvCommon.deps = {
 	snapshot = Game.query.snapshot,
 	busy = Party.isAdventurerBusy,
 	find = Party.find,
-	value = Formulas.bulkSellValue,
+	power = Power.adventurer,
 	canEquip = Inventory.canEquip,
 }
 

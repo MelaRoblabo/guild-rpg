@@ -31,6 +31,7 @@ local Engage = require("./Engage")
 local Formation = require("./Formation")
 local Notify = require("./Notify")
 local Party = require("./Party")
+local Power = require("./Power")
 local Playtime = require("./Playtime")
 local Quest = require("./Quest")
 local Raid = require("./Raid")
@@ -1183,7 +1184,7 @@ handlers.OpenChests = function(state, cmd, ctx)
 				res.equipmentUids = {}
 			end
 		end
-		-- 自動売却（06章 §17、D-167・D-468）：装備スコアが線以下の品を売る。品は開封の束に記録する
+		-- 自動売却（06章 §17b、D-167・D-504）：戦力が線以下の品を売る。品は開封の束に記録する
 		local kept, sold, soldGold = AutoSell.apply(state, res.equipmentUids, master)
 		res.equipmentUids = kept
 		res.autoSold = sold
@@ -1229,7 +1230,7 @@ handlers.OpenChests = function(state, cmd, ctx)
 	if state.stats.firstChestOpenedAt == nil then
 		state.stats.firstChestOpenedAt = ctx.now
 	end
-	-- 表示の順（D-089・D-317）：演出なしをまとめて一覧 → 演出ありを段の低い順、同じ段は段を決めた桁（D-402）の小さい順に1つずつ（最後が一番派手）
+	-- 表示の順（D-089・D-317）：演出なしをまとめて一覧 → 演出ありを段の低い順、同じ段は段を決めた倍率（D-505）の小さい順に1つずつ（最後が一番派手）
 	table.sort(special, ChestFx.revealOrder)
 	-- レア演出は最大 chestFxMaxReveal 回（D-340）：一番派手なものから数えて残し、低い順に開ける
 	ChestFx.capReveal(special, normal, master.K.chestFxMaxReveal)
@@ -1263,7 +1264,7 @@ end
 -- もう無い品（売った・自動売却された）は飛ばす
 handlers.BulkSell = function(state, cmd, ctx)
 	local master = ctx.master
-	local targets, total = Inventory.bulkSellTargets(state, cmd.equipmentUids or {}, master)
+	local targets, total = Inventory.bulkSellTargets(state, cmd.equipmentUids or {}, master, Power.gain)
 	if #targets == 0 then
 		return fail("NOTHING_TO_SELL")
 	end
@@ -1916,18 +1917,30 @@ end
 
 -- 自動装備（05章 AutoEquip、D-120・D-231 ⑨・D-235 ③）。提案（Game.query.autoEquipPlan）と同じ計算で付け替える
 -- adventurerUid を渡すと、そのパーティにいるその人の分だけ付け替える（パーティに入れた瞬間：D-266）
+-- partyIndex を省くと、パーティにいない人にも使える（冒険者の詳細の Auto Equip：D-501）
 handlers.AutoEquip = function(state, cmd, ctx)
-	local party = state.parties[cmd.partyIndex]
-	if party == nil then
-		return fail("PARTY_NOT_FOUND")
+	local changes
+	if cmd.partyIndex == nil then
+		if cmd.adventurerUid == nil or state.adventurers[cmd.adventurerUid] == nil then
+			return fail("ADVENTURER_NOT_FOUND")
+		end
+		if Party.isAdventurerBusy(state, cmd.adventurerUid) then
+			return fail("PARTY_BUSY")
+		end
+		changes = AutoEquip.planFor(state, { cmd.adventurerUid }, ctx.master)
+	else
+		local party = state.parties[cmd.partyIndex]
+		if party == nil then
+			return fail("PARTY_NOT_FOUND")
+		end
+		if Party.isBusy(state, cmd.partyIndex) then
+			return fail("PARTY_BUSY")
+		end
+		if cmd.adventurerUid ~= nil and table.find(party.slots, cmd.adventurerUid) == nil then
+			return fail("ADVENTURER_NOT_IN_PARTY")
+		end
+		changes = AutoEquip.plan(state, cmd.partyIndex, ctx.master, cmd.adventurerUid)
 	end
-	if Party.isBusy(state, cmd.partyIndex) then
-		return fail("PARTY_BUSY")
-	end
-	if cmd.adventurerUid ~= nil and table.find(party.slots, cmd.adventurerUid) == nil then
-		return fail("ADVENTURER_NOT_IN_PARTY")
-	end
-	local changes = AutoEquip.plan(state, cmd.partyIndex, ctx.master, cmd.adventurerUid)
 	if #changes == 0 then
 		return fail("NOTHING_TO_CHANGE")
 	end
@@ -2764,7 +2777,7 @@ end
 
 -- 開封結果からの一括売却のボタンに出す、売る数と合計額（06章 §17、D-207）。BulkSell と同じ判定
 function Game.query.bulkSellPreview(state: any, equipmentUids: { string }, master: any): any
-	local targets, gold = Inventory.bulkSellTargets(state, equipmentUids, master)
+	local targets, gold = Inventory.bulkSellTargets(state, equipmentUids, master, Power.gain)
 	return { count = #targets, gold = gold, equipmentUids = targets }
 end
 

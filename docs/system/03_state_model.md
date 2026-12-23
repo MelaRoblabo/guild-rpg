@@ -154,8 +154,8 @@ export type PlayerState = {
 	-- rebirthAppearance（D-230 の確定の後の見た目の選択）は D-322 で廃止。v16→v17 の移行で消す（新しい見た目のまま）
 	-- appearanceSession（見た目変更ポーションの選択中）は D-324 で廃止。v17→v18 の移行で消し、使ったポーションを1個戻す
 	settings: {
-		autoSell: { ratio: number },  -- 自動売却の線の割合（D-468。v29）：線 = ratio × 平均の装備スコア。0 は売らない
-		                              -- 0〜Constants.autoSellMaxRatio。新規の初期値は Constants.autoSellDefaultRatio（2/3。D-167：最初からオン）
+		autoSell: { ratio: number },  -- 自動売却の線の割合（D-504）：線 = ratio × 枠ごとの平均の戦力。0 は売らない
+		                              -- 0〜Constants.autoSellMaxRatio。新規の初期値は Constants.autoSellDefaultRatio（0.8。D-167：最初からオン）
 		                              -- 保護中・装備中・商人で買った品・特産品・レリックは売らない（D-152・D-411・D-444・D-468）
 		listPrefs: { advSort, advDesc, whSort, whDesc, bulkSellRatio }?,
 		                              -- 一覧の並べ方と倉庫の Bulk Sell の線の割合（D-117・D-468。保存がなければ初期値。05章 SetListPrefs）
@@ -377,7 +377,7 @@ D-152〜D-168 で足す状態は、まとめて1つの版にせず、**M7b の�
 
 | 項目 | 旧版からの変換 | 根拠 |
 | --- | --- | --- |
-| `settings.autoSell` | 古い設定（enabled・maxRarity・keepModified・sellWeaker）は捨てて `{ ratio = Constants.autoSellDefaultRatio }`（公開前なので読み替えない：D-177 の流儀） | D-468 |
+| `settings.autoSell` | 古い設定（enabled・maxRarity・keepModified・sellWeaker）は捨てて `{ ratio = 2/3 }`（v32 で今の割合に直す）（公開前なので読み替えない：D-177 の流儀） | D-468 |
 | `settings.listPrefs` | Bulk Sell の入切（bulkSellRarityMask・bulkSellEnchantMask・bulkSellPlus・bulkSellMaxRarity・bulkSellEnchanted）を消す。`bulkSellRatio` は保存がなければ初期値（`autoSellDefaultRatio`）。並べ方はそのまま | D-468 |
 
 ### version 30 → 31（D-498）　`Migration.CURRENT = 31`
@@ -385,6 +385,12 @@ D-152〜D-168 で足す状態は、まとめて1つの版にせず、**M7b の�
 | 項目 | 旧版からの変換 | 根拠 |
 | --- | --- | --- |
 | `expansions.rosterSize` | `StarterSet.expansions.rosterSize`（10）より小さければ10にする。拡張を買った人の値は下げない | D-498 |
+
+### version 31 → 32（D-504）　`Migration.CURRENT = 32`
+
+| 項目 | 変換 | 根拠 |
+| --- | --- | --- |
+| `settings.autoSell.ratio`・`settings.listPrefs.bulkSellRatio` | 線を戦力で比べるので、保存した割合 × 0.8 ÷ (2/3)（右端 `autoSellMaxRatio` まで）。前の初期値 2/3 は今の初期値に、0（売らない）はそのまま | D-504 |
 
 ### version 13 → 14 以降
 

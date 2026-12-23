@@ -134,33 +134,32 @@ return function(t)
 			expect(s.pdef).toBe(math.floor(base.pdef * 1.18))
 		end)
 		it(
-			"D-410 価値点・凄さの数字はエンチャントの点の合計。名前と演出は一番ランクの高いもの",
+			"D-410 D-505 開封演出の倍率は、2つのエンチャントの両方が効く。名前と演出は一番ランクの高いもの",
 			function()
 				local one = armor("mod_str_1")
 				local two = armor("mod_str_1")
 				two.modifierIds = { "mod_str_1", "mod_pdef_3" }
-				expect(ChestFx.enchantTotal(two, master)).toBe(
-					ChestFx.enchantScore("mod_str_1", master) + ChestFx.enchantScore("mod_pdef_3", master)
-				)
-				expect(ChestFx.value(two, master) > ChestFx.value(one, master)).toBe(true)
-				expect(ChestFx.odds(two, master) > ChestFx.odds(one, master)).toBe(true)
+				local st = Game.newState(master, 1, 1767225600)
+				local none = ChestFx.ratio(st, armor(), master)
+				expect(ChestFx.ratio(st, one, master) > none).toBe(true)
+				expect(ChestFx.ratio(st, two, master) > ChestFx.ratio(st, one, master)).toBe(true)
 				expect(Inventory.topModifier(two, master).id).toBe("mod_pdef_3")
 				expect(Inventory.enchantTier(two, master)).toBe(3)
 				expect(Inventory.enchantTier(armor(), master)).toBe(0)
 			end
 		)
 		it(
-			"D-410 D-468 自動売却はエンチャントの点の合計が入った装備スコアで線と比べる（ランクでは決めない）",
+			"D-410 D-504 自動売却はエンチャントの分も入った戦力で線と比べる（ランクでは決めない）",
 			function()
 				local s = Game.newState(master, 1, T0)
 				local low = Inventory.newEquipment(s, armor("mod_str_1"))
 				local mixed = Inventory.newEquipment(s, armor("mod_str_1"))
-				mixed.modifierIds = { "mod_str_1", "mod_agi_2" }
-				local a, b = AutoSell.score(low, master), AutoSell.score(mixed, master)
+				mixed.modifierIds = { "mod_str_1", "mod_pdef_3" }
+				local a, b = (AutoSell.rating(s, low, master)), (AutoSell.rating(s, mixed, master))
 				expect(b > a).toBe(true)
-				local line = (a + b) / 2
-				expect(AutoSell.wants(low, line, master)).toBe(true)
-				expect(AutoSell.wants(mixed, line, master)).toBe(false)
+				local lines = { armor = (a + b) / 2 }
+				expect(AutoSell.wants(s, low, lines, master)).toBe(true)
+				expect(AutoSell.wants(s, mixed, lines, master)).toBe(false)
 			end
 		)
 		it("D-313 防御の割合：装備の物理防御の合計に +18%", function()

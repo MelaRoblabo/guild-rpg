@@ -3,7 +3,7 @@
 --   - 上の並んだタブ＝武器・防具・補助・アイテム。左に格子（倉庫の品だけ。装備中は出さない）、右に幅320の要約、右下に Sell。
 --   - マスを押すと選ぶ／外す（1つずつ。複数は選べない：D-303）。選んだマスは白い外の縁。要約は品の中身と保護のピン。
 --   - Sell＝右下の金（語あり＋合計額）。要約と合計額が確認を兼ねる（D-231 ①）。保護中の品は売らない。
---   - サブ（茶）＝Bulk Sell（まとめて売るのはここだけ：D-303）：装備スコアの線のスライドバー1本（D-468。自動売却と同じ部品、
+--   - サブ（茶）＝Bulk Sell（まとめて売るのはここだけ：D-303）：戦力の線のスライドバー1本（D-468。自動売却と同じ部品、
 --     割合は別に保存）で、線以下の品の数と合計を見て Sell。
 --   - 並べ替えの面（D-119）：並べ方と向き。前回の並べ方はサーバーに保存（D-117、SetListPrefs）。
 --   - 容量は止まりそうなときだけ右上に倉庫＋⚠＋棒の札（D-218 ⑥）。自動売却の設定 S-51 は宝箱の一覧から開く（D-303）。
@@ -15,6 +15,7 @@ local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
 local Party = require("@game/ReplicatedStorage/Core/Party")
+local Power = require("@game/ReplicatedStorage/Core/Power")
 local EquipChoice = require("../../adventurers/EquipChoice")
 local Motion = require("../../ui/Motion")
 local Portrait = require("../../ui/Portrait")
@@ -40,11 +41,20 @@ local C = Tokens.color
 local I = WarehouseCommon.icon
 local new = Create.new
 local CHILDREN = Create.Children
-local deps = WarehouseCommon.deps
+-- 並べ替えの「性能」は戦力で比べる（D-500）
+local deps = {
+	value = function(item: any, m: any): number?
+		return Power.item(Session.view, item, m)
+	end,
+	price = WarehouseCommon.deps.price,
+}
 -- 付けたときの差（装備の選択 S-42 と同じ計算：EquipChoice.delta）
 local equipDeps = {
 	value = Formulas.bulkSellValue,
 	canEquip = Inventory.canEquip,
+	fitsJob = Inventory.fitsJob,
+	busy = Party.isAdventurerBusy,
+	power = Power.member,
 	equipMult = Formulas.equipMult,
 	expPct = Formulas.equipExpPct,
 	memberDef = Party.memberDef,
@@ -64,35 +74,6 @@ local function deltaWord(item: any): string
 		return string.upper(tostring(stat)) .. " "
 	end
 	return "DEF "
-end
-
--- その品を付けられる人（探索中でない）と、付けたときの差。差の大きい順
-local function equipCandidates(view: any, item: any): { { uid: string, adv: any, delta: number, ratio: number? } }
-	local base = master.equipmentBases[item.baseId]
-	local out = {}
-	if base == nil then
-		return out
-	end
-	for uid, adv in view.adventurers do
-		if Inventory.canEquip(adv.jobId, item.baseId, master) and not Party.isAdventurerBusy(view, uid) then
-			local curUid = adv.equipment[base.slot]
-			local cur = if curUid then view.equipment[curUid] else nil
-			local d, ratio = EquipChoice.delta(item, cur, master, equipDeps)
-			table.insert(out, { uid = uid, adv = adv, delta = d, ratio = ratio })
-		end
-	end
-	table.sort(out, function(a, b)
-		local da = if a.ratio then a.ratio - 1 else a.delta
-		local db = if b.ratio then b.ratio - 1 else b.delta
-		if da ~= db then
-			return da > db
-		end
-		if a.adv.level ~= b.adv.level then
-			return a.adv.level > b.adv.level
-		end
-		return a.uid < b.uid
-	end)
-	return out
 end
 
 local TABS = { "weapon", "armor", "sub", "items" }
@@ -151,6 +132,8 @@ local function sheet(parent: Frame, name: string, size: UDim2, onClose: () -> ()
 	close.Parent = panel
 	return scrim, content
 end
+
+local BULK_PREVIEW = 40 -- まとめ売りの面に並べる品の数（多いときは戦力の高い方から）
 
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local band = Root.bandBottom()
@@ -487,6 +470,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					},
 					Parent = rightContent,
 				})
+				-- 戦力（D-500）。0 は戦力に入らない品（風の指輪・護符）なので出さない
+				local itemPower = Power.item(view, item, master)
+				if itemPower > 0 then
+					WarehouseCommon.powerPill(itemPower, 25).Parent = vals
+				end
 				for i, v in WarehouseCommon.values(item) do
 					if v.icon ~= I.modifier then -- エンチャントは品名の下の行に出す（D-315）
 						local pill = WarehouseCommon.pill(v.icon, v.text, 25, nil, "tag")
@@ -585,7 +573,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			-- 1つ選んだ装備：Equip（茶）。付けられる人の顔と差の面を開く（D-265 ⑤）
 			if #picked == 1 then
 				local item = view.equipment[picked[1]]
-				local can = #equipCandidates(view, item) > 0
+				local can = #EquipChoice.wearers(view, item, master, equipDeps) > 0
 				local eq = Components.button({
 					kind = if can then "brown" else "disabled",
 					width = 170,
@@ -762,7 +750,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 		if eItem then
 			local item = eItem
-			local cands = equipCandidates(view, item)
+			local cands = EquipChoice.wearers(view, item, master, equipDeps)
 			local _, content = sheet(body, "EquipSheet", UDim2.fromOffset(640, 440), function()
 				overlay, equipItem = nil, nil
 				render()
@@ -852,11 +840,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				else
 					txt, col = word .. "±0", C.ch45
 				end
-				local d = Components.text({ text = txt, size = 25, color = col, font = Tokens.font.number })
-				d.AnchorPoint = Vector2.new(1, 0.5)
-				d.Position = UDim2.new(1, -16, 0.5, 0)
-				d.ZIndex = 35
-				d.Parent = row
+				WarehouseCommon.wearInfo(row, c.power, c.gain, txt, col, 35)
 				row.Activated:Connect(function()
 					if busy then
 						return
@@ -947,15 +931,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 
 		-- Bulk Sell の面（D-120・D-231 ①⑮・D-468）：線のスライドバー1本（自動売却 S-51 と同じ部品）。
-		--   今の枠の、装備スコアが線以下の品（保護中・装備中・商人で買った品・特産品・レリックは除く）の数と合計を見て Sell。
+		--   今の枠の、戦力（D-504）が線以下の品（保護中・装備中・商人で買った品・特産品・レリックは除く）の数と合計を見て Sell。
 		--   線の割合は自動売却とは別に保存（SetListPrefs の bulkSellRatio。触るたびに保存）
 		if overlay == "bulk" and isGear then
 			local ratio = prefs.bulkSellRatio
-			local line = AutoSell.line(view, ratio, master)
+			local lines = AutoSell.lines(view, ratio, master)
 			local uids, total = Stock.bulkPlan(view, tab, function(item: any): boolean
-				return AutoSell.wants(item, line, master)
+				return AutoSell.wants(view, item, lines, master)
 			end, master, deps)
-			local _, content = sheet(body, "BulkSheet", UDim2.fromOffset(760, 400), function()
+			local _, content = sheet(body, "BulkSheet", UDim2.fromOffset(760, 500), function()
 				overlay = nil
 				render()
 			end)
@@ -965,15 +949,16 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				Parent = content,
 			})
-			local lo, hi = AutoSell.sliderRange(view, master)
+			local lo, hi = AutoSell.sliderRange(master)
 			local slider = WarehouseCommon.lineSlider({
 				name = "Line",
 				width = 640,
 				ratio = ratio,
 				lo = lo,
 				hi = hi,
-				lineOf = function(r: number): number
-					return AutoSell.line(view, r, master)
+				caption = function(r: number): string
+					local at = AutoSell.lines(view, r, master)[tab] or 0
+					return Loc.fmt(Words.sellPower, HubState.formatNumber(at))
 				end,
 				onPick = function(r: number)
 					if busy then
@@ -985,6 +970,64 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			})
 			slider.LayoutOrder = 1
 			slider.Parent = content
+			-- 売られる品を並べて見せる（D-504）。線に近い（戦力の高い）品から。それぞれの下に戦力
+			local rows = {}
+			for _, u in uids do
+				table.insert(rows, { uid = u, power = Power.item(view, view.equipment[u], master) })
+			end
+			table.sort(rows, function(a, b)
+				if a.power ~= b.power then
+					return a.power > b.power
+				end
+				return a.uid < b.uid
+			end)
+			local strip: ScrollingFrame = new("ScrollingFrame", {
+				Name = "ToSell",
+				LayoutOrder = 2,
+				Size = UDim2.new(1, 0, 0, 122),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ScrollBarThickness = 6,
+				ScrollBarImageColor3 = C.bronze,
+				CanvasSize = UDim2.new(),
+				AutomaticCanvasSize = Enum.AutomaticSize.X,
+				ScrollingDirection = Enum.ScrollingDirection.X,
+				ZIndex = 33,
+				[CHILDREN] = {
+					new("UIListLayout", {
+						FillDirection = Enum.FillDirection.Horizontal,
+						Padding = UDim.new(0, 10),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+					Components.padding(4, 4, 4, 4),
+				},
+				Parent = content,
+			})
+			for i = 1, math.min(#rows, BULK_PREVIEW) do
+				local it = view.equipment[rows[i].uid]
+				local cell: Frame = new("Frame", {
+					Name = "Item" .. i,
+					LayoutOrder = i,
+					Size = UDim2.fromOffset(80, 108),
+					BackgroundTransparency = 1,
+					ZIndex = 33,
+					Parent = strip,
+				})
+				local well, wellFill = ChestCommon.equipWell(it, { name = "Icon", size = UDim2.fromOffset(80, 80) })
+				well.ZIndex = 33
+				well.Parent = cell
+				Art.put(wellFill, Art.equip(it), { inset = 6 })
+				local num = Components.text({
+					text = if rows[i].power > 0 then HubState.formatNumber(rows[i].power) else "—",
+					size = 21,
+					color = C.inkDark,
+					font = Tokens.font.number,
+				})
+				num.AnchorPoint = Vector2.new(0.5, 1)
+				num.Position = UDim2.fromScale(0.5, 1)
+				num.ZIndex = 34
+				num.Parent = cell
+			end
 			-- 保護中・装備中は売らない（固定の札）
 			local keep = WarehouseCommon.pill(I.pin, Words.reason.keepLocked, 21, nil, "tag")
 			keep.LayoutOrder = 3

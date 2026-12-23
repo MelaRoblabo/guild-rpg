@@ -14,6 +14,7 @@
 local TweenService = game:GetService("TweenService")
 
 local AutoEquip = require("@game/ReplicatedStorage/Core/AutoEquip")
+local Power = require("@game/ReplicatedStorage/Core/Power")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local HireCommon = require("./HireCommon")
@@ -24,6 +25,7 @@ local Nav = require("../../ui/Nav")
 local Portrait = require("../../ui/Portrait")
 local Root = require("../../ui/Root")
 local Session = require("../../Session")
+local PowerUp = require("../../ui/PowerUp")
 local Sfx = require("../../audio/Sfx")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
@@ -107,7 +109,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					-- パーティに入れた瞬間に Auto Equip（確認なし：D-266）
 					local v2 = Session.view
 					if v2 and #AutoEquip.plan(v2, target, master, uid) > 0 then
-						Session.sendAndWait({ type = "AutoEquip", partyIndex = target, adventurerUid = uid })
+						local before = Power.party(v2, target, master)
+						local e = Session.sendAndWait({
+							type = "AutoEquip",
+							partyIndex = target,
+							adventurerUid = uid,
+						})
+						if e and e.ok then
+							PowerUp.sound(Power.party(Session.view, target, master) - before)
+						end
 					end
 					local partyIndex = target
 					Motion.fly({

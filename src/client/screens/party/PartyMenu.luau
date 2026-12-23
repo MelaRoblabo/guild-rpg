@@ -1,10 +1,11 @@
 --!strict
 -- S-12 編成の面（タイトル Edit Party：D-265 ④⑥。D-005・D-120・D-130・D-216・D-231 ⑦⑨⑩・D-232 ⑧・D-266・D-269）。
 --   開き方：待機中のパーティの面の Edit Party、採用の後の Add to Party、冒険者の詳細の Add to Party。× は右上。
---   - 上：羊皮紙のパネルに隊列1〜4のカード（左が1番）。題の札＝リーダーの顔のアイコン＋Edit Party（D-288）。右上に的の凡例。
+--   - 上：羊皮紙のパネルに隊列1〜4のカード（左が1番）。題の札＝リーダーの顔のアイコン＋Edit Party（D-288）。右上にパーティの戦力。
 --     カード：肖像＋名前＋職業の札＋★転生＋Lv／ATK・DEF・MDEF の凹み（語つき：D-269 ④）／最大HP の棒／装備の枠3つ（押すと S-42）。
 --     被弾の ⚠＋棒は出さない（D-269 ①）。代わりにカードの下の縁に的の印（D-284）：よく狙われる隊列ほど大きく明るい。
---     率は D-005 の hitWeights（マスターデータ）を入っている人だけで按分する（HitMark）。文字・数字は出さない。
+--     率は D-005 の hitWeights（マスターデータ）を入っている人だけで按分する（HitMark）。一番狙われる・狙われない隊列に語を添える（D-502）。
+--     戦力（D-500）は肖像の下と右上（パーティの合計）。装備の枠の右に、その人だけの自動装備（D-501）。
 --   - パーティの中の並び替え（D-284）：隊列のカードを持ち上げてほかの隊列へ落とすと入れ替わる（空きなら移る）。
 --     SetPartySlot 1回で入れ替わる（同じパーティの人なら入れ替え）。2人の顔が互いの隊列へ飛ぶ。
 --   - 左下：控えの列（Reserve）を常に出す。カードは顔の絵・名前・Lv・職業のアイコン。新しく来た人は先頭に NEW で脈打つ。
@@ -28,6 +29,7 @@ local AutoEquip = require("@game/ReplicatedStorage/Core/AutoEquip")
 local Formation = require("@game/ReplicatedStorage/Core/Formation")
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Party = require("@game/ReplicatedStorage/Core/Party")
+local Power = require("@game/ReplicatedStorage/Core/Power")
 local AdvCommon = require("../adventurers/AdvCommon")
 local ChestCommon = require("../chest/ChestCommon")
 local Components = require("../../ui/Components")
@@ -41,6 +43,7 @@ local Portrait = require("../../ui/Portrait")
 local Nav = require("../../ui/Nav")
 local PartyIcon = require("../../ui/PartyIcon")
 require("./DungeonPick") -- 行き先の一覧の窓を登録する（D-282）
+local PowerUp = require("../../ui/PowerUp")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
@@ -132,6 +135,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local cards: { [number]: Frame } = {} -- 隊列のカード（ドラッグの落とし先・飛ぶ先）
 	local statLabels: { [number]: { [string]: TextLabel } } = {}
 	local reserveCards: { [string]: GuiObject } = {}
+	local shownPower: number? = nil -- 前に描いたパーティの戦力（変わったら増えた分を浮かべる：D-500）
 	local markSize: { [number]: number } = {} -- 前に描いた的の直径（変わったら育つ・縮む）
 	local render: () -> ()
 
@@ -140,6 +144,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local r = Session.sendAndWait(cmd)
 		busy = false
 		return r
+	end
+
+	-- 自動装備のコマンドを送り、パーティの戦力が上がったら強くなった音を鳴らす
+	local function sendEquip(cmd: any)
+		local before = Power.party(Session.view, partyIndex, master)
+		local r = send(cmd)
+		if r and r.ok then
+			PowerUp.sound(Power.party(Session.view, partyIndex, master) - before)
+		end
 	end
 
 	-- 顔の絵（飛ばす物）
@@ -190,7 +203,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local before = Formulas.memberSnapshot(Party.memberDef(v2, v2.adventurers[uid], slot), master)
 		local plan = AutoEquip.plan(v2, partyIndex, master, uid)
 		if #plan > 0 then
-			send({ type = "AutoEquip", partyIndex = partyIndex, adventurerUid = uid })
+			sendEquip({ type = "AutoEquip", partyIndex = partyIndex, adventurerUid = uid })
 		end
 		undo = {
 			slot = slot,
@@ -580,66 +593,40 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			icon.Parent = plaqueRow
 			PartyIcon.set(icon, view, partyIndex)
 		end
-		-- 的の凡例（D-288）：小さい的 ▶ 大きい的＋「Gets hit more」。的だけでは何の印か分からなかった。数字は出さない
-		-- 外の枠に丸札の下地（D-395）、中の列に的と語を並べる（並べる枠には下地を敷けないため）
-		local legendOuter: Frame = new("Frame", {
-			Name = "HitLegend",
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -120, 0, 0), -- 右上の × （画面の右上の段）に重ねない
-			Size = UDim2.fromOffset(0, 44),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundTransparency = 1,
-			ZIndex = 6,
-			Parent = panel,
-		})
-		local legend: Frame = new("Frame", {
-			Name = "Row",
-			Size = UDim2.fromOffset(0, 44),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundTransparency = 1,
-			ZIndex = 6,
-			[CHILDREN] = {
-				Components.padding(0, 16, 0, 12),
-				new("UIListLayout", {
-					FillDirection = Enum.FillDirection.Horizontal,
-					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, 8),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-			},
-			Parent = legendOuter,
-		})
-		Components.backdrop(legendOuter, "pill", { material = "tag" })
-		local function legendMark(order: number, share: number)
-			local holder: Frame = new("Frame", {
-				Name = "Mark" .. order,
-				LayoutOrder = order,
-				Size = UDim2.fromOffset(34, 34),
-				BackgroundTransparency = 1,
-				ZIndex = 6,
-				Parent = legend,
-			})
-			-- 凡例の的は見た目の見本（ゲームの数値ではない）：一番狙われる的に対する割合
-			local m = HitMark.make(math.floor(34 * math.sqrt(share) + 0.5), share)
-			m.Position = UDim2.fromScale(0.5, 0.5)
-			m.ZIndex = 7
-			m.Parent = holder
+		-- 右上：パーティの戦力（4人の合計：D-500）。差を見せている間は、決めたあとの値と増える分
+		local snaps: { [number]: { before: any, after: any } } = {}
+		local partyBefore, partyAfter = 0, 0
+		for slot = 1, Party.SIZE do
+			local a = view.adventurers[party.slots[slot]]
+			if a then
+				local before = Formulas.memberSnapshot(Party.memberDef(view, a, slot), master)
+				local after = if previewing() then snapAfter(view, a, slot, plan) else before
+				snaps[slot] = { before = before, after = after }
+				partyAfter += Power.member(after, master.K)
+			end
 		end
-		legendMark(1, 0.25)
-		local arrow = Components.text({ text = "▶", size = 21, color = C.inkMid, font = Tokens.font.number })
-		arrow.LayoutOrder = 2
-		arrow.ZIndex = 7
-		arrow.Parent = legend
-		legendMark(3, 1)
-		local lw = Components.text({
-			text = Words.getsHitMore,
-			size = 21,
-			color = C.inkLight,
-			font = Tokens.font.bodyStrong,
-		})
-		lw.LayoutOrder = 4
-		lw.ZIndex = 7
-		lw.Parent = legend
+		partyBefore = Power.party(Session.view, partyIndex, master)
+		local powerPill, powerText = WarehouseCommon.powerPill(
+			partyAfter,
+			25,
+			Words.partyPower,
+			if previewing() then partyAfter - partyBefore else nil
+		)
+		powerPill.AnchorPoint = Vector2.new(1, 0.5)
+		powerPill.Position = UDim2.new(1, -120, 0, 0) -- 右上の × （画面の右上の段）に重ねない
+		powerPill.ZIndex = 6
+		powerPill.Parent = panel
+		if not previewing() then
+			local from = shownPower
+			shownPower = partyAfter
+			if from and from ~= partyAfter then
+				task.defer(function()
+					if powerText.Parent then
+						PowerUp.float(powerText, partyAfter - from)
+					end
+				end)
+			end
+		end
 		new("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			Padding = UDim.new(0, 16), -- カードどうしがくっついて見えないよう 10 → 16
@@ -657,6 +644,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		-- 被弾の割合（D-005 を入っている人だけで按分）。的の大きさと明るさにする（D-284）
 		local shares = HitMark.shares(party.slots, master.K.hitWeights, Party.EMPTY)
 		local topShare = HitMark.top(shares)
+		local lowShare = topShare
+		for _, v in shares do
+			lowShare = math.min(lowShare, v)
+		end
+		local stock = AutoEquip.stock(view, master)
 		local sizes: { [number]: number } = {}
 		for slot = 1, Party.SIZE do
 			local uid = party.slots[slot]
@@ -689,7 +681,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			-- 肖像はくぼんだ溝の中（D-395。溝の内側の影が肖像の上にかかる）
 			local faceHolder, face = Components.skin("well", {
 				name = "Face",
-				size = UDim2.fromOffset(96, 120),
+				size = UDim2.fromOffset(96, 96),
 				material = "well",
 			})
 			faceHolder.Parent = card
@@ -709,8 +701,34 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			if adv and share then
 				local d = HitMark.diameter(share, topShare)
 				local mark = HitMark.make(d, if topShare > 0 then share / topShare else 0, markSize[slot])
-				mark.Position = UDim2.new(0.5, 0, 1, 4)
+				mark.Position = UDim2.new(0, 24, 1, -12) -- カードの縁にかからない高さ
 				mark.Parent = card
+				-- 一番狙われる・一番狙われない隊列には語を添える。押すと並べ方の1行（D-502）
+				local word = if share == topShare and lowShare < topShare
+					then Words.hitMost
+					elseif share == lowShare and lowShare < topShare then Words.hitLeast
+					else nil
+				if word then
+					local wt =
+						Components.text({ text = word, size = 21, color = C.inkLight, font = Tokens.font.bodyStrong })
+					wt.AnchorPoint = Vector2.new(0, 0.5)
+					wt.Position = UDim2.new(0, 54, 1, -12)
+					wt.ZIndex = 4
+					wt.Parent = card
+				end
+				local tip: TextButton = new("TextButton", {
+					Name = "HitTip",
+					Text = "",
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(0, 0, 1, -12),
+					Size = UDim2.new(1, 0, 0, 44),
+					BackgroundTransparency = 1,
+					ZIndex = 6,
+					Parent = card,
+				})
+				tip.Activated:Connect(function()
+					Motion.reason(mark, Words.hint.highHpLeft)
+				end)
 				sizes[slot] = d
 			end
 			-- 隊列のカードを持ち上げて、ほかの隊列へ落とす（D-284。マウスと指）
@@ -752,10 +770,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local info: Frame = new("Frame", {
 					Name = "Info",
 					Position = UDim2.fromOffset(106, 0),
-					Size = UDim2.new(1, -106, 0, 120),
+					Size = UDim2.new(1, -106, 0, 96),
 					BackgroundTransparency = 1,
 					[CHILDREN] = {
-						new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+						new("UIListLayout", { Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder }),
 					},
 					Parent = card,
 				})
@@ -797,12 +815,21 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				lv.LayoutOrder = 3
 				lv.Parent = info
 				-- ATK・DEF・MDEF（語つき。自動装備の差は ▲▼）
-				local before = Formulas.memberSnapshot(Party.memberDef(view, adv, slot), master)
-				local after = if previewing() then snapAfter(view, adv, slot, plan) else before
+				local before, after = snaps[slot].before, snaps[slot].after
+				-- 戦力（D-500）：肖像の下に1行。差を見せている間は増える分も
+				local pw = Power.member(after, master.K)
+				local pp = WarehouseCommon.powerPill(
+					pw,
+					23,
+					nil,
+					if previewing() then pw - Power.member(before, master.K) else nil
+				)
+				pp.Position = UDim2.fromOffset(0, 100)
+				pp.Parent = card
 				local stats: Frame = new("Frame", {
 					Name = "Stats",
-					Position = UDim2.fromOffset(0, 128),
-					Size = UDim2.new(1, 0, 0, 54),
+					Position = UDim2.fromOffset(0, 140),
+					Size = UDim2.new(1, 0, 0, 52),
 					BackgroundTransparency = 1,
 					[CHILDREN] = {
 						new("UIListLayout", {
@@ -839,7 +866,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					local n = Components.text({
 						text = tostring(a) .. mark,
 						size = 21,
-						color = if mark ~= "" then C.numHi else C.inkLight,
+						color = if a > b then C.upDark elseif a < b then C.warnDark else C.inkLight,
 						font = Tokens.font.number,
 					})
 					n.AutomaticSize = Enum.AutomaticSize.None
@@ -855,13 +882,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				-- 最大HP の棒（語と数字は棒の中）。棒の溝は溝の部品（D-395）
 				local hpTrack = Components.skin("well", {
 					name = "HP",
-					position = UDim2.fromOffset(30, 192),
-					size = UDim2.new(1, -30, 0, 32),
+					position = UDim2.fromOffset(30, 196),
+					size = UDim2.new(1, -30, 0, 30),
 					material = "well",
 				})
 				hpTrack.Parent = card
 				local ht = Components.text({ text = I.hp, size = 21, color = C.statHp, font = Tokens.font.number })
-				ht.Position = UDim2.fromOffset(0, 196)
+				ht.Position = UDim2.fromOffset(0, 198)
 				ht.Parent = card
 				new("Frame", {
 					Name = "Value", -- 部品の面（Fill）と名前を分ける
@@ -886,13 +913,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				-- 装備の枠3つ（押すと S-42）
 				local eqRow: Frame = new("Frame", {
 					Name = "Equipment",
-					Position = UDim2.fromOffset(0, 234),
-					Size = UDim2.new(1, 0, 0, 66),
+					Position = UDim2.fromOffset(0, 230),
+					Size = UDim2.new(1, 0, 0, 60),
 					BackgroundTransparency = 1,
 					[CHILDREN] = {
 						new("UIListLayout", {
 							FillDirection = Enum.FillDirection.Horizontal,
-							Padding = UDim.new(0, 8),
+							Padding = UDim.new(0, 4), -- 自動装備のボタンも入れて4つ並ぶ（D-501）
 							SortOrder = Enum.SortOrder.LayoutOrder,
 						}),
 					},
@@ -912,7 +939,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					-- 品のマスはカード、空きのマスは溝（D-395）。枠の記号は子の文字に置く（下地の部品より上に出すため）
 					local b = Components.skin(if item then "card" else "well", {
 						name = "Slot_" .. s,
-						size = UDim2.fromOffset(66, 66),
+						size = UDim2.fromOffset(60, 60),
 						button = true,
 						material = if item then "card" else "well",
 						grain = if item then 0.55 else nil,
@@ -941,6 +968,43 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						if not previewing() and pickSlot == nil and pickAdv == nil and not dragging() then
 							api.open("EquipSelect", { uid = adv.uid, slot = s })
 						end
+					end)
+				end
+				-- その人だけの自動装備（D-501）。上がる品がなくても押せて理由を出す
+				if not previewing() then
+					local can = next((AutoEquip.choose(view, adv, stock, {}, master))) ~= nil
+					local ab = Components.skin("pill", {
+						name = "AutoOne",
+						size = UDim2.fromOffset(60, 60),
+						button = true,
+						material = if can then "on" else "tag",
+						height = 60,
+					}) :: TextButton
+					ab.LayoutOrder = 4
+					ab.Parent = eqRow
+					local ink = if can then C.inkDark else C.ch45
+					local ai = Components.text({ text = AUTO_ICON, size = 23, color = ink, font = Tokens.font.number })
+					ai.AnchorPoint = Vector2.new(0.5, 0)
+					ai.Position = UDim2.new(0.5, 0, 0, 4)
+					ai.ZIndex = 3
+					ai.Parent = ab
+					local aw =
+						Components.text({ text = Words.auto, size = 21, color = ink, font = Tokens.font.bodyStrong })
+					aw.AnchorPoint = Vector2.new(0.5, 1)
+					aw.Position = UDim2.new(0.5, 0, 1, -9) -- 丸の下の細い所にかからないよう
+					aw.ZIndex = 3
+					aw.Parent = ab
+					ab.Activated:Connect(function()
+						if busy or dragging() then
+							return
+						end
+						if not can then
+							Motion.reason(ab, Words.reason.noBetterGear)
+							return
+						end
+						undo, pickSlot, pickAdv = nil, nil, nil
+						sendEquip({ type = "AutoEquip", partyIndex = partyIndex, adventurerUid = adv.uid })
+						render()
 					end)
 				end
 			end
@@ -1211,9 +1275,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					end
 					undo = nil
 					if forming then
-						send({ type = "FormBestParty", partyIndex = partyIndex })
+						sendEquip({ type = "FormBestParty", partyIndex = partyIndex })
 					else
-						send({ type = "AutoEquip", partyIndex = partyIndex })
+						sendEquip({ type = "AutoEquip", partyIndex = partyIndex })
 					end
 					equipMode, bestMode = false, false
 					render()

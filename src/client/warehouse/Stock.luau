@@ -1,14 +1,14 @@
 --!strict
 -- 倉庫の一覧（S-50、D-119・D-120・D-167・D-231 ⑮）。純粋な関数（Lune でテストする）。
 --   - 一覧は倉庫の品だけ（装備中の品は出さない）。枠（武器・防具・補助）ごと。
---   - 並べ替え：rarity（レアリティ→グレード→性能）・power（一括売却の比べる値。補助は売却額）・sell（売却額）・new（新しい順）。
+--   - 並べ替え：rarity（レアリティ→グレード→性能）・power（戦力：D-500）・sell（売却額）・new（新しい順）。
 --     desc＝高い順（新しい順）。同じなら新しい品を先に。
---   - 一括売却（Bulk Sell）：今の枠の、装備スコアが線以下の品（D-468：自動売却と同じ判定 AutoSell.wants を呼び出し側から渡す）。
+--   - 一括売却（Bulk Sell）：今の枠の、戦力が線以下の品（D-504：自動売却と同じ判定 AutoSell.wants を呼び出し側から渡す）。
 --     保護中・装備中・商人で買った品・特産品・レリックは売らない（D-120・D-231 ⑮・D-468）。
 --   - core の関数は呼び出し側から deps で受け取る（Roblox と Lune で require の道が違うため）。
 
 export type Deps = {
-	value: (item: any, master: any) -> number?, -- Formulas.bulkSellValue
+	value: (item: any, master: any) -> number?, -- 画面では Power.item（D-500）
 	price: (item: any, master: any) -> number, -- Inventory.equipmentSellPrice
 }
 
@@ -73,7 +73,7 @@ function Stock.list(state: any, slot: string, prefs: any, master: any, deps: Dep
 end
 
 -- 一括売却の対象（今の枠で sells が真の品。装備中は倉庫の一覧に出ないので除く）と合計額（D-468）。
--- sells は AutoSell.wants（装備スコアが線以下で、保護中・商人で買った品・特産品・レリックでない）
+-- sells は AutoSell.wants（戦力が線以下で、保護中・商人で買った品・特産品・レリックでない）
 function Stock.bulkPlan(
 	state: any,
 	slot: string,

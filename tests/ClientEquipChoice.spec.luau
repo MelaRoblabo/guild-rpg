@@ -5,6 +5,7 @@ local Formulas = require("../src/core/Formulas")
 local Game = require("../src/core/Game")
 local Inventory = require("../src/core/Inventory")
 local Party = require("../src/core/Party")
+local Power = require("../src/core/Power")
 local Fixtures = require("./helpers/Fixtures")
 
 local T0 = 1_800_000_000
@@ -95,5 +96,42 @@ return function(t)
 			local off = EquipChoice.compare(s, adv, "weapon", nil, master, deps)
 			expect(off[1].after < off[1].before).toBe(true)
 		end)
+	end)
+
+	describe("D-505 だれに付けるか（EquipChoice.wearers）", function()
+		it(
+			"D-505 職業に合う人が先、その中は戦力の上がる幅の大きい順。探索中の人は出さない",
+			function()
+				local s = Game.newState(master, 1, T0)
+				local d = table.clone(deps) :: any
+				d.fitsJob, d.power = Inventory.fitsJob, Power.member
+				local ring = s.equipment[add(s, "eq_sub_ring_power", 5, 0)]
+				local rows = EquipChoice.wearers(s, ring, master, d)
+				expect(#rows >= 2).toBe(true)
+				expect(rows[1].fits).toBe(true)
+				local unfit = 0
+				for i, r in rows do
+					local gain, _, after = Power.gain(s, r.adv, ring, master)
+					expect(r.gain).toBe(gain)
+					expect(r.power).toBe(after)
+					if not r.fits then
+						unfit += 1
+					end
+					if i > 1 and rows[i - 1].fits == r.fits then
+						expect(rows[i - 1].gain >= r.gain).toBe(true)
+					elseif i > 1 then
+						expect(rows[i - 1].fits).toBe(true)
+					end
+				end
+				expect(unfit > 0).toBe(true) -- 合わない人も付けられるので、後ろに出る
+				local first = rows[1].uid
+				d.busy = function(_s: any, uid: string): boolean
+					return uid == first
+				end
+				for _, r in EquipChoice.wearers(s, ring, master, d) do
+					expect(r.uid ~= first).toBe(true)
+				end
+			end
+		)
 	end)
 end

@@ -92,7 +92,9 @@ local Words = {
 	leavesIn = "Leaves in", -- 商人が去るまで（頭上の時計）
 	arrivesIn = "Arrives in", -- パーティが商人に着くまで
 	oneWay = "One way", -- 商人までの片道
-	shopping = "Shopping", -- パーティが商人のところにいる
+	openShop = "Open Shop", -- パーティが商人に着いた。押すと店が開く（D-503）
+	openForge = "Open Forge", -- パーティが鍛冶屋に着いた。押すと鍛冶屋の面が開く（D-503）
+	atShop = "At the shop", -- パーティの面の時計の行：商人のところにいる
 	backIn = "Back in", -- パーティが帰るまで（水晶の祠の頭上の時計：D-304）
 	-- 日替わりの特性の効果（D-307：ダンジョンの面の絵の右下。%s は値）
 	dailyTrait = {
@@ -287,10 +289,18 @@ Words.reroll = "Reroll" -- 引き直し（D-220。求人票の引き直し：D-3
 Words.leftCount = "%d left" -- 開封の Next の残りの数（点を並べない）
 
 -- 記号の補い（D-288。13歳のプレイテストで ▲・的・レアリティの形が分からなかった）
-Words.getsHitMore = "Gets hit more" -- 編成の面の的の凡例：小さい的 ▶ 大きい的（D-284・D-288）
+Words.hitMost = "Hit most" -- 編成の面：一番狙われる隊列の的に添える語（D-502）
+Words.hitLeast = "Hit least" -- 一番狙われない隊列の的に添える語（D-502）
+Words.hint.highHpLeft = "Put heroes with high HP on the left" -- 的を押したときの1行（D-502）
 
--- 自動売却（S-51）と倉庫の Bulk Sell（D-468：装備スコアの線1本）。バーの横に「Sell up to」と線の 1/N、0 のときは Off
-Words.sellUpTo = "Sell up to"
+-- 戦力（D-500）と自動装備（D-501）
+Words.power = "Power" -- 冒険者・装備の強さの目安
+Words.partyPower = "Party Power" -- 4人の戦力の合計
+Words.auto = "Auto" -- 編成のカードの、その人だけの自動装備（短い語）
+
+-- 倉庫の Bulk Sell と自動売却（S-51）の線（D-504）。バーの上の1行。0 のときは Off
+Words.sellPower = "Sell gear with Power %s or less" -- 倉庫：今の枠の線
+Words.sellPercent = "Sell gear below %s%% of worn Power" -- 自動売却：枠ごとの線は下の札
 Words.sellOff = "Off"
 Words.enchant = "Enchant" -- 品名の下のエンチャントの効果の行「Enchant: STR +2%」（D-315）
 Words.reason.keepLocked = "Locked items stay" -- 保護中は売らない

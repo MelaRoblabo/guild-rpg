@@ -16,7 +16,9 @@ function MerchantView.best(state: any, item: any, master: any, deps: EquipChoice
 	end
 	local best: Best? = nil
 	for _, adv in state.adventurers do
-		if deps.canEquip(adv.jobId, item.baseId, master) then
+		-- 主な効果が職業に合わない指輪は「強くなる」と数えない（D-501。経験値の護符はだれでも数える）
+		local fits = deps.fitsJob == nil or base.expPct ~= nil or deps.fitsJob(adv.jobId, item.baseId, master)
+		if fits and deps.canEquip(adv.jobId, item.baseId, master) then
 			local curUid = adv.equipment and adv.equipment[base.slot]
 			local cur = if curUid then state.equipment[curUid] else nil
 			-- 補助は同じ種類の品を付けている人とだけ比べる（指輪どうし・護符どうし・盾どうし）

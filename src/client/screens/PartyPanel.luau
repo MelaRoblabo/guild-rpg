@@ -9,17 +9,20 @@
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Party = require("@game/ReplicatedStorage/Core/Party")
+local Power = require("@game/ReplicatedStorage/Core/Power")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
 local PartyIcon = require("../ui/PartyIcon")
 local Portrait = require("../ui/Portrait")
 local World3D = require("../hub/World3D")
+local EventWorld = require("../hub/EventWorld")
 local HubState = require("../hub/HubState")
 local LevelUpMarks = require("../hub/LevelUpMarks")
 local Nav = require("../ui/Nav")
 local Replay = require("../party/Replay")
 require("./party/DungeonPick") -- 行き先の一覧の窓を登録する（D-282）
 local ExploreView = require("./party/ExploreView")
+local WarehouseCommon = require("./warehouse/WarehouseCommon")
 local Root = require("../ui/Root")
 local Session = require("../Session")
 local Tokens = require("../ui/Tokens")
@@ -34,7 +37,7 @@ local new = Create.new
 local CHILDREN = Create.Children
 
 local PANEL_W = 460 -- Auto Repeat の語とスイッチが Edit Party と並んで入る幅（420 では語がスイッチに重なった）
-local PANEL_H = 470
+local PANEL_H = 480
 
 local function clock(seconds: number): string
 	local s = math.max(0, math.floor(seconds))
@@ -47,7 +50,8 @@ local function memberRow(
 	maxHp: number?,
 	delta: number?,
 	compact: boolean?,
-	isLeader: boolean?
+	isLeader: boolean?,
+	power: number? -- 戦力（D-500）。HP の棒を出さないとき（待機・行き帰り）だけ名前の下に
 ): Frame
 	-- 行はカードの部品（D-395）。羊皮紙の面の上なので面は羊皮紙のまま（文字は暗いインクのまま読める）。
 	-- 外の枠に下地、中の列に顔と2段を並べる（並べる枠には下地を敷けないため）
@@ -138,7 +142,14 @@ local function memberRow(
 	lv.Parent = top
 	local hasDelta = delta ~= nil and delta ~= 0
 	local hasHp = hp ~= nil and maxHp ~= nil and maxHp > 0
-	-- HP も増減もないとき（行きの移動中など）は下の段を作らず、名前の段を縦の真ん中に
+	-- HP も増減もないとき（待機・行きの移動中など）は、下の段に戦力を出す（D-500）
+	if power and not hasHp and not hasDelta then
+		local pw = Components.text({ text = "", size = 21, color = C.inkMid, font = Tokens.font.number })
+		pw.Name = "Power"
+		pw.LayoutOrder = 2
+		pw.Parent = col
+		Components.setParts(pw, { Words.power, HubState.formatNumber(power) })
+	end
 	local bottom: Frame? = nil
 	if hasHp or hasDelta then
 		bottom = new("Frame", {
@@ -294,6 +305,20 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		Parent = content,
 	})
 
+	-- 商人・鍛冶屋に着いて店を開けるなら、その時間帯の番号（D-503）
+	local function visitSlot(view: any): number?
+		local e = Game.query.expeditionOf(view, partyIndex)
+		if e == nil or not (e.merchant or e.smith) then
+			return nil
+		end
+		local query = if e.smith then Game.query.smithPresence else Game.query.merchantPresence
+		for _, p in query(view, Session.now(), master) do
+			if p.partyIndex == partyIndex and p.phase == "here" then
+				return p.eventSlot
+			end
+		end
+		return nil
+	end
 	local lastKey = ""
 	local replay: Replay.State? = nil -- 今の再生（探索中だけ）
 	local function render(view: any)
@@ -322,6 +347,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			.. tostring(party.lastDungeonId)
 			.. ":"
 			.. tostring(Party.leader(view, partyIndex))
+			.. ":"
+			.. tostring(visitSlot(view))
+			.. ":"
+			.. tostring(Power.party(view, partyIndex, master)) -- 装備や Lv が変わったら
 		-- 題の札とアイコン（リーダーが変わったら）
 		PartyIcon.set(titleIcon, view, partyIndex, PartyIcon.stateOf(s))
 		local plaque = panel:FindFirstChild("TitlePlaque", true)
@@ -425,7 +454,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				end
 				local adv = view.adventurers[uid]
 				local isLeader = Party.leader(view, partyIndex) == uid
-				local row = memberRow(adv, hp, maxHp[memberIdx], delta, exploring, isLeader)
+				local row = memberRow(
+					adv,
+					hp,
+					maxHp[memberIdx],
+					delta,
+					exploring,
+					isLeader,
+					Power.adventurer(view, adv, master)
+				)
 				-- 行と、押す面を重ねる入れ物（押す面を行の並び（UIListLayout）に入れないため）
 				local holder: Frame = new("Frame", {
 					Name = "Member_" .. uid,
@@ -454,6 +491,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		end
 		if s.state == "waiting" then
+			-- 4人の下の空いた所にパーティ戦力（D-500）
+			local total = Power.party(view, partyIndex, master)
+			if total > 0 then
+				local pw = WarehouseCommon.powerPill(total, 23, Words.partyPower)
+				pw.Name = "PartyPower"
+				pw.LayoutOrder = 100
+				pw.Parent = body
+			end
 			local menu = Components.button({
 				kind = "brown",
 				width = 180,
@@ -495,6 +540,24 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			go.LayoutOrder = 2
 			go.Parent = actions
 			Guide.mark(go, Guide.is("go") and canGo, 18) -- 初回の誘導：Go（一覧の窓でも金の Go を光らせる）
+		elseif visitSlot(view) then
+			-- 商人・鍛冶屋に着いている：店を開くボタンだけ（D-503）
+			local at = visitSlot(view) :: number
+			local smith = s.smith == true
+			local openBtn = Components.button({
+				kind = "gold",
+				width = 300,
+				icon = if smith then "@anvil" else "@merchant",
+				label = if smith then Words.openForge else Words.openShop,
+				name = "OpenVisit",
+				glyph = "A",
+				onClick = function()
+					EventWorld.markOpened(if smith then "smith" else "merchant", at)
+					Nav.open(if smith then "Smith" else "Merchant", { slot = at })
+				end,
+			})
+			openBtn.LayoutOrder = 1
+			openBtn.Parent = actions
 		else
 			-- 自動再派遣のスイッチ（D-125・D-214 ⑥）。オン／オフが形で分かるスイッチの形と「Auto Repeat」（D-269 ②）。
 			-- 大型ダンジョンは自動再派遣にできない（D-441 ⑦）ので出さない
@@ -576,7 +639,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					and (e.merchant or e.smith)
 					and Session.now() < (e.arriveAt or 0)
 				then Loc.src(Words.arrivesIn) .. " " .. clock(e.arriveAt - Session.now())
-				elseif e and e.merchant and st and st.phase ~= "inbound" then Loc.src(Words.shopping)
+				elseif e and e.merchant and st and st.phase ~= "inbound" then Loc.src(Words.atShop)
 				elseif e and e.smith and st and st.phase ~= "inbound" then Loc.src(Words.smith.forging)
 				elseif s.greatCamp then Loc.src(Words.great.autoReturnIn) .. " " .. HubState.clock(s.campLeft or 0)
 				elseif

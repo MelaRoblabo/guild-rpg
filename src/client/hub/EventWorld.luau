@@ -72,6 +72,7 @@ type Entry = {
 	leaving: boolean,
 	crystals: { Crystal }, -- 水晶の祠のまわりの宝石（D-304）。ほかの物は空
 	core: BasePart?, -- 宝石が回る中心（水晶の祠の本体）
+	stopPulse: (() -> ())?, -- 着いたのにまだ店を開いていない間、札が脈打つ（D-503）
 }
 
 local templates: { [string]: Model } = {}
@@ -82,6 +83,7 @@ local groundY: (() -> number)? = nil
 local facing: (() -> Vector3?)? = nil
 local onOpen: ((kind: string, eventSlot: number) -> ())? = nil
 local entries: { [string]: Entry } = {} -- "種類:時間帯" → 物
+local opened: { [string]: boolean } = {} -- 着いたあとに店を開いた商人・鍛冶屋（D-503）
 local leavingCrystals: { { crystals: { Crystal }, core: BasePart, t0: number } } = {} -- 散っていく宝石（D-304）
 local first = true -- 最初の表示（読み込んだときから出ている物）は演出なし
 local ENDING_TICKS = 3 -- 締め切り間近の時計の刻みは3回まで
@@ -705,6 +707,17 @@ local function timerText(left: number): (string, Color3?)
 	return Fmt.src(Words.leavesIn) .. " " .. clock(left), if left <= ENDING_SECONDS then C.warn else nil
 end
 
+-- 店を開いた：札の脈打ちを止める（D-503）
+function EventWorld.markOpened(kind: string, eventSlot: number)
+	local key = kind .. ":" .. eventSlot
+	opened[key] = true
+	local e = entries[key]
+	if e and e.stopPulse then
+		e.stopPulse()
+		e.stopPulse = nil
+	end
+end
+
 -- 0.1 秒ごと：出ている商人・レイドボス・水晶の祠をそろえ、頭上の札を更新する
 function EventWorld.refresh(view: any)
 	if view == nil or folder == nil then
@@ -766,16 +779,19 @@ function EventWorld.refresh(view: any)
 					setChip(chip, "@time", Fmt.src(Words.arrivesIn) .. " " .. clock(p.arriveIn or 0))
 				else
 					setChip(chip, icon0, word, C.okGreen)
+					if e.stopPulse == nil and not opened[kind .. ":" .. p.eventSlot] then
+						e.stopPulse = Motion.pulse(chip) -- 開くまで目立たせる（D-503）
+					end
 				end
 			end
 		end
 	end
 	if not quiet then
 		for _, p in Game.query.merchantPresence(view, now, master) do
-			visitor("merchant", p, "shopping", "@merchant", Words.shopping)
+			visitor("merchant", p, "shopping", "@merchant", Words.openShop)
 		end
 		for _, p in Game.query.smithPresence(view, now, master) do
-			visitor("smith", p, "forging", "@anvil", Words.smith.forging)
+			visitor("smith", p, "forging", "@anvil", Words.openForge)
 		end
 	end
 	for _, p in if quiet then {} else Game.query.raidPresence(view, now, master) do

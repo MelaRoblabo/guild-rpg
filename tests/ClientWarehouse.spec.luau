@@ -1,6 +1,7 @@
 --!strict
 -- 倉庫の画面の純粋なモジュール（M8-6）：並べ替え・線の一括売却・アイテムのタブ（D-119・D-120・D-167・D-231 ⑮・D-468）
 local AutoSell = require("../src/core/AutoSell")
+local Power = require("../src/core/Power")
 local Formulas = require("../src/core/Formulas")
 local Game = require("../src/core/Game")
 local Inventory = require("../src/core/Inventory")
@@ -67,14 +68,15 @@ return function(t)
 		end)
 	end)
 
-	describe("D-120 D-468 一括売却（Stock.bulkPlan）：装備スコアの線1本", function()
+	describe("D-120 D-504 一括売却（Stock.bulkPlan）：戦力の線1本", function()
 		local function plan(s: any, slot: string, line: number): ({ string }, number)
+			local lines = { weapon = line, armor = line, sub = line, utility = line }
 			return Stock.bulkPlan(s, slot, function(item: any): boolean
-				return AutoSell.wants(item, line, master)
+				return AutoSell.wants(s, item, lines, master)
 			end, master, deps)
 		end
 		it(
-			"D-468 今の枠の、装備スコアが線以下の品だけ（レアリティ・エンチャント・プラスを問わない）。合計は売却額の和で Sell で売れる",
+			"D-504 今の枠の、戦力が線以下の品だけ（レアリティ・エンチャント・プラスを問わない）。合計は売却額の和で Sell で売れる",
 			function()
 				local s = state()
 				local plain = add(s, { rarity = 2 })
@@ -83,11 +85,11 @@ return function(t)
 				local over = add(s, { rarity = 6 })
 				local armor = add(s, { baseId = "eq_arm_robe" })
 				local line = math.max(
-					AutoSell.score(s.equipment[plain], master),
-					AutoSell.score(s.equipment[modded], master),
-					AutoSell.score(s.equipment[plus], master)
+					Power.item(s, s.equipment[plain], master),
+					Power.item(s, s.equipment[modded], master),
+					Power.item(s, s.equipment[plus], master)
 				)
-				expect(AutoSell.score(s.equipment[over], master) > line).toBe(true)
+				expect(Power.item(s, s.equipment[over], master) > line).toBe(true)
 				local uids, total = plan(s, "weapon", line)
 				expect(table.find(uids, plain) ~= nil).toBe(true)
 				expect(table.find(uids, modded) ~= nil).toBe(true)
@@ -107,7 +109,7 @@ return function(t)
 			end
 		)
 		it(
-			"D-468 線より下でも、保護中・装備中・商人で買った品・特産品・レリックは入らない。線 0 なら何も入らない",
+			"D-504 線より下でも、保護中・装備中・商人で買った品・特産品・レリックは入らない。線 0 なら何も入らない",
 			function()
 				local s = state()
 				local locked = add(s, { rarity = 1 })
@@ -119,7 +121,7 @@ return function(t)
 				local relic = add(s, { rarity = 1 })
 				s.equipment[relic].relicId = "rel_x"
 				local free = add(s, { rarity = 1 })
-				local line = AutoSell.score(s.equipment[free], master) * 1000
+				local line = Power.item(s, s.equipment[free], master) * 1000
 				local uids = plan(s, "weapon", line)
 				expect(uids).toEqual({ free })
 				expect(#(plan(s, "weapon", 0))).toBe(0)

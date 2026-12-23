@@ -18,6 +18,7 @@ local Art = require("../../ui/Art")
 local FxStages = require("../../chest/FxStages")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
+local Power = require("@game/ReplicatedStorage/Core/Power")
 local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
@@ -40,8 +41,8 @@ local CHILDREN = Create.Children
 local HOLD_SKIP = 0.6
 
 -- 品のカード
--- odds：凄さの数字「1/N」の N（D-400）。nil なら出さない
-local function itemCard(parent: Frame, item: any, x: number, band: number, onPin: () -> (), odds: number?): Frame
+-- power：装備の戦力（D-505）。0 なら出さない
+local function itemCard(parent: Frame, item: any, x: number, band: number, onPin: () -> (), power: number): Frame
 	local color = ChestCommon.rarityColor(item.rarity)
 	local card, content = Components.panel({
 		size = UDim2.fromOffset(460, Screen.fitAboveActions(band + 16, 486)),
@@ -65,19 +66,36 @@ local function itemCard(parent: Frame, item: any, x: number, band: number, onPin
 	})
 	shapes.LayoutOrder = 0
 	shapes.Parent = content
-	-- 凄さの数字「1/N」（D-400）：大きく出し、1 から数え上げる
-	if odds then
-		local oddsLabel = Components.text({
-			text = "1/1",
+	-- 装備の戦力（D-505）：語を小さく、数字を大きく出し、0 から数え上げる
+	if power > 0 then
+		local line: Frame = new("Frame", {
+			Name = "Power",
+			LayoutOrder = 1,
+			Size = UDim2.new(),
+			AutomaticSize = Enum.AutomaticSize.XY,
+			BackgroundTransparency = 1,
+			[CHILDREN] = {
+				new("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 12),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+			},
+			Parent = content,
+		})
+		local word = Components.text({ text = Words.power, size = 32, color = C.inkMid, font = Tokens.font.number })
+		word.LayoutOrder = 1
+		word.Parent = line
+		local number = Components.text({
+			text = "0",
 			size = 64,
 			color = C.inkDark, -- カードは明るい羊皮紙なので濃いインク（金だと背景に溶けて読めなかった）
 			font = Tokens.font.number,
 		})
-		oddsLabel.Name = "Odds"
-		oddsLabel.LayoutOrder = 1
-		oddsLabel.Parent = content
-		Motion.countUp(oddsLabel, 1, odds, {
-			prefix = "1/",
+		number.LayoutOrder = 2
+		number.Parent = line
+		Motion.countUp(number, 0, power, {
 			format = HubState.formatNumber,
 			float = false,
 			loopSound = "odds_count_loop",
@@ -92,7 +110,7 @@ local function itemCard(parent: Frame, item: any, x: number, band: number, onPin
 	local artShrink = if enchantText and (utf8.len(enchantText) or #enchantText) > 36 then 40 else 0
 	local art, artFill = ChestCommon.equipWell(item, {
 		name = "Art",
-		size = UDim2.new(1, 0, 0, (if odds then 150 else 220) - artShrink),
+		size = UDim2.new(1, 0, 0, (if power > 0 then 150 else 220) - artShrink),
 		ring = 0,
 	})
 	art.LayoutOrder = 2
@@ -352,7 +370,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			nextButton.Parent = actions
 			return
 		end
-		local odds = ChestFx.odds(item, master) -- 凄さの数字（D-400）
+		local power = Power.item(view, item, master) -- 装備の戦力（D-505）
 		local function onPin()
 			Session.sendAndWait({ type = "SetLock", uid = item.uid, locked = not item.locked })
 			showReveal()
@@ -361,10 +379,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local best = if fromList then nil else Upgrades.forItem(view, item.uid, master, ChestCommon.deps)[1]
 		if best == nil then
 			-- 強くなる人がいない：品のカードだけ（真ん中）
-			itemCard(revealed, item, 410, band, onPin, odds)
+			itemCard(revealed, item, 410, band, onPin, power)
 			return
 		end
-		itemCard(revealed, item, 40, band, onPin, odds)
+		itemCard(revealed, item, 40, band, onPin, power)
 		local adv = view.adventurers[best.advUid]
 		local job = master.jobs[adv.jobId]
 		local panel, content = Components.panel({

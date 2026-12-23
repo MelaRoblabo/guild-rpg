@@ -3,13 +3,10 @@
 -- slot: weapon / armor / sub
 -- kind: 職業の equipKinds と照合する
 -- 性能値は rarity・grade の倍率を掛ける前の基本値（06章 §2）
--- scoreDigits：装備スコア（開封の 1/N の N・自動売却の線・商人の少し良い品）と開封の演出の段の桁に足す値（0 以下。省略は 0）。
---   戦闘への貢献に合わせて下げる（D-475）。レアリティ1段（Constants.chestOdds.perRarity）＝0.4。
---   自動の探索で踏破できる強さ（武器=1）を測ると、力の指輪 約0.45・知恵の指輪 魔法使い約0.35／僧侶なら武器の3〜5倍・
---   風の指輪 戦闘でほぼ0（序盤の移動だけ）・修練の護符 戦闘で0・バックラー 防具並み
 --   atk  攻撃力補正 / pdef 物理防御 / mdef 魔法防御 / stats 基礎ステータス補正（固定値）
 --   statsPct 能力を割合で上げる（指輪。D-345）。レアリティ・グレードの倍率は掛かるが、アイテムレベルでは伸びない。個体補正の上限（D-033）の外
 --   expPct 獲得経験値の補正（D-082）。レアリティ・グレードの倍率は掛かるが、アイテムレベルでは伸びない
+-- fitLines 自動装備が選ぶ職業の系統（Jobs の line。D-501）。主な効果が役に立つ系統だけを書く。省略は付けられる職業すべて。空は自動では選ばない
 -- minRarity: 宝箱から出る最低レアリティ（M2 で中身の抽選に使う）
 -- 試作用の最小セット（仮）。コンテンツは M2 以降で追加する
 
@@ -119,7 +116,7 @@ return {
 		kind = "accessory",
 		minRarity = 1,
 		sellPrice = 15,
-		scoreDigits = -0.4, -- 装備スコアを1段下のレアリティと同じ
+		fitLines = { "warrior", "scout" },
 		statsPct = { str = 0.15 }, -- D-345：腕力を割合で上げる（以前は固定値 +3）
 	},
 	{
@@ -130,7 +127,7 @@ return {
 		kind = "accessory",
 		minRarity = 1,
 		sellPrice = 15,
-		scoreDigits = -0.2, -- 装備スコアを半段下（僧侶の回復には大事なので控えめ）
+		fitLines = { "mage", "support" },
 		statsPct = { mag = 0.15 }, -- D-345
 	},
 	{
@@ -141,7 +138,7 @@ return {
 		kind = "accessory",
 		minRarity = 1,
 		sellPrice = 15,
-		scoreDigits = -0.8, -- 装備スコアを2段下
+		fitLines = { "scout" },
 		statsPct = { agi = 0.15 }, -- D-345（俊敏は戦闘の強さではなく行動順と移動に効く）
 	},
 	{
@@ -152,7 +149,7 @@ return {
 		kind = "accessory",
 		minRarity = 1,
 		sellPrice = 15,
-		scoreDigits = -0.8, -- 装備スコアを2段下
+		fitLines = {}, -- 経験値の品。付けるかはプレイヤーが決める
 		expPct = 0.20, -- D-082（仮）
 	},
 }

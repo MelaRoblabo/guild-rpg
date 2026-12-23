@@ -57,7 +57,7 @@ function Smith.planExpedition(
 	local e = Merchant.planExpedition(state, slot, partyIndex, memberUids, dungeonId, now, master)
 	e.merchant = nil
 	e.dungeonIds = nil
-	e.scoreAverage = nil
+	e.powerAverages = nil
 	e.bought = nil
 	e.log.result = "smith"
 	e.smith = true

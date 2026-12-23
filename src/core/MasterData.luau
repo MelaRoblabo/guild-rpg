@@ -215,28 +215,15 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	end
 	c:probability(p .. ".fountainHealRate", k.fountainHealRate)
 	c:integer(p .. ".chestBatchOpen", k.chestBatchOpen, 1) -- D-089
-	-- 凄さの数字「1/N」（D-400）。どれも0以上の数
-	if type(k.chestOdds) ~= "table" then
-		c:error(p .. ".chestOdds", "表が必要（D-400）")
-	else
-		for _, f in { "baseDigits", "perItemLevel", "perRarity", "perGrade", "perEnchantPoint" } do
-			c:number(`{p}.chestOdds.{f}`, k.chestOdds[f], 0)
-		end
-	end
-	-- 開封演出（D-317・D-318）。エンチャントの点は validateContent で Modifiers と突き合わせる
-	c:number(p .. ".chestFxScorePerTier", k.chestFxScorePerTier, 0)
-	if k.chestFxScorePerTier ~= nil and k.chestFxScorePerTier <= 0 then
-		c:error(p .. ".chestFxScorePerTier", "0より大きいことが必要")
-	end
 	c:integer(p .. ".chestFxMaxReveal", k.chestFxMaxReveal, 1) -- レア演出の最大の数（D-340）
-	-- 段の線（D-402）：凄さの数字の比の桁。0 より大きく、上の段ほど大きい
-	if c:array(p .. ".chestFxLevelDigits", k.chestFxLevelDigits) then
+	-- 段の線（D-505）：品の倍率。0 より大きく、上の段ほど大きい
+	if c:array(p .. ".chestFxLevelRatios", k.chestFxLevelRatios) then
 		local prev = 0
-		for i, m in k.chestFxLevelDigits do
-			if c:number(`{p}.chestFxLevelDigits[{i}]`, m, 0) then
+		for i, m in k.chestFxLevelRatios do
+			if c:number(`{p}.chestFxLevelRatios[{i}]`, m, 0) then
 				if m <= prev then
 					c:error(
-						`{p}.chestFxLevelDigits[{i}]`,
+						`{p}.chestFxLevelRatios[{i}]`,
 						"前の線より大きいことが必要（上の段ほど大きく強くなる）"
 					)
 				end
@@ -244,17 +231,22 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 			end
 		end
 	end
-	-- 前の段の決め方の項目（D-317・D-363 → D-364 → D-402）。残っていたら止める
-	for _, old in { "chestFxLevelRates", "chestFxBigMinMargin", "chestFxLevelMargins" } do
+	-- 前の段の決め方の項目（D-317・D-363 → D-364 → D-402 → D-505）。残っていたら止める
+	for _, old in
+		{
+			"chestFxLevelRates",
+			"chestFxBigMinMargin",
+			"chestFxLevelMargins",
+			"chestFxLevelDigits",
+			"chestFxScorePerTier",
+			"chestFxEnchantScore",
+			"chestFxSignatureScore",
+			"chestOdds",
+		}
+	do
 		if k[old] ~= nil then
-			c:error(
-				p .. "." .. old,
-				"廃止（D-402：段は凄さの数字の比の桁 chestFxLevelDigits で決める）"
-			)
+			c:error(p .. "." .. old, "廃止（D-505：段は品の戦力の倍率 chestFxLevelRatios で決める）")
 		end
-	end
-	if type(k.chestFxEnchantScore) ~= "table" then
-		c:error(p .. ".chestFxEnchantScore", "表が必要（D-318）")
 	end
 	-- 廃止した演出ラインの基準（D-317）。残っていたら止める
 	for _, old in { "chestEffectRate", "rareDungeonEffectRate" } do
@@ -276,7 +268,7 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 	c:number(p .. ".raidRankHpMult", k.raidRankHpMult, 1) -- D-412
 	c:integer(p .. ".raidRankItemLevelEvery", k.raidRankItemLevelEvery, 1) -- D-412
 	c:probability(p .. ".signatureChance", k.signatureChance) -- D-411
-	c:number(p .. ".chestFxSignatureScore", k.chestFxSignatureScore, 0) -- D-411
+	c:number(p .. ".chestFxSignatureMult", k.chestFxSignatureMult, 1) -- D-411
 
 	-- 移動・再生
 	c:number(p .. ".travelSecondsPerDistance", k.travelSecondsPerDistance, 0)
@@ -456,9 +448,17 @@ local function validateConstants(c: Checker, k: any, nRarity: number)
 		end
 	end
 	-- 自動売却・Bulk Sell の線の割合（D-468）：右端は正、初期値は 0〜右端
+	if type(k.power) ~= "table" then
+		c:error(p .. ".power", "表が必要（D-500）")
+	else
+		for _, key in { "hp", "def", "heal", "lifesteal", "doubleHit", "critMult", "tag", "thorns", "undying" } do
+			c:number(p .. ".power." .. key, k.power[key], 0)
+		end
+	end
 	if c:number(p .. ".autoSellMaxRatio", k.autoSellMaxRatio, 0) and k.autoSellMaxRatio <= 0 then
 		c:error(p .. ".autoSellMaxRatio", "正の数が必要")
 	end
+	c:number(p .. ".autoSellMinRatio", k.autoSellMinRatio, 0, k.autoSellMaxRatio)
 	c:number(p .. ".autoSellDefaultRatio", k.autoSellDefaultRatio, 0, k.autoSellMaxRatio)
 	c:weights(p .. ".potionKindWeights", k.potionKindWeights, "weight", true)
 	c:weights(p .. ".itemEventWeights", k.itemEventWeights, "weight", true)
@@ -836,23 +836,6 @@ local function validateContent(c: Checker, d: any)
 				if e.kind ~= "undying" then
 					c:number(p .. ".effect.value", e.value, 0)
 				end
-				-- 開封演出の点（D-318）：行の fxScore か、効果の種類×ランクの表の値が必要。種類を足したら点も決める
-				if m.fxScore ~= nil then
-					c:number(p .. ".fxScore", m.fxScore, 0)
-				else
-					local K = d.Constants
-					local tbl = if type(K) == "table" then K.chestFxEnchantScore else nil
-					local row = if type(tbl) == "table" and type(e.kind) == "string" then tbl[e.kind] else nil
-					local v = if type(row) == "table" and type(m.tier) == "number" then row[m.tier] else nil
-					if type(v) ~= "number" or v < 0 then
-						c:error(
-							p .. ".effect.kind",
-							`開封演出の点がない：Constants.chestFxEnchantScore.{tostring(e.kind)}[{tostring(
-								m.tier
-							)}] か行の fxScore が必要（D-318）`
-						)
-					end
-				end
 			end
 		end
 		for t = 1, 3 do
@@ -879,8 +862,10 @@ local function validateContent(c: Checker, d: any)
 			if e.expPct ~= nil then
 				c:number(p .. ".expPct", e.expPct, 0) -- D-082
 			end
-			if e.scoreDigits ~= nil then
-				c:number(p .. ".scoreDigits", e.scoreDigits, nil, 0) -- 装備スコアの桁を下げる（0 以下）
+			if e.fitLines ~= nil then -- D-501
+				for _, line in e.fitLines do
+					oneOf(c, `{p}.fitLines`, line, JOB_LINES)
+				end
 			end
 			if e.stats ~= nil then
 				for k, v in e.stats do
@@ -2680,8 +2665,8 @@ local function validateChestFxScripts(c: Checker, d: any)
 		return
 	end
 	local K = d.Constants
-	local nLevels = if type(K) == "table" and type(K.chestFxLevelDigits) == "table"
-		then #K.chestFxLevelDigits + 1
+	local nLevels = if type(K) == "table" and type(K.chestFxLevelRatios) == "table"
+		then #K.chestFxLevelRatios + 1
 		else 5
 	local BIG, MAX = 4, nLevels -- 段の番号は ChestFx（1 一覧・2 小・3 中・4 大・5 最大：D-363）
 	if c:array("ChestFxScripts.levels", t.levels, nLevels) then

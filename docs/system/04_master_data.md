@@ -18,7 +18,7 @@
 | `Jobs.luau` | 職業 | `job_` |
 | `Gifts.luau` | ギフト | `gift_` |
 | `Modifiers.luau` | エンチャント（修飾語）。系統ごとに段（tier 1〜3）の行。値は段ごとに1つ（D-313） | `mod_` |
-| `EquipmentBases.luau` | 基本アイテム | `eq_` |
+| `EquipmentBases.luau` | 基本アイテム（`fitLines`＝自動装備が選ぶ職業の系統：D-501、06章 §24） | `eq_` |
 | `EquipmentLooks.luau` | 装備の見た目（名前と絵。基本アイテム×段×種類×銘入り。D-254・D-426） | `eq_` |
 | `Items.luau` | アイテム | `itm_` |
 | `Dungeons.luau` | ダンジョン | `dng_` |
@@ -47,7 +47,7 @@
 
 - `id` の重複がない。参照先の `id` が存在する。
 - 確率の表は合計が 1（許容誤差 1e-9）。重み表は全部 0 以上で合計 > 0。
-- 開封演出（D-317・D-318）：エンチャントの行ごとに、行の `fxScore` か `Constants.chestFxEnchantScore[効果の種類][ランク]` の点があること（効果の種類を足したら点も決める）。`chestFxLevelDigits` は 0 より大きく、上の段ほど大きいこと（4本：小・中・大・最大の線。どれにも届かない品は一覧の段：D-363・D-402）。前の段の決め方の `chestFxLevelRates`・`chestFxBigMinMargin`・`chestFxLevelMargins` が残っていたらエラー（D-364・D-402）。凄さの数字の `chestOdds`（baseDigits・perItemLevel・perRarity・perGrade・perEnchantPoint）はどれも 0 以上の数（D-400）。廃止した演出ラインの項目（Dungeons の `chestEffectMinRarity`・`rareChestEffectMinRarity`、SpecialChests の `effectMinRarity`・`effectRateMin`・`effectRateMax`、Constants の `chestEffectRate`・`rareDungeonEffectRate`）が残っていたらエラー。
+- 開封演出（D-505）：`chestFxLevelRatios` は 0 より大きく、上の段ほど大きい。廃止した項目（`chestOdds`・`chestFxScorePerTier`・`chestFxEnchantScore`・`chestFxSignatureScore`・`chestFxLevelDigits`）が残っていたらエラー
 - 専用ギフト（`exclusive = true`）は、持ち主のユニークが1人だけ参照している（D-165）。ログインボーナス用のユニーク（`acquire = "login"`）は今週の訪問者の候補に入らない（D-155, D-158）。
 - 必須項目が揃っている。数値の範囲（確率は 0〜1、レアリティは 1〜5 など）。
 - 英語名（D-231 ⑥）：上の表の行に `nameEn` があり、冒険者の名前とあわせて ASCII の空でない文字列である。
@@ -99,9 +99,10 @@
 | `enchantCountWeights` | エンチャントの数（レアリティごと）：コモン・アンコモン 0個0.65 / 1個0.35、レア 1個、エピック 1個0.6 / 2個0.4、レジェンド 2個、ミシック 2個0.7 / 3個0.3（仮。レアリティの数だけ）。どのダンジョンでも同じ | D-410 |
 | `enchantTierWeights` | エンチャント1つごとのランク 低0.60 / 中0.30 / 高0.10（仮。D-313 の enchantRankWeights から「なし」を除いた形） | D-313, D-410 |
 | `signatureChance` | 0.005（特産品：普通の山の箱の装備1個ごとの確率。仮） | D-411 |
-| `chestFxSignatureScore` | 30（特産品の開封演出の点。エンチャントの点に足す。仮） | D-411, D-318 |
+| `chestFxSignatureMult` | 1.5（特産品の開封演出の倍率に掛ける。仮） | D-411, D-505 |
 | `lootPityChests` / `lootPityRerolls` | 30 / 20（天井：今より強くなる品が30箱続けて出なければ次の箱で寄せる。引き直しは最大20回。仮） | D-409 ② |
-| `autoSellDefaultRatio` / `autoSellMaxRatio` | 2/3 / 1.15（自動売却と倉庫の Bulk Sell の線の割合の初期値と、スライドバーの右端＝平均の15%上。右端は仮。初期値は 0〜右端：検証あり） | D-468 |
+| `power` | 戦力の重み { hp 2, def 2, heal 1.5, lifesteal 6, doubleHit 1, critMult 0.1, tag 0.15, thorns 0.1, undying 0.25 }（06章 §28。検証：全部 0 以上） | D-500 |
+| `autoSellDefaultRatio` / `autoSellMinRatio` / `autoSellMaxRatio` | 0.8 / 0.05 / 1.15（自動売却と倉庫の Bulk Sell の線の割合の初期値と、スライドバーの左端・右端。右端は仮。初期値は 0〜右端：検証あり） | D-504 |
 | `potionKindWeights` | レア以上の宝箱のおまけの種類。D-330 で指南書（転職）だけ（手鏡・ロケットは宝箱から出さない：D-329）。D-446 で指南書は大型ダンジョンだけ。確率は D-448 で大型ダンジョンごとの `jobPotionChance` に移した（`potionChanceRarePlus` は廃止）。宝箱のおまけは `jobPotionTargets`（職と重み）を持つ大型＝蒼き大墳墓。走破したときの1冊は `clearJobManuals`＝呪われた世界樹（初回は必ず、以降 `chance`、`pityMisses` 回続けて外れたら必ず）。通常のダンジョンには置かない | Q-011, D-330, D-446, D-448 |
 | `itemEventWeights` | チケット0.02 / 売却用0.98 | Q-011, D-074, D-097 |
 | `sellRarityMult` | 1 / 1.5 / 2.5 / 4 / 7 / 12 / 20 / 35（仮。レアリティの数だけ。7・8段目は MX-4 B案） | 06章, D-085, D-407 |
@@ -116,10 +117,7 @@
 | `rareDungeonDrops` | レアダンジョンのレアドロップ：`{ { itemId, chance, dailyCap }, … }`。レアダンジョンからの帰還で行ごとに chance で1個、1日 行ごとに dailyCap 個まで。仮（D-421 で手鏡・ロケットとも chance 0。転生が終わった後も毎日入り余っていた。D-413 では手鏡 0.25・2／ロケット 0.15・2。前の `rareDungeonMirror` が残っていたらエラー） | D-329, D-413, D-421 |
 | （宝箱の保管上限） | なし（旧 `chestStorageMax` 500 は廃止） | D-084 |
 | `chestBatchOpen` | 100（まとめて開く個数） | D-089 |
-| `chestFxScorePerTier` | 10（価値点の強さの点で、アイテムレベル1つ分＝×equipTierMult を何点にするか。仮） | D-317 |
-| `chestFxEnchantScore` | エンチャントの点（効果の種類×ランク）。能力・防御・特効・回復 3/10/20、吸収・連撃・会心・挑発と影・反撃 5/15/30、不死 40（仮） | D-317, D-318 |
-| `chestFxLevelDigits` | `{ 1.6, 2.0, 2.25, 2.55 }`（段の線：凄さの数字からダンジョンを除いた比の桁。小・中・大・最大。届かない品は一覧の段。自動プレイで15日の合計が 一覧＞小＞中＞大＞最大、3D の演出の数が前の決め方とほぼ同じになる値。仮） | D-402 |
-| `chestOdds` | `{ baseDigits = 1, perItemLevel = 0.3, perRarity = 0.4, perGrade = 0.3, perEnchantPoint = 0.02 }`（凄さの数字 1/N の桁の点。仮） | D-400 |
+| `chestFxLevelRatios` | `{ 2.5, 3.3, 3.95, 4.55 }`（段の線：品の戦力が同じ種類の最低の品の何倍か。小・中・大・最大。届かない品は一覧の段。仮） | D-505, D-363 |
 | `chestFxMaxReveal` | 5（1回の開封でレア演出を見せる最大の数。一番派手な5つを低い順に。山をまたいだ All でも全体で5つ。残りは演出なしの一覧へ） | D-340 |
 | `offlineTimeMult` | 10.5（留守番の探索1回の時間の倍率。D-348 で 10 から：レイド・商人などオンラインだけの行動の分、オンラインの効率が10倍を少し割っていた） | D-161, D-348 |
 | `offlineMaxSeconds` | 14400（1回の留守で4時間まで。拡張しない） | D-161・D-472 |
@@ -158,7 +156,7 @@
 | `merchantItemCount` | `{ min = 3, max = 5 }`。品のレアリティは、そのダンジョンの宝箱の表からコモンを除いて引く（コモンしかない表ならコモン） | D-152, D-189 |
 | `merchantDungeonCount` | 2（品を引くダンジョン＝踏破済みのうち深い方からこの数。一番深いダンジョンとその1つ浅いダンジョン。06章 §12）。検証：1以上の整数 | D-202 |
 | `merchantRarityBias` | 12（品のレアリティの重み＝宝箱の表の重み × この値 ^ (rank − 2)。コモンは除く。「誰かの今の装備より良い品」が約15%になるよう自動プレイで合わせた。06章 §12）。検証：1以上 | D-204 |
-| `merchantUpgrade` | { min 1.1, max 1.3, tries 200 }（品ぞろえに必ず1品、装備スコアが平均×min〜max の品を入れる。なければ別の乱数で tries 回引いて入れ替える。06章 §12）。検証：max ≥ min、tries は1以上の整数 | D-474 |
+| `merchantUpgrade` | { min 1.1, max 1.3, tries 200 }（品ぞろえに必ず1品、素の戦力が同じ枠の平均×min〜max の品を入れる。なければ別の乱数で tries 回引いて入れ替える。06章 §12）。検証：max ≥ min、tries は1以上の整数 | D-474 |
 | `merchantStayMaxSeconds` | 1800（商人のところにとどまれる長さの上限。Leave を押さなくてもこの秒数で帰り始める。保存できる値にするため）。検証：1以上の整数 | D-274 |
 | `merchantPriceMult` / `merchantGradeCoef` / `merchantModifierCoef`（エンチャントのランクごとの表：D-313） | 10 / 0.5 / 低0.1・中0.4・高1.0（10 は M7b-6 で見直して据え置き：D-198。係数は仮） | D-152, D-198, D-313 |
 | （配分の目標） | §13 の表。定数ではなく `BalanceTargets.luau`（§14）に置く | D-160, D-200, D-330 |
@@ -195,7 +193,7 @@
 
 - 表は D-188 で作り直した（M7b-6）。古い墓地・罠の遺跡・騎士の古城・地下大迷宮・竜の巣・魔界の門の6つを変え、当時は演出ライン（D-089・D-090・D-171）に合わせたが、演出ラインは D-317 で廃止し、表だけ残している。
 
-- 開封演出（D-317）：表では決めない。今の装備との比べ方（門）と、凄さの数字の比の桁（段）で決まる（06章 §25、D-364・D-402）。
+- 開封演出（D-317）：表では決めない。今の装備との比べ方（門）と、品の戦力の倍率（段）で決まる（06章 §25、D-364・D-505）。
 - 上位のレアリティの出やすさ（そのレアリティ以上が出る割合）は、深いダンジョンほど増える（または同じ）。
 
 - **レアリティを増やすとき（D-085）**：`Rarities.luau` の末尾に行を足し、`equipRarityMult`・`sellRarityMult`・`enchantCountWeights`（D-410）・`LootTables.chest.equipmentCountByRank`・`rarityUpChanceByRank`（D-409）を同じ長さに伸ばし、出したいダンジョンの `chestRarityWeights` に値を足し、画面の色（Tokens）・形（ChestCommon の RARITY_COLOR・RARITY_SHAPE）を足す（宝箱の絵 `Images.chests` がなければ一番上の絵を使う）。7・8段目（エンシェント・ディバイン：D-407。名前・色は仮）は2026-12-11 に足した。開封演出の判定は `equipRarityMult` から自動で付いてくる（D-318）。検証が長さの食い違いをエラーにする。
@@ -220,7 +218,7 @@
 - 冒険者3人（盗賊・魔法使い・僧侶 各1、Lv は下の `level`（D-406）、基礎ステータスは固定値）を初期パーティの隊列1〜3に配置。各自コモンの武器・防具を装備（D-376。D-097 の4人から戦士を `Tutorial.skipReinforcement` へ移した）。
 - 設定の初期値 `preferences`（D-117・D-237 ③）：音量（0〜`Constants.volumeSteps`。音楽・効果音・受付嬢の声）8、声はオン（D-377）、開封演出・帰還のトースト・カットインはオン（帰還のトーストは D-473 でログインでも出さなくなり、設定の切り替えもなくした。値はセーブに残す）、点滅を減らすはオフ（他プレイヤーの馬車は D-371 でなくした）。`SetSettings` で保存する（05章）。
 - 一覧の並べ方の初期値 `listPrefs`（D-117・D-119・D-231 ⑮）：冒険者の一覧は Lv の高い順、倉庫はレアリティの高い順。前回選んだものは `SetListPrefs` で保存する（05章）。倉庫の Bulk Sell の線の割合の初期値は `Constants.autoSellDefaultRatio`（D-468。自動売却とは別に保存）。
-- 自動売却は最初からオン（D-167）。線の割合の初期値は `Constants.autoSellDefaultRatio`（2/3：装備スコアが平均の 2/3 以下の品を売る。D-468。06章 §17）。売却用アイテム（素材）は設定にかかわらず常に自動で売る（D-167）。
+- 自動売却は最初からオン（D-167）。線の割合の初期値は `Constants.autoSellDefaultRatio`（0.8：戦力がその枠の平均の 80% 以下の品を売る。D-504。06章 §17b）。売却用アイテム（素材）は設定にかかわらず常に自動で売る（D-167）。
 - 「最初の宝箱を1分以内」（01章）を満たすよう、古い墓地の初回は確実に宝箱1個以上（踏破確定宝箱）を得られる強さにする。
 - 宝箱の中身（`LootTables.chest`、D-408・D-409 ①）：箱の格（＝ランク）ごとの、宝箱のイベント1回で落ちる箱の数 `dropCountByRank`（2・2・3・3・4・4・5・5。宝箱1つ＝装備1つ：D-479）と、装備1個ごとに1段上のレアリティになる確率 `rarityUpChanceByRank`（15・15・12・10・8・5%）。どちらもレアリティの数だけ並べる（検証あり）。仮の値（MR-3・MR-4 で合わせる）。ほかに `extraWeights`（売却用／ゴールド。宝箱のイベントのその場で入る：D-479）・`goldMult`・`potionMinRank`。
 - 初めて開ける宝箱には `LootTables.firstChest`（枠＝武器、アンコモン、+1）の装備を1つ足す。基本はパーティ1の誰かが付けられて、今の装備より比べる値が高くなるものから選ぶ（D-246 ①）。
@@ -261,7 +259,7 @@
 - `effect.kind` は5種類（R3）：`atkVsTagPct`（その種族への攻撃力 ＋value。種族に強いエンチャントと同じ枠で個体補正の上限まで）・`chestRankUp`（宝箱を確保したとき value の確率で格を1段上げる。持ち主の合計）・`travelCut`（片道の移動の時間 −value。パーティの一番大きい1つ）・`raidDamagePct`（持ち主のレイドへのダメージ ＋value）・`bossDamageCut`（持ち主がボスから受けるダメージ −value。深層の4つ）。
 - 仮の割り振り：牙（特効 +40%）＝古い墓地・騎士の古城・水没神殿・竜の巣、灯（格 5%）＝罠の遺跡・地下迷宮・魔界の門、鎖（レイド +20%）＝封印の塔・呪われた僧院・鋼鉄の要塞、羽（片道 −15%）＝霧の森・天空の玉座、守り（ボス −25%）＝深層の4つ。名前・値は仮。
 - 出方：普通の山（dungeonId の山）の箱の装備1個ごとに `signatureChance` で、ふつうの品の基本を特産品の基本に替えて `signatureId` を付ける（レアリティ・グレード・エンチャント・アイテムレベルはそのまま）。特別な山（レイド・レアダンジョン）と天井で寄せた品は特産品にならない。
-- 自動売却では売らない。開封演出の点（ChestFx）に `chestFxSignatureScore` を足す。図鑑は作らない（R4）。
+- 自動売却では売らない。開封演出の倍率（ChestFx）に `chestFxSignatureMult` を掛ける。図鑑は作らない（R4）。
 - 検証：ID の頭 `sig_`、ダンジョン・基本・種族タグ（Monsters の raceTag）の参照、効果の種類と値（格・片道・ボスは 0〜0.9）。
 
 ## 8. ユニーク・ギフトの追加項目（Uniques.luau・Gifts.luau）
@@ -289,10 +287,9 @@
 | `name` / `nameEn` | 段ごとの名前（品名の前に付く） |
 | `descEn` | 画面に出す効果の1行（「Enchant: 」の後ろ：D-315） |
 | `effect` | `{ kind, value, stat? / def? / tag? }`。kind は statPct・defPct・atkVsTagPct・healPct・lifesteal・doubleHit・critMultAdd・aggroMult・thorns・undying |
-| `fxScore` | 任意。開封演出の点（D-317）をこの行だけ上書きする。なければ `Constants.chestFxEnchantScore[kind][tier]` |
 
 - 値は段ごとに1つで、アイテムレベルでは伸ばさない。品には `modifierIds`（エンチャントの ID の並び：D-410）だけを持たせる（`modifierValue` はない）。同じ系統は1つの品に重ねない。
-- 検証：各ランクに1つ以上の行があること。開封演出の点（`fxScore` か `chestFxEnchantScore`）があること（D-318）。`Dungeons.modifierPool` は使わない（あればエラー）。
+- 検証：各ランクに1つ以上の行があること。`Dungeons.modifierPool` は使わない（あればエラー）。
 
 ## 9. クエストのお題（Quests.luau、D-153）
 
@@ -349,7 +346,7 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 | `spc_playtime` | `special:playtime` | プレイ時間報酬（D-154） |
 | `spc_friend` | `special:friend` | フレンドの宝箱（D-430）。表はクエスト・ログインと同じ 50/30/15/5（仮） |
 
-- 出現率（`rarityWeights`）は仮（M7b-6）。開封演出の線は持たない（D-317・D-364・D-402：今の装備との比べ方と、凄さの数字の比の桁で決まる）。
+- 出現率（`rarityWeights`）は仮（M7b-6）。開封演出の線は持たない（D-317・D-364・D-505：今の装備との比べ方と、品の戦力の倍率で決まる）。
 - M7b-4 で置いた仮の値：
 
 | id | rarityWeights（%） |
@@ -368,7 +365,7 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 
 | 項目 | 内容 |
 | --- | --- |
-| `levels[段]` | 段（1 一覧・2 小〜5 最大。`chestFxLevelDigits` の線の数＋1）ごとの行。1 一覧は 3D の台本を使わない空の語彙（D-363）：`omen`（予告の確率）・`seals`（封印の数 1〜4 の重み）・`falseStarts`（擬似連の回数の重み）・`cutIn`（none・bronze・silver・gold の重み）・`chanceButton`・`lock`（確定演出の確率）・`climb`（昇格で上がる段数）・`hold`（取り置きの光 0〜4 の重み）・`holdChange`（保留変化の確率）・`sleeper`（確変：宝箱が並ぶ場面で本当の光を隠して弱い光 1 で見せる確率。D-470）・`seconds`（長さの目安） |
+| `levels[段]` | 段（1 一覧・2 小〜5 最大。`chestFxLevelRatios` の線の数＋1）ごとの行。1 一覧は 3D の台本を使わない空の語彙（D-363）：`omen`（予告の確率）・`seals`（封印の数 1〜4 の重み）・`falseStarts`（擬似連の回数の重み）・`cutIn`（none・bronze・silver・gold の重み）・`chanceButton`・`lock`（確定演出の確率）・`climb`（昇格で上がる段数）・`hold`（取り置きの光 0〜4 の重み）・`holdChange`（保留変化の確率）・`sleeper`（確変：宝箱が並ぶ場面で本当の光を隠して弱い光 1 で見せる確率。D-470）・`seconds`（長さの目安） |
 | `batch.foreshadow` / `batch.swarm` | 束で一番良い段ごとの、先読み・群予告の確率 |
 
 - 値はすべて仮（M8-FX で自動プレイと実機で調整する）。
@@ -377,7 +374,7 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 ## 12. マップイベント・旅の商人（MapEvents.luau・Merchant.luau、D-152）
 
 - `MapEvents`：`kinds`（`{ id, kind }`。`mev_rare_dungeon`＝rareDungeon・`mev_raid`＝raid・`mev_merchant`＝merchant・`mev_smith`＝smith。`mev_smith` は `mapEventKindWeights` に入れず、`Constants.smith.slotChance` で出す：D-484）と、出る場所の一覧 `places`（`{ id, distance }`。地図の草地に散らした14か所：D-276。位置は Studio の EventPlace01〜14（並び順）、distance はギルドの街からの距離で商人への片道秒に使う：D-274。ギルドからの 3D の距離 ÷ 16）。種類の割合は `mapEventKindWeights`（未決（M7b-6））。検証：割合の id は kinds を指す、kind の重複なし、場所は1行以上。
-- 旅の商人の決まりは別のファイルを作らず `Constants` に置く：品の数（`merchantItemCount`）、価格（売却額 × `merchantPriceMult`、グレード・修飾語で上がる。06章 §12）。品は装備だけ（チケットなど量を管理している品は売らない）。装備の基本アイテム（`EquipmentBases`）の `scoreDigits`（0 以下）は装備スコアと開封の演出の段の桁に足す値で、指輪・護符を戦闘への貢献に合わせて下げる（06章 §25c。D-475）。アイテムレベル・レアリティは踏破済みの範囲まで（品ごとに、踏破した一番深いダンジョンとその1つ浅いダンジョン（`merchantDungeonCount`。踏破が1つならそのダンジョン、未踏破なら古い墓地：D-187, D-202）から1つ選び、そのダンジョンの `chestRarityWeights` からコモンを除き、上位ほど重くした表（`merchantRarityBias`：D-204。コモンしかなければコモン：D-189）と宝箱の中身の抽選で作る。06章 §12）。
+- 旅の商人の決まりは別のファイルを作らず `Constants` に置く：品の数（`merchantItemCount`）、価格（売却額 × `merchantPriceMult`、グレード・修飾語で上がる。06章 §12）。品は装備だけ（チケットなど量を管理している品は売らない）。アイテムレベル・レアリティは踏破済みの範囲まで（品ごとに、踏破した一番深いダンジョンとその1つ浅いダンジョン（`merchantDungeonCount`。踏破が1つならそのダンジョン、未踏破なら古い墓地：D-187, D-202）から1つ選び、そのダンジョンの `chestRarityWeights` からコモンを除き、上位ほど重くした表（`merchantRarityBias`：D-204。コモンしかなければコモン：D-189）と宝箱の中身の抽選で作る。06章 §12）。
 
 ## 13. 報酬の入手先の配分（D-160。目標は BalanceTargets.luau：§14）
 

@@ -2,16 +2,15 @@
 -- 編成の手助け（D-463）。状態を持たない関数の集合。
 --   Formation.swap     ほかのパーティの人を入れる。押し出された人はその人の元の隊列へ移る（両方のパーティが待機中のとき）
 --   Formation.best     おまかせ編成（Best Party）の隊列。このパーティの人と控えの人から、強い順に4人を選ぶ
---                      強さ＝自動装備したあとの攻撃力＋最大HP（その人に一番良い武器・防具を、倉庫の品と本人の装備から付けた値）
+--                      強さ＝自動装備したあとの戦力（D-500。その人に一番良い装備を、倉庫の品と本人の装備から付けた値）
 --                      4人の中に回復役（job.heals）がいなければ、候補の回復役でいちばん強い人を4人目と入れ替える（D-495）
 --                      並び：最大HP の高い人ほど狙われやすい隊列（被弾の重み hitWeights の大きい順：D-005）
 --                      ほかのパーティの人は候補に入れない（知らないうちにほかのパーティが弱くならないように）
 --   Formation.preview  おまかせ編成の隊列と、そのあとの自動装備の提案（画面で差を見せる・命令で当てる）
 
 local AutoEquip = require("./AutoEquip")
-local Formulas = require("./Formulas")
-local Inventory = require("./Inventory")
 local Party = require("./Party")
+local Power = require("./Power")
 
 local Formation = {}
 
@@ -71,72 +70,20 @@ function Formation.swap(state: any, partyIndex: number, slot: number, uid: strin
 	return nil
 end
 
-local function itemDef(e: any): any
-	return {
-		baseId = e.baseId,
-		rarity = e.rarity,
-		grade = e.grade,
-		itemLevel = e.itemLevel,
-		modifierIds = e.modifierIds,
-		modifierValue = e.modifierValue,
-		signatureId = e.signatureId,
-		relicId = e.relicId,
-	}
-end
-
--- 自動装備したあとの強さ（攻撃力＋最大HP）と最大HP。武器・防具は倉庫の品と本人の装備から一番良いもの（ほかの人との取り合いは見ない）
-local function strength(
-	state: any,
-	adv: any,
-	free: { string },
-	wPhys: number,
-	wMag: number,
-	master: any
-): (number, number)
-	local def = Party.memberDef(state, adv, 1)
-	local eq = table.clone(def.equipment)
-	for _, slotName in { "weapon", "armor" } do
-		local cur = adv.equipment[slotName]
-		local best = cur
-		local bestScore = if cur then AutoEquip.score(state.equipment[cur], slotName, wPhys, wMag, master) else -1
-		for _, uid in free do
-			local item = state.equipment[uid]
-			local base = master.equipmentBases[item.baseId]
-			if base and base.slot == slotName and Inventory.canEquip(adv.jobId, item.baseId, master) then
-				local sc = AutoEquip.score(item, slotName, wPhys, wMag, master)
-				if sc > bestScore then
-					best, bestScore = uid, sc
-				end
-			end
-		end
-		if best and best ~= cur then
-			eq[slotName] = itemDef(state.equipment[best])
-		end
-	end
-	def.equipment = eq
-	local snap = Formulas.memberSnapshot(def, master)
-	return snap.atk + snap.maxHp, snap.maxHp
-end
-
 -- おまかせ編成の隊列（1〜4。足りなければ狙われにくい隊列から空き）
 function Formation.best(state: any, partyIndex: number, master: any): { string }?
 	local p = state.parties[partyIndex]
 	if p == nil then
 		return nil
 	end
-	local wPhys, wMag = AutoEquip.weights(p.lastDungeonId, master)
-	local free = {}
-	for uid, item in state.equipment do
-		if item.equippedBy == nil then
-			table.insert(free, uid)
-		end
-	end
-	table.sort(free)
+	local stock = AutoEquip.stock(state, master)
 	local cands = {}
 	for uid, adv in state.adventurers do
 		local idx = Party.find(state, uid)
 		if idx == nil or idx == partyIndex then
-			local power, hp = strength(state, adv, free, wPhys, wMag, master)
+			-- 自動装備したあとの戦力（ほかの人との取り合いは見ない）
+			local _, snap = AutoEquip.choose(state, adv, stock, {}, master)
+			local power, hp = Power.member(snap, master.K), snap.maxHp
 			table.insert(
 				cands,
 				{ uid = uid, power = power, hp = hp, level = adv.level, heals = master.jobs[adv.jobId].heals == true }

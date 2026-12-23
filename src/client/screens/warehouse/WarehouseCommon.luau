@@ -224,6 +224,49 @@ function WarehouseCommon.pill(
 	return pill, row
 end
 
+-- 戦力の札（D-500）「Power 2,292」。delta を渡すと増減を ▲▼ で添える（上がる分は緑・下がる分は赤で、一回り大きく）
+function WarehouseCommon.powerPill(value: number, size: number?, word: string?, delta: number?): (Frame, TextLabel)
+	local parts = { word or Words.power, HubState.formatNumber(value) }
+	local pill, row = WarehouseCommon.pill("", parts, size, nil, "well")
+	pill.Name = "Power"
+	local text = row:FindFirstChildWhichIsA("TextLabel") :: TextLabel
+	text.TextColor3 = C.numHi
+	if delta and delta ~= 0 then
+		local d = Components.text({
+			text = (if delta > 0 then "▲" else "▼") .. HubState.formatNumber(math.abs(delta)),
+			size = (size or 25) + 3,
+			color = if delta > 0 then C.upDark else C.warnDark,
+			font = Tokens.font.number,
+		})
+		d.Name = "Delta"
+		d.LayoutOrder = 3
+		d.Parent = row
+	end
+	return pill, text
+end
+
+-- 「だれに付けるか」の行の右側（D-505）：付けたあとの戦力と増減の札。下に小さく、変わる値（ATK など）
+function WarehouseCommon.wearInfo(
+	row: GuiObject,
+	power: number,
+	gain: number,
+	note: string,
+	noteColor: Color3,
+	z: number
+)
+	local pill = WarehouseCommon.powerPill(power, 25, nil, gain)
+	pill.AnchorPoint = Vector2.new(1, 0)
+	pill.Position = UDim2.new(1, -14, 0, 8)
+	pill.ZIndex = z
+	pill.Parent = row
+	local t = Components.text({ text = note, size = 19, color = noteColor, font = Tokens.font.number })
+	t.Name = "Change"
+	t.AnchorPoint = Vector2.new(1, 1)
+	t.Position = UDim2.new(1, -18, 1, -8)
+	t.ZIndex = z
+	t.Parent = row
+end
+
 -- 押せる丸札（タブ・並べ替え・切り替え）。選ばれているものは金（D-395。AdvList の pillButton と同じ作り）。
 -- 語は子の文字に置く（ボタン自身の文字は下地の部品に隠れるため）
 export type PillButtonProps = {
@@ -470,7 +513,7 @@ function WarehouseCommon.switch(name: string, on: boolean, onToggle: () -> ()): 
 	return b
 end
 
--- 線のスライドバー（D-468）：自動売却（S-51）と倉庫の Bulk Sell の同じ部品。装備スコアが線以下の品を売る。
+-- 線のスライドバー（D-468）：自動売却（S-51）と倉庫の Bulk Sell の同じ部品。戦力が線以下の品を売る。
 --   左端 = 0（売らない）、右端 = 右端の割合（autoSellMaxRatio）。間は桁（log）で等間隔（AutoSell.ratioAt・posOf）。
 --   左端のすぐ右（SLIDER_OFF_ZONE の位置）が lo（最低値の品に当たる割合）。
 --   棒の上に「Sell up to」と線の 1/N（開封の画面の 1/N と同じ書き方）、0 のときは Off。
@@ -483,7 +526,7 @@ export type LineSliderProps = {
 	ratio: number,
 	lo: number,
 	hi: number,
-	lineOf: (ratio: number) -> number, -- 割合 → 線（装備スコア）
+	caption: (ratio: number) -> string, -- バーの上の1行（割合が 0 のときは Off）
 	onPick: (ratio: number) -> (),
 }
 
@@ -494,29 +537,12 @@ function WarehouseCommon.lineSlider(p: LineSliderProps): Frame
 		Size = UDim2.fromOffset(p.width, 112),
 		BackgroundTransparency = 1,
 	})
-	-- 線の語と数字（Sell up to 1/3,353。0 のときは Off）
-	local caption: Frame = new("Frame", {
-		Name = "Caption",
-		Size = UDim2.new(1, 0, 0, 40),
-		BackgroundTransparency = 1,
-		[CHILDREN] = {
-			new("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				HorizontalAlignment = Enum.HorizontalAlignment.Center,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 10),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		},
-		Parent = frame,
-	})
-	local word = Components.text({ text = Words.sellUpTo, size = 23, color = C.inkDark, font = Tokens.font.display })
-	word.LayoutOrder = 1
-	word.Parent = caption
-	local number = Components.text({ text = "", size = 30, color = C.inkDark, font = Tokens.font.number })
-	number.Name = "Line"
-	number.LayoutOrder = 2
-	number.Parent = caption
+	-- 今の線を1行で（0 のときは Off）
+	local caption = Components.text({ text = "", size = 25, color = C.inkDark, font = Tokens.font.display })
+	caption.Name = "Caption"
+	caption.AutomaticSize = Enum.AutomaticSize.None
+	caption.Size = UDim2.new(1, 0, 0, 40)
+	caption.Parent = frame
 	-- 棒（設定の音量の棒と同じ形：溝はくぼみの部品、中身は金の棒、つまみは丸）
 	local bar: TextButton = new("TextButton", {
 		Name = "Slider",
@@ -556,15 +582,8 @@ function WarehouseCommon.lineSlider(p: LineSliderProps): Frame
 		level.Size = UDim2.new(pos, -6 * pos, 1, -6)
 		level.Visible = pos > 0
 		knob.Position = UDim2.new(pos, 24 - 48 * pos, 0.5, 0) -- つまみは棒の両端からはみ出さない
-		if ratio <= 0 then
-			word.Visible = false
-			number.Text = Loc.src(Words.sellOff)
-			number.TextColor3 = C.ch45
-		else
-			word.Visible = true
-			number.Text = "1/" .. HubState.formatNumber(p.lineOf(ratio))
-			number.TextColor3 = C.inkDark
-		end
+		caption.Text = if ratio <= 0 then Loc.src(Words.sellOff) else p.caption(ratio)
+		caption.TextColor3 = if ratio <= 0 then C.ch45 else C.inkDark
 	end
 	local cur = p.ratio
 	show(cur)

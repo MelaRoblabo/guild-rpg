@@ -1,6 +1,7 @@
 --!strict
 -- トレーニング場7段階（D-483）、伝説の鍛冶屋（D-484・D-485）、強化石（D-486）、線の平均（D-487）
 local AutoSell = require("../src/core/AutoSell")
+local Power = require("../src/core/Power")
 local CommandText = require("../src/core/CommandText")
 local Game = require("../src/core/Game")
 local Inventory = require("../src/core/Inventory")
@@ -410,23 +411,24 @@ return function(t)
 
 	it("D-487 線の平均は鍛冶で上げた分を除く。商人の基準には含める", function()
 		local s = opened()
-		local before = AutoSell.average(s, master)
+		local before = AutoSell.averages(s, master).weapon
+		local merchantBefore = Merchant.powerAverages(s, master).weapon
 		s.gold, s.items[STONE] = 1e9, 99
 		local uid = s.parties[1].slots[1]
 		local item = s.equipment[s.adventurers[uid].equipment.weapon]
-		local score = AutoSell.score(item, master)
+		local power = Power.item(s, item, master)
 		Smith.forge(s, item, fixed(0.5), master)
 		Smith.forge(s, item, fixed(0.5), master)
 		expect(item.grade).toBe(2)
 		expect(item.forged).toBe(2)
-		expect(AutoSell.average(s, master)).toBeCloseTo(before, 1e-9)
-		expect(AutoSell.average(s, master, true) > before).toBe(true)
-		expect(AutoSell.score(item, master) > score).toBe(true) -- 品そのものは今のグレード
+		expect(AutoSell.averages(s, master).weapon).toBeCloseTo(before, 1e-9)
+		expect(Merchant.powerAverages(s, master).weapon > merchantBefore).toBe(true)
+		expect(Power.item(s, item, master) > power).toBe(true) -- 品そのものは今のグレード
 		-- 大失敗で元より下がった品は、今のグレードで数える
 		item.grade, item.forged = 1, nil
-		local atOne = AutoSell.average(s, master)
+		local atOne = AutoSell.averages(s, master).weapon
 		Smith.forge(s, item, fixed(0), master)
 		expect(item.grade).toBe(0)
-		expect(AutoSell.average(s, master) < atOne).toBe(true)
+		expect(AutoSell.averages(s, master).weapon < atOne).toBe(true)
 	end)
 end

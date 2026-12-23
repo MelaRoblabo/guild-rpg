@@ -1,11 +1,12 @@
 --!strict
--- 開封演出の出し分け（D-317・D-318・D-364、06章 §25）
+-- 開封演出の出し分け（D-317・D-318・D-364・D-505、06章 §25）
 local Chest = require("../src/core/Chest")
 local ChestFx = require("../src/core/ChestFx")
 local Game = require("../src/core/Game")
 local Inventory = require("../src/core/Inventory")
 local MasterData = require("../src/core/MasterData")
 local Party = require("../src/core/Party")
+local Power = require("../src/core/Power")
 local Fixtures = require("./helpers/Fixtures")
 
 local T0 = 1_800_000_000
@@ -60,66 +61,62 @@ return function(t)
 		error("no modifier " .. kind)
 	end
 
-	describe("D-317 価値点", function()
-		it("D-317 強さの点は10点でアイテムレベル1つ分（性能の倍率の比）", function()
-			local a = ChestFx.strength(1, 0, 1, K)
-			local b = ChestFx.strength(1, 0, 2, K)
-			expect(a).toBeCloseTo(0, 1e-9)
-			expect(b - a).toBeCloseTo(K.chestFxScorePerTier, 1e-9)
-			-- レアリティ・グレードも倍率どおり（差が同じなら強さの比も同じ）
-			local r = ChestFx.strength(3, 0, 1, K)
-			expect(r).toBeCloseTo(
-				K.chestFxScorePerTier * math.log(K.equipRarityMult[3]) / math.log(K.equipTierMult),
-				1e-9
-			)
-			local g = ChestFx.strength(1, 2, 1, K)
-			expect(g).toBeCloseTo(
-				K.chestFxScorePerTier * math.log(1 + 2 * K.equipGradeCoef) / math.log(K.equipTierMult),
-				1e-9
+	describe("D-505 品の倍率", function()
+		it(
+			"D-505 倍率 = 品の戦力 ÷ 同じ種類・同じアイテムレベルの最低の品の戦力",
+			function()
+				local s = Game.newState(master, 1, T0)
+				for _, lv in { 1, 6, 12 } do
+					local item = { baseId = "eq_wpn_sword", rarity = 4, grade = 2, itemLevel = lv }
+					local low = { baseId = "eq_wpn_sword", rarity = 1, grade = 0, itemLevel = lv }
+					expect(ChestFx.ratio(s, low, master)).toBe(1)
+					expect(ChestFx.ratio(s, item, master)).toBeCloseTo(
+						Power.item(s, item, master) / Power.item(s, low, master),
+						1e-9
+					)
+				end
+				-- 比べる相手のアイテムレベルを決めれば、浅いダンジョンの品は低くなる
+				local shallow = { baseId = "eq_wpn_sword", rarity = 1, grade = 0, itemLevel = 1 }
+				expect(ChestFx.ratio(s, shallow, master, 6) < 1).toBe(true)
+			end
+		)
+		it("D-505 レアリティ・グレード・エンチャントが上がると倍率が上がる", function()
+			local s = Game.newState(master, 1, T0)
+			local function r(fields: any): number
+				fields.baseId, fields.itemLevel = "eq_wpn_sword", 6
+				return ChestFx.ratio(s, fields, master)
+			end
+			expect(r({ rarity = 3, grade = 0 }) > r({ rarity = 2, grade = 0 })).toBe(true)
+			expect(r({ rarity = 3, grade = 2 }) > r({ rarity = 3, grade = 0 })).toBe(true)
+			expect(r({ rarity = 3, grade = 0, modifierIds = { modOf("lifesteal", 3) } }) > r({ rarity = 3, grade = 0 })).toBe(
+				true
 			)
 		end)
-		it(
-			"D-317 エンチャントの点は効果の種類×ランクの表。行の fxScore があればそれ",
-			function()
-				expect(ChestFx.enchantScore(nil, master)).toBe(0)
-				expect(ChestFx.enchantScore(modOf("statPct", 3), master)).toBe(K.chestFxEnchantScore.statPct[3])
-				expect(ChestFx.enchantScore(modOf("lifesteal", 3), master)).toBe(K.chestFxEnchantScore.lifesteal[3])
-				expect(
-					ChestFx.enchantScore(modOf("lifesteal", 3), master)
-						> ChestFx.enchantScore(modOf("statPct", 3), master)
-				).toBe(true)
-				local m2 = Fixtures.master(function(d)
-					d.Modifiers[1].fxScore = 99
-				end)
-				expect(ChestFx.enchantScore(m2.raw.Modifiers[1].id, m2)).toBe(99)
+		it("D-505 戦力に入らない品（風の指輪・護符）は 1 倍", function()
+			local s = Game.newState(master, 1, T0)
+			for _, id in { "eq_sub_ring_wind", "eq_sub_amulet_learning" } do
+				expect(ChestFx.ratio(s, { baseId = id, rarity = 6, grade = 3, itemLevel = 6 }, master)).toBe(1)
 			end
-		)
-		it(
-			"D-317 高ランクの吸収のエピックは、エンチャントなしのミシックより価値点が高い（Lv12）",
-			function()
-				local leech = { rarity = 4, grade = 0, itemLevel = 12, modifierIds = { modOf("lifesteal", 3) } }
-				local plain = { rarity = 6, grade = 0, itemLevel = 12 }
-				expect(ChestFx.value(leech, master) > ChestFx.value(plain, master)).toBe(true)
-			end
-		)
+		end)
 	end)
 
 	describe("D-317 門（使えるか）", function()
 		it(
-			"D-317 D-364 基準点は全パーティの今の装備の中央値。空いた枠と最低装備より弱い品は最低装備の点で数える",
+			"D-317 D-364 D-505 基準点は全パーティの今の装備の倍率の中央値。空いた枠と最低の品より弱い品は 1 倍で数える",
 			function()
 				local s = Game.newState(master, 1, T0)
-				local floor = ChestFx.floor({ dungeon = master.dungeons.dng_castle }, master)
-				expect(floor).toBeCloseTo(ChestFx.strength(1, 0, master.dungeons.dng_castle.tier, K), 1e-9)
-				local base = ChestFx.baselines(s, master, floor)
+				leader(s).equipment.weapon = nil -- 空いた枠
+				local base = ChestFx.baselines(s, master, 1)
 				local vals = {}
 				for _, p in s.parties do
 					for _, uid in p.slots do
 						local adv = if uid ~= Party.EMPTY then s.adventurers[uid] else nil
 						if adv then
 							local w = adv.equipment.weapon
-							local v = if w then ChestFx.value(s.equipment[w], master) else floor
-							table.insert(vals, math.max(v, floor))
+							table.insert(
+								vals,
+								if w then math.max(1, ChestFx.ratio(s, s.equipment[w], master, 1)) else 1
+							)
 						end
 					end
 				end
@@ -127,16 +124,11 @@ return function(t)
 				local n = #vals
 				local med = if n % 2 == 1 then vals[(n + 1) // 2] else (vals[n // 2] + vals[n // 2 + 1]) / 2
 				expect(base.weapon).toBeCloseTo(med, 1e-9)
-				-- 誰も付けていなければ、どの枠も最低装備の点（序盤の下駄）
-				local empty = Game.newState(master, 1, T0)
-				for _, adv in empty.adventurers do
-					for slot, uid in adv.equipment do
-						empty.equipment[uid].equippedBy = nil
-						adv.equipment[slot] = nil
-					end
-				end
-				expect(ChestFx.baselines(empty, master, floor).weapon).toBeCloseTo(floor, 1e-9)
-				expect(ChestFx.baselines(empty, master).weapon).toBe(0)
+				-- 深いダンジョンの山から見れば、今の装備は最低の品より弱いので 1 倍
+				expect(ChestFx.baselines(s, master, 12).weapon).toBe(1)
+				-- 強い装備をそろえると、その倍率になる
+				equipAll(s, 4, 3)
+				expect(ChestFx.baselines(s, master, 3).weapon > 1.5).toBe(true)
 			end
 		)
 		it(
@@ -163,7 +155,7 @@ return function(t)
 				if not placed then
 					p.slots[#p.slots] = newcomer.uid
 				end
-				local bl = ChestFx.baselines(s, master)
+				local bl = ChestFx.baselines(s, master, 3)
 				local weak = newItem(s, baseId, 2, 0, 3) -- 装備なしの人には強くなるが、基準点より下
 				expect(ChestFx.passes(s, weak, bl, master)).toBe(false)
 				local good = newItem(s, baseId, 4, 0, 3) -- 基準点より上
@@ -184,52 +176,46 @@ return function(t)
 						mustEquip(s, a, newItem(s, baseId, 6, 3, 12), master)
 					end
 				end
-				local bl = { weapon = 0, armor = 0, sub = 0 }
+				local bl = { weapon = 1, armor = 1, sub = 1 }
 				local item = newItem(s, baseId, 3, 0, 3)
 				expect(ChestFx.passes(s, item, bl, master)).toBe(false)
 			end
 		)
+		it("D-501 D-505 職業に合う人がパーティにいない品は門を通らない", function()
+			local s = Game.newState(master, 1, T0)
+			for _, uid in s.parties[1].slots do
+				local a = s.adventurers[uid]
+				if a then
+					a.jobId = "job_mage"
+					a.equipment = {}
+				end
+			end
+			local bl = { weapon = 1, armor = 1, sub = 1 }
+			local power = newItem(s, "eq_sub_ring_power", 5, 0, 3)
+			expect(ChestFx.passes(s, power, bl, master)).toBe(false) -- 力の指輪は魔法使いに合わない
+			local ringId = nil
+			for _, b in master.raw.EquipmentBases do
+				if b.statsPct and b.statsPct.mag then
+					ringId = b.id
+				end
+			end
+			expect(ChestFx.passes(s, newItem(s, ringId :: any, 5, 0, 3), bl, master)).toBe(true)
+		end)
 	end)
 
-	describe("D-402 段（凄さの数字の比）", function()
-		it(
-			"D-402 凄さの数字の比の桁の線で段が決まり、どの線にも届かなければ一覧",
-			function()
-				local m = K.chestFxLevelDigits
-				expect(#m).toBe(4) -- 線は4本：小・中・大・最大
-				expect(ChestFx.level(0, K)).toBe(ChestFx.LIST)
-				expect(ChestFx.level(m[1] - 0.01, K)).toBe(ChestFx.LIST)
-				expect(ChestFx.level(m[1], K)).toBe(ChestFx.SMALL)
-				expect(ChestFx.level(m[2], K)).toBe(ChestFx.MEDIUM)
-				expect(ChestFx.level(m[3], K)).toBe(ChestFx.BIG)
-				expect(ChestFx.level(m[4], K)).toBe(ChestFx.MAX)
-				expect(ChestFx.level(m[4] * 10, K)).toBe(ChestFx.MAX)
-				expect(ChestFx.maxLevel(K)).toBe(ChestFx.MAX)
-			end
-		)
-		it(
-			"D-402 段を決める桁は、凄さの数字をダンジョンの一番下の品の数字で割った比の桁",
-			function()
-				local s = Game.newState(master, 1, T0)
-				local baseId = weaponOf(s, leader(s)).baseId
-				local mod = nil
-				for id in master.modifiers do
-					mod = id
-					break
-				end
-				for _, lv in { 1, 6, 12 } do
-					local item = newItem(s, baseId, 4, 2, lv, mod)
-					local bottom = newItem(s, baseId, 1, 0, lv)
-					local ratio = math.log10(ChestFx.odds(item, master) / ChestFx.odds(bottom, master))
-					-- 1/N は四捨五入するので、比の桁は小さな幅で合えばよい
-					expect(math.abs(ChestFx.oddsDigits(item, master) - ratio) < 0.01).toBe(true)
-				end
-				-- ダンジョン（アイテムレベル）では変わらない
-				expect(ChestFx.oddsDigits(newItem(s, baseId, 4, 2, 1), master)).toBe(
-					ChestFx.oddsDigits(newItem(s, baseId, 4, 2, 12), master)
-				)
-			end
-		)
+	describe("D-505 段（品の倍率）", function()
+		it("D-505 品の倍率の線で段が決まり、どの線にも届かなければ一覧", function()
+			local m = K.chestFxLevelRatios
+			expect(#m).toBe(4) -- 線は4本：小・中・大・最大
+			expect(ChestFx.level(1, K)).toBe(ChestFx.LIST)
+			expect(ChestFx.level(m[1] - 0.01, K)).toBe(ChestFx.LIST)
+			expect(ChestFx.level(m[1], K)).toBe(ChestFx.SMALL)
+			expect(ChestFx.level(m[2], K)).toBe(ChestFx.MEDIUM)
+			expect(ChestFx.level(m[3], K)).toBe(ChestFx.BIG)
+			expect(ChestFx.level(m[4], K)).toBe(ChestFx.MAX)
+			expect(ChestFx.level(m[4] * 10, K)).toBe(ChestFx.MAX)
+			expect(ChestFx.maxLevel(K)).toBe(ChestFx.MAX)
+		end)
 		local function resOf(items: { any }): any
 			local uids = {}
 			for _, it2 in items do
@@ -238,7 +224,7 @@ return function(t)
 			return { equipmentUids = uids }
 		end
 		it(
-			"D-364 D-402 同じ開封の中では、同じ枠の品を強い順に、良くなる人へ1人ずつ割り当てる（余った品は門を通らない。段は比の桁）",
+			"D-364 D-505 同じ開封の中では、同じ枠の品を倍率の高い順に、良くなる人へ1人ずつ割り当てる（余った品は門を通らない。段は倍率）",
 			function()
 				local s = Game.newState(master, 1, T0)
 				equipAll(s, 1, 1)
@@ -248,12 +234,12 @@ return function(t)
 				for _, p in s.parties do
 					for _, uid in p.slots do
 						local a = if uid ~= Party.EMPTY then s.adventurers[uid] else nil
-						if a and Inventory.canEquip(a.jobId, baseId, master) then
+						if a and Inventory.fitsJob(a.jobId, baseId, master) then
 							users += 1
 						end
 					end
 				end
-				local fx = { baselines = ChestFx.baselines(s, master, 0), floor = 0 }
+				local fx = { baselines = ChestFx.baselines(s, master, 1) }
 				-- 付けられる人の数より1つ多く、同じ強い武器を別々の箱で出す
 				local results = {}
 				for _ = 1, users + 1 do
@@ -264,7 +250,7 @@ return function(t)
 				for _, r in results do
 					if r.fxLevel > ChestFx.NONE then
 						passed += 1
-						expect(r.fxMargin).toBeCloseTo(ChestFx.oddsDigits(s.equipment[r.fxUid], master), 1e-9)
+						expect(r.fxMargin).toBeCloseTo(ChestFx.ratio(s, s.equipment[r.fxUid], master), 1e-9)
 						expect(r.fxLevel).toBe(ChestFx.level(r.fxMargin, K))
 					else
 						expect(r.fxUid).toBe(nil)
@@ -274,76 +260,69 @@ return function(t)
 				expect(results[#results].fxLevel).toBe(ChestFx.NONE) -- 同じ強さなら開けた順で、最後の箱が余る
 			end
 		)
-		it(
-			"D-402 同じ箱に複数あれば、凄さの数字の比の桁が一番大きい品で段を決める",
-			function()
-				local s = Game.newState(master, 1, T0)
-				equipAll(s, 1, 1)
-				local baseId = weaponOf(s, leader(s)).baseId
-				local fx = { baselines = ChestFx.baselines(s, master, 0), floor = 0 }
-				local weak, strong = newItem(s, baseId, 2, 0, 2), newItem(s, baseId, 6, 0, 6)
-				local r = resOf({ weak, strong })
-				ChestFx.assign(s, { r }, fx, master)
-				expect(r.fxUid).toBe(strong.uid)
-				expect(r.fxMargin).toBeCloseTo(ChestFx.oddsDigits(strong, master), 1e-9)
-				expect(r.fxLevel).toBe(ChestFx.level(ChestFx.oddsDigits(strong, master), K))
-			end
-		)
+		it("D-505 同じ箱に複数あれば、倍率が一番大きい品で段を決める", function()
+			local s = Game.newState(master, 1, T0)
+			equipAll(s, 1, 1)
+			local baseId = weaponOf(s, leader(s)).baseId
+			local fx = { baselines = ChestFx.baselines(s, master, 1) }
+			local weak, strong = newItem(s, baseId, 2, 0, 2), newItem(s, baseId, 6, 0, 6)
+			local r = resOf({ weak, strong })
+			ChestFx.assign(s, { r }, fx, master)
+			expect(r.fxUid).toBe(strong.uid)
+			expect(r.fxMargin).toBeCloseTo(ChestFx.ratio(s, strong, master), 1e-9)
+			expect(r.fxLevel).toBe(ChestFx.level(ChestFx.ratio(s, strong, master), K))
+		end)
 	end)
 
 	describe("D-318 漏れ防止", function()
-		it(
-			"D-364 D-402 どの宝箱の山でも最低装備（基準点の下駄）が出せ、山の一番良い品は最大の段に届く",
-			function()
-				local s = Game.newState(master, 1, T0)
-				local keys = {}
-				for _, d in master.dungeonList do
-					table.insert(keys, d.id)
-					table.insert(keys, Chest.RARE_PREFIX .. d.id)
-				end
-				for key, row in master.specialChests do
-					if row.rarityTable then
-						table.insert(keys, key)
-					end
-				end
-				expect(#keys > 2 * #master.dungeonList).toBe(true)
-				for _, key in keys do
-					local src = Chest.pileSource(key, s, master)
-					expect(src ~= nil).toBe(true)
-					local floor = ChestFx.floor(src, master)
-					expect(floor >= 0).toBe(true)
-					-- 一番良い品（その山のミシック+3）は、何も付けていない人の基準点（最低装備）を上回り（門の①）、段は最大
-					local best = ChestFx.strength(master.rarityCount, 3, (src :: any).dungeon.tier, K)
-					expect(best > floor).toBe(true)
-					local top = { baseId = master.raw.EquipmentBases[1].id, rarity = master.rarityCount, grade = 3 }
-					expect(ChestFx.level(ChestFx.oddsDigits(top, master), K)).toBe(ChestFx.MAX)
+		it("D-364 D-505 どの宝箱の山でも、山の一番良い品は最大の段に届く", function()
+			local s = Game.newState(master, 1, T0)
+			local keys = {}
+			for _, d in master.dungeonList do
+				table.insert(keys, d.id)
+				table.insert(keys, Chest.RARE_PREFIX .. d.id)
+			end
+			for key, row in master.specialChests do
+				if row.rarityTable then
+					table.insert(keys, key)
 				end
 			end
-		)
-		it("D-318 エンチャントの行を足すと、表を直さなくても価値点に入る", function()
-			local m2 = Fixtures.master(function(d)
-				local row = table.clone(d.Modifiers[#d.Modifiers])
-				row.id = "mod_test_new"
-				row.family = "testfam"
-				row.tier = 3
-				row.effect = { kind = "lifesteal", value = 0.5 }
-				table.insert(d.Modifiers, row)
-			end)
-			expect(ChestFx.enchantScore("mod_test_new", m2)).toBe(K.chestFxEnchantScore.lifesteal[3])
-			expect(table.find(m2.modifiersByTier[3], "mod_test_new") ~= nil).toBe(true)
+			expect(#keys > 2 * #master.dungeonList).toBe(true)
+			for _, key in keys do
+				local src = Chest.pileSource(key, s, master)
+				expect(src ~= nil).toBe(true)
+				-- 一番良い品（その山の最上位+3）は、何も付けていない人の基準点（1 倍）を上回り（門の①）、段は最大
+				local tier = (src :: any).dungeon.tier
+				for _, id in { "eq_wpn_sword", "eq_arm_leather", "eq_sub_buckler" } do
+					local top = { baseId = id, rarity = master.rarityCount, grade = 3, itemLevel = tier }
+					local r = ChestFx.ratio(s, top, master)
+					expect(r > 1).toBe(true)
+					expect(ChestFx.level(r, K)).toBe(ChestFx.MAX)
+				end
+			end
 		end)
 		it(
-			"D-318 新しい効果の種類を足したのに点を決めていなければ検査で止まる",
+			"D-318 D-505 どのエンチャントも戦力に入り倍率を上げる。入らないのは決めたものだけ（種類を足して入れ忘れると落ちる）",
 			function()
-				local d = Fixtures.clone(require("../src/data"))
-				d.Constants.chestFxEnchantScore.thorns = { 5, 15 } -- 高ランクの点がない
-				local found = false
-				for _, i in MasterData.validate(d) do
-					if i.level == "error" and string.find(i.message or "", "開封演出の点がない", 1, true) then
-						found = true
-					end
+				-- 戦力に入れないと決めたもの：狙われやすさ、俊敏・器用さ（Power の説明）
+				local function outside(e: any): boolean
+					return e.kind == "aggroMult" or (e.kind == "statPct" and (e.stat == "agi" or e.stat == "dex"))
 				end
-				expect(found).toBe(true)
+				local s = Game.newState(master, 1, T0)
+				local seen = 0
+				for id, m in master.modifiers do
+					local best = 0
+					-- 効く職業が違うので、どれかの種類の装備で上がればよい
+					for _, b in master.raw.EquipmentBases do
+						local item: any = { baseId = b.id, rarity = 4, grade = 0, itemLevel = 6 }
+						local plain = ChestFx.ratio(s, item, master)
+						item.modifierIds = { id }
+						best = math.max(best, ChestFx.ratio(s, item, master) - plain)
+					end
+					expect(best > 0).toBe(not outside(m.effect))
+					seen += 1
+				end
+				expect(seen > 0).toBe(true)
 			end
 		)
 	end)
@@ -587,10 +566,10 @@ return function(t)
 			end
 		)
 		it(
-			"D-363 D-402 段の線を足すと、台本の表と束の表もその数だけ要る（検査で止まる）",
+			"D-363 D-505 段の線を足すと、台本の表と束の表もその数だけ要る（検査で止まる）",
 			function()
 				local d = Fixtures.clone(require("../src/data"))
-				table.insert(d.Constants.chestFxLevelDigits, 99)
+				table.insert(d.Constants.chestFxLevelRatios, 99)
 				local paths = {}
 				for _, i in MasterData.validate(d) do
 					if i.level == "error" then

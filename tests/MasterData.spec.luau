@@ -107,12 +107,14 @@ return function(t)
 			table.insert(d.Constants.smith.baseGold, 5000000)
 			expect(#errorsOf(d)).toBe(0)
 		end)
-		it("D-318 エンチャントの効果の種類に開封演出の点がないと失敗", function()
-			local d = clone(Data)
-			d.Constants.chestFxEnchantScore.lifesteal = nil
-			expect(function()
-				MasterData.load(d)
-			end).toThrow("開封演出の点がない")
+		it("D-505 廃止した装備スコアの項目（chestOdds など）が残っていると失敗", function()
+			for _, key in { "chestOdds", "chestFxLevelDigits", "chestFxEnchantScore", "chestFxScorePerTier" } do
+				local d = clone(Data);
+				(d.Constants :: any)[key] = { 1 }
+				expect(function()
+					MasterData.load(d)
+				end).toThrow("廃止（D-505")
+			end
 		end)
 		it("D-024 ギフト追加回数が上限を超えると失敗", function()
 			local d = clone(Data)

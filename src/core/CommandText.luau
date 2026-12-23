@@ -33,7 +33,7 @@ CommandText.HELP = [[
   jobchange <adv_uid> <job_id>   転職ポーションで転職する
   expand <exp_id>            拡張を買う（トレーニング場もここ）
   train <adv_uid> [回数|max] トレーニング（ゴールドで経験値。既定1回）
-  autosell <割合|off>        自動売却の線（D-468：装備スコアの平均に対する割合。off＝売らない）
+  autosell <割合|off>        自動売却の線（D-504：付けている装備の戦力の平均に対する割合。off＝売らない）
   claim                      受け取り箱の中身をまとめて受け取る（受け取れないものは残る）
   qclaim <daily|weekly> <id> 達成したクエストの報酬を受け取る（D-286）
   qbonus <daily|weekly>      クエストを全部達成したボーナスを受け取る（D-286）

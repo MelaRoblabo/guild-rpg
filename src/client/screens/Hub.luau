@@ -9,6 +9,7 @@ local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local AutoEquip = require("@game/ReplicatedStorage/Core/AutoEquip")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
@@ -30,8 +31,6 @@ local Hints = require("../tutorial/Hints")
 local RewardBurst = require("../ui/RewardBurst")
 local TutorialFlow = require("../tutorial/TutorialFlow")
 local Login = require("@game/ReplicatedStorage/Core/Login")
-local AdvCommon = require("./adventurers/AdvCommon")
-local Roster = require("../adventurers/Roster")
 local LevelUpCelebration = require("../hub/LevelUpCelebration")
 local PickMode = require("../hub/PickMode")
 local LoginSequence = require("../hub/LoginSequence")
@@ -269,6 +268,7 @@ local function mount3D()
 					if p.phase == "open" then
 						Nav.open("DungeonPanel", { merchantSlot = slot })
 					else
+						EventWorld.markOpened("merchant", slot)
 						Nav.open("Merchant", { slot = slot })
 					end
 					return
@@ -288,6 +288,7 @@ local function mount3D()
 					if p.phase == "open" then
 						Nav.open("DungeonPanel", { smithSlot = slot })
 					else
+						EventWorld.markOpened("smith", slot)
 						Nav.open("Smith", { slot = slot })
 					end
 					return
@@ -301,6 +302,11 @@ local function mount3D()
 	-- マップイベントは最後に出た1つだけ。解放は全部を順に（1つ見せたら FOCUS_GAP 秒あけて次）。去った物には寄せない
 	local FOCUS_GAP = 2.2 -- 寄せてから次を寄せるまで（見せ場を見終える間。見た目の調整用）
 	local REVEAL_DELAY = 0.7 -- 寄りはじめてから、解放したダンジョンが光って現れるまで（カメラが着く頃）
+	local ARRIVE_OPEN_DELAY = 0.9 -- 着いた商人・鍛冶屋へ寄ってから店を開くまで（カメラが着く頃）
+	local function openVisit(kind: string, slot: number)
+		EventWorld.markOpened(kind, slot)
+		Nav.open(if kind == "smith" then "Smith" else "Merchant", { slot = slot })
+	end
 	type FocusItem = { key: string, alive: () -> boolean, run: () -> () }
 	local focusQueue: { FocusItem } = {}
 	local focusBusyUntil = 0
@@ -347,6 +353,7 @@ local function mount3D()
 			end,
 		}, "event:")
 	end
+	-- パーティが商人・鍛冶屋に着いた：寄ったあと、店を自動で開く（D-503。見逃すと、着いたまま気づかなかった）
 	EventWorld.onArrive = function(kind: string, slot: number)
 		queueFocus({
 			key = "arrive:" .. kind .. ":" .. slot,
@@ -355,6 +362,12 @@ local function mount3D()
 			end,
 			run = function()
 				World3D.focusEvent(kind, slot)
+				task.delay(if Motion.reduced() then 0 else ARRIVE_OPEN_DELAY, function()
+					-- 寄っている間にほかの面を開いた・行き先を選んでいるときは割り込まない（頭上の札とパーティの面から開ける）
+					if Nav.depth() == 0 and PickMode.partyIndex == nil and EventWorld.present(kind, slot) then
+						openVisit(kind, slot)
+					end
+				end)
 			end,
 		})
 	end
@@ -1116,8 +1129,9 @@ local function refreshStatic(view: any)
 	-- Lv が上がっただけで出すと、開いても誰にも印がなく、押し間違えのもとになった
 	if levelUpBadge then
 		local any = false
+		local stock = AutoEquip.stock(view, master)
 		for _, adv in view.adventurers or {} do
-			if adv.level >= adv.levelCap or Roster.anyBetterGear(view, adv, master, AdvCommon.deps) then
+			if adv.level >= adv.levelCap or next((AutoEquip.choose(view, adv, stock, {}, master))) ~= nil then
 				any = true
 				break
 			end

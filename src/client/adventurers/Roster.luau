@@ -1,15 +1,15 @@
 --!strict
 -- 冒険者の一覧と詳細（S-40・S-41、D-117・D-119・§5.1）。純粋な関数（Lune でテストする）。
 --   - 職業系統のタブ（全員・戦士系・探索系・魔法系・支援系）と状態（全員・待機・探索中・パーティなし）で絞る。
---   - 並べ替え：level（Lv→転生回数）・attack（攻撃力）・maxHp・hired（雇用順）・rebirths（転生回数→Lv）。desc＝高い順（新しい順）。
---   - 倉庫にもっと良い装備があるか（武器・防具：一括売却の比べる値。補助は比べない：D-167・§5.1）。
+--   - 並べ替え：level（Lv→転生回数）・power（戦力：D-500）・attack（攻撃力）・maxHp・hired（雇用順）・rebirths（転生回数→Lv）。desc＝高い順（新しい順）。
+--   - 倉庫にもっと良い装備があるかは、自動装備と同じ計算（AutoEquip.choose：D-501）で見る。
 --   - core の関数は呼び出し側から deps で受け取る（Roblox と Lune で require の道が違うため）。
 
 export type Deps = {
 	snapshot: (state: any, uid: string, master: any) -> any, -- Game.query.snapshot
 	busy: (state: any, uid: string) -> boolean, -- Party.isAdventurerBusy
 	find: (state: any, uid: string) -> (number?, number?), -- Party.find
-	value: (item: any, master: any) -> number?, -- Formulas.bulkSellValue
+	power: (state: any, adv: any, master: any) -> number, -- Power.adventurer
 	canEquip: (jobId: string, baseId: string, master: any) -> boolean, -- Inventory.canEquip
 }
 
@@ -31,6 +31,8 @@ local function keys(state: any, adv: any, sort: string, master: any, deps: Deps)
 	if sort == "attack" or sort == "maxHp" then
 		local snap = deps.snapshot(state, adv.uid, master)
 		return { if sort == "attack" then snap.atk else snap.maxHp, adv.level }
+	elseif sort == "power" then
+		return { deps.power(state, adv, master), adv.level }
 	elseif sort == "hired" then
 		return { adv.hiredAt or 0 }
 	elseif sort == "rebirths" then
@@ -72,30 +74,6 @@ function Roster.list(state: any, line: string, stateFilter: string, prefs: any, 
 		table.insert(out, r.uid)
 	end
 	return out
-end
-
--- 倉庫に、その枠の今の装備より比べる値の高い品があるか（武器・防具だけ）
-function Roster.betterGear(state: any, adv: any, slot: string, master: any, deps: Deps): boolean
-	if slot == "sub" then
-		return false
-	end
-	local curUid = adv.equipment and adv.equipment[slot]
-	local cur = if curUid then state.equipment[curUid] else nil
-	local cv = if cur then deps.value(cur, master) or 0 else 0
-	for _, item in state.equipment do
-		local base = master.equipmentBases[item.baseId]
-		if item.equippedBy == nil and base and base.slot == slot and deps.canEquip(adv.jobId, item.baseId, master) then
-			if (deps.value(item, master) or 0) > cv then
-				return true
-			end
-		end
-	end
-	return false
-end
-
--- どれかの枠にもっと良い装備があるか（一覧の緑の ▲）
-function Roster.anyBetterGear(state: any, adv: any, master: any, deps: Deps): boolean
-	return Roster.betterGear(state, adv, "weapon", master, deps) or Roster.betterGear(state, adv, "armor", master, deps)
 end
 
 -- 能力の棒の右端（仮。Q1：雇用の最高値＋(成長＋1)×(上限Lv−1)）

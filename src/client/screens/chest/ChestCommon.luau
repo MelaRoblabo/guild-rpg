@@ -5,13 +5,14 @@
 --   - 開封の実行（山ごとに OpenChests を送り、結果を1つの束にまとめる）
 --   - 「誰が強くなるか」（chest/Upgrades に core の関数を渡す）
 
-local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
 local Party = require("@game/ReplicatedStorage/Core/Party")
+local Power = require("@game/ReplicatedStorage/Core/Power")
 local Chest = require("@game/ReplicatedStorage/Core/Chest")
 local ChestFx = require("@game/ReplicatedStorage/Core/ChestFx")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
+local HubState = require("../../hub/HubState")
 local Portrait = require("../../ui/Portrait")
 local ResultSummary = require("../../chest/ResultSummary")
 local Session = require("../../Session")
@@ -28,7 +29,12 @@ local CHILDREN = Create.Children
 
 local ChestCommon = {}
 
-ChestCommon.deps = { value = Formulas.bulkSellValue, canEquip = Inventory.canEquip, busy = Party.isAdventurerBusy }
+ChestCommon.deps = {
+	fits = Inventory.fitsJob,
+	current = Power.adventurer,
+	wearing = Power.wearing,
+	busy = Party.isAdventurerBusy,
+}
 
 -- 仮のアイコン（文字）。素材ができたら画像に差し替える（D-227 ②）
 ChestCommon.icon = {
@@ -370,14 +376,7 @@ function ChestCommon.open(piles: { string }, all: boolean, counts: { [string]: n
 	ChestFx.capReveal(batch.special, batch.normal, master.K.chestFxMaxReveal)
 	-- 最後の山の結果の後で、届いた状態から計算する（sendAndWait で状態が届いている）
 	local view = Session.view
-	batch.plan = Upgrades.plan(view, batch.itemUids, master, ChestCommon.deps)
-	local n = 0
-	for _, uid in batch.itemUids do
-		if #Upgrades.forItem(view, uid, master, ChestCommon.deps) > 0 then
-			n += 1
-		end
-	end
-	batch.upgradeItems = n
+	batch.plan, batch.upgradeItems = Upgrades.plan(view, batch.itemUids, master, ChestCommon.deps)
 	return batch
 end
 
@@ -392,7 +391,7 @@ function ChestCommon.allPiles(view: any): { string }
 	return out
 end
 
--- 比べる値の行（明かす画面と結果のカード）：アイコン、棒（今の装備の位置に目盛り）、数字、▲差（D-130・D-218 ③）
+-- 付ける人の戦力の行（D-505。明かす画面と開封の画面の詳細）：枠のアイコン、棒（今の戦力の位置に目盛り）、数字、▲差（D-130・D-218 ③）
 function ChestCommon.compareRow(slot: string, value: number, current: number): Frame
 	-- 行はカードの部品（D-395）。並べる枠には下地を敷けないので、外の枠（下地）と中の列（Row）に分ける
 	local outer = Components.skin(
@@ -428,7 +427,7 @@ function ChestCommon.compareRow(slot: string, value: number, current: number): F
 	local track: Frame = new("Frame", {
 		Name = "Bar",
 		LayoutOrder = 2,
-		Size = UDim2.new(1, -(32 + 80 + 24), 0, Tokens.size.barHLg),
+		Size = UDim2.new(1, -(32 + 112 + 24), 0, Tokens.size.barHLg),
 		BackgroundColor3 = C.barTrack,
 		ClipsDescendants = true,
 		[CHILDREN] = { Components.corner(Tokens.radius.radiusBar) },
@@ -457,26 +456,27 @@ function ChestCommon.compareRow(slot: string, value: number, current: number): F
 		})
 	end
 	local num = Components.text({
-		text = tostring(value),
+		text = "",
 		size = 23,
 		color = C.inkWhite,
 		font = Tokens.font.number,
 		stroke = true,
 	})
+	Components.setParts(num, { Words.power, HubState.formatNumber(value) })
 	num.AutomaticSize = Enum.AutomaticSize.None
 	num.Size = UDim2.fromScale(1, 1)
 	num.ZIndex = 4
 	num.Parent = track
 	local d = value - current
 	local delta = Components.text({
-		text = if d > 0 then Components.plain(Components.icon.up) .. d else "",
+		text = if d > 0 then Components.plain(Components.icon.up) .. HubState.formatNumber(d) else "",
 		size = 25,
 		color = C.upDark, -- 暗いカードの上の緑（D-395）
 		font = Tokens.font.number,
 		xAlign = Enum.TextXAlignment.Left,
 	})
 	delta.AutomaticSize = Enum.AutomaticSize.None
-	delta.Size = UDim2.fromOffset(80, 32)
+	delta.Size = UDim2.fromOffset(112, 32)
 	delta.LayoutOrder = 3
 	delta.Parent = row
 	return outer

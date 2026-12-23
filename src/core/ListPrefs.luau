@@ -8,8 +8,8 @@
 
 local ListPrefs = {}
 
--- 冒険者の一覧（S-40）：Lv・攻撃力・最大HP・雇用順・転生回数
-ListPrefs.ADV_SORTS = { "level", "attack", "maxHp", "hired", "rebirths" }
+-- 冒険者の一覧（S-40）：Lv・戦力（D-500）・攻撃力・最大HP・雇用順・転生回数
+ListPrefs.ADV_SORTS = { "level", "power", "attack", "maxHp", "hired", "rebirths" }
 -- 倉庫（S-50）：レアリティ・性能・売却額・新しい順
 ListPrefs.WH_SORTS = { "rarity", "power", "sell", "new" }
 

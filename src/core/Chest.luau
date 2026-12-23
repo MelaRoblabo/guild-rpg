@@ -6,9 +6,9 @@
 -- 売却用アイテム・ゴールド・指南書は箱に入れず、宝箱のイベントのその場で入る（Events.secureChest）
 
 local ChestFx = require("./ChestFx")
-local Formulas = require("./Formulas")
 local Inventory = require("./Inventory")
 local Party = require("./Party")
+local Power = require("./Power")
 local Rng = require("./Rng")
 
 local Chest = {}
@@ -115,9 +115,9 @@ function Chest.dropCount(rank: number, master: any): number
 end
 
 -- 天井（D-409 ②）で寄せる品を作る（倉庫には入れない）。
---   全パーティの誰かが付けられる基本（このレアリティで出るもの）から等確率で1つ選び（D-440。同じ基本は1回だけ数える）、
+--   全パーティの誰かの職業に合う基本（このレアリティで出るもの）から等確率で1つ選び（D-440。同じ基本は1回だけ数える）、
 --   開封の演出の門（ChestFx.passes）を通るまでグレード・エンチャントを引き直す（最大 lootPityRerolls 回）。
---   通らなければ価値点が一番高いもの。付けられる基本がなければ nil
+--   通らなければ倍率（ChestFx.ratio）が一番高いもの。職業に合う基本がなければ nil
 function Chest.pityItem(
 	state: any,
 	rarity: number,
@@ -132,7 +132,12 @@ function Chest.pityItem(
 			local adv = if uid ~= Party.EMPTY then state.adventurers[uid] else nil
 			if adv then
 				for _, b in master.raw.EquipmentBases do
-					if not seen[b.id] and b.minRarity <= rarity and Inventory.canEquip(adv.jobId, b.id, master) then
+					-- 戦力に入らない基本（風の指輪・修練の護符）は、寄せても誰の戦力も上がらないので外す（D-505）
+					local low = { baseId = b.id, rarity = 1, grade = 0, itemLevel = dungeon.tier }
+					if Power.item(state, low, master) <= 0 then
+						continue
+					end
+					if not seen[b.id] and b.minRarity <= rarity and Inventory.fitsJob(adv.jobId, b.id, master) then
 						seen[b.id] = true
 						table.insert(cands, b)
 					end
@@ -149,7 +154,7 @@ function Chest.pityItem(
 		local grade, modifierIds = rollAffixes(rarity, rng, master)
 		local item =
 			{ baseId = base.id, rarity = rarity, grade = grade, itemLevel = dungeon.tier, modifierIds = modifierIds }
-		local v = ChestFx.value(item, master)
+		local v = ChestFx.ratio(state, item, master)
 		if v > bestValue then
 			best, bestValue = item, v
 		end
@@ -378,7 +383,7 @@ end
 
 -- 初めて開ける宝箱の確定の装備（D-246 ①）：パーティ1の誰かの今の装備より強くなるものを1つ作る。
 -- 候補＝パーティ1のメンバー×付けられる基本（firstChest.slot の枠・firstChest.rarity で出るもの）のうち、
--- 比べる値（Formulas.bulkSellValue）が今の装備より高い組。候補から乱数で1つ選ぶ。候補がなければ nil
+-- 付けると戦力（Power：D-500）が上がる組。候補から乱数で1つ選ぶ。候補がなければ nil
 function Chest.firstUpgrade(state: any, dungeon: any, rng: Rng.Rng, master: any): any?
 	local F = master.raw.LootTables.firstChest
 	local party = state.parties[1]
@@ -395,13 +400,10 @@ function Chest.firstUpgrade(state: any, dungeon: any, rng: Rng.Rng, master: any)
 	for _, uid in party.slots do
 		local adv = state.adventurers[uid]
 		if adv then
-			local curUid = adv.equipment[F.slot]
-			local cur = if curUid then state.equipment[curUid] else nil
-			local curValue = if cur then Formulas.bulkSellValue(cur, master) or 0 else 0
 			for _, b in bases do
-				if Inventory.canEquip(adv.jobId, b.id, master) then
+				if Inventory.fitsJob(adv.jobId, b.id, master) then
 					local fields = { baseId = b.id, rarity = F.rarity, grade = F.grade, itemLevel = dungeon.tier }
-					if (Formulas.bulkSellValue(fields, master) or 0) > curValue then
+					if Power.gain(state, adv, fields, master) > 0 then
 						table.insert(candidates, fields)
 					end
 				end

@@ -5,6 +5,7 @@ local Chest = require("../src/core/Chest")
 local Formulas = require("../src/core/Formulas")
 local Game = require("../src/core/Game")
 local Inventory = require("../src/core/Inventory")
+local Power = require("../src/core/Power")
 local Fixtures = require("./helpers/Fixtures")
 
 local T0 = 1767225600
@@ -45,14 +46,14 @@ return function(t)
 	end
 
 	describe("自動売却の初期値（D-167・D-468）", function()
-		it("D-167 D-468 新しいセーブは自動売却がオン（線の割合は初期値 2/3）", function()
+		it("D-167 D-504 新しいセーブは自動売却がオン（線の割合は初期値 0.8）", function()
 			local s = newState()
 			expect(s.settings.autoSell).toEqual({ ratio = master.K.autoSellDefaultRatio })
-			expect(master.K.autoSellDefaultRatio).toBeCloseTo(2 / 3, 1e-9)
+			expect(master.K.autoSellDefaultRatio).toBeCloseTo(0.8, 1e-9)
 			expect(master.K.autoSellMaxRatio).toBeCloseTo(1.15, 1e-9)
 		end)
 		it(
-			"D-468 初期値のまま開けると、装備スコアが平均の 2/3 以下の品だけ売り、ほかは残す",
+			"D-504 初期値のまま開けると、戦力がその枠の平均の 80% 以下の品だけ売り、ほかは残す",
 			function()
 				local s = newState()
 				s.expansions.warehouseSize = 100000
@@ -64,7 +65,7 @@ return function(t)
 						e.rarity = 5
 					end
 				end
-				local line = AutoSell.average(s, master) * 2 / 3
+				local lines = AutoSell.lines(s, 0.8, master)
 				Chest.add(s, "dng_ruins", 1, 60)
 				Chest.add(s, "dng_ruins", 2, 60)
 				local r = exec(s, { type = "OpenChests", pileKey = "dng_ruins", count = 120 })
@@ -75,13 +76,15 @@ return function(t)
 						soldCount += #res.autoSold
 						for _, uid in res.equipmentUids do
 							local e = s.equipment[uid]
-							expect(AutoSell.score(e, master) > line or AutoSell.protected(e)).toBeTruthy()
+							local v, lane = AutoSell.rating(s, e, master)
+							expect(v > lines[lane] or AutoSell.protected(e)).toBeTruthy()
 						end
 					end
 				end
 				for _, entry in s.chestBatch.entries do
 					if entry.sold then
-						expect(AutoSell.score(entry.item, master) <= line + 1e-9).toBeTruthy()
+						local v, lane = AutoSell.rating(s, entry.item, master)
+						expect(v <= lines[lane] + 1e-9).toBeTruthy()
 					end
 				end
 				expect(soldCount > 0).toBeTruthy()
@@ -273,6 +276,24 @@ return function(t)
 			expect(r.error).toBe("NOTHING_TO_SELL")
 			expect(s).toEqual(before) -- 失敗したら状態は変わらない
 		end)
+		it("D-505 攻撃は弱くても、付けると戦力が上がる品は一括売却で売らない", function()
+			local s, warrior = withStrongSword()
+			local cur = s.equipment[warrior.equipment.weapon]
+			-- 今より1段だけ弱い攻撃で、吸収の高ランクが付いた剣
+			local leech = newItem(s, "eq_wpn_sword", cur.rarity)
+			leech.grade, leech.itemLevel = cur.grade, cur.itemLevel
+			cur.grade += 1
+			for id, m in master.modifiers do
+				if m.effect.kind == "lifesteal" and m.tier == 3 then
+					leech.modifierIds = { id }
+				end
+			end
+			local leechAtk = Formulas.bulkSellValue(leech, master) :: number
+			local curAtk = Formulas.bulkSellValue(cur, master) :: number
+			expect(leechAtk < curAtk).toBe(true)
+			expect(Power.gain(s, warrior, leech, master) > 0).toBe(true)
+			expect(exec(s, { type = "BulkSell", equipmentUids = { leech.uid } }).error).toBe("NOTHING_TO_SELL")
+		end)
 		it("D-207 修飾語つきも「弱い」なら売る", function()
 			local s = withStrongSword()
 			local modified = newItem(s, "eq_wpn_sword", 1)
@@ -307,7 +328,7 @@ return function(t)
 				s.expansions.warehouseSize = 100000
 				-- 初めて開ける宝箱の確定の装備（D-246 ①）は FirstChest.spec で見る。ここは普通の宝箱の決まりだけを見る
 				s.stats.firstChestOpenedAt = T0
-				local line = AutoSell.line(s, s.settings.autoSell.ratio, master) -- 初期値のまま
+				local lines = AutoSell.lines(s, s.settings.autoSell.ratio, master) -- 初期値のまま
 				Chest.add(s, "dng_graveyard", 1, 60)
 				local r = exec(s, { type = "OpenChests", pileKey = "dng_graveyard", count = 60 })
 				local uids = {}
@@ -315,7 +336,8 @@ return function(t)
 					for _, res in list do
 						for _, uid in res.equipmentUids do
 							local e = s.equipment[uid]
-							expect(AutoSell.score(e, master) > line or AutoSell.protected(e)).toBeTruthy()
+							local v, lane = AutoSell.rating(s, e, master)
+							expect(v > lines[lane] or AutoSell.protected(e)).toBeTruthy()
 							table.insert(uids, uid)
 						end
 					end

@@ -9,13 +9,35 @@
 export type Deps = {
 	value: (item: any, master: any) -> number?, -- Formulas.bulkSellValue
 	canEquip: (jobId: string, baseId: string, master: any) -> boolean, -- Inventory.canEquip
+	fitsJob: ((jobId: string, baseId: string, master: any) -> boolean)?, -- Inventory.fitsJob（D-501。渡すと、職業に合わない品を後ろに並べる）
 	equipMult: (rarity: number, grade: number, itemLevel: number, K: any) -> number, -- Formulas.equipMult
 	expPct: (item: any, master: any) -> number, -- Formulas.equipExpPct
 	memberDef: (state: any, adv: any, slot: number) -> any, -- Party.memberDef
 	snapshot: (def: any, master: any) -> any, -- Formulas.memberSnapshot
+	busy: ((state: any, advUid: string) -> boolean)?, -- Party.isAdventurerBusy（wearers で探索中の人を外す）
+	power: ((snap: any, K: any) -> number)?, -- Power.member（D-500。渡すと、戦力の差を付けてその順に並べる）
 }
 
-export type Candidate = { uid: string, kind: string, delta: number, ratio: number?, unit: string }
+export type Candidate = {
+	uid: string,
+	kind: string,
+	delta: number,
+	ratio: number?,
+	unit: string,
+	power: number?,
+	fits: boolean,
+}
+
+-- 品から見た、付ける人の候補（だれに付けるか）
+export type Wearer = {
+	uid: string,
+	adv: any,
+	fits: boolean, -- 職業に合うか（D-501）
+	power: number, -- 付けたあとの戦力
+	gain: number, -- 戦力の差
+	delta: number, -- 品の値の差（EquipChoice.delta）
+	ratio: number?,
+}
 
 local EquipChoice = {}
 
@@ -98,6 +120,64 @@ end
 
 local SUB_ORDER = { ring = 2, amulet = 3, shield = 4 }
 
+-- その枠を itemUid（nil は外す）に替えたときの戦力の差（D-500）
+function EquipChoice.powerDelta(state: any, adv: any, slot: string, itemUid: string?, master: any, deps: Deps): number
+	local power = deps.power :: (snap: any, K: any) -> number
+	local def = deps.memberDef(state, adv, 1)
+	local before = power(deps.snapshot(def, master), master.K)
+	local d2 = table.clone(def)
+	d2.equipment = table.clone(def.equipment)
+	d2.equipment[slot] = if itemUid then state.equipment[itemUid] else nil
+	return power(deps.snapshot(d2, master), master.K) - before
+end
+
+-- その品を付けられる人（探索中でない）。職業に合う人が先、その中は戦力の上がる幅の大きい順（D-505）
+function EquipChoice.wearers(state: any, item: any, master: any, deps: Deps): { Wearer }
+	local out: { Wearer } = {}
+	local base = master.equipmentBases[item.baseId]
+	if base == nil then
+		return out
+	end
+	local power = deps.power :: (snap: any, K: any) -> number
+	for uid, adv in state.adventurers do
+		local away = deps.busy ~= nil and deps.busy(state, uid)
+		if not away and deps.canEquip(adv.jobId, item.baseId, master) then
+			local curUid = adv.equipment[base.slot]
+			local current = if curUid then state.equipment[curUid] else nil
+			local d, ratio = EquipChoice.delta(item, current, master, deps)
+			local gain = EquipChoice.powerDelta(state, adv, base.slot, item.uid, master, deps)
+			local now = power(deps.snapshot(deps.memberDef(state, adv, 1), master), master.K)
+			table.insert(out, {
+				uid = uid,
+				adv = adv,
+				fits = deps.fitsJob == nil or deps.fitsJob(adv.jobId, item.baseId, master),
+				power = now + gain,
+				gain = gain,
+				delta = d,
+				ratio = ratio,
+			})
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.fits ~= b.fits then
+			return a.fits
+		end
+		if a.gain ~= b.gain then
+			return a.gain > b.gain
+		end
+		local da = if a.ratio then a.ratio - 1 else a.delta
+		local db = if b.ratio then b.ratio - 1 else b.delta
+		if da ~= db then
+			return da > db
+		end
+		if a.adv.level ~= b.adv.level then
+			return a.adv.level > b.adv.level
+		end
+		return a.uid < b.uid
+	end)
+	return out
+end
+
 -- 候補（倉庫の品）を並べる
 function EquipChoice.candidates(state: any, adv: any, slot: string, master: any, deps: Deps): { Candidate }
 	local curUid = adv.equipment and adv.equipment[slot]
@@ -114,6 +194,8 @@ function EquipChoice.candidates(state: any, adv: any, slot: string, master: any,
 				delta = d,
 				ratio = ratio,
 				unit = EquipChoice.unit(item, master),
+				power = if deps.power then EquipChoice.powerDelta(state, adv, slot, uid, master, deps) else nil,
+				fits = deps.fitsJob == nil or deps.fitsJob(adv.jobId, item.baseId, master),
 			})
 		end
 	end
@@ -127,6 +209,12 @@ function EquipChoice.candidates(state: any, adv: any, slot: string, master: any,
 		return SUB_ORDER[c.kind] or 9
 	end
 	table.sort(out, function(a, b)
+		if a.fits ~= b.fits then
+			return a.fits -- 職業に合う品が先（D-501）
+		end
+		if a.power and b.power and a.power ~= b.power then
+			return a.power > b.power -- 戦力の差の大きい順（D-501）
+		end
 		local ra, rb = rank(a), rank(b)
 		if ra ~= rb then
 			return ra < rb

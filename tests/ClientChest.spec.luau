@@ -1,8 +1,8 @@
 --!strict
 -- 宝箱の画面の純粋なモジュール（M8-4）：開封で出た装備で誰が強くなるか（D-130・D-223）
-local Formulas = require("../src/core/Formulas")
 local Game = require("../src/core/Game")
 local Inventory = require("../src/core/Inventory")
+local Power = require("../src/core/Power")
 local Upgrades = require("../src/client/chest/Upgrades")
 local Fixtures = require("./helpers/Fixtures")
 
@@ -11,7 +11,7 @@ local T0 = 1_800_000_000
 return function(t)
 	local describe, it, expect = t.describe, t.it, t.expect
 	local master = Fixtures.master()
-	local deps = { value = Formulas.bulkSellValue, canEquip = Inventory.canEquip }
+	local deps = { fits = Inventory.fitsJob, current = Power.adventurer, wearing = Power.wearing }
 
 	-- 武器を持っている最初の冒険者と、その武器
 	local function setup(): (any, any, any)
@@ -42,7 +42,7 @@ return function(t)
 
 	describe("D-130 1つの品で強くなる冒険者（Upgrades.forItem）", function()
 		it(
-			"D-130 今の武器より強い武器なら、その人が強くなる（差は比べる値の差）",
+			"D-130 今の武器より強い武器なら、その人が強くなる（差は戦力の差：D-505）",
 			function()
 				local s, adv, cur = setup()
 				local uid = add(s, cur, { rarity = 6, grade = 3 })
@@ -54,9 +54,10 @@ return function(t)
 					end
 				end
 				expect(found ~= nil).toBe(true)
-				local v = Formulas.bulkSellValue(s.equipment[uid], master) :: number
-				local cv = Formulas.bulkSellValue(cur, master) :: number
-				expect((found :: any).delta).toBe(v - cv)
+				local gain, before, after = Power.gain(s, adv, s.equipment[uid], master)
+				expect((found :: any).delta).toBe(gain)
+				expect((found :: any).current).toBe(before)
+				expect((found :: any).value).toBe(after)
 				expect((found :: any).slot).toBe("weapon")
 			end
 		)
@@ -67,18 +68,31 @@ return function(t)
 				expect(u.advUid == adv.uid).toBe(false)
 			end
 		end)
-		it("D-130 枠が空なら、付けられる人は必ず強くなる（今の値は 0）", function()
-			local s, adv, cur = setup()
-			Inventory.unequip(s, adv, "weapon")
-			local uid = add(s, cur, {})
-			local found = nil
-			for _, u in Upgrades.forItem(s, uid, master, deps) do
-				if u.advUid == adv.uid then
-					found = u
+		it(
+			"D-130 枠が空なら、職業に合う人は必ず強くなる（今の値は武器なしの戦力）",
+			function()
+				local s, adv, cur = setup()
+				Inventory.unequip(s, adv, "weapon")
+				local uid = add(s, cur, {})
+				local found = nil
+				for _, u in Upgrades.forItem(s, uid, master, deps) do
+					if u.advUid == adv.uid then
+						found = u
+					end
 				end
+				expect(found ~= nil).toBe(true)
+				expect((found :: any).current).toBe(Power.adventurer(s, adv, master))
 			end
-			expect(found ~= nil).toBe(true)
-			expect((found :: any).current).toBe(0)
+		)
+		it("D-501 D-505 指輪も戦力で比べ、職業に合わない人には勧めない", function()
+			local s = Game.newState(master, 1, T0)
+			local ring =
+				Inventory.newEquipment(s, { baseId = "eq_sub_ring_power", rarity = 6, grade = 3, itemLevel = 1 })
+			local list = Upgrades.forItem(s, ring.uid, master, deps)
+			expect(#list > 0).toBe(true)
+			for _, u in list do
+				expect(Inventory.fitsJob(s.adventurers[u.advUid].jobId, "eq_sub_ring_power", master)).toBe(true)
+			end
 		end)
 		it("D-130 装備中の品は候補にしない", function()
 			local s, _, cur = setup()
@@ -118,7 +132,8 @@ return function(t)
 			local a = add(s, cur, { rarity = 6, grade = 3 })
 			local b = add(s, cur, { rarity = 5, grade = 2 })
 			local c = add(s, cur, { rarity = 4, grade = 1 })
-			local plan = Upgrades.plan(s, { a, b, c }, master, deps)
+			local plan, stronger = Upgrades.plan(s, { a, b, c }, master, deps)
+			expect(stronger).toBe(3) -- 誰かを強くする品の数
 			local items, advs = {}, {}
 			for _, u in plan do
 				expect(items[u.itemUid]).toBe(nil)

@@ -67,12 +67,11 @@ return function(t)
 			end
 		)
 		it(
-			"D-120 防具は最後の行き先の重みで比べる：魔法ばかりなら魔法防御の高い方",
+			"D-501 防具は戦力（物理防御＋魔法防御）で比べる。最後の行き先には左右されない",
 			function()
 				local s = Game.newState(master, 1, T0)
 				local w = memberOf(s, "job_warrior")
 				local cur = s.equipment[w.equipment.armor]
-				-- 魔法防御だけ高い防具（ローブは戦士が付けられないので、同じ鎧の倍率の高いもので比べる）
 				local better = add(s, cur.baseId, 6, 3)
 				s.parties[1].lastDungeonId = "dng_tower"
 				local plan = AutoEquip.plan(s, 1, master)
@@ -83,6 +82,48 @@ return function(t)
 					end
 				end
 				expect(armorChange ~= nil and armorChange.to == better).toBe(true)
+			end
+		)
+		it(
+			"D-501 主な効果が職業に合わない指輪は、戦力が上がっても選ばない（魔法使いの力の指輪など）",
+			function()
+				local s = Game.newState(master, 1, T0)
+				local mage, warrior = memberOf(s, "job_mage"), memberOf(s, "job_warrior")
+				-- 吸収つきの力の指輪：魔法使いが付けても戦力は上がるが、主な効果の腕力は役に立たない
+				local str = add(s, "eq_sub_ring_power", 6, 3)
+				local amulet = add(s, "eq_sub_amulet_learning", 6, 3)
+				for _, m in master.raw.Modifiers do
+					if m.effect.kind == "lifesteal" and m.tier == 3 then
+						s.equipment[str].modifierIds = { m.id }
+						s.equipment[amulet].modifierIds = { m.id }
+					end
+				end
+				expect(#s.equipment[str].modifierIds).toBe(1)
+				local stock = AutoEquip.stock(s, master)
+				expect((AutoEquip.choose(s, mage, stock, {}, master)).sub).toBe(nil)
+				expect((AutoEquip.choose(s, warrior, stock, {}, master)).sub).toBe(str)
+			end
+		)
+		it(
+			"D-501 職業に合わない指輪を付けていたら、合う品に替える。合う品がなければそのまま",
+			function()
+				local s = Game.newState(master, 1, T0)
+				local mage = memberOf(s, "job_mage")
+				local str = add(s, "eq_sub_ring_power", 6, 3)
+				for _, m in master.raw.Modifiers do
+					if m.effect.kind == "lifesteal" and m.tier == 3 then
+						s.equipment[str].modifierIds = { m.id }
+					end
+				end
+				local old = mage.equipment.sub
+				if old then
+					s.equipment[old] = nil
+					mage.equipment.sub = nil
+				end
+				expect(Inventory.equip(s, mage, s.equipment[str], master)).toBe(nil)
+				expect((AutoEquip.choose(s, mage, AutoEquip.stock(s, master), {}, master)).sub).toBe(nil)
+				local wis = add(s, "eq_sub_ring_wisdom", 1)
+				expect((AutoEquip.choose(s, mage, AutoEquip.stock(s, master), {}, master)).sub).toBe(wis)
 			end
 		)
 		it("D-120 1つの品を2人に配らない。他の人が付けている品は使わない", function()

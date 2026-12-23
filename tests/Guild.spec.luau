@@ -120,21 +120,23 @@ return function(t)
 			end
 			return s
 		end
-		it("D-468 装備スコアが線以下の装備は開封時に売り、線より上は残す", function()
+		it("D-504 戦力が線以下の装備は開封時に売り、線より上は残す", function()
 			local s = withChests(50, 1)
 			expect(exec(s, { type = "SetAutoSell", ratio = master.K.autoSellMaxRatio }).ok).toBe(true)
-			local line = AutoSell.line(s, s.settings.autoSell.ratio, master)
+			local lines = AutoSell.lines(s, s.settings.autoSell.ratio, master)
 			local gold0 = s.gold
 			exec(s, { type = "OpenChests", pileKey = "dng_ruins" })
 			local sold, kept = 0, 0
 			for _, entry in s.chestBatch.entries do
 				if entry.sold then
 					sold += 1
-					expect(AutoSell.score(entry.item, master) <= line).toBe(true)
+					local v, lane = AutoSell.rating(s, entry.item, master)
+					expect(v <= lines[lane] + 1e-9).toBe(true)
 				else
 					kept += 1
 					local e = entry.item
-					expect(AutoSell.score(e, master) > line or AutoSell.protected(e)).toBe(true)
+					local v, lane = AutoSell.rating(s, e, master)
+					expect(v > lines[lane] or AutoSell.protected(e)).toBe(true)
 				end
 			end
 			expect(sold > 0).toBe(true)

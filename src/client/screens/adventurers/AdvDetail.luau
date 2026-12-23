@@ -15,6 +15,7 @@ local Game = require("@game/ReplicatedStorage/Core/Game")
 local Growth = require("@game/ReplicatedStorage/Core/Growth")
 local JobChange = require("@game/ReplicatedStorage/Core/JobChange")
 local Party = require("@game/ReplicatedStorage/Core/Party")
+local Power = require("@game/ReplicatedStorage/Core/Power")
 local Training = require("@game/ReplicatedStorage/Core/Training")
 local AdvCommon = require("./AdvCommon")
 local ChestCommon = require("../chest/ChestCommon")
@@ -25,6 +26,7 @@ local HireCommon = require("../hire/HireCommon")
 local HubState = require("../../hub/HubState")
 local JobChangeCommon = require("../jobchange/JobChangeCommon")
 local Motion = require("../../ui/Motion")
+local PowerUp = require("../../ui/PowerUp")
 local Nav = require("../../ui/Nav")
 local RebirthCommon = require("../rebirth/RebirthCommon")
 local Root = require("../../ui/Root")
@@ -43,7 +45,6 @@ local C = Tokens.color
 local I = AdvCommon.icon
 local new = Create.new
 local CHILDREN = Create.Children
-local deps = AdvCommon.deps
 
 -- 長押しの時間（仮。D-232 ⑦：値は M8-FX でマスターデータへ移す）
 local HOLD_START = 0.5
@@ -118,6 +119,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			trainedFrom = table.clone(a.baseStats)
 		end
 	end
+	local shownPower: number? = nil -- 前に描いた戦力（D-500）
 	local trainedLive = false -- 長押しで上げた（数字は上げ終わっているので、数え直さず「+4」だけを浮かべる）
 	local render: () -> ()
 	-- 長押し中の書き換え（render が作り、作り直すたびに替わる）：部品を作り直さず、今の状態の数字だけを入れる
@@ -265,27 +267,58 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		panel.Name = "Stats"
 		panel.Parent = body
+		-- 札は1枚：職業・転生・Lv・戦力（D-500）。戦力が変わった分は札の上に浮かべる
 		local tags: Frame
-		local function putTags(level: number)
+		local function putTags(level: number, now: any, float: boolean)
+			local value = Power.member(now, master.K)
+			local parts = { if job then Loc.jobName(job) else adv.jobId }
+			if (adv.rebirthCount or 0) > 0 then
+				table.insert(parts, I.rebirth)
+				table.insert(parts, tostring(adv.rebirthCount))
+			end
+			table.insert(parts, Loc.lv(level))
+			table.insert(parts, Words.power)
+			table.insert(parts, HubState.formatNumber(value))
 			tags = Components.chip(
 				if job and job.attackType == "magic" then "@job_magic" else "@job_physical",
-				if (adv.rebirthCount or 0) > 0
-					then {
-						if job then Loc.jobName(job) else adv.jobId,
-						I.rebirth,
-						tostring(adv.rebirthCount),
-						Loc.lv(level),
-					}
-					else { if job then Loc.jobName(job) else adv.jobId, Loc.lv(level) },
+				parts,
 				C.inkLight
 			)
 			tags.Name = "Tags"
 			tags.AnchorPoint = Vector2.new(1, 0.5)
-			tags.Position = UDim2.new(1, -112, 0, 0) -- 閉じる×にくっつかないよう
+			tags.Position = UDim2.new(1, -76, 0, 0) -- 閉じる×にくっつかないよう
 			tags.ZIndex = 8
 			tags.Parent = panel
+			-- 名前の札に重なるときだけ、入る大きさまで縮める（長い職業名・大きい Lv・ほかの言語）
+			local plaque = panel:FindFirstChild("TitlePlaque", true) :: GuiObject?
+			local scale = new("UIScale", { Parent = tags }) :: UIScale
+			local chip = tags
+			local function fit()
+				if plaque == nil or chip.Parent == nil or chip.AbsoluteSize.X <= 0 then
+					return
+				end
+				local natural = chip.AbsoluteSize.X / scale.Scale
+				local right = chip.AbsolutePosition.X + chip.AbsoluteSize.X
+				local room = right - (plaque.AbsolutePosition.X + plaque.AbsoluteSize.X) - 10
+				local want = math.clamp(room / natural, 0.7, 1)
+				if math.abs(want - scale.Scale) > 0.005 then
+					scale.Scale = want
+				end
+			end
+			chip:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+			task.defer(fit)
+			local from = shownPower
+			shownPower = value
+			if float and from and from ~= value then
+				local at = tags
+				task.defer(function()
+					if at.Parent then
+						PowerUp.float(at, value - from)
+					end
+				end)
+			end
 		end
-		putTags(adv.level)
+		putTags(adv.level, snap, true)
 		local leftCol: Frame = new("Frame", {
 			Name = "Left",
 			Size = UDim2.new(0, 360, 1, 0),
@@ -420,8 +453,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			shownLevel = a.level
 			tags:Destroy()
-			putTags(a.level)
-			putWells(Game.query.snapshot(now, uid, master))
+			local snapNow = Game.query.snapshot(now, uid, master)
+			putTags(a.level, snapNow, false)
+			putWells(snapNow)
 			for key, l in statLabels do
 				local v = a.baseStats[key]
 				l.num.Text = tostring(v)
@@ -465,6 +499,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			Parent = content,
 		})
 		vlist(rightCol, 12) -- 装備の行どうしがくっついて見えないよう 8 → 12
+		-- もっと良い装備（自動装備と同じ計算：D-501）
+		local better = AutoEquip.choose(view, adv, AutoEquip.stock(view, master), {}, master)
 		for i, slot in { "weapon", "armor", "sub" } do
 			local itemUid = adv.equipment and adv.equipment[slot]
 			local item = if itemUid then view.equipment[itemUid] else nil
@@ -539,7 +575,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					end
 				end
 			end
-			if Roster.betterGear(view, adv, slot, master, deps) then
+			if better[slot] then
 				local up = Components.text({ text = I.up, size = 21, color = C.inkDark, font = Tokens.font.number })
 				up.Name = "Better"
 				up.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -626,6 +662,34 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			why.LayoutOrder = 1
 			why.Parent = actions
 		end
+		-- 自動装備（D-501）：戦力が一番上がる装備をまとめて付ける。上がる品がなくても押せて理由を出す
+		if not exploring then
+			local can = next(better) ~= nil
+			local auto = Components.button({
+				kind = if can then "brown" else "disabled",
+				width = 200,
+				height = 66,
+				icon = "@auto_equip",
+				label = Words.autoEquip,
+				name = "AutoEquip",
+				glyph = "X",
+				reason = Words.reason.noBetterGear,
+				onClick = function()
+					if can and not busy then
+						local before = Power.adventurer(view, adv, master)
+						local r = send({ type = "AutoEquip", adventurerUid = uid })
+						if r and r.ok then
+							PowerUp.sound(
+								Power.adventurer(Session.view, Session.view.adventurers[uid], master) - before
+							)
+						end
+						render()
+					end
+				end,
+			})
+			auto.LayoutOrder = 0
+			auto.Parent = actions
+		end
 		-- 控えの人（どのパーティにもいない）には Add to Party（D-265 ⑤）。空き枠があれば先に入れ（D-283 と同じ）、なければ編成の面がその人を控えの先頭で光らせて開く。
 		-- 全員が冒険中なら灰色で、押すと理由を出す（D-265 ②）
 		if Party.find(view, uid) == nil then
@@ -661,7 +725,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 						if r and r.ok then
 							local v2 = Session.view
 							if v2 and #AutoEquip.plan(v2, into, master, uid) > 0 then
-								Session.sendAndWait({ type = "AutoEquip", partyIndex = into, adventurerUid = uid })
+								local before = Power.party(v2, into, master)
+								local e = Session.sendAndWait({
+									type = "AutoEquip",
+									partyIndex = into,
+									adventurerUid = uid,
+								})
+								if e and e.ok then
+									PowerUp.sound(Power.party(Session.view, into, master) - before)
+								end
 							end
 							api.open("PartyMenu", { partyIndex = into })
 							return

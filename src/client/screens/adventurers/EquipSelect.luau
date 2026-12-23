@@ -2,16 +2,18 @@
 -- S-42 装備の選択（D-130・D-218 ③・D-231 ⑤⑭・D-232 ⑥）。問い＝「どれを着ける？」。宝箱の明かす画面の右の面と同じ形。
 --   - 上の並んだタブ＝枠（武器・防具・補助）。左＝付けられる倉庫の品だけの一覧（他の人が付けている品は出さない）。
 --     一覧の先頭は「外す（空き）」の行。初期の選択は差が一番大きい品。
---   - 補助は種類ごとの値の差（盾＝防御、指輪＝能力、護符＝XP の倍率）。並びは今と同じ種類→指輪→護符（D-232 ⑥）。
+--   - 差は戦力（D-500）で、大きい順。補助も同じ数字で比べる（D-501）。護符は XP の倍率。
 --   - 右＝その人の面：変わる値の行だけ。新しい値の棒、白い目盛り＝今の値、右に▲▼（前と今を2枚並べない）。
 --   - Equip＝右下の金（人＋剣）。「外す」の行を選んだときはアイコンが「外す」に変わる（D-232 ⑥）。外した品は倉庫へ。
 
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
 local Party = require("@game/ReplicatedStorage/Core/Party")
+local Power = require("@game/ReplicatedStorage/Core/Power")
 local AdvCommon = require("./AdvCommon")
 local ChestCommon = require("../chest/ChestCommon")
 local Components = require("../../ui/Components")
+local HubState = require("../../hub/HubState")
 local Create = require("../../ui/Create")
 local Art = require("../../ui/Art")
 local EquipChoice = require("../../adventurers/EquipChoice")
@@ -34,10 +36,12 @@ local CHILDREN = Create.Children
 local deps = {
 	value = Formulas.bulkSellValue,
 	canEquip = Inventory.canEquip,
+	fitsJob = Inventory.fitsJob,
 	equipMult = Formulas.equipMult,
 	expPct = Formulas.equipExpPct,
 	memberDef = Party.memberDef,
 	snapshot = Formulas.memberSnapshot,
+	power = Power.member,
 }
 
 local SLOTS = { "weapon", "armor", "sub" }
@@ -54,16 +58,17 @@ local KEY_LABEL = {
 }
 
 local function deltaText(c: EquipChoice.Candidate): (string, Color3)
-	if c.ratio then
+	if c.ratio and c.power == 0 then
 		if c.ratio >= 1 then
 			return Loc.key("UI.EquipSelect.xpUp", "XP ▲×{1}", { string.format("%.2f", c.ratio) }), C.up
 		end
 		return Loc.key("UI.EquipSelect.xpDown", "XP ▼×{1}", { string.format("%.2f", c.ratio) }), C.warn
 	end
-	if c.delta > 0 then
-		return "▲" .. c.delta .. c.unit, C.up
-	elseif c.delta < 0 then
-		return "▼" .. -c.delta .. c.unit, C.warn
+	local p = c.power or 0 -- 戦力の差（D-500）
+	if p > 0 then
+		return "▲" .. HubState.formatNumber(p), C.up
+	elseif p < 0 then
+		return "▼" .. HubState.formatNumber(-p), C.warn
 	end
 	return "", C.inkMid
 end
@@ -236,12 +241,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local r = row(1, "", pick == "")
 			well(r, I[tab], nil, nil, true)
 			local cur = view.equipment[curUid]
-			local loss = EquipChoice.delta(cur, nil, master, deps)
-			delta(
-				r,
-				if loss > 0 then "▼" .. string.format(if loss % 1 == 0 then "%d" else "%.2f", loss) else "",
-				C.warn
-			)
+			local loss = if cur then -EquipChoice.powerDelta(view, adv, tab, nil, master, deps) else 0
+			delta(r, if loss > 0 then "▼" .. HubState.formatNumber(loss) else "", C.warn)
 		end
 		for i, c in list do
 			local item = view.equipment[c.uid]
@@ -315,6 +316,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		right.Parent = body
 		new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = rc })
 		if pick ~= nil then
+			-- 一番上に戦力（D-500）。右の ▲▼ は一覧と同じ数
+			local gain = EquipChoice.powerDelta(view, adv, tab, if pick == "" then nil else pick, master, deps)
+			local pp = WarehouseCommon.powerPill(Power.adventurer(view, adv, master) + gain, 25, nil, gain)
+			pp.LayoutOrder = 0
+			pp.Parent = rc
 			local rows = EquipChoice.compare(view, adv, tab, if pick == "" then nil else pick, master, deps)
 			for i, rr in rows do
 				local lab = KEY_LABEL[rr.key]

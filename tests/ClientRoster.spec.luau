@@ -1,6 +1,7 @@
 --!strict
 -- 冒険者の画面の純粋なモジュール（M8-6）：一覧の絞り込み・並べ替え、倉庫にもっと良い装備があるか（D-117・D-119・§5.1）
-local Formulas = require("../src/core/Formulas")
+local AutoEquip = require("../src/core/AutoEquip")
+local Power = require("../src/core/Power")
 local Game = require("../src/core/Game")
 local Inventory = require("../src/core/Inventory")
 local Party = require("../src/core/Party")
@@ -16,7 +17,7 @@ return function(t)
 		snapshot = Game.query.snapshot,
 		busy = Party.isAdventurerBusy,
 		find = Party.find,
-		value = Formulas.bulkSellValue,
+		power = Power.adventurer,
 		canEquip = Inventory.canEquip,
 	}
 	local function prefs(sort: string, desc: boolean?): any
@@ -62,8 +63,8 @@ return function(t)
 		end)
 	end)
 
-	describe("§5.1 倉庫にもっと良い装備があるか（Roster.betterGear）", function()
-		it("付けられる、比べる値の高い武器が倉庫にあれば true。補助は比べない", function()
+	describe("§5.1 倉庫にもっと良い装備があるか（AutoEquip.choose：D-501）", function()
+		it("付けられる、戦力の上がる武器が倉庫にあれば武器の枠だけ勧める", function()
 			local s = Game.newState(master, 1, T0)
 			local adv = nil
 			for _, a in s.adventurers do
@@ -72,12 +73,14 @@ return function(t)
 				end
 			end
 			assert(adv, "武器を持つ冒険者がいない")
-			expect(Roster.betterGear(s, adv, "weapon", master, deps)).toBe(false)
+			local function better(): { [string]: string }
+				return (AutoEquip.choose(s, adv, AutoEquip.stock(s, master), {}, master))
+			end
+			expect(better().weapon).toBe(nil)
 			local cur = s.equipment[adv.equipment.weapon]
 			Inventory.newEquipment(s, { baseId = cur.baseId, rarity = 6, grade = 3, itemLevel = 9 })
-			expect(Roster.betterGear(s, adv, "weapon", master, deps)).toBe(true)
-			expect(Roster.anyBetterGear(s, adv, master, deps)).toBe(true)
-			expect(Roster.betterGear(s, adv, "sub", master, deps)).toBe(false)
+			expect(better().weapon ~= nil).toBe(true)
+			expect(better().sub).toBe(nil)
 		end)
 	end)
 end

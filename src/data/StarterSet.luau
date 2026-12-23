@@ -12,7 +12,7 @@ return {
 		warehouseSize = 300,
 		trainingLevel = 1, -- D-077
 	},
-	-- 自動売却の初期値は Constants.autoSellDefaultRatio（D-468：装備スコアの線の割合。最初からオン）。
+	-- 自動売却の初期値は Constants.autoSellDefaultRatio（D-504：戦力の線の割合。最初からオン）。
 	-- 売却用アイテム（素材）はこの設定にかかわらず常に自動で売る（D-167）
 	-- 設定の初期値（S-61、D-117・D-237 ③）：音量は 0〜volumeSteps
 	preferences = {

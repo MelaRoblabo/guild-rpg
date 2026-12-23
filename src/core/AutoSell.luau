@@ -3,10 +3,8 @@
 -- 開封の画面で自動売却した品を押して Keep すると、その品だけ倉庫へ戻す。状態を持たない関数の集まり。
 -- 倉庫の Bulk Sell（D-468）も同じ線で決める（割合は別に保存：ListPrefs.bulkSellRatio）。
 --
--- 装備スコア（D-468）：開封で「1/N」と出している N（ChestFx.equipScore。D-400 の凄さの数字と同じ式）
--- 線（D-468）  ：線 = 割合 × 平均。装備スコアが線以下の品を売る。割合 0 は売らない
---   平均       ：全パーティに入っている冒険者（待機中の人は除く）が今付けている装備の装備スコアの幾何平均。
---               空いた枠は数えない。付けている品が1つもなければ最低値（コモン+0・アイテムレベル1 の装備スコア）
+-- 線（D-504）  ：線 = 割合 × 枠ごとの平均。戦力（D-500）が線以下の品を売る。割合 0 は売らない
+--   平均       ：全パーティに入っている冒険者（待機中の人は除く）が今付けている、その枠の装備の戦力の幾何平均
 --   割合       ：設定 settings.autoSell = { ratio }。0〜autoSellMaxRatio、初期値 autoSellDefaultRatio（Constants）
 -- 売らない品   ：保護中・装備中・商人で買った品・特産品（D-411）・レリック（D-444）
 --
@@ -14,7 +12,9 @@
 --   Entry = { uid, item（品の写し。売った品を戻すのに使う）, price, sold }
 
 local ChestFx = require("./ChestFx")
+local Formulas = require("./Formulas")
 local Inventory = require("./Inventory")
+local Power = require("./Power")
 
 local AutoSell = {}
 
@@ -22,17 +22,6 @@ export type Settings = { ratio: number }
 
 local EPS = 1e-9
 
--- 品の装備スコア（D-468）
-function AutoSell.score(item: any, master: any): number
-	return ChestFx.equipScore(item, master)
-end
-
--- 最低値：コモン+0・アイテムレベル1・エンチャントなしの装備スコア
-function AutoSell.floorScore(master: any): number
-	return ChestFx.equipScore({ rarity = 1, grade = 0, itemLevel = 1 }, master)
-end
-
--- 平均の計算に使う品：鍛冶で上げたグレードを除き、手に入れたときのグレードに戻した写し（D-487）。
 -- 鍛冶で下がった品は今のグレードのまま
 local function unforged(item: any): any
 	local up = math.max(0, item.forged or 0)
@@ -44,32 +33,79 @@ local function unforged(item: any): any
 	return copy
 end
 
--- 平均：パーティに入っている人が今付けている装備の装備スコアの幾何平均（空いた枠は数えない）
---   withForged：鍛冶で上げたグレードも含める（旅の商人の「少し良い品」の基準。省略時は除く：D-487）
-function AutoSell.average(state: any, master: any, withForged: boolean?): number
-	local sum, n = 0, 0
+-- 売る線の分かれ方（D-504）：武器・防具・補助は戦力（D-500）で比べる。
+-- 戦力に入らない補助（風の指輪・修練の護符）は utility とし、レアリティとグレードの倍率で比べる
+AutoSell.LANES = { "weapon", "armor", "sub", "utility" }
+
+export type Lines = { [string]: number }
+
+local function quality(item: any, master: any): number
+	return Formulas.equipMult(item.rarity, item.grade or 0, 1, master.K)
+end
+
+-- 品の比べる値と、どの線で比べるか
+function AutoSell.rating(state: any, item: any, master: any): (number, string)
+	local power = Power.item(state, item, master)
+	if power > 0 then
+		return power, master.equipmentBases[item.baseId].slot
+	end
+	return quality(item, master), "utility"
+end
+
+-- 枠ごとの平均：パーティに入っている人が今付けている装備の戦力の幾何平均（鍛冶で上げたグレードは除く：D-487）。
+-- 付けている品がない枠は、最低の品（コモン+0・アイテムレベル1）の値。utility は付けている補助の倍率の平均
+function AutoSell.averages(state: any, master: any): Lines
+	local sum: Lines, n: Lines = {}, {}
+	local function add(lane: string, v: number)
+		sum[lane] = (sum[lane] or 0) + math.log(v)
+		n[lane] = (n[lane] or 0) + 1
+	end
 	for _, adv in ChestFx.members(state) do
 		for _, slot in Inventory.SLOTS do
 			local uid = adv.equipment and adv.equipment[slot]
 			local item = if uid then state.equipment[uid] else nil
 			if item then
-				sum += math.log10(AutoSell.score(if withForged then item else unforged(item), master))
-				n += 1
+				local bare = unforged(item)
+				local v, lane = AutoSell.rating(state, bare, master)
+				if lane ~= "utility" then
+					add(lane, v)
+				end
+				if slot == "sub" then
+					add("utility", quality(bare, master))
+				end
 			end
 		end
 	end
-	if n == 0 then
-		return AutoSell.floorScore(master)
+	local out: Lines = {}
+	for _, lane in AutoSell.LANES do
+		if n[lane] then
+			out[lane] = math.exp(sum[lane] / n[lane])
+		elseif lane == "utility" then
+			out[lane] = 1
+		else
+			local low = math.huge
+			for _, base in master.equipmentBases do
+				if base.slot == lane then
+					local v, l =
+						AutoSell.rating(state, { baseId = base.id, rarity = 1, grade = 0, itemLevel = 1 }, master)
+					if l == lane then
+						low = math.min(low, v)
+					end
+				end
+			end
+			out[lane] = if low < math.huge then low else 0
+		end
 	end
-	return 10 ^ (sum / n)
+	return out
 end
 
--- 線 = 割合 × 平均（割合 0 以下は 0 ＝ 売らない）
-function AutoSell.line(state: any, ratio: number, master: any): number
-	if ratio <= 0 then
-		return 0
+-- 線 = 割合 × 枠ごとの平均（割合 0 以下は、全部 0 ＝ 売らない）
+function AutoSell.lines(state: any, ratio: number, master: any): Lines
+	local out = AutoSell.averages(state, master)
+	for lane, v in out do
+		out[lane] = if ratio > 0 then v * ratio else 0
 	end
-	return ratio * AutoSell.average(state, master)
+	return out
 end
 
 -- 線にかかわらず売らない品：保護中・装備中・商人で買った品・特産品（D-411：珍しく固有の効果がある）・レリック（D-444：1つしかない）
@@ -81,21 +117,19 @@ function AutoSell.protected(item: any): boolean
 		or item.relicId ~= nil
 end
 
--- その品を売るか（線は AutoSell.line）
-function AutoSell.wants(item: any, line: number, master: any): boolean
-	if line <= 0 or AutoSell.protected(item) then
+-- その品を売るか（線は AutoSell.lines）
+function AutoSell.wants(state: any, item: any, lines: Lines, master: any): boolean
+	if AutoSell.protected(item) then
 		return false
 	end
-	return AutoSell.score(item, master) <= line + EPS
+	local v, lane = AutoSell.rating(state, item, master)
+	local line = lines[lane] or 0
+	return line > 0 and v <= line + EPS
 end
 
--- スライドバー（D-468）：左端 = 0（売らない）、右端 = autoSellMaxRatio。間は桁（log）で等間隔。
---   左端のすぐ右（offZone の位置）が lo：最低値に当たる線の割合（最低値 ÷ 平均）。初期値がバーに乗るように初期値で頭を抑える
-function AutoSell.sliderRange(state: any, master: any): (number, number)
-	local K = master.K
-	local hi = K.autoSellMaxRatio
-	local lo = math.min(AutoSell.floorScore(master) / AutoSell.average(state, master), K.autoSellDefaultRatio, hi)
-	return lo, hi
+-- スライドバー（D-504）：左端 = 0（売らない）、その右が autoSellMinRatio、右端 = autoSellMaxRatio。割合は等間隔
+function AutoSell.sliderRange(master: any): (number, number)
+	return master.K.autoSellMinRatio, master.K.autoSellMaxRatio
 end
 
 -- バーの位置（0〜1）→ 割合。offZone より左は 0（売らない）
@@ -103,11 +137,8 @@ function AutoSell.ratioAt(pos: number, lo: number, hi: number, offZone: number):
 	if pos < offZone then
 		return 0
 	end
-	if hi <= lo then
-		return hi
-	end
 	local t = math.clamp((pos - offZone) / math.max(EPS, 1 - offZone), 0, 1)
-	return lo * (hi / lo) ^ t
+	return lo + (hi - lo) * t
 end
 
 -- 割合 → バーの位置（0〜1）。0 は左端。lo より下は offZone、hi より上は右端
@@ -115,10 +146,7 @@ function AutoSell.posOf(ratio: number, lo: number, hi: number, offZone: number):
 	if ratio <= 0 then
 		return 0
 	end
-	if hi <= lo then
-		return 1
-	end
-	local t = math.clamp(math.log(ratio / lo) / math.log(hi / lo), 0, 1)
+	local t = math.clamp((ratio - lo) / math.max(EPS, hi - lo), 0, 1)
 	return offZone + (1 - offZone) * t
 end
 
@@ -134,7 +162,7 @@ end
 -- 開けた品を束に入れ、設定どおりに売る。残した品の uid と、売った品の一覧・合計額を返す
 function AutoSell.apply(state: any, uids: { string }, master: any): ({ string }, { any }, number)
 	local auto: Settings = state.settings.autoSell
-	local line = AutoSell.line(state, (auto and auto.ratio) or 0, master) -- 開けた品の山ごとに1回
+	local lines = AutoSell.lines(state, (auto and auto.ratio) or 0, master) -- 開けた品の山ごとに1回
 	state.chestBatch = state.chestBatch or { entries = {} }
 	local kept, sold, gold = {}, {}, 0
 	for _, uid in uids do
@@ -142,7 +170,7 @@ function AutoSell.apply(state: any, uids: { string }, master: any): ({ string },
 		if item then
 			local entry =
 				{ uid = uid, item = snapshot(item), price = Inventory.equipmentSellPrice(item, master), sold = false }
-			if AutoSell.wants(item, line, master) then
+			if AutoSell.wants(state, item, lines, master) then
 				state.gold += entry.price
 				gold += entry.price
 				state.stats.goldFromSales = (state.stats.goldFromSales or 0) + entry.price

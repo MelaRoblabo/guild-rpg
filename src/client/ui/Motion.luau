@@ -197,11 +197,11 @@ function Motion.fly(o: FlyOpts)
 end
 
 -- 浮かんで消える文字（「+4」など）
-function Motion.floatText(at: GuiObject | Vector2, text: string, color: Color3?)
+function Motion.floatText(at: GuiObject | Vector2, text: string, color: Color3?, size: number?)
 	local p = point(at)
 	local t = Components.text({
 		text = text,
-		size = Tokens.text.title,
+		size = size or Tokens.text.title,
 		color = color or C.numHi,
 		font = Tokens.font.number,
 		stroke = true,
@@ -291,7 +291,7 @@ function Motion.countUp(label: TextLabel, from: number, to: number, o: CountOpts
 	running[key] = finish
 	if opts.float ~= false then
 		local diff = to - from
-		Motion.floatText(label, (if diff > 0 then "+" else "") .. fmt(diff), if diff > 0 then C.up else C.warn)
+		Motion.floatText(label, (if diff > 0 then "+" else "") .. fmt(diff), if diff > 0 then C.upDark else C.warnDark)
 	end
 end
 

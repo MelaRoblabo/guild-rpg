@@ -10,7 +10,7 @@ local Growth = require("./Growth")
 
 local Migration = {}
 
-Migration.CURRENT = 31
+Migration.CURRENT = 32
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -54,7 +54,7 @@ local STEPS: { [number]: (any, any) -> () } = {
 		assert(master, "version 5 → 6 の移行には master が要る")
 		state.settings = state.settings or {}
 		-- 自動売却の形は v28 → v29 で装備スコアの線（D-468）に変えたので、ここでは初期値の割合を置く（v29 で置き直す）
-		state.settings.autoSell = { ratio = master.K.autoSellDefaultRatio }
+		state.settings.autoSell = { ratio = 2 / 3 } -- その版の初期値（v32 で今の割合に直す）
 		local items = state.items or {}
 		local ids = {}
 		for itemId in items do
@@ -414,7 +414,7 @@ local STEPS: { [number]: (any, any) -> () } = {
 	[28] = function(state, master)
 		assert(master, "version 28 → 29 の移行には master が要る")
 		state.settings = state.settings or {}
-		state.settings.autoSell = { ratio = master.K.autoSellDefaultRatio }
+		state.settings.autoSell = { ratio = 2 / 3 } -- その版の初期値（v32 で今の割合に直す）
 		local lp = state.settings.listPrefs
 		if type(lp) == "table" then
 			for _, key in
@@ -486,6 +486,27 @@ local STEPS: { [number]: (any, any) -> () } = {
 			ex.rosterSize = math.max(ex.rosterSize or 0, master.raw.StarterSet.expansions.rosterSize)
 		end
 		state.version = 31
+	end,
+	-- v31 → v32：売る線を戦力で比べる（D-504）。同じくらいの量が売れるよう、保存した割合を初期値の比（0.8 ÷ 2/3）で直す。0（売らない）はそのまま
+	[31] = function(state, master)
+		assert(master, "version 31 → 32 の移行には master が要る")
+		local K = master.K
+		local function convert(r: any): any
+			if type(r) ~= "number" then
+				return r
+			elseif math.abs(r - 2 / 3) < 1e-3 then
+				return K.autoSellDefaultRatio -- 前の初期値のまま（画面から送った値は小数4桁）
+			end
+			return math.clamp(r * K.autoSellDefaultRatio / (2 / 3), 0, K.autoSellMaxRatio)
+		end
+		local settings = state.settings or {}
+		if type(settings.autoSell) == "table" then
+			settings.autoSell.ratio = convert(settings.autoSell.ratio)
+		end
+		if type(settings.listPrefs) == "table" then
+			settings.listPrefs.bulkSellRatio = convert(settings.listPrefs.bulkSellRatio)
+		end
+		state.version = 32
 	end,
 }
 

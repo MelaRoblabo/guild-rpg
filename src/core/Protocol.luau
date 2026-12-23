@@ -72,7 +72,7 @@ Protocol.CLIENT_COMMANDS = {
 	-- 開封の画面：自動売却した品を1つ倉庫へ戻す・閉じる（D-351）
 	KeepAutoSold = { equipmentUid = str(ID) },
 	CloseChestBatch = {},
-	AutoEquip = { partyIndex = int(1, 20), adventurerUid = str(ID, true) }, -- D-120・D-231 ⑨・D-235 ③・D-266
+	AutoEquip = { partyIndex = int(1, 20, true), adventurerUid = str(ID, true) }, -- D-120・D-231 ⑨・D-266・D-501（partyIndex を省くと1人だけ）
 	-- 設定（D-117・D-237 ③）。送った項目だけ変わる
 	SetSettings = (function()
 		local f: { [string]: Field } = {}

@@ -1,6 +1,7 @@
 --!strict
 -- S-31f だれに付けるか（D-351）。開封の画面の詳細で Equip を押すと開く。
---   付けられる冒険者（探索中でない）を、強くなる差の大きい順に並べる。行は 顔・名前・職業と Lv・付けたあとの変化（ATK 42 → 92）。
+--   付けられる冒険者（探索中でない）を、職業に合う人から、戦力の上がる幅の大きい順に並べる（D-505）。
+--   行は 顔・名前・職業と Lv・付けたあとの戦力と増減・変わる値（ATK 42 → 92）。
 --   行を押すとその人に付け、品の絵が顔へ飛んで閉じる（D-265 ⑤）。付けられる人がいなければ理由の1行。
 --   params = { itemUid, onDone? }
 
@@ -12,6 +13,7 @@ local EquipChoice = require("../../adventurers/EquipChoice")
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
 local Party = require("@game/ReplicatedStorage/Core/Party")
+local Power = require("@game/ReplicatedStorage/Core/Power")
 local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
 local Portrait = require("../../ui/Portrait")
@@ -30,6 +32,9 @@ local CHILDREN = Create.Children
 local deps = {
 	value = Formulas.bulkSellValue,
 	canEquip = Inventory.canEquip,
+	fitsJob = Inventory.fitsJob,
+	busy = Party.isAdventurerBusy,
+	power = Power.member,
 	equipMult = Formulas.equipMult,
 	expPct = Formulas.equipExpPct,
 	memberDef = Party.memberDef,
@@ -105,22 +110,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 	-- 付けられる人（探索中でない）と、付けたあとの変化
 	local slot = master.equipmentBases[item.baseId].slot
-	local rows = {}
-	for uid, adv in view.adventurers do
-		if Inventory.canEquip(adv.jobId, item.baseId, master) and not Party.isAdventurerBusy(view, uid) then
-			local curUid = adv.equipment[slot]
-			local cur = if curUid then view.equipment[curUid] else nil
-			local d, ratio = EquipChoice.delta(item, cur, master, deps)
-			local changes = EquipChoice.compare(view, adv, slot, item.uid, master, deps)
-			table.insert(rows, { uid = uid, adv = adv, delta = if ratio then ratio - 1 else d, changes = changes })
-		end
-	end
-	table.sort(rows, function(a, b)
-		if a.delta ~= b.delta then
-			return a.delta > b.delta
-		end
-		return a.uid < b.uid
-	end)
+	local rows = EquipChoice.wearers(view, item, master, deps)
 
 	if #rows == 0 then
 		local none = Components.text({
@@ -160,7 +150,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		}) :: TextButton
 		row.LayoutOrder = i
 		row.Parent = scroll
-		if r.delta > 0 then
+		if r.fits and r.gain > 0 then
 			ChestCommon.ring(row, C.okGreen, 3)
 		end
 		-- 顔はくぼみの部品。肖像は溝の面の中（溝の影が肖像にかかる）
@@ -199,13 +189,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		lv.Position = UDim2.fromOffset(90, 46)
 		lv.ZIndex = 3
 		lv.Parent = row
-		local txt, col = changeText(r.changes)
-		local d = Components.text({ text = txt, size = 23, color = col, font = Tokens.font.number })
-		d.AnchorPoint = Vector2.new(1, 0.5)
-		d.Position = UDim2.new(1, -16, 0.5, 0)
-		d.ZIndex = 3
-		d.Parent = row
-		if i == 1 and r.delta > 0 and Guide.is("equip") then
+		local txt, col = changeText(EquipChoice.compare(view, r.adv, slot, item.uid, master, deps))
+		if r.ratio then -- 護符は経験値の倍率
+			txt = Loc.key("UI.Common.xpMult", "XP ×{1}", { string.format("%.2f", r.ratio) })
+			col = if r.ratio >= 1 then C.upDark else C.warnDark
+		end
+		WarehouseCommon.wearInfo(row, r.power, r.gain, txt, col, 3)
+		if i == 1 and r.fits and r.gain > 0 and Guide.is("equip") then
 			Guide.mark(row, true, 18, true) -- 初回の誘導：Equip（D-244 ①・D-246 ①）
 		end
 		row.Activated:Connect(function()

@@ -65,7 +65,7 @@ return {
 			volume = 2,
 			gap = 0,
 			jitter = 0,
-		}, -- 凄さの数字「1/N」が数え上がっている間（ループ。ユーザーが作った音。D-400）
+		}, -- 開封の装備の戦力の数字が数え上がっている間（ループ。ユーザーが作った音。D-505）
 		odds_count_fix = {
 			asset = "rbxassetid://116841983382932",
 			by = "group 377268203",
@@ -73,7 +73,7 @@ return {
 			volume = 1.5,
 			gap = 0.1,
 			jitter = 0,
-		}, -- 凄さの数字「1/N」が決まった（ユーザーが作った音。D-400）
+		}, -- 開封の装備の戦力の数字が決まった（ユーザーが作った音。D-505）
 		fx_stamp = {
 			asset = "rbxassetid://130312067692211",
 			by = "group 377268203",
@@ -620,6 +620,7 @@ return {
 			jitter = 0,
 		}, -- 売却（コインのチャリン。一括売却はジャラジャラ）
 		equip_change = { same = "fx_equip", volume = 1, gap = 0.1, jitter = 0 }, -- 装備の付け替え
+		equip_power_up = { same = "party_levelup", volume = 1, gap = 0.1, jitter = 0 }, -- 自動装備で戦力が上がった（金具の音に続けて鳴る明るい上昇の音）
 		look_change = {
 			asset = "rbxassetid://104247411254056",
 			by = "group 377268203",

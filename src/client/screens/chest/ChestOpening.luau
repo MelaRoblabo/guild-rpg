@@ -20,6 +20,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local ChestFx = require("@game/ReplicatedStorage/Core/ChestFx")
+local Power = require("@game/ReplicatedStorage/Core/Power")
 local ChestCommon = require("./ChestCommon")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
@@ -53,20 +54,25 @@ local CHILDREN = Create.Children
 local FAST = 0.11 -- 自動売却だけの宝箱1つ（速すぎて何が起きたか見えなかったので少し待つ）
 local FAST_MIN = 0.05 -- 数が多くても、宝箱1つにこれだけは待つ
 local FAST_TOTAL = 5 -- 速い宝箱を全部開ける秒の目安（FAST_MIN より短くはしない）
-local SLOW = 0.5 -- 倉庫へ行く品が出た宝箱1つ
+local SLOW = 0.25 -- 倉庫へ行く品が出た宝箱1つ
 local HOLD_SKIP = 0.6 -- 長押しで飛ばすまで
-local OPEN_BEAT = 0.18 -- 品が全部倉庫へ行く宝箱：開いた絵を見せてから装備のマスに置き換えるまで
+local OPEN_BEAT = 0.09 -- 品が全部倉庫へ行く宝箱：開いた絵を見せてから装備のマスに置き換えるまで
 local CELL = 76
 local DETAIL_W = 400
 local CARD_PIC = 120 -- 右の詳細の装備の絵（面の低い端末でも、下の比べる棒と Equip まで収まる大きさ）
 local CARD_H = CARD_PIC + 10
 local COMPARE_H = 40 -- 詳細の比べる棒の行（棒 32 が入る高さ）
 local STRONGER_H = 22 -- その上の「Stronger for 名前」の1行（文字の余白は上の行の間に入る）
-local ODDS_H = 40 -- 札の下の凄さの数字「1/N」の行（D-400）
+local POWER_H = 40 -- 札の下の装備の戦力の行（D-505）
 local FEED_LINES = 8
 local GOLD_FLY_COINS = 5 -- Done で Gold のマスから所持金へ飛ばす金貨の数
 local SOLD_FLY_MAX = 40 -- Done で見えている売却のマスから飛ばす金貨の上限（それより多いマスは飛ばさずに空にする）
-local SLOT_WORD = { weapon = "Weapon", armor = "Armor", sub = "Accessory" }
+-- 枠の語（訳の表の Key と英語）
+local SLOT_WORD = {
+	weapon = { "UI.ChestOpening.slotWeapon", "Weapon" },
+	armor = { "UI.armor", "Armor" },
+	sub = { "UI.ChestOpening.slotAccessory", "Accessory" },
+}
 
 type Cell = {
 	frame: Frame,
@@ -363,14 +369,14 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		feedCard = new("Frame", {
 			Name = "Card",
 			Position = UDim2.fromOffset(0, 40),
-			Size = UDim2.new(1, 0, 0, CARD_H + ODDS_H),
+			Size = UDim2.new(1, 0, 0, CARD_H + POWER_H),
 			BackgroundTransparency = 1,
 			Parent = detail,
 		})
 		feedList = new("Frame", {
 			Name = "Lines",
-			Position = UDim2.fromOffset(0, 40 + CARD_H + ODDS_H + 10),
-			Size = UDim2.new(1, 0, 1, -(40 + CARD_H + ODDS_H + 10)),
+			Position = UDim2.fromOffset(0, 40 + CARD_H + POWER_H + 10),
+			Size = UDim2.new(1, 0, 1, -(40 + CARD_H + POWER_H + 10)),
 			BackgroundTransparency = 1,
 			ClipsDescendants = true,
 			[CHILDREN] = {
@@ -396,9 +402,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 		end
 	end
-	-- 凄さの数字「1/N」（D-400）：品の中身だけで決まる。開封の画面では動きも音もなしで出す
-	local function oddsLine(parent: Instance, y: number, item: any): boolean
-		local n = ChestFx.odds(item, master)
+	-- 装備の戦力（D-505）。戦力に入らない品（護符など）は出さず false を返す
+	local function powerLine(parent: Instance, y: number, item: any): boolean
+		local n = if Session.view then Power.item(Session.view, item, master) else 0
+		if n <= 0 then
+			return false
+		end
 		local label = Components.text({
 			text = "",
 			size = 32, -- 詳細の高さが足りない端末でもエンチャントの行と比べる棒を入れるため 38 → 32
@@ -406,10 +415,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			font = Tokens.font.number,
 			xAlign = Enum.TextXAlignment.Left,
 		})
-		label.Name = "Odds"
+		label.Name = "Power"
 		label.Position = UDim2.fromOffset(4, y)
 		label.Parent = parent
-		label.Text = "1/" .. HubState.formatNumber(n) -- この画面では数え上げず音も鳴らさない（品を押すたびに鳴ると煩わしい。2026-12-06）
+		Components.setParts(label, { Words.power, HubState.formatNumber(n) }) -- 数え上げず音も鳴らさない（品を押すたびに鳴ると煩わしい）
 		return true
 	end
 	-- 装備の大きな札（開いている間の倉庫行きの品・押したときの詳細）
@@ -442,13 +451,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		nm.TextWrapped = true
 		nm.Parent = card
 		local base = master.equipmentBases[item.baseId]
-		local rr = master.raw.Rarities[item.rarity]
+		local word = if base then SLOT_WORD[base.slot] else nil
 		local tag = Components.text({
-			text = ChestCommon.rarityShape(item.rarity)
-				.. " "
-				.. (if rr then rr.nameEn else "")
+			text = ChestCommon.rarityLabel(item.rarity)
 				.. "  ·  "
-				.. (if base then SLOT_WORD[base.slot] or "" else ""),
+				.. (if word then Loc.text(word[1], word[2]) else ""),
 			size = T.caption,
 			color = ChestCommon.rarityColor(item.rarity),
 			font = Tokens.font.bodyStrong,
@@ -619,7 +626,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			if item and feedCard and not skip then
 				(feedCard :: Frame):ClearAllChildren()
 				bigCard(feedCard :: Frame, item, 0)
-				oddsLine(feedCard :: Frame, CARD_H + 4, item)
+				powerLine(feedCard :: Frame, CARD_H + 4, item)
 			end
 		end
 		for _, e in r.autoSold or {} do
@@ -699,6 +706,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if v == nil then
 			return
 		end
+		local now: { [string]: number } = {}
 		for uid, c in equipCells do
 			for _, n in { "Badge", "Worn" } do
 				local b = c.frame:FindFirstChild(n)
@@ -715,7 +723,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				mark.ZIndex = 5
 				mark.TextStrokeTransparency = 0.2
 				mark.Parent = c.frame
-			elseif item and #Upgrades.forItem(v, uid, master, ChestCommon.deps) > 0 then
+			elseif item and #Upgrades.forItem(v, uid, master, ChestCommon.deps, now) > 0 then
 				-- 付けると強くなる：右上の ▲（D-351）
 				local b: Frame = new("Frame", {
 					Name = "Badge",
@@ -814,8 +822,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			bigCard(detail, item, 0)
 			local y = CARD_H + 10
-			if oddsLine(detail, y - 6, item) then
-				y += ODDS_H - 6
+			if powerLine(detail, y - 6, item) then
+				y += POWER_H - 6
 			end
 			if item.equippedBy then
 				local box, push = stackAt(y, 0)
@@ -884,8 +892,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local soldUid: string = uid
 			bigCard(detail, e.item, y)
 			y += CARD_H + 4
-			if oddsLine(detail, y - 6, e.item) then
-				y += ODDS_H - 6
+			if powerLine(detail, y - 6, e.item) then
+				y += POWER_H - 6
 			end
 			local box, push = stackAt(y, 74) -- 下の「残す」（高さ 66）と重ならないよう空ける
 			placeEnchant(push, e.item)

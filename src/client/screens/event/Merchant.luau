@@ -47,6 +47,7 @@ local CHILDREN = Create.Children
 local deps = {
 	value = Formulas.bulkSellValue,
 	canEquip = Inventory.canEquip,
+	fitsJob = Inventory.fitsJob,
 	equipMult = Formulas.equipMult,
 	expPct = Formulas.equipExpPct,
 	memberDef = Party.memberDef,

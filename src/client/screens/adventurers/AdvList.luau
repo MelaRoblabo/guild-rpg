@@ -6,6 +6,7 @@
 --   - 上の並んだタブ＝職業系統（全員・Warrior・Scout・Mage・Support）。その右に並べ方のボタン（面で並べ方・向き・状態）。
 --     並べ方と向きはサーバーに保存（D-117、SetListPrefs）。
 
+local AutoEquip = require("@game/ReplicatedStorage/Core/AutoEquip")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local AdvCommon = require("./AdvCommon")
 local Components = require("../../ui/Components")
@@ -28,7 +29,8 @@ local new = Create.new
 local CHILDREN = Create.Children
 local deps = AdvCommon.deps
 
-local SORT_GLYPH = { level = "Lv", attack = I.attack, maxHp = I.hp, hired = I.bell, rebirths = I.rebirth }
+local SORT_GLYPH =
+	{ level = "Lv", power = Words.power, attack = I.attack, maxHp = I.hp, hired = I.bell, rebirths = I.rebirth }
 local STATE_GLYPH = { all = I.all, wait = "@cart_waiting", exploring = "@cart_exploring", none = "○" }
 
 local function smallText(text: string, size: number, color: Color3, parent: GuiObject, z: number): TextLabel
@@ -137,7 +139,7 @@ local function tray(
 	return outer, row
 end
 
-local function card(view: any, adv: any, order: number, onClick: () -> ()): TextButton
+local function card(view: any, adv: any, order: number, better: boolean, onClick: () -> ()): TextButton
 	local job = master.jobs[adv.jobId]
 	-- カード：細い真鍮の縁と一段明るい木（D-395）
 	local b =
@@ -197,7 +199,7 @@ local function card(view: any, adv: any, order: number, onClick: () -> ()): Text
 	-- 右上：転生できる「!」、もっと良い装備の ▲
 	if adv.level >= adv.levelCap then
 		dot(b, "!", C.notice, C.inkWhite, UDim2.new(1, -4, 0, 4))
-	elseif Roster.anyBetterGear(view, adv, master, deps) then
+	elseif better then
 		dot(b, I.up, C.okGreen, C.inkDark, UDim2.new(1, -4, 0, 4))
 	end
 	if adv.locked then
@@ -381,11 +383,13 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		fitCells()
 		scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCells)
 		local uids = Roster.list(view, line, stateFilter, prefs, master, deps)
+		local stock = AutoEquip.stock(view, master) -- もっと良い装備の ▲（自動装備と同じ計算：D-501）
 		for i, uid in uids do
-			card(view, view.adventurers[uid], i, function()
+			local adv = view.adventurers[uid]
+			local better = next((AutoEquip.choose(view, adv, stock, {}, master))) ~= nil
+			card(view, adv, i, better, function()
 				api.open("AdvDetail", { uid = uid })
-			end).Parent =
-				scroll
+			end).Parent = scroll
 		end
 		-- 上限までの残りを点線の空き枠で（絞り込んでいないときだけ）
 		if line == "all" and stateFilter == "all" then
@@ -433,7 +437,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				end
 			end
 			local sorts = {}
-			for _, id in { "level", "attack", "maxHp", "hired", "rebirths" } do
+			for _, id in { "level", "power", "attack", "maxHp", "hired", "rebirths" } do
 				table.insert(sorts, { id = id, text = SORT_GLYPH[id], on = prefs.advSort == id })
 			end
 			table.insert(sorts, { id = "dir", text = if prefs.advDesc then "▼" else "▲", on = false })
