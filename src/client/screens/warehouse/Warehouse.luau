@@ -20,6 +20,10 @@ local EquipChoice = require("../../adventurers/EquipChoice")
 local Motion = require("../../ui/Motion")
 local Portrait = require("../../ui/Portrait")
 local ChestCommon = require("../chest/ChestCommon")
+local AdOffer = require("../../shop/AdOffer")
+local FreeSources = require("../../shop/FreeSources")
+local Offer = require("../../shop/Offer")
+local Store = require("../../shop/Store")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local Art = require("../../ui/Art")
@@ -685,7 +689,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				if def.useEn then
 					local use: Frame = new("Frame", {
 						Name = "UseAt",
-						LayoutOrder = 4,
+						LayoutOrder = 5,
 						Size = UDim2.fromScale(1, 0),
 						AutomaticSize = Enum.AutomaticSize.Y,
 						BackgroundColor3 = C.ch13,
@@ -717,6 +721,82 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					where.Size = UDim2.fromScale(1, 0)
 					where.TextWrapped = true
 					where.Parent = use
+				end
+				-- 入手先：無料の道を先に、その下に買う・広告のボタン
+				local offer = Store.offerFor(itemPick)
+				local sources = FreeSources.of(itemPick, view, Game.query.quests(view, master), master)
+				if #sources > 0 then
+					local get: Frame = new("Frame", {
+						Name = "GetFree",
+						LayoutOrder = if ((view.items or {})[itemPick] or 0) > 0 then 6 else 4, -- 0個なら入手先を先に
+						Size = UDim2.fromScale(1, 0),
+						AutomaticSize = Enum.AutomaticSize.Y,
+						BackgroundColor3 = C.ch13,
+						[CHILDREN] = {
+							Components.corner(8),
+							Components.padding(8, 12, 8, 12),
+							new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
+						},
+						Parent = rightContent,
+					})
+					local title = Components.text({
+						text = Words.itemInfo.getAt,
+						size = 21,
+						color = C.numHi,
+						font = Tokens.font.bodyStrong,
+						xAlign = Enum.TextXAlignment.Left,
+					})
+					title.Parent = get
+					for i, src in sources do
+						local word = (Words.source :: any)[src.kind] or Words.merchant
+						local line = Components.text({
+							text = if src.total
+								then Loc.fmt(word, src.done, src.total)
+								elseif src.minutes then Loc.fmt(word, src.minutes)
+								else word,
+							size = 21,
+							color = C.inkLight,
+							font = Tokens.font.bodyStrong,
+							xAlign = Enum.TextXAlignment.Left,
+						})
+						line.TextTransparency = if src.left then 0 else Tokens.transparency.disabledInk -- 今はもう済んだ道
+						line.LayoutOrder = i
+						line.AutomaticSize = Enum.AutomaticSize.Y
+						line.Size = UDim2.fromScale(1, 0)
+						line.TextWrapped = true
+						line.Parent = get
+					end
+				end
+				AdOffer.attach(
+					actions,
+					itemPick,
+					{ width = 340, picture = true },
+					function(b) -- 広告を見て1個（1日1回）
+						b.LayoutOrder = 1
+					end
+				)
+				if offer then
+					local buy: GuiObject?
+					if offer.random then
+						-- 抽選に使う品は確率を見てから買えるよう、確率のあるショップへ（D-458 ⑤）
+						buy = Components.button({
+							kind = "gold",
+							width = 260,
+							height = 66,
+							image = Art.item(itemPick),
+							label = Words.shop.open,
+							name = "OpenShop",
+							onClick = function()
+								Nav.open("Shop")
+							end,
+						})
+					else
+						buy = Offer.button(itemPick, "warehouse", { width = 220 })
+					end
+					if buy then
+						buy.LayoutOrder = 2
+						buy.Parent = actions
+					end
 				end
 			end
 		end

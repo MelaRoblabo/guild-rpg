@@ -2592,7 +2592,7 @@ end
 
 -- 購入を渡す（サーバー専用：ProcessReceipt から）。同じ購入の番号は二度渡さない
 handlers.GrantPurchase = function(state, cmd, ctx)
-	local ev, err = Shop.grant(state, cmd.productId, cmd.purchaseId, ctx.now, ctx.master)
+	local ev, err = Shop.grant(state, cmd.productId, cmd.purchaseId, ctx.now, ctx.master, cmd.ad == true)
 	if err then
 		return fail(err)
 	end

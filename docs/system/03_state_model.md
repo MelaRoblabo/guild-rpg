@@ -224,7 +224,7 @@ export type PlayerState = {
 	rareDrop: { day: number, counts: { [string]: number } }?,  -- レアダンジョンのレアドロップ（D-329・D-413）：その日（Calendar.dayIndex）に出た品ごとの数。1日 rareDungeonDrops の行ごとに dailyCap まで。version 20（v24 で count から counts に）
 	raidRank: number,                 -- レイドの段位（D-412）：次に出るボスの段位（1から）。倒したら +1。version 24
 	totals: { clears: number, rebirths: number },  -- 踏破・転生の回数の累計（D-414：拡張の条件。クライアントにも送る）。チュートリアルの冒険は数えない。version 24
-	shop: { receipts: { [string]: true }, receiptOrder: { string }, firstTime: { [string]: true }, passes: { [string]: true }, vipDay: number?, offerDay: number? },
+	shop: { receipts: { [string]: true }, receiptOrder: { string }, firstTime: { [string]: true }, passes: { [string]: true }, vipDay: number?, offerDay: number?, adDay: number? }, -- adDay：広告のお礼を最後に受け取った日
 	                                  -- Robux の購入の記録（D-458。src/core/Shop.luau）。receipts・receiptOrder は受け取り済みの購入の番号（同じ購入を二度渡さない。receiptMemory 件まで、古い順に忘れる。クライアントには送らない）。
 	                                  -- firstTime は買った初回限定、passes は持っているゲームパス（サーバーが Roblox に確かめて SetPass で書く）、vipDay は VIP の毎日の受け取りをした日、offerDay は勧めの窓を最後に出した日（どちらも Calendar の日）。version 27
 	raid: { eventSlot: number, rank: number?, hp: number, damage: number, defeated: boolean, parties: { number }, arrived: number }?,  -- 今のレイドボスの進み具合（D-152。自分専用）。version 10。rank は出発したときの段位（D-412）

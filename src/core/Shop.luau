@@ -7,6 +7,7 @@
 --     passes = { [パスID] = true },        -- 持っているゲームパス（サーバーが Roblox に確かめて書く）
 --     vipDay = number?,                     -- VIP の毎日の受け取りをした日（Calendar の日）
 --     offerDay = number?,                   -- 勧めの窓を最後に出した日（1日1回まで：D-458）
+--     adDay = number?,                      -- 広告のお礼を最後に受け取った日（1日1回まで：D-512）
 --   }
 --   購入もゲームの中の入手も「所持数を足す」で同じに扱う（10章 §2）。
 
@@ -16,7 +17,7 @@ local Inventory = require("./Inventory")
 local Shop = {}
 
 function Shop.newState(): any
-	return { receipts = {}, receiptOrder = {}, firstTime = {}, passes = {}, vipDay = nil }
+	return { receipts = {}, receiptOrder = {}, firstTime = {}, passes = {}, vipDay = nil, adDay = nil }
 end
 
 -- 古いセーブ（shop がない）でも読めるようにする
@@ -67,7 +68,15 @@ end
 
 -- 購入を渡す（サーバー専用：Roblox の ProcessReceipt から）。同じ購入の番号は二度渡さない
 -- 戻り値：(出来事, エラー)。すでに渡した購入は ALREADY_GRANTED（呼ぶ側は「渡し済み」として完了を返す）
-function Shop.grant(state: any, productId: string, purchaseId: string, now: number, master: any): (any?, string?)
+-- ad：広告を見たお礼として届いた（Robux は払っていない）。見終わった人には必ず渡し、今日の分を使ったことにする
+function Shop.grant(
+	state: any,
+	productId: string,
+	purchaseId: string,
+	now: number,
+	master: any,
+	ad: boolean?
+): (any?, string?)
 	local product = master.products[productId]
 	if product == nil then
 		return nil, "PRODUCT_NOT_FOUND"
@@ -90,9 +99,28 @@ function Shop.grant(state: any, productId: string, purchaseId: string, now: numb
 		local old = table.remove(s.receiptOrder, 1)
 		s.receipts[old] = nil
 	end
+	if ad then
+		s.adDay = Calendar.dayIndex(now)
+		return { type = "AdRewarded", at = now, productId = productId, items = table.clone(product.items) }, nil
+	end
 	state.stats.robuxSpent = (state.stats.robuxSpent or 0) + product.price
 	state.stats.purchases = (state.stats.purchases or 0) + 1
 	return { type = "PurchaseGranted", at = now, productId = productId, items = table.clone(product.items) }, nil
+end
+
+-- 広告を今見られるか（D-512。持っている数が0のときだけ・1日1回）。端末のボタンと、サーバーが広告を出す前の両方で使う
+function Shop.adReady(state: any, now: number, master: any): boolean
+	local ad = master.shop.ad
+	if ad.robloxId <= 0 then
+		return false
+	end
+	for itemId in ad.items do
+		if ((state.items or {})[itemId] or 0) > 0 then
+			return false
+		end
+	end
+	local s = state.shop
+	return s == nil or s.adDay ~= Calendar.dayIndex(now)
 end
 
 -- ゲームパスを持っているか書く（サーバー専用：入ったとき・買った直後に Roblox に確かめて）

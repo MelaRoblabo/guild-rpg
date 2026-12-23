@@ -143,7 +143,15 @@ Words.hint = {
 -- 装備の枠・倉庫のタブの語（D-245）と、語が入るタブの幅
 -- 倉庫の詳細：装備できる職業（全部なら1つの札、少ない側だけを並べる）とアイテムの説明の見出し
 Words.gearJobs = { all = "All jobs", notFor = "Not for", more = "+%d more" }
-Words.itemInfo = { useAt = "Use at" }
+Words.itemInfo = { useAt = "Use at", getAt = "Get for free" }
+-- 無料の入手先（倉庫の詳細・手鏡がないとき。shop/FreeSources の kind：D-513）
+Words.source = {
+	daily = "Daily Quests %d/%d",
+	weekly = "Weekly Quests %d/%d",
+	playtime = "Play %d min in a day",
+	firstClear = "Clear new dungeons",
+}
+Words.watchAd = "Watch ad for 1 Locket" -- 広告を見てもらえる物を書く（Roblox の決まり：D-512）
 Words.slot = { weapon = "Weapons", armor = "Armor", sub = "Accessories", items = "Items" }
 Words.slotWidth = { weapon = 160, armor = 140, sub = 190, items = 130 }
 
@@ -347,6 +355,9 @@ Words.firstClear = "First clear" -- 未踏破のダンジョンの初回踏破�
 Words.weekly = "Weekly" -- 転生でロケットがないとき：ウィークリーの進み（D-331 ②）
 Words.rareMirror = "May drop" -- レアダンジョンの札：手鏡が出ることがある（D-331 ④）
 Words.reason.noLocket = "No Locket. Clear all weekly quests or buy one" -- 顔を残すを押せない（D-331 ②）
+Words.reason.noMirror = "No Mirror. Finish your quests to get more" -- 手鏡が0で、買えない人（有料の抽選の制限：D-513）
+Words.reason.adClosed = "Watch the whole ad to get the Locket" -- 広告を途中で閉じた
+Words.reason.adFailed = "No ad right now. Try again later" -- 広告を出せなかった
 Words.reason.robuxSoon = "Robux shop opens soon" -- Robux の購入はまだ（M9）
 Words.reason.passOwned = "You already own this" -- 持っているゲームパス（D-458）
 -- ショップ（D-458）

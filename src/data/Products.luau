@@ -72,6 +72,17 @@ return {
 			items = { itm_training_ticket = 10 },
 		},
 	},
+	-- 広告（Roblox 公式の動画の広告）を最後まで見たお礼（D-512）。Roblox の決まりで、お礼は商品（Developer Products）で、
+	-- 抽選の品にはできない（手鏡・チケットは不可）。持っている数が0のときだけ・1日1回（Calendar の日）
+	--   robloxId が 0 なら広告のボタンもショップの品も出さない。ショップにも1個の品として並ぶ（お礼は店でも買える品という決まり）
+	--   2026-12-23 に開発版と本番の両方に Open Cloud で作った（29 R はユーザーの判断）
+	ad = {
+		id = "prd_locket_one",
+		robloxId = 3750523285,
+		robloxIdProd = 3750523297,
+		price = 29,
+		items = { itm_potion_appearance_keep = 1 },
+	},
 	passes = {
 		{
 			id = "pass_speed2x",

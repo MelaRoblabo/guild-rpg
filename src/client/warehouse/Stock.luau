@@ -109,9 +109,16 @@ end
 -- アイテムのタブ：持っているチケット・ポーション（売却用アイテムは手に入れたときに売るので出さない：D-167）。データの順
 function Stock.items(state: any, master: any): { { itemId: string, count: number } }
 	local out = {}
+	local sold = {}
+	for _, p in master.raw.Products.products do
+		for id in p.items do
+			sold[id] = true
+		end
+	end
 	for _, row in master.raw.Items do
 		local n = (state.items or {})[row.id] or 0
-		if n > 0 and row.kind ~= "sellable" then
+		-- 店で買える品は0個でも並べる（詳細に入手先を出す：D-513）
+		if (n > 0 or sold[row.id]) and row.kind ~= "sellable" then
 			table.insert(out, { itemId = row.id, count = n })
 		end
 	end

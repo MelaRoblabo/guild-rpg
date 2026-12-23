@@ -1,5 +1,6 @@
 --!strict
 -- ショップの品の一覧（D-458・D-459）と、有料の抽選の品の確率の表（D-458 ⑤）
+local FreeSources = require("../src/client/shop/FreeSources")
 local Game = require("../src/core/Game")
 local MasterData = require("../src/core/MasterData")
 local Data = require("../src/data")
@@ -80,6 +81,59 @@ return function(t)
 		)
 	end)
 
+	describe("D-513 無料の入手先（FreeSources）と広告のお礼の品", function()
+		local function sources(itemId: string, change: ((any) -> ())?): { [string]: any }
+			local s = Game.newState(master, 1, T0)
+			if change then
+				change(s)
+			end
+			local out = {}
+			for _, x in FreeSources.of(itemId, viewOf(s), Game.query.quests(s, master), master) do
+				out[x.kind] = x
+			end
+			return out
+		end
+		it(
+			"D-329・D-434 ロケットはウィークリーと初回踏破、手鏡はデイリーとプレイ時間30分も",
+			function()
+				local l = sources("itm_potion_appearance_keep")
+				expect(l.weekly ~= nil and l.firstClear ~= nil).toBe(true)
+				expect(l.daily).toBe(nil)
+				expect(l.playtime).toBe(nil)
+				local m = sources("itm_potion_appearance_change")
+				expect(m.daily ~= nil and m.weekly ~= nil).toBe(true)
+				expect(m.playtime.minutes).toBe(30)
+				expect(sources("itm_slot_ticket").merchant ~= nil).toBe(true)
+			end
+		)
+		it("D-513 もう済んだ道は left が false", function()
+			local x = sources("itm_potion_appearance_change", function(s)
+				s.quests.daily.bonusClaimed = true
+				for _, d in Data.Dungeons do
+					s.clearedDungeons[d.id] = true
+				end
+			end)
+			expect(x.daily.left).toBe(false)
+			expect(x.firstClear.left).toBe(false)
+			expect(x.weekly.left).toBe(true)
+		end)
+		it(
+			"D-512 ロケット1個の品は Roblox の商品ができてから並び、足りないときの入口は3個のまま",
+			function()
+				local d = Fixtures.clone(Data)
+				d.Products.ad.robloxId = 0
+				local s = Game.newState(master, 1, T0)
+				expect(ids(StoreList.entries(viewOf(s), MasterData.load(d), 0, false)).prd_locket_one).toBe(nil)
+				d.Products.ad.robloxId = 1
+				local m = MasterData.load(d)
+				expect(ids(StoreList.entries(viewOf(s), m, 0, false)).prd_locket_one.count).toBe(1)
+				expect((StoreList.regularFor("itm_potion_appearance_keep", viewOf(s), m, 0, false) :: any).id).toBe(
+					"prd_locket"
+				)
+			end
+		)
+	end)
+
 	describe("D-458 本番と開発版のエクスペリエンス（2026-12-21 本番を分けた）", function()
 		it(
 			"D-458 本番の宇宙では商品・パスの番号を本番のもの（robloxIdProd）にし、ほかの宇宙ではそのまま",
@@ -96,6 +150,10 @@ return function(t)
 					expect(row.robloxIdProd > 0).toBe(true) -- 本番でも全部買える（2026-12-21 に作った）
 					expect(row.robloxIdProd ~= row.robloxId).toBe(true)
 				end
+				local ad = Data.Products.ad -- 広告のお礼の品（ロケット1個）
+				expect(prod.shop.ad.robloxId).toBe(ad.robloxIdProd)
+				expect(prod.products[ad.id].robloxId).toBe(ad.robloxIdProd)
+				expect(ad.robloxIdProd > 0 and ad.robloxIdProd ~= ad.robloxId).toBe(true)
 				for _, gameId in { U.dev, 0 } do
 					expect(MasterData.forUniverse(Data, gameId)).toBe(Data)
 				end

@@ -127,6 +127,9 @@ return {
 		-- コミュニティ参加のお礼（D-462）：アイテムごとに入りを1つ。品の名前は communitySku
 		community = "Gameplay",
 		communitySku = "CommunityJoin",
+		-- 広告を見たお礼：アイテムごとに入りを1つ。品の名前は adSku
+		ad = "TimedReward",
+		adSku = "RewardedAd",
 	},
 
 	-- 独自のイベント（LogCustomEvent。D-387 ⑥・D-390 §4）。fields＝項目の名前（3つまで。値は帯か決まった候補）
@@ -176,12 +179,12 @@ return {
 			target = { "unlock", "expansion", "hire", "rebirth", "train", "dispatch", "merchant", "smith" },
 		},
 		StoreViewed = {
-			place = { "shop", "hire", "rebirth_bonus", "rebirth_face", "rebirth_keep", "train" },
+			place = { "shop", "hire", "rebirth_bonus", "rebirth_face", "rebirth_keep", "train", "warehouse" },
 			kind = { "page", "window" },
 		},
 		-- product は Products の表の ID だけ通す（core の fromClient）
 		StorePrompted = {
-			place = { "shop", "hire", "rebirth_bonus", "rebirth_face", "rebirth_keep", "train" },
+			place = { "shop", "hire", "rebirth_bonus", "rebirth_face", "rebirth_keep", "train", "warehouse" },
 		},
 	},
 

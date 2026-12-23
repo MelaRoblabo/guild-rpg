@@ -2863,6 +2863,7 @@ local function validateAnalytics(c: Checker, d: any)
 			for _, p in P.products or {} do
 				need(`Products {p.id}`, p.items)
 			end
+			need("Products.ad", P.ad and P.ad.items)
 			need("Products.vipDaily", P.vipDaily)
 			need("Engage.communityReward", d.Engage and d.Engage.communityReward)
 		end
@@ -2879,7 +2880,7 @@ local function validateAnalytics(c: Checker, d: any)
 				c:error(`Analytics.economy.byCommand.{cmd}`, `取引の種類が違う: {t}`)
 			end
 		end
-		for _, key in { "advance", "other", "purchase", "vipDaily", "community" } do
+		for _, key in { "advance", "other", "purchase", "vipDaily", "community", "ad" } do
 			if not types[E[key]] then
 				c:error(`Analytics.economy.{key}`, `取引の種類が違う: {tostring(E[key])}`)
 			end
@@ -3031,6 +3032,26 @@ local function validateProducts(c: Checker, d: any)
 		items(p .. ".items", row.items)
 		if row.firstTime then
 			c:ref(p .. ".regularId", row.regularId, productIds)
+		end
+	end
+	-- 広告のお礼：抽選に使う品（products の random の中身）は Roblox の決まりで置けない
+	local ad = P.ad
+	if type(ad) ~= "table" then
+		c:error("Products.ad", "表が必要")
+	else
+		if type(ad.id) ~= "string" or string.sub(ad.id, 1, 4) ~= "prd_" or productIds[ad.id] then
+			c:error("Products.ad.id", "prd_ で始まる、products にない ID が必要")
+		end
+		c:integer("Products.ad.robloxId", ad.robloxId, 0)
+		c:integer("Products.ad.robloxIdProd", ad.robloxIdProd, 0)
+		c:integer("Products.ad.price", ad.price, 1)
+		items("Products.ad.items", ad.items)
+		for _, row in P.products or {} do
+			for id in row.items or {} do
+				if row.random and type(ad.items) == "table" and ad.items[id] then
+					c:error(`Products.ad.items.{id}`, "抽選に使う品は広告のお礼にできない")
+				end
+			end
 		end
 	end
 	for i, row in P.passes or {} do
@@ -3311,6 +3332,7 @@ function MasterData.forUniverse(data: any, gameId: number): any
 	local products = table.clone(P)
 	products.products = swap(P.products)
 	products.passes = swap(P.passes)
+	products.ad = swap({ P.ad })[1]
 	local out = table.clone(data)
 	out.Products = products
 	return out
@@ -3431,7 +3453,11 @@ function MasterData.load(data: any): any
 		relicsByDungeon = relicsByDungeon, -- [大型ダンジョンの ID] = レリック
 		signaturesByDungeon = signaturesByDungeon, -- [dungeonId] = 特産品の行の一覧（データの順）
 		expansions = byId(data.Expansions),
-		products = byId(data.Products.products), -- Robux で売る品（D-458）
+		products = (function() -- Robux で売る品（D-458）と、広告のお礼の品
+			local out = byId(data.Products.products)
+			out[data.Products.ad.id] = data.Products.ad
+			return out
+		end)(),
 		passes = byId(data.Products.passes),
 		shop = data.Products, -- 商品の表の全体（travelMult・vipDaily・receiptMemory）
 		engage = data.Engage, -- お気に入り・コミュニティを勧める（D-462）

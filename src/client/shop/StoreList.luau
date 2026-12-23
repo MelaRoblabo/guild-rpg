@@ -43,7 +43,12 @@ end
 function StoreList.entries(view: any, master: any, today: number, restricted: boolean): { Entry }
 	local shop = view.shop or { firstTime = {}, passes = {} }
 	local out: { Entry } = {}
-	for _, p in master.raw.Products.products do
+	-- 広告のお礼の品（ロケット1個）は、Roblox の商品ができてから並べる（通常の品より後ろ）
+	local rows = table.clone(master.raw.Products.products)
+	if master.raw.Products.ad.robloxId > 0 then
+		table.insert(rows, master.raw.Products.ad)
+	end
+	for _, p in rows do
 		local skip = (p.random and restricted) or (p.firstTime and shop.firstTime[p.id] == true)
 		if not skip then
 			local itemId, count = only(p.items)

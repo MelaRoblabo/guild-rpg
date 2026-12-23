@@ -9,12 +9,15 @@
 
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
+local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
 local Portrait = require("../../ui/Portrait")
 local RebirthCommon = require("./RebirthCommon")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local FreeSources = require("../../shop/FreeSources")
+local Game = require("@game/ReplicatedStorage/Core/Game")
 local Offer = require("../../shop/Offer")
 local Tokens = require("../../ui/Tokens")
 local Words = require("../../ui/Words")
@@ -210,7 +213,9 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				end
 				if potions <= 0 then
 					-- 手鏡を買う（Roblox の購入画面を重ね、閉じるとこの画面に戻る：D-226 ④・D-458 ③⑥）
-					Offer.buy("itm_potion_appearance_change", "rebirth_face", actions)
+					if not Offer.buy("itm_potion_appearance_change", "rebirth_face", actions) then
+						Motion.reason(actions, Words.reason.noMirror) -- 有料の抽選を買えない人
+					end
 					return
 				end
 				busy = true
@@ -227,6 +232,20 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		reroll.Parent = actions
 		if potions <= 0 then
 			Offer.window("itm_potion_appearance_change", "rebirth_face")
+			-- 無料の入手先のうち、まだもらえるクエスト（課金だけを見せない：D-331 ②と同じ札）
+			for _, src in FreeSources.of("itm_potion_appearance_change", view, Game.query.quests(view, master), master) do
+				if src.left and src.total then
+					local free = Components.chip("✔", {
+						Loc.fmt((Words.source :: any)[src.kind], src.done, src.total),
+						"▶",
+						RebirthCommon.icon.look,
+					}, C.bronzeHi)
+					free.Name = "FreeMirror"
+					free.LayoutOrder = 0
+					free.Parent = actions
+					break
+				end
+			end
 		end
 	end
 	local nice = Components.button({

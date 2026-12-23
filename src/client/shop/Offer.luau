@@ -289,12 +289,16 @@ function Offer.start()
 	end)
 	Session.events:connect(function(_reason: string, events: { any })
 		for _, ev in events do
-			if ev.type == "PurchaseGranted" then
+			if ev.type == "PurchaseGranted" or ev.type == "AdRewarded" then
 				purchased = true
 			end
 			if
-				(ev.type == "PurchaseGranted" or ev.type == "VipClaimed" or ev.type == "CommunityRewarded")
-				and type(ev.items) == "table"
+				(
+					ev.type == "PurchaseGranted"
+					or ev.type == "VipClaimed"
+					or ev.type == "CommunityRewarded"
+					or ev.type == "AdRewarded"
+				) and type(ev.items) == "table"
 			then
 				if open then
 					(open :: any):Destroy()

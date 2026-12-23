@@ -464,6 +464,7 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 ## 20. Robux で売る品（Products.luau、D-458）
 
 - `products`：1回ごとに買う品（Developer Products）。`id`（prd_）・`robloxId`（Roblox の商品の番号。0 はまだ作っていない＝買えない）・`price`（画面に出す Robux。Roblox の設定とそろえる）・`items`（{ [アイテムID] = 数 }）・`firstTime`（初回限定。アカウントで1回）・`regularId`（初回限定と同じ中身の通常の品）・`random`（中身が抽選に使われる品：手鏡・チケット。確率を出し、PolicyService で買えない人には出さない）。
+- `ad`（D-512）：広告（Roblox 公式の動画の広告）を最後まで見たお礼の品。形は `products` の行と同じ（1つだけ）。持っている数が0のときだけ・1日1回。`robloxId` が 0 の間は広告もショップの1個の品も出さない。抽選に使う品（`random` の中身）は Roblox の決まりで置けない（検証で止める）。
 - `passes`：ゲームパス。`id`（pass_）・`robloxId`・`price`・`effects`（`speed2x`＝ダンジョンへの行き帰りの移動が `travelMult` 倍。マップイベントの移動には効かない。`vipDaily`＝毎日 `vipDaily` を受け取れる）。
 - `travelMult`：速度2倍の片道の秒の倍率（0.5）。`vipDaily`：VIP の毎日の受け取り。`receiptMemory`：覚える受け取り済みの購入の番号の数。
 - 関係する定数：`firstRebirthFreeRerolls`（最初の転生だけの無料の引き直し 10 回。2回目からは `rebirthFreeRerolls`）。アイテム `itm_training_ticket`（kind = training_ticket。1枚でトレーニング1回、ゴールドを払わない）。

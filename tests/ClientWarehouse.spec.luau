@@ -142,5 +142,20 @@ return function(t)
 			expect(ids.itm_potion_appearance_change).toBe(1)
 			expect(ids.itm_bone_fragment).toBe(nil)
 		end)
+		it(
+			"D-513 店で買える品は0個でも並べる（入手先を出すため）。ほかの品は持っているときだけ",
+			function()
+				local s = state()
+				s.items = {}
+				local ids = {}
+				for _, r in Stock.items(s, master) do
+					ids[r.itemId] = r.count
+				end
+				expect(ids.itm_potion_appearance_keep).toBe(0)
+				expect(ids.itm_potion_appearance_change).toBe(0)
+				expect(ids.itm_training_ticket).toBe(0)
+				expect(ids.itm_potion_job_warrior).toBe(nil)
+			end
+		)
 	end)
 end

@@ -346,6 +346,28 @@ return function(t)
 				expect(e[1].sku).toBe("prd_locket_first")
 			end
 		)
+		it(
+			"D-512 広告を見たお礼は TimedReward の入り（RewardedAd）で、購入には数えない",
+			function()
+				local s = oldPlayer()
+				local before = Analytics.snapshot(s)
+				local r = Game.execute(
+					s,
+					{ type = "GrantPurchase", productId = "prd_locket_one", purchaseId = "ad1", ad = true },
+					{ now = T0, master = master, online = true }
+				)
+				local records = Analytics.collect(before, s, r.events, master, { now = T0 })
+				local e = ofKind(records, "economy")
+				expect(#e).toBe(1)
+				expect(e[1].currency).toBe("itm_potion_appearance_keep")
+				expect(e[1].amount).toBe(1)
+				expect(e[1].transaction).toBe("TimedReward")
+				expect(e[1].sku).toBe("RewardedAd")
+				for _, c in ofKind(records, "custom") do
+					expect(c.name ~= "Purchased").toBe(true)
+				end
+			end
+		)
 		it("D-458 VIP の毎日の品は TimedReward の入り（VipDaily）", function()
 			local s = oldPlayer()
 			Game.execute(

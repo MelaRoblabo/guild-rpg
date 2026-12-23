@@ -213,7 +213,7 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 	for _, ev in events do
 		local ty = ev.type
 		if
-			(ty == "PurchaseGranted" or ty == "VipClaimed" or ty == "CommunityRewarded")
+			(ty == "PurchaseGranted" or ty == "VipClaimed" or ty == "CommunityRewarded" or ty == "AdRewarded")
 			and type(ev.items) == "table"
 		then
 			-- Robux で買った品・VIP の毎日の品（D-458 M9-4）・コミュニティ参加のお礼（D-462）：
@@ -235,10 +235,12 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 					transaction = if ty == "PurchaseGranted"
 						then E.purchase
 						elseif ty == "VipClaimed" then E.vipDaily
+						elseif ty == "AdRewarded" then E.ad
 						else E.community,
 					sku = if ty == "PurchaseGranted"
 						then tostring(ev.productId)
 						elseif ty == "VipClaimed" then E.vipSku
+						elseif ty == "AdRewarded" then E.adSku
 						else E.communitySku,
 				})
 			end

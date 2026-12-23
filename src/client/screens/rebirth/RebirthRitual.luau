@@ -28,6 +28,7 @@ local Root = require("../../ui/Root")
 local RebirthCommon = require("./RebirthCommon")
 local Screen = require("../Screen")
 local Session = require("../../Session")
+local AdOffer = require("../../shop/AdOffer")
 local Offer = require("../../shop/Offer")
 local Sfx = require("../../audio/Sfx")
 local StatHelp = require("../../ui/StatHelp")
@@ -636,6 +637,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			paintAfter()
 		end)
 		keepBtn = btn
+		-- ロケットが0：使えないスイッチの場所に、広告を見て1個もらうボタン（1日1回。出せるときだけ）
+		AdOffer.attach(btn, "itm_potion_appearance_keep", { width = 290, picture = false }, function(b)
+			(btn:FindFirstChild("Switch") :: Frame).Visible = false
+			b.AnchorPoint = Vector2.new(1, 0.5)
+			b.Position = UDim2.new(1, -6, 0.5, 1)
+		end)
 	end
 	paintAfter()
 	paintKeep()

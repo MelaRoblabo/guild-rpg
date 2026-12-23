@@ -101,6 +101,10 @@ end
 
 function Purchases.start(sessions: any, master: any)
 	local productIds = index(master.raw.Products.products)
+	local adProduct = master.raw.Products.ad -- 広告のお礼の品（ショップでも買える）
+	if adProduct.robloxId > 0 then
+		productIds[adProduct.robloxId] = adProduct.id
+	end
 	local passIds = index(master.raw.Products.passes)
 
 	MarketplaceService.ProcessReceipt = function(info: any): Enum.ProductPurchaseDecision
@@ -121,6 +125,7 @@ function Purchases.start(sessions: any, master: any)
 			type = "GrantPurchase",
 			productId = productId,
 			purchaseId = tostring(info.PurchaseId),
+			ad = info.ProductPurchaseChannel == Enum.ProductPurchaseChannel.AdReward, -- 広告を見たお礼
 		})
 		if not result.ok and result.error ~= "ALREADY_GRANTED" then
 			warn(`[Purchases] 購入を渡せなかった（{info.PlayerId}、{productId}）：{result.error}`)

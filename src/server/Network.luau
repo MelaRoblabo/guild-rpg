@@ -15,6 +15,7 @@ local AnalyticsCore = require("@game/ReplicatedStorage/Core/Analytics")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Protocol = require("@game/ReplicatedStorage/Core/Protocol")
 local Config = require("./Config")
+local Ads = require("./Ads")
 local Community = require("./Community")
 
 local Network = {}
@@ -135,6 +136,10 @@ function Network.start(sessions: any)
 		end
 		if type(command) == "table" and command.type == "Sync" then
 			return { ok = true, seq = session.seq, view = session.lastView, overrides = session.overrides }
+		end
+		-- 広告を見る（D-512）：見ている間（最長30秒ほど）待つので、ほかのコマンドを止めないよう順番を取らない
+		if type(command) == "table" and command.type == "WatchAd" then
+			return Ads.watch(player, session, sessions:masterOf(session))
 		end
 		local valid, reason = Protocol.validateCommand(command)
 		if not valid then

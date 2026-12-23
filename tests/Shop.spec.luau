@@ -46,6 +46,80 @@ return function(t)
 		return table.concat(lines, "\n")
 	end
 
+	describe(
+		"広告を見たお礼（ロケット1個。持っている数が0のときだけ・1日1回）",
+		function()
+			-- Roblox の番号によらず確かめるため、番号を決めた表を使う
+			local function adMaster(): any
+				local d = Fixtures.clone(Data)
+				d.Products.ad.robloxId = 1
+				return MasterData.load(d)
+			end
+			local function adGrant(s: any, m: any, id: string, now: number): any
+				return Game.execute(
+					s,
+					{ type = "GrantPurchase", productId = "prd_locket_one", purchaseId = id, ad = true },
+					{ now = now, master = m, online = true }
+				)
+			end
+			it("D-512 広告：Roblox の商品がない間は見られない", function()
+				local d = Fixtures.clone(Data)
+				d.Products.ad.robloxId = 0
+				expect(Shop.adReady(newState(), T0, MasterData.load(d))).toBe(false)
+			end)
+			it(
+				"D-512 広告：0個のときだけ見られ、見たらその日はもう見られない。次の日はまた見られる",
+				function()
+					local m, s = adMaster(), newState()
+					s.items[LOCKET] = 1
+					expect(Shop.adReady(s, T0, m)).toBe(false)
+					s.items[LOCKET] = 0
+					expect(Shop.adReady(s, T0, m)).toBe(true)
+					local r = adGrant(s, m, "ad1", T0)
+					expect(r.ok).toBe(true)
+					expect(r.events[1].type).toBe("AdRewarded")
+					expect(s.items[LOCKET]).toBe(1)
+					s.items[LOCKET] = 0
+					expect(Shop.adReady(s, T0 + 60, m)).toBe(false)
+					expect(Shop.adReady(s, Calendar.nextDayStart(T0), m)).toBe(true)
+				end
+			)
+			it(
+				"D-512 広告：Robux を払った記録にはしない。同じ受け取りは二度渡さない",
+				function()
+					local m, s = adMaster(), newState()
+					adGrant(s, m, "ad1", T0)
+					expect(s.stats.robuxSpent or 0).toBe(0)
+					expect(s.stats.purchases or 0).toBe(0)
+					expect(adGrant(s, m, "ad1", T0).error).toBe("ALREADY_GRANTED")
+					expect(s.items[LOCKET]).toBe(1)
+				end
+			)
+			it("D-512 広告：同じ品を Robux で買っても、今日の広告の分は減らない", function()
+				local m, s = adMaster(), newState()
+				Game.execute(
+					s,
+					{ type = "GrantPurchase", productId = "prd_locket_one", purchaseId = "p1" },
+					{ now = T0, master = m, online = true }
+				)
+				expect(s.stats.purchases).toBe(1)
+				s.items[LOCKET] = 0
+				expect(Shop.adReady(s, T0, m)).toBe(true)
+			end)
+			it("D-512 広告：抽選に使う品（手鏡・チケット）はお礼にできない", function()
+				local e = errorsOf(function(d)
+					d.Products.ad.items = { [MIRROR] = 3 }
+				end)
+				expect(string.find(e, "Products.ad.items", 1, true) ~= nil).toBe(true)
+			end)
+			it("D-512 広告：端末は渡す命令を送れない", function()
+				expect((Protocol.validateCommand({ type = "GrantPurchase", productId = "prd_locket_one", ad = true }))).toBe(
+					false
+				)
+			end)
+		end
+	)
+
 	describe("D-458 品と値段", function()
 		it("D-458 初回限定・通常の品・ゲームパスの値段と中身が決定のとおり", function()
 			local want = {
