@@ -24,6 +24,14 @@
       "Server": { "$path": "src/server" }
     },
     "StarterPlayer": {
+      "$properties": {
+        "EnableMouseLockOption": false,
+        "UserEmotesEnabled": false,
+        "DevComputerMovementMode": "Scriptable",
+        "DevTouchMovementMode": "Scriptable",
+        "DevComputerCameraMovementMode": "Classic",
+        "DevTouchCameraMovementMode": "Classic"
+      },
       "StarterPlayerScripts": {
         "Client": { "$path": "src/client" }
       }

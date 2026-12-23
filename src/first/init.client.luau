@@ -16,6 +16,8 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 -- 画面は横向き専用（D-353）
 playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+-- 使わない Roblox 標準の機能（リセット・アバター切り替えなど）を切る（D-509）
+require("@self/CoreUi").close()
 
 local function makeGui(): ScreenGui
 	local gui = Instance.new("ScreenGui")
