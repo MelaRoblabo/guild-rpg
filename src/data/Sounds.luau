@@ -270,6 +270,7 @@ return {
 			gap = 0.1,
 			jitter = 0,
 		}, -- 宝箱が1つ開く（演出なし。連打）
+		chest_item = { same = "explore_chest_bonus", volume = 0.6, gap = 0.08, jitter = 0.04 }, -- 開封の一覧：残る装備のマスが出る（連打：D-514）
 		chest_hold = {
 			asset = "rbxassetid://132783020987191",
 			by = "group 377268203",

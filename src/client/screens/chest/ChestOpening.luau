@@ -588,12 +588,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		if c and r.fxLevel == ChestFx.LIST and not skip then
 			ListGlint.play(c.frame, function()
 				cellImage(c, Art.chest(r.rank, true), 4)
+				Sfx.play("chest_open_small") -- 光って開いた瞬間
 			end, frame)
 		end
 		if c then
 			cellImage(c, Art.chest(r.rank, true), 4) -- 開いた絵のまま、次の宝箱を開けるまで置く
 			if not skip and r.fxLevel ~= ChestFx.LIST then
-				Sfx.play("chest_open_small") -- 演出なしで1つ開く（一覧の段は ListGlint の見せ方）
+				Sfx.play("chest_open_small") -- 演出なしで1つ開く（一覧の段は上で、開いた瞬間に鳴らす）
 			end
 		end
 		-- 品が全部倉庫へ行く宝箱（ゴールドのマスにするものがない）は、開いた宝箱のマスをその場で装備のマスに置き換える。
@@ -621,6 +622,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local ec = equipCell(uid, order + sub)
 			if ec and slow then
 				Motion.bump(ec.frame, 0.15)
+				Sfx.play("chest_item") -- 残る装備が出た（ゴールドにもレア演出にもならない品：D-514）
 			end
 			local item = v and v.equipment[uid]
 			if item and feedCard and not skip then
