@@ -1,6 +1,6 @@
 --!strict
 -- 旅の商人（BuyFromMerchant。D-152・D-179・D-189・D-202・D-204・D-231 ⑭）。マップの印を触ると開く羊皮紙の面。
---   - 品のカード（触って選ぶ＝琥珀の輪）：レアリティの帯と形、品の絵、名前（2行まで）、性能、一番強くなる差の▲、値段。
+--   - 品のカード（触って選ぶ＝琥珀の輪）：レアリティの帯と形、品の絵、名前（2行まで）、戦力（D-508）、性能、一番強くなる差の▲、値段。
 --   - 手持ちのゴールドは右上にずっと出す。値段が足りない品は警告の色。
 --   - 面の中の下：残り時間（176×56）と、右の金＝買う（手提げ袋＋費用）。倉庫がいっぱい／ゴールドが足りないときは押せない色と理由の札。
 --   - 買った品は判子＋暗く。商人で買った装備は自動売却しない（D-152）。
@@ -15,6 +15,7 @@ local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Inventory = require("@game/ReplicatedStorage/Core/Inventory")
 local Party = require("@game/ReplicatedStorage/Core/Party")
+local Power = require("@game/ReplicatedStorage/Core/Power")
 local Art = require("../../ui/Art")
 local ChestCommon = require("../chest/ChestCommon")
 local Components = require("../../ui/Components")
@@ -60,12 +61,37 @@ local function clock(s: number): string
 end
 
 local NPC_W = 300 -- 商人の絵の枠の幅
+local PANEL_H = 504 -- 面の高さの上限
+local PANEL_BASE = 484 -- 基準の画面（1280×720）での面の高さ。ここより低いと中身を縮める
+
+-- 横に並べた中身を、枠の幅に入るまで縮める（品が5〜6個でカードが細いとき）
+local function fitWidth(inner: Frame, outer: Frame)
+	local scale: UIScale = new("UIScale", { Parent = inner })
+	local function fit()
+		local natural = inner.AbsoluteSize.X / scale.Scale
+		if natural <= 0 or outer.AbsoluteSize.X <= 0 then
+			return
+		end
+		local want = math.min(1, outer.AbsoluteSize.X / natural)
+		if math.abs(want - scale.Scale) > 0.01 then
+			scale.Scale = want
+		end
+	end
+	inner:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	outer:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	task.defer(fit)
+end
 
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local slot = (params :: any).slot :: number
 	local band = Root.bandBottom()
 	-- 面の高さ。画面の低い端末（iPhone など）では、下にも左右と同じ余白（40）を残すまで縮める
-	local panelH = math.min(504, Root.frame.height - (band + 90) - 40)
+	local panelH = math.min(PANEL_H, Root.frame.height - (band + 90) - 40)
+	-- 縮めた分は、品の絵と行の間・札の字で吸収する（値段がカードの下からはみ出さないように）
+	local short = math.max(0, PANEL_BASE - panelH)
+	local picSize = math.clamp(math.floor(88 - short), 44, 88)
+	local rowGap = if short > 10 then 3 else 6
+	local pillSize = if short > 10 then 20 else 23
 	local frame: Frame = new("Frame", {
 		Name = "Merchant",
 		Size = UDim2.fromScale(1, 1),
@@ -315,7 +341,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					Components.padding(12, 10, 10, 10),
 					new("UIListLayout", {
 						HorizontalAlignment = Enum.HorizontalAlignment.Center,
-						Padding = UDim.new(0, 6),
+						Padding = UDim.new(0, rowGap),
 						SortOrder = Enum.SortOrder.LayoutOrder,
 					}),
 				},
@@ -346,7 +372,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local def = master.items[it.itemId]
 				txt(1, Words.limited, 21, C.bronze)
 				-- 道具の絵（倉庫・宝箱と同じ画像）。絵がなければアイコン
-				local art = Art.icon(Art.item(it.itemId), 88, 2)
+				local art = Art.icon(Art.item(it.itemId), picSize, 2)
 				if art then
 					art.ImageTransparency = if it.bought then 0.55 else 0
 					art.Parent = card
@@ -364,7 +390,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			else
 				txt(1, ChestCommon.rarityLabel(it.rarity), 21, ChestCommon.rarityColor(it.rarity)) -- 形＋名前（D-288）
 				-- 装備の絵（見た目の段：D-254）。絵がなければ枠のアイコン
-				local art = Art.icon(Art.equip(it), 88, 2)
+				local art = Art.icon(Art.equip(it), picSize, 2)
 				if art then
 					art.ImageTransparency = if it.bought then 0.55 else 0
 					art.Parent = card
@@ -380,25 +406,62 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				-- 残りの在庫（D-328）
 				txt(4, Loc.fmt(Words.inStock, it.stock), 21, C.ch28)
 			end
-			local vals = if it.supply then {} else WarehouseCommon.values(it)
-			if vals[1] then
-				local p = WarehouseCommon.pill(vals[1].icon, vals[1].text, 23, nil, "tag") -- 質感の部品の札（D-395）
-				p.LayoutOrder = 4
-				p.Parent = card
+			-- 戦力（D-500）。倉庫と同じ札。0 は戦力に入らない品（風の指輪・護符）なので出さない
+			local power = if it.supply then 0 else Power.item(view, it, master)
+			if power > 0 then
+				local pp = WarehouseCommon.powerPill(power, pillSize)
+				pp.LayoutOrder = 4
+				pp.Parent = card
 			end
+			-- 性能と▲は横に並べる（戦力の行を足しても、値段がカードの下からはみ出さないように）
+			local vals = if it.supply then {} else WarehouseCommon.values(it)
 			local best = if it.bought or it.supply then nil else MerchantView.best(view, it, master, deps)
-			if best then
-				txt(
-					5,
-					if best.ratio
-						then string.format("▲×%.2f", best.ratio)
-						else "▲" .. best.delta .. EquipChoice.unit(it, master),
-					25,
-					C.up
-				)
+			if vals[1] or best then
+				local line: Frame = new("Frame", {
+					Name = "Values",
+					LayoutOrder = 5,
+					Size = UDim2.fromScale(1, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					BackgroundTransparency = 1,
+					Parent = card,
+				})
+				local row: Frame = new("Frame", {
+					Name = "Row",
+					AnchorPoint = Vector2.new(0.5, 0),
+					Position = UDim2.fromScale(0.5, 0),
+					AutomaticSize = Enum.AutomaticSize.XY,
+					BackgroundTransparency = 1,
+					[CHILDREN] = {
+						new("UIListLayout", {
+							FillDirection = Enum.FillDirection.Horizontal,
+							VerticalAlignment = Enum.VerticalAlignment.Center,
+							Padding = UDim.new(0, 8),
+							SortOrder = Enum.SortOrder.LayoutOrder,
+						}),
+					},
+					Parent = line,
+				})
+				fitWidth(row, line)
+				if vals[1] then
+					local p = WarehouseCommon.pill(vals[1].icon, vals[1].text, pillSize, nil, "tag") -- 質感の部品の札（D-395）
+					p.LayoutOrder = 1
+					p.Parent = row
+				end
+				if best then
+					local up = txt(
+						2,
+						if best.ratio
+							then string.format("▲×%.2f", best.ratio)
+							else "▲" .. best.delta .. EquipChoice.unit(it, master),
+						25,
+						C.up
+					)
+					up.Parent = row
+				end
 			end
 			-- 値段は数字の下地のくぼみ（D-395）
-			local price = WarehouseCommon.pill(Components.icon.coin, HubState.formatNumber(it.price), 23, nil, "well")
+			local price =
+				WarehouseCommon.pill(Components.icon.coin, HubState.formatNumber(it.price), pillSize, nil, "well")
 			price.LayoutOrder = 6
 			if view.gold < it.price and not it.bought then
 				for _, c in price:GetDescendants() do
