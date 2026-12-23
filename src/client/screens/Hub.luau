@@ -26,6 +26,7 @@ local FriendButton = require("../hub/FriendButton")
 local ShopEntry = require("../shop/ShopEntry")
 local Nav = require("../ui/Nav")
 local Guide = require("../hub/Guide")
+local HubVeil = require("../hub/HubVeil")
 local Intro = require("../Intro")
 local Hints = require("../tutorial/Hints")
 local RewardBurst = require("../ui/RewardBurst")
@@ -302,6 +303,7 @@ local function mount3D()
 	-- マップイベントは最後に出た1つだけ。解放は全部を順に（1つ見せたら FOCUS_GAP 秒あけて次）。去った物には寄せない
 	local FOCUS_GAP = 2.2 -- 寄せてから次を寄せるまで（見せ場を見終える間。見た目の調整用）
 	local REVEAL_DELAY = 0.7 -- 寄りはじめてから、解放したダンジョンが光って現れるまで（カメラが着く頃）
+	local VEIL_GAP = 1.2 -- まとめを回収してから、寄せる・レリックを見せるまで（物が飛び終える間）
 	local ARRIVE_OPEN_DELAY = 0.9 -- 着いた商人・鍛冶屋へ寄ってから店を開くまで（カメラが着く頃）
 	local function openVisit(kind: string, slot: number)
 		EventWorld.markOpened(kind, slot)
@@ -312,7 +314,7 @@ local function mount3D()
 	local focusBusyUntil = 0
 	local focusNext: () -> ()
 	focusNext = function()
-		if #focusQueue == 0 or Nav.depth() > 0 or MapCamera.isSuspended() or not Intro.isDone() then
+		if #focusQueue == 0 or Nav.depth() > 0 or MapCamera.isSuspended() or not Intro.isDone() or HubVeil.on() then
 			return
 		end
 		local now = os.clock()
@@ -392,13 +394,16 @@ local function mount3D()
 		task.defer(focusNext)
 	end)
 	Intro.whenDone(focusNext)
+	HubVeil.lifted:connect(function()
+		task.delay(VEIL_GAP, focusNext)
+	end)
 
 	-- 大型ダンジョンのパーティが層を抜けてキャンプに着いた（D-441 ④）：地図を見ている（面がない）か、
 	-- そのパーティの面を見ているなら、キャンプの面を開く。ほかの面を見ている間は開かない（一覧・馬車の焚き火の印から開ける）
 	-- レリックを手に入れた（D-444）：面がなく、読み込みの流れが終わってから1つずつ見せる（留守の間の分も）
 	local relicQueue: { string } = {}
 	local function showRelic()
-		if #relicQueue == 0 or Nav.depth() > 0 or not Intro.isDone() then
+		if #relicQueue == 0 or Nav.depth() > 0 or not Intro.isDone() or HubVeil.on() then
 			return
 		end
 		Nav.open("RelicGet", { uid = table.remove(relicQueue, 1) })
@@ -407,6 +412,9 @@ local function mount3D()
 		task.defer(showRelic)
 	end)
 	Intro.whenDone(showRelic)
+	HubVeil.lifted:connect(function()
+		task.delay(VEIL_GAP, showRelic)
+	end)
 	Session.events:connect(function(reason: string, events: { any })
 		for _, ev in events do
 			if ev.type == "RelicObtained" and ev.uid then
@@ -1181,7 +1189,7 @@ local function refreshStatic(view: any)
 	local guildAt = HubState.guildPoint and HubState.guildPoint()
 	local chestBack = HubState.heldBack.chests
 	if HubState.held.chests and chestBack then
-		-- ログインのまとめ：留守の間の宝箱を引いた数を見せ、着いたら数え上がる（S-01）
+		-- 帰還の宝箱が飛んでいる間：増えた分を引いた数を見せ、着いたら数え上がる（D-433）
 		total = math.max(0, total - chestBack)
 		chestCount.Text = tostring(total)
 	elseif HubState.held.chests then
@@ -1191,7 +1199,14 @@ local function refreshStatic(view: any)
 		-- 獲得の演出の宝箱が着いた：飛ばさずに数え上がって弾む
 		Motion.countUp(chestCount, lastChestTotal, total, { float = false })
 		Motion.bump(chestButton, 0.12)
-	elseif lastChestTotal ~= nil and total > lastChestTotal and Nav.depth() == 0 and guildAt and not claimingHaul then
+	elseif
+		lastChestTotal ~= nil
+		and total > lastChestTotal
+		and Nav.depth() == 0
+		and guildAt
+		and not claimingHaul
+		and not HubVeil.on()
+	then
 		local from = lastChestTotal
 		local n = math.min(total - from, 6)
 		for k = 1, n do
@@ -1469,6 +1484,11 @@ function Hub.mount()
 		ZIndex = 1,
 		Parent = Root.canvas,
 	})
+	-- 入ったときは部品を隠しておき、ログインのまとめを回収したら（なければ街に着いたら）見せる（hub/HubVeil）
+	layer.Visible = not HubVeil.on()
+	HubVeil.lifted:connect(function()
+		layer.Visible = true
+	end)
 	mount3D()
 	buildList(layer)
 	buildEdges(layer)

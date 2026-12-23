@@ -387,7 +387,7 @@ function AdminTool.mount()
 	end)
 	listBtn.LayoutOrder = ChestFx.LIST
 	listBtn.Parent = fxRow
-	-- ログインのまとめ（S-01）：見本の報酬で「Welcome Back!」の獲得の演出を再生する（何も受け取らない。数は着いたら元に戻る）
+	-- ログインのまとめ（S-01）：見本の報酬で「Welcome Back!」の獲得の演出を再生する（何も受け取らない）
 	local welcomeBtn = plainButton("FX Back", C.bronze, 80, function()
 		panel.Visible = false
 		local LoginSummary = require("../screens/login/LoginSummary") :: any
@@ -400,7 +400,7 @@ function AdminTool.mount()
 			inboxCount = 1,
 			returned = {},
 			unlocked = {},
-		}, function() end)
+		}, function() end, function() end)
 	end)
 	welcomeBtn.LayoutOrder = 100
 	welcomeBtn.Parent = fxRow

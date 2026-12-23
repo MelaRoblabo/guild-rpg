@@ -1,6 +1,7 @@
 --!strict
 -- ログインの流れ（D-132・D-208・D-281）。ログイン（reason "load"）で届いた出来事から、
---   S-01 まとめ（受け取った報酬があるとき：D-281。獲得の演出でメイン画面の上に出す：screens/login/LoginSummary）
+--   S-01 まとめ（受け取った報酬があるとき：D-281。獲得の演出で地図の上に出す：screens/login/LoginSummary）
+--      メイン画面の部品は、まとめを回収するまで隠しておく（hub/HubVeil。前後で宝箱の数が増減して見えないように）
 --   → 留守の間に帰ったパーティの獲得演出（パーティごとに左の帰還のトースト。画面を閉じてから出す：D-281）
 --   → カットイン（最大1回。設定でオフなら出さない）→ カレンダー（ログインボーナスが届いた日）
 --   の順に1枚ずつ出す。次へで差し替え、最後の次へで閉じる。B・Esc で閉じたら残りは出さない。
@@ -11,6 +12,7 @@
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Guide = require("./Guide")
+local HubVeil = require("./HubVeil")
 local Intro = require("../Intro")
 local LoginFlow = require("../login/LoginFlow")
 local LoginSummary = require("../screens/login/LoginSummary")
@@ -47,16 +49,24 @@ local function step()
 		return
 	end
 	if s.id == "LoginSummary" then
-		-- まとめは獲得の演出でメイン画面の上に出す（宝箱が Chests ボタンへ飛ぶのを見せるため、画面は閉じておく：S-01）
+		-- まとめは獲得の演出で地図の上に出す。回収すると部品が現れ、宝箱が Chests ボタンへ飛ぶ（画面は閉じておく：S-01）
 		if opened then
 			opened = false
 			Nav.close()
 		end
 		inToasts = true
-		LoginSummary.play(s.params.summary, function()
+		local ok, err = pcall(LoginSummary.play, s.params.summary, HubVeil.lift, function()
 			inToasts = false
+			HubVeil.lift()
 			step()
 		end)
+		if not ok then
+			-- まとめが出せなくても、部品を隠したままにしない
+			warn("[LoginSequence] まとめを出せない: " .. tostring(err))
+			inToasts = false
+			HubVeil.lift()
+			step()
+		end
 		return
 	end
 	if s.id == "ReturnToasts" then
@@ -125,9 +135,22 @@ function LoginSequence.idle(): boolean
 	return startDone and not inToasts and not (running and opened)
 end
 
+-- カメラが街に着いた：このあとまとめを出すなら部品は隠したまま、出さないなら見せる
+function LoginSequence.arrived()
+	local events, view = Session.loadEvents, Session.view
+	if events and view then
+		local ok, sum = pcall(LoginFlow.summarize, events, view, Session.now(), master)
+		if ok and sum.show then
+			return
+		end
+	end
+	HubVeil.lift()
+end
+
 function LoginSequence.start(events: { any })
 	local view = Session.view
 	if view == nil then
+		HubVeil.lift()
 		startDone = true
 		if pendingCalendar then
 			run({ pendingCalendar :: Step })
@@ -139,6 +162,8 @@ function LoginSequence.start(events: { any })
 	local list: { Step } = {}
 	if sum.show then
 		table.insert(list, { id = "LoginSummary", params = { summary = sum } })
+	else
+		HubVeil.lift()
 	end
 	if #sum.returned > 0 then
 		local groups = {}
@@ -193,6 +218,8 @@ function LoginSequence.mount()
 			end)
 		end)
 	end
+	-- 飛ぶ演出がないとき（点滅を減らす・羅針盤）と、ログインの知らせが遅れたときも、部品を隠したままにしない
+	Intro.whenDone(LoginSequence.arrived)
 	if Session.loadEvents then
 		begin(Session.loadEvents)
 	end

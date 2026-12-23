@@ -32,6 +32,7 @@ local Components = require("../ui/Components")
 local Motion = require("../ui/Motion")
 local Create = require("../ui/Create")
 local HubState = require("./HubState")
+local HubVeil = require("./HubVeil")
 local CloudShadows = require("./CloudShadows")
 local MapAmbience = require("./MapAmbience")
 local MapCamera = require("./MapCamera")
@@ -1024,7 +1025,7 @@ end
 -- タップした物を選ぶ
 function World3D.pick(at: Vector2)
 	local cam = Workspace.CurrentCamera
-	if cam == nil then
+	if cam == nil or HubVeil.on() then -- まとめの前（部品を隠している間）は押せない
 		return
 	end
 	open(hitBy(cam:ScreenPointToRay(at.X, at.Y)))

@@ -287,10 +287,14 @@ patch = {
 | `LoadLessMotion` | `Main` | ゲームの設定で点滅を減らすか（`Motion.reduced()`）。終わりの動きを簡単にする |
 | `LoadReady` | `Main`（`Intro.ready`） | 地図・模型・画面の絵の読み込みと、最初の要約（view）の受け取りが済んだ |
 | `LoadReveal` | 読み込み画面 | 窓が開き始めた。`Intro` がカメラを降ろす（`MapCamera.intro`）・効果音 `loading_reveal` |
+| `LoadSkip` | 読み込み画面（写本） | 読み終わったあとに押した（近道：D-506）。地図に出る前なら街のすぐ手前から寄り始め、飛んでいる途中なら光で包んで街のすぐ手前へ移る（`MapCamera.fly(at, true)`・`skipFlight`）。もう街の近くなら早送り |
+| `LoadLanded` | `Main` | カメラが街に着いた。上下の帯を引く |
 | `LoadDone` | 読み込み画面 | 画面が消えた。`Intro.whenDone` で待たせていたもの（ログインの流れ・受付嬢の会話）を始める |
 
 - 読み込む物：`Workspace.MAP`・`MAP Object`・`Table`・`ReplicatedStorage.MapModels`・`PlayerGui` の画面（読み込み画面を除く）のうち、メッシュ・絵を持つもの。6 個ずつの束を並べて `ContentProvider:PreloadAsync` し、読み終わった束を数える。30 秒で打ち切る。
 - 閉じ込めない：読み込み画面は合図が来なくても 60 秒で閉じる。`Intro` も `LoadReady` から 5 秒で `LoadDone` を待たずに先へ進む。
+- 題の下の「NOW LOADING」は、`LoadReady` のあと「TAP TO START」に変わる（近道できる合図。訳さない：D-506）。
+- メイン画面の部品は `hub/HubVeil` で隠しておく（D-507）。留守の報酬のまとめ「おかえりなさい」（S-01）があれば、地図の上に出し、回収したところで部品を見せる（宝箱・所持金は増えたあとの数で現れ、前後で動かない）。まとめがなければ、カメラが街に着いたところで見せる。
 - 確かめ方（Studio）：Edit で `Workspace` の属性 `LoadingHold = true` にしてから Play すると、読み込み中の画面のまま止まる。Client で `false` にすると切り替えが始まる。確かめ終えたら属性を消す。
 
 ## 6. マルチ表示（廃止：D-371）

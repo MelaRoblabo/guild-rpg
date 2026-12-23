@@ -19,7 +19,7 @@ playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 
 local function makeGui(): ScreenGui
 	local gui = Instance.new("ScreenGui")
-	gui.AutoLocalize = false -- ゲーム名と NOW LOADING は訳さない（D-438）
+	gui.AutoLocalize = false -- ゲーム名と NOW LOADING・TAP TO START は訳さない（D-438）
 	gui.Name = "LoadingScreen"
 	gui.IgnoreGuiInset = true
 	gui.ScreenInsets = Enum.ScreenInsets.None -- 端末の欠け（切り欠き・角）の外まで描く

@@ -12,6 +12,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
 local Party = require("@game/ReplicatedStorage/Core/Party")
+local HubVeil = require("../hub/HubVeil")
 local Interrupts = require("./Interrupts")
 local Intro = require("../Intro")
 local Lines = require("./Lines")
@@ -261,7 +262,7 @@ refresh = function()
 	local t = view and view.tutorial
 	syncWorld(t)
 	-- 受付嬢の会話は、読み込み画面の窓が開き終わってから（D-431）
-	if view == nil or t == nil or t.done or skipping or not Intro.isDone() then
+	if view == nil or t == nil or t.done or skipping or not Intro.isDone() or HubVeil.on() then
 		guideKeys = nil
 		hideFlow()
 		return
@@ -411,6 +412,9 @@ function TutorialFlow.mount()
 		refresh()
 	end)
 	Intro.whenDone(function()
+		refresh()
+	end)
+	HubVeil.lifted:connect(function()
 		refresh()
 	end)
 	Nav.changed:connect(function()

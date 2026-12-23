@@ -14,6 +14,7 @@ local Game = require("@game/ReplicatedStorage/Core/Game")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
 local HubState = require("./HubState")
+local HubVeil = require("./HubVeil")
 local LevelUpMarks = require("./LevelUpMarks")
 local Motion = require("../ui/Motion")
 local Nav = require("../ui/Nav")
@@ -310,7 +311,7 @@ local MAX_FLY = 5 -- 一度に飛ばすアイコンの数の上限（見た目�
 flyToChests = function(n: number)
 	local target = RewardBurst.hubTarget("ChestButton")()
 	local from = HubState.guildPoint and HubState.guildPoint()
-	if target == nil or from == nil or Nav.depth() > 0 then
+	if target == nil or from == nil or Nav.depth() > 0 or HubVeil.on() then
 		return
 	end
 	HubState.holdBack("chests", n) -- 持っている数（この帰還の分も入る）から引いて見せ、着いたら数え上がる

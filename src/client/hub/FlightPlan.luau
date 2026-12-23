@@ -17,6 +17,9 @@ FlightPlan.START = {
 	{ t = 4.4, x = 0, z = 0, d = 14, pitch = 20, yaw = 142 },
 } :: { Key }
 FlightPlan.TIME = 6.8 -- 着くまでの秒
+-- 読み込みのあとに押したとき（近道）：街のすぐ手前から寄る
+FlightPlan.NEAR = { t = 0, x = 5, z = 3, d = 46, pitch = 27, yaw = 166 } :: Key
+FlightPlan.NEAR_TIME = 2
 FlightPlan.END_YAW = 200 -- 着いたときの向き（はじめの俯瞰と同じ）
 
 -- 着く構図（距離・角度）と、着いたあとの旋回の速さ（度／秒）を足した道。
@@ -25,6 +28,14 @@ function FlightPlan.keys(endDist: number, endPitch: number): { Key }
 	local list = table.clone(FlightPlan.START)
 	table.insert(list, { t = FlightPlan.TIME, x = 0, z = 0, d = endDist, pitch = endPitch, yaw = FlightPlan.END_YAW })
 	return list
+end
+
+-- 近道の道（着く構図は同じ）
+function FlightPlan.nearKeys(endDist: number, endPitch: number): { Key }
+	return {
+		FlightPlan.NEAR,
+		{ t = FlightPlan.NEAR_TIME, x = 0, z = 0, d = endDist, pitch = endPitch, yaw = FlightPlan.END_YAW },
+	}
 end
 
 -- i 番目の点での速さ：前後の区間の傾きから取る。向きが変わる所（傾きの符号が違う所）は 0 にして、行き過ぎない

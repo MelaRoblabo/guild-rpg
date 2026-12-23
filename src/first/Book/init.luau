@@ -4,7 +4,8 @@
 --   ページの縁の組み紐が、本当の読み込みに合わせて奥から手前へ金に染まる。その間に夜が明け、冒険者の馬車がギルドから城へ進む。
 --   左右のひもが手前で結ばれると、金の光が広がり、カメラが紙の世界の上を朝日へ向かって飛ぶ。光が引くと、本物の地図の上を
 --   窓の日差しへ向かって飛んでいて、そのまま街へ近づく（クライアントの Intro → MapCamera.fly）。
---   街に着く（LoadLanded）まで画面の部品は隠したまま、上下に帯を出しておく。押せばすぐ部品を戻す。
+--   街に着く（LoadLanded）まで画面の部品は隠したまま、上下に帯を出しておく。
+--   読み終わったあとに押すと近道：金の光で包んで、街のすぐ手前から始める（本の途中でも、地図の上を飛んでいる途中でも）。
 --   舞台は Stage（パーツだけ。画像なし）、時間割は BookPlan。
 --   読み込み中だけ Lighting の値を差し替え、地図へ切り替えるときに元へ戻す。後から届いた値も元の値として覚える。
 
@@ -27,6 +28,8 @@ local FOV_STORY, FOV_GAME = 40, 70
 local WIDE = 1.45 -- この縦横比より縦長なら、本が入るまでカメラを引く
 local TITLE = "Send Heroes for Loot"
 local LOADING = "NOW LOADING"
+local START = "TAP TO START" -- 読み終わって、押せば近道できるようになったら
+local SWAP = 0.25 -- 文字を入れ替えるとき、消える・現れるそれぞれの秒
 local GOLD = Color3.fromHex("#f0c45a")
 local CREAM = Color3.fromHex("#f3e3c0")
 local GLOW = Color3.fromRGB(255, 222, 158)
@@ -62,8 +65,7 @@ return function(gui: ScreenGui)
 
 	-- 画面の上の物 ------------------------------------------------------------
 
-	-- 入力を受け止める（後ろの地図を触らせない）。読み終わったあとに押すと、残りの物語を早送りする
-	local hurry = false
+	-- 入力を受け止める（後ろの地図を触らせない）。読み終わったあとに押すと近道する
 	local catcher: TextButton = new("TextButton", {
 		Name = "Catcher",
 		AutoLocalize = false,
@@ -151,7 +153,7 @@ return function(gui: ScreenGui)
 		ZIndex = 5,
 		Parent = text,
 	})
-	new("UITextSizeConstraint", { MaxTextSize = 22, Parent = loading })
+	local loadingMax: UITextSizeConstraint = new("UITextSizeConstraint", { MaxTextSize = 22, Parent = loading })
 	-- 金の光の幕（切り替えを包む）と、始まりの暗がり
 	local glow: Frame = new("Frame", {
 		Name = "Glow",
@@ -344,7 +346,7 @@ return function(gui: ScreenGui)
 	local function look(from: Vector3, to: Vector3): CFrame
 		return ORIGIN * CFrame.lookAt(from, to)
 	end
-	local function camera(t: number, open: number, s: number, o: number)
+	local function camera(t: number, open: number, s: number, o: number, skipK: number)
 		local cam = Workspace.CurrentCamera
 		if cam == nil then
 			return
@@ -375,6 +377,11 @@ return function(gui: ScreenGui)
 			to = to:Lerp(sun, Plan.smooth(0, 0.7, k))
 			fov = FOV_STORY + (FOV_GAME - FOV_STORY) * e
 		end
+		-- 押した：今の所から、本の世界へ吸い込まれる
+		if skipK > 0 then
+			from = from:Lerp(to, 0.45 * skipK)
+			fov += (FOV_GAME - fov) * skipK
+		end
 		-- マウスに合わせて、ほんの少し覗き込む
 		if UserInputService.MouseEnabled then
 			local mp = UserInputService:GetMouseLocation()
@@ -395,12 +402,35 @@ return function(gui: ScreenGui)
 	local burst = false
 	local landedAt: number? = nil
 
-	catcher.Activated:Connect(function()
-		if released and closedAt then
-			player:SetAttribute("LoadLanded", true) -- 街に着く前でも、押したら画面の部品を戻す
-		elseif readyAt then
-			hurry = true
+	local skipAt: number? = nil -- 本の途中で押したとき
+	local wipeAt: number? = nil -- 地図の上を飛ぶ途中で押したとき
+	local wiped = false
+
+	-- 近道（1回だけ）。読み込みが終わる前に押しても何もしない
+	local function skip()
+		local now = os.clock()
+		if readyAt == nil or reduced or landed or skipAt or wipeAt or player:GetAttribute("LoadSkip") then
+			return
 		end
+		if not released then
+			player:SetAttribute("LoadSkip", true) -- 地図に出たら、街のすぐ手前から始める（Main）
+			if closedAt == nil or now - closedAt < Plan.CUT - Plan.SKIP_IN then
+				skipAt = now
+			end
+		elseif closedAt and now - closedAt - Plan.CUT < Plan.WIPE_UNTIL then
+			wipeAt = now
+		else
+			player:SetAttribute("LoadSkip", true) -- もう街の近く：カメラがそのまま早送りする
+		end
+	end
+	catcher.Activated:Connect(skip)
+	local padConn = UserInputService.InputBegan:Connect(function(input: InputObject)
+		if input.KeyCode == Enum.KeyCode.ButtonA then
+			skip()
+		end
+	end)
+	gui.Destroying:Connect(function()
+		padConn:Disconnect()
 	end)
 
 	local function step(dt: number)
@@ -409,6 +439,7 @@ return function(gui: ScreenGui)
 		started = begin
 		local t = now - begin
 		local o = if closedAt then now - closedAt else -1
+		local skipK = if skipAt and not released then Plan.skip(now - skipAt) else 0
 
 		if not landed then
 			hideGuis()
@@ -442,9 +473,9 @@ return function(gui: ScreenGui)
 		local sinceOpen = math.max(0, t - Plan.COVER)
 		local open = Plan.clamp01(sinceOpen / Plan.OPEN)
 		if open >= 1 then
-			s = Plan.story(s, shown, dt, hurry)
+			s = Plan.story(s, shown, dt)
 		end
-		if closedAt == nil and readyAt and s >= 1 then
+		if closedAt == nil and skipAt == nil and readyAt and s >= 1 then
 			closedAt = now
 			o = 0
 		end
@@ -454,7 +485,7 @@ return function(gui: ScreenGui)
 			local r = now - (readyAt :: number)
 			if not released then
 				scene.update({ t = t, open = open, sinceOpen = sinceOpen, s = s, o = -1 })
-				camera(t, open, s, -1)
+				camera(t, open, s, -1, 0)
 				dark.BackgroundTransparency = 1 - Plan.clamp01(r / 0.5)
 				if r >= 0.6 then
 					release()
@@ -470,17 +501,32 @@ return function(gui: ScreenGui)
 
 		if not released then
 			scene.update({ t = t, open = open, sinceOpen = sinceOpen, s = s, o = o })
-			camera(t, open, s, o)
+			camera(t, open, s, o, skipK)
 			dark.BackgroundTransparency = Plan.smooth(0.05, 0.9, t)
-			local a = Plan.smooth(0.55, 1, open) * (if o >= 0 then 1 - Plan.clamp01(o / 0.4) else 1)
+			local a = Plan.smooth(0.55, 1, open) * (if o >= 0 then 1 - Plan.clamp01(o / 0.4) else 1) * (1 - skipK)
 			title.TextTransparency = 1 - a
 			titleStroke.Transparency = 1 - 0.8 * a
 			titleGrad.Offset = Vector2.new(((t * 0.4) % 2.6) - 1.3, 0)
-			loading.TextTransparency = 1 - a * (0.6 + 0.3 * math.sin(t * 2.6))
+			-- 読み終わったら「押せる」と知らせる語に、いったん消してから入れ替える（少し明るく、金に）
+			local swap, base = 1, 0.6
+			if readyAt then
+				local r = now - readyAt
+				swap = if r < SWAP then 1 - r / SWAP else Plan.clamp01(r / SWAP - 1)
+				if r >= SWAP then
+					base = 0.75
+					if loading.Text ~= START then
+						loading.Text = START
+						loading.TextColor3 = GOLD
+						loading.Size = UDim2.fromScale(1, 0.38) -- 押す合図なので一回り大きく
+						loadingMax.MaxTextSize = 32
+					end
+				end
+			end
+			loading.TextTransparency = 1 - a * swap * (base + 0.25 * math.sin(t * 2.6))
 		end
 
 		-- 金の粉：ふだんは漂い、飛び込むと画面の外へ流れ、地図に出たらゆっくり舞い落ちる
-		if o >= Plan.DIVE_AT and not burst then
+		if (o >= Plan.DIVE_AT or skipAt) and not burst then
 			burst = true
 			for _, f in flecks do
 				local dx, dy = f.x - 0.42, f.y - 0.55
@@ -518,11 +564,25 @@ return function(gui: ScreenGui)
 			f.frame.BackgroundTransparency = 1 - math.max(0, a)
 		end
 
-		if o >= 0 then
-			glow.BackgroundTransparency = 1 - Plan.glow(o)
+		-- 本の途中で押した：光が満ちたら、切り替えの時まで飛ばす
+		if skipAt and not released and now - skipAt >= Plan.SKIP_IN then
+			closedAt = now - Plan.CUT
+			o = Plan.CUT
+		end
+		-- 地図の上を飛ぶ途中で押した：光が満ちたら、カメラを街のすぐ手前へ移す（Main が合図を見て動かす）
+		if wipeAt and not wiped and now - wipeAt >= Plan.WIPE_IN then
+			wiped = true
+			player:SetAttribute("LoadSkip", true)
+		end
+		if o >= 0 or skipK > 0 then
+			local a = math.max(if o >= 0 then Plan.glow(o) else 0, skipK)
+			if wipeAt then
+				a = math.max(a, Plan.wipe(now - wipeAt))
+			end
+			glow.BackgroundTransparency = 1 - a
 			if not released then
 				-- 幕の前に、画面そのものを光であふれさせる
-				local k = Plan.clamp01((o - Plan.CUT + 0.6) / 0.6)
+				local k = math.max(Plan.clamp01((o - Plan.CUT + 0.6) / 0.6), skipK)
 				bloom.Intensity = 0.5 + 1.1 * k
 				bloom.Threshold = 1.25 - 0.6 * k
 				cc.Brightness = 0.2 * k * k

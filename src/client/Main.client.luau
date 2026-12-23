@@ -249,6 +249,7 @@ do
 	local Workspace = game:GetService("Workspace")
 	local Intro = require("./Intro")
 	local LoadingPlan = require("@game/ReplicatedFirst/Loading/LoadingPlan")
+	local LoginSequence = require("./hub/LoginSequence")
 	local MapCamera = require("./hub/MapCamera")
 	local Motion = require("./ui/Motion")
 	local Sfx = require("./audio/Sfx")
@@ -261,12 +262,17 @@ do
 			local objects = Workspace:FindFirstChild("MAP Object")
 			local guild = objects and objects:FindFirstChild("Guild")
 			if Players.LocalPlayer:GetAttribute("LoadStyle") == "book" and guild and guild:IsA("PVInstance") then
-				MapCamera.fly(guild:GetPivot().Position)
+				local player = Players.LocalPlayer :: Player
+				MapCamera.fly(guild:GetPivot().Position, player:GetAttribute("LoadSkip") == true)
+				-- 飛んでいる途中で押した（近道）：街のすぐ手前へ移る
+				local skipConn = player:GetAttributeChangedSignal("LoadSkip"):Connect(MapCamera.skipFlight)
 				task.spawn(function()
 					while MapCamera.introPlaying() do
 						task.wait()
 					end
-					Players.LocalPlayer:SetAttribute("LoadLanded", true)
+					skipConn:Disconnect()
+					LoginSequence.arrived() -- まとめがなければ、ここで部品を見せる
+					player:SetAttribute("LoadLanded", true)
 				end)
 			else
 				MapCamera.intro()

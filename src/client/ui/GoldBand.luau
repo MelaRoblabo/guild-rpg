@@ -4,7 +4,7 @@
 --     メイン画面の右上の列には、札と同じ幅の空き（GoldBand.slot）を置いて、ほかのボタンを左へ並べる。
 --   - 見せる・隠す：いちばん上の画面が noGold（3D・演出の画面）なら隠す。それ以外はいつも出す（Nav の変化で決める）。
 --   - 数：増えたときは数え上がって弾む（D-269・D-355）。獲得の演出で飛んでいる間は前の数のまま（HubState.held）、
---     ログインのまとめでは留守の分を引いた数を見せる（HubState.heldBack）。減ったときは金色にして減った額を浮かべる（D-327 ②）。
+--     着くまで引いて見せる分もある（HubState.heldBack）。減ったときは金色にして減った額を浮かべる（D-327 ②）。
 --   - 触るとショップ（S-60、D-213 ②）。
 --   画面ごとにゴールドの札を作らない。数え方・見た目を変えるときはこのファイルだけを直す。
 
@@ -12,6 +12,7 @@ local GuiService = game:GetService("GuiService")
 
 local Components = require("./Components")
 local HubState = require("../hub/HubState")
+local HubVeil = require("../hub/HubVeil")
 local Motion = require("./Motion")
 local Nav = require("./Nav")
 local Root = require("./Root")
@@ -124,7 +125,7 @@ function GoldBand.refresh()
 	local held = HubState.held.gold
 	local back = HubState.heldBack.gold
 	if held and back then
-		-- ログインのまとめ：留守の間のゴールドを引いた数を見せ、着いたら数え上がる（S-01）
+		-- 着くまで増えた分を引いた数を見せ、着いたら数え上がる
 		shown = math.max(0, gold - back)
 		l.Text = HubState.formatNumber(shown :: number)
 		return
@@ -156,7 +157,7 @@ end
 local function updateVisible()
 	local c = chip
 	if c then
-		c.Visible = not Nav.topNoGold()
+		c.Visible = not Nav.topNoGold() and not HubVeil.on()
 		if holder then
 			(holder :: Frame).Visible = c.Visible
 		end
@@ -218,6 +219,7 @@ function GoldBand.mount()
 	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
 	Session.changed:connect(GoldBand.refresh)
 	Nav.changed:connect(updateVisible)
+	HubVeil.lifted:connect(updateVisible)
 end
 
 -- メイン画面の右上の列に置く空き（札と同じ幅。ほかのボタンを札の左へ並べるため）

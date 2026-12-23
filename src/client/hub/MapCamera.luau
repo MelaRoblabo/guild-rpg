@@ -30,6 +30,7 @@ local CAM_MAX_HEIGHT = 115
 local FOCUS_DIST = 26 -- 物へ寄ったときの距離
 local FOCUS_PITCH = math.rad(50)
 local FOCUS_TIME = 0.8 -- 物へ移る秒
+local RUSH = 2.2 -- 着く前に押したときの早送りの倍率（なめらかに上げる）
 local ORBIT_SPEED = 0.04 -- 旋回の速さ（ラジアン／秒）
 local ORBIT_RAMP = 1.2 -- 止まっていた旋回が、この秒で元の速さまで上がる
 local ROTATE_SPEED = 0.006
@@ -63,7 +64,7 @@ local orbiting = false
 local orbitVel = 0 -- 今の旋回の速さ。物へ移る間・面を開いた間も止めない（自分で動かしたときだけ 0 に）
 type Pose = { f: Vector3, d: number, p: number, y: number? }
 local tween: { t: number, from: Pose, to: Pose, time: number?, intro: boolean?, dive: boolean? }? = nil
-local flight: { t: number, at: Vector3, keys: { FlightPlan.Key } }? = nil -- 街へ近づく入り（写本）
+local flight: { t: number, at: Vector3, keys: { FlightPlan.Key }, rate: number, rush: boolean }? = nil -- 街へ近づく入り（写本）
 local enabled = false
 local follow: (() -> Vector3?)? = nil -- 寄った物が動くとき（馬車）、その位置を毎フレーム返す
 
@@ -212,9 +213,24 @@ end
 
 -- 読み込み画面「写本」のあとの入り：地図の上を低く飛び、ダンジョンの間を抜けて、街（at）を回り込みながら着く（FlightPlan）。
 -- 着いた所は focus(at) と同じ構図で、そのまま旋回を続ける
-function MapCamera.fly(at: Vector3)
+-- near なら街のすぐ手前から短く寄る（読み込みのあとに押したときの近道）
+function MapCamera.fly(at: Vector3, near: boolean?)
 	stopAuto()
-	flight = { t = 0, at = at, keys = FlightPlan.keys(FOCUS_DIST, math.deg(FOCUS_PITCH)) }
+	local plan = if near then FlightPlan.nearKeys else FlightPlan.keys
+	flight = { t = 0, at = at, keys = plan(FOCUS_DIST, math.deg(FOCUS_PITCH)), rate = 1, rush = false }
+end
+
+-- 飛んでいる途中で押した：まだ遠ければ街のすぐ手前へ移る（画面は光で包まれている）。もう近ければ、そのまま早送り
+function MapCamera.skipFlight()
+	local fl = flight
+	if fl == nil then
+		return
+	end
+	if fl.keys[#fl.keys].t - fl.t > FlightPlan.NEAR_TIME then
+		MapCamera.fly(fl.at, true)
+	else
+		fl.rush = true
+	end
 end
 
 -- 入りの動きの途中か（ログインのまとめは、入りが終わってから出す）
@@ -541,11 +557,14 @@ RunService:BindToRenderStep("GuildMapCamera", Enum.RenderPriority.Camera.Value +
 	end
 	local fl = flight
 	if fl then
-		fl.t += dt
+		if fl.rush then
+			fl.rate = math.min(RUSH, fl.rate + dt * 4)
+		end
+		fl.t += dt * fl.rate
 		local v = FlightPlan.at(fl.keys, fl.t, math.deg(ORBIT_SPEED))
 		focus = clampFocus(fl.at + Vector3.new(v.x, 0, v.z))
 		dist, pitch, yaw = v.d, math.rad(v.pitch), math.rad(v.yaw)
-		if fl.t >= FlightPlan.TIME then
+		if fl.t >= fl.keys[#fl.keys].t then
 			flight = nil
 			orbiting = true
 			orbitVel = ORBIT_SPEED

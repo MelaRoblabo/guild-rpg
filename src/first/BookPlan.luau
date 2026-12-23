@@ -9,7 +9,6 @@ local BookPlan = {}
 BookPlan.COVER = 1.5 -- 閉じた表紙と題名を見せる
 BookPlan.OPEN = 1.3 -- 表紙が開く
 BookPlan.STORY_MIN = 4.6 -- 物語（紙の世界が立ち上がり、組み紐が金になる）にかける最短の秒
-BookPlan.HURRY = 3.5 -- 読み終わったあとに画面を押したとき、物語を進める倍率
 
 -- 終わり（組み紐が閉じてから）
 BookPlan.WAVE = 0.55 -- 金の光が本の上を広がる
@@ -22,6 +21,13 @@ BookPlan.GLOW_OUT = 0.9 -- 光が引く
 BookPlan.LAND_MAX = 9 -- 着いた合図が来なくても、切り替えからこの秒で部品を戻す
 BookPlan.BARS = 0.55 -- 帯が引く秒
 BookPlan.BAR = 0.11 -- 帯の太さ（画面の高さに対して）
+
+-- 読み終わったあとに押したとき（近道：D-506）。どこで押しても、金の光で包んでから街の近くへつなぐ
+BookPlan.SKIP_IN = 0.45 -- 本の途中：紙の世界へ吸い込まれながら光が満ちるまで
+BookPlan.WIPE_IN = 0.3 -- 地図の上を飛ぶ途中：光が満ちるまで（満ちたら街の近くへ移る）
+BookPlan.WIPE_HOLD = 0.08
+BookPlan.WIPE_OUT = 0.8
+BookPlan.WIPE_UNTIL = 4.2 -- 切り替えからこの秒を過ぎて押したら、もう街の近くなので光で包まず早送りにする
 
 function BookPlan.clamp01(x: number): number
 	return math.clamp(x, 0, 1)
@@ -50,8 +56,8 @@ function BookPlan.easeBack(x: number): number
 end
 
 -- 物語の進み（0〜1）。本当の進み具合 target を追い越さず、最短の秒より速くは進まない
-function BookPlan.story(s: number, target: number, dt: number, hurry: boolean): number
-	local rate = (if hurry then BookPlan.HURRY else 1) / BookPlan.STORY_MIN
+function BookPlan.story(s: number, target: number, dt: number): number
+	local rate = 1 / BookPlan.STORY_MIN
 	return math.clamp(math.max(s, math.min(target, s + rate * dt)), 0, 1)
 end
 
@@ -97,6 +103,21 @@ function BookPlan.glow(o: number): number
 		return k * k
 	end
 	return 1 - P.smooth(P.CUT + P.GLOW_HOLD, P.CUT + P.GLOW_HOLD + P.GLOW_OUT, o)
+end
+
+-- 本の途中で押したときの光の濃さと吸い込まれ具合（押してから x 秒。0〜1）
+function BookPlan.skip(x: number): number
+	local k = BookPlan.clamp01(x / (BookPlan.SKIP_IN - 0.05))
+	return k * k
+end
+
+-- 地図の上を飛ぶ途中で押したときの光の濃さ（押してから x 秒）
+function BookPlan.wipe(x: number): number
+	local P = BookPlan
+	if x < P.WIPE_IN then
+		return P.smooth(0, P.WIPE_IN - 0.04, x)
+	end
+	return 1 - P.smooth(P.WIPE_IN + P.WIPE_HOLD, P.WIPE_IN + P.WIPE_HOLD + P.WIPE_OUT, x)
 end
 
 return BookPlan
