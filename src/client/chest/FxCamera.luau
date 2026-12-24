@@ -2,9 +2,11 @@
 -- 開封演出のカメラ（D-321）：ショット（寄る・回り込む・一気に寄る…）と画面揺れ。
 --   - begin で地図のカメラ（MapCamera）を止めて受け取り、finish で元の位置・画角に戻して返す。
 --   - 画面揺れは「揺れの強さ（trauma）」を足すと、ノイズで揺れて自然に収まる。強さの2乗で揺れる（小さい揺れは控えめ）。
+--   - 演出の間は、地図の頭上の札（レイドボス・商人・ギルドなど）を隠す。札は何より手前に描かれるので、演出に映り込む。
 --   - 「点滅を減らす」（Motion.reduced：D-145）がオンなら、揺れと画角の変化を弱める。
 --   ここの値は見た目の調整用（ゲームの数値ではない）。
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
@@ -79,6 +81,36 @@ local function step(dt: number)
 	cam.FieldOfView = math.clamp(fov - kick, 10, 110)
 end
 
+-- 地図の頭上の札（PlayerGui の直下の BillboardGui）を隠す・戻す。演出の途中で出た札も隠す。
+--   Enabled は札の持ち主が出し入れに使うので触らず、見える距離を 0 に近づけて消す
+local HIDDEN = 0.01
+local boards: { [BillboardGui]: number } = {}
+local boardsAdded: RBXScriptConnection? = nil
+local function hideBoards(on: boolean)
+	if boardsAdded then
+		boardsAdded:Disconnect()
+		boardsAdded = nil
+	end
+	for b, distance in boards do
+		b.MaxDistance = distance
+	end
+	table.clear(boards)
+	local pg = (Players.LocalPlayer :: Player):FindFirstChildOfClass("PlayerGui")
+	if not on or pg == nil then
+		return
+	end
+	local function hide(b: Instance)
+		if b:IsA("BillboardGui") then
+			boards[b] = b.MaxDistance
+			b.MaxDistance = HIDDEN
+		end
+	end
+	for _, b in pg:GetChildren() do
+		hide(b)
+	end
+	boardsAdded = pg.ChildAdded:Connect(hide)
+end
+
 function FxCamera.begin()
 	if active then
 		-- 前の演出の「地図へ戻す」途中なら取り消して、そのまま続けて使う（戻し終わりに地図のカメラへ
@@ -95,6 +127,7 @@ function FxCamera.begin()
 		return
 	end
 	MapCamera.suspend(true)
+	hideBoards(true)
 	saved = { cf = cam.CFrame, fov = cam.FieldOfView }
 	base, fov = cam.CFrame, cam.FieldOfView
 	trauma, hold, move = 0, 0, nil
@@ -123,6 +156,7 @@ function FxCamera.finish(seconds: number?)
 			cam.FieldOfView = s.fov
 		end
 		MapCamera.suspend(false)
+		hideBoards(false)
 	end
 	if s and (seconds or 0) > 0 then
 		FxCamera.move(s.cf, seconds :: number, "inOut", s.fov)
