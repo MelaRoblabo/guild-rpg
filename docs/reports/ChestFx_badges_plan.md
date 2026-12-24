@@ -102,7 +102,7 @@ B の知らせは「今付けてよい」という合図だけ。付けてよい
 `Products.luau` の `robloxId`・`robloxIdProd` と同じ形で、`src/data/ChestFxWorlds.luau` に置く。0 は「まだない」で、何もしない。
 
 ```lua
-{ id = "meadow", afterClear = "dng_castle", badgeId = 0, badgeIdProd = 0 },
+{ id = "meadow", minutes = 8, wait = 3, badgeId = 0, badgeIdProd = 0 },
 -- 8種すべて（9個目を付けるとき）。必要な演出を並べて書く
 allBadge = { badgeId = 0, badgeIdProd = 0, requires = { "meadow", --[[ 残り7つ ]] } },
 ```
@@ -139,6 +139,24 @@ Lune（`tests/ChestFxBadges.spec.luau`）：
 - Studio では本番と動きが違うことがあるので、公開した開発版で確かめる。
 
 ## 4. 名前と説明の案
+
+> 2026-12-24：初出しが踏破でなく遊んだ時間になった（D-522）ので、下の §4 の表の説明文は使わない。名前とアイコンはそのまま使う。
+>
+> 画面では「まだ次がある」と知らせない（2026-12-24 ユーザー）。続きを匂わせるのはバッジの役割にする。
+>
+> 説明文（2026-12-24 決定）：
+>
+> | 名前 | 説明（英語） | 日本語 |
+> |---|---|---|
+> | Over the Hill | Keep opening chests. One holds a summer wind. | 宝箱を開け続けよう。夏の風が入った箱がある。 |
+> | Beneath the Waves | Keep opening chests. One holds the tide. | 宝箱を開け続けよう。潮が満ちてくる箱がある。 |
+> | Something Stirs | Keep opening chests. One is being watched. | 宝箱を開け続けよう。何かに見られている箱がある。 |
+> | Like Clockwork | Keep opening chests. One is ticking. | 宝箱を開け続けよう。時を刻む音がする箱がある。 |
+> | Sky High | Keep opening chests. One won't stay on the ground. | 宝箱を開け続けよう。地面にじっとしていない箱がある。 |
+> | Star-Forged | Keep opening chests. One is still hot from the forge. | 宝箱を開け続けよう。まだ熱い、打ちたての箱がある。 |
+> | Deep Roots | Keep opening chests. One has taken root. | 宝箱を開け続けよう。根を張った箱がある。 |
+> | Beyond the Rift | Keep opening chests. One leads somewhere else. | 宝箱を開け続けよう。どこか別の場所へ続く箱がある。 |
+> | Eight Wonders | See all eight special chest openings. | 特別な宝箱の開封を8つすべて見よう。 |
 
 - 名前は雰囲気だけにして、何が起きるかは書かない。
 - 公式は、説明に「何をすればもらえるか」を書く形なので、**ダンジョン名だけ**を手がかりとして出す。
