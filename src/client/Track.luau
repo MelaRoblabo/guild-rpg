@@ -46,6 +46,11 @@ function Track.storePrompted(place: string, product: string)
 	send("StorePrompted", { place = place, product = product })
 end
 
+-- 読み込み画面の場面。stage：book（絵本が始まった）・map（地図に着いた）
+function Track.loading(stage: string)
+	send("Loading", { stage = stage })
+end
+
 -- 招待の窓を開いた
 function Track.invitePrompted()
 	send("InvitePrompted", {})

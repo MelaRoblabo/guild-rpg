@@ -14,6 +14,8 @@ return {
 	onboardingFunnelName = "Onboarding",
 	-- チュートリアルを終えるまでの想定の秒（D-390 §2.2：約5分の配分）。P2 はこの2倍と比べる
 	tutorialSecondsExpected = 300,
+	-- 「最初の何秒で抜けたか」の秒（EntryEnded。Analytics.bands.entrySeconds の境目にそろえる）
+	entryLeaveSeconds = 20,
 	-- 「大きく変わった」とする前の週との差（割合）。報告の先頭に出す
 	bigChange = 0.2,
 

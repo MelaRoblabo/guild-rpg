@@ -70,6 +70,10 @@ Indicators.NAMES = {
 	"tutorialDoneRate",
 	"firstOwnDispatchRate",
 	"newOver10",
+	"entryLeave20", -- 新しい人の、最初の20秒で抜けた率
+	"entryLeave20ByStage", -- その内訳（場面ごと。全体に対する率）
+	"entryLeave20ByStyle", -- 見た読み込み画面ごとの人数
+	"entryCount",
 	"revenue",
 	"revenuePerMonth",
 	"revenueBySource",
@@ -413,6 +417,34 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 			end
 		end
 		I.newOver10 = ratio(long, all)
+	end
+
+	-- 最初の20秒（EntryEnded）
+	if series.newEntries then
+		local all, left = 0, 0
+		local stages: { [string]: number }, styles: { [string]: number } = {}, {}
+		for _, s in series.newEntries do
+			local lo = bandLow(s.dims.CustomField1 or "")
+			if lo then
+				local n = Snapshot.sum(s)
+				all += n
+				if lo < R.entryLeaveSeconds then
+					left += n
+					local stage, style = s.dims.CustomField2 or "?", s.dims.CustomField3 or "?"
+					stages[stage] = (stages[stage] or 0) + n
+					styles[style] = (styles[style] or 0) + n
+				end
+			end
+		end
+		if all > 0 then
+			for k, n in stages do
+				stages[k] = n / all
+			end
+			I.entryCount = all
+			I.entryLeave20 = left / all
+			I.entryLeave20ByStage = stages
+			I.entryLeave20ByStyle = styles
+		end
 	end
 
 	-- 課金

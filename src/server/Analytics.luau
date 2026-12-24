@@ -3,6 +3,7 @@
 -- 記録を作るのは core の Analytics（純粋な変換）。ここは記録を Roblox の呼び出しに写して送るだけ。
 --
 --   Analytics.new(master) → sender
+--   sender:arrive(player)／entryStage(player, payload)／depart(player)  入ってから抜けるまでの秒と場面（EntryEnded。セーブを待たない）
 --   sender:join(session)                         入ったとき（Session journey の回の ID を作る）
 --   sender:track(session, before, events, opts)  コマンド・時間の進みのあと（before＝core の Analytics.snapshot）
 --   sender:leave(session)                        抜けたとき（SessionEnded）
@@ -36,6 +37,7 @@ function Analytics.new(master: any)
 	self.windowStart = os.clock()
 	self.sent = 0
 	self.dropped = 0
+	self.entries = {} -- [Player] = { at, stage, book }
 	return self
 end
 
@@ -162,6 +164,32 @@ function Analytics.send(self: any, player: Player, records: { any })
 		if not ok then
 			warn(`[Analytics] 送れなかった（{r.kind} {tostring(r.name or r.node or r.levelName)}）：{err}`)
 		end
+	end
+end
+
+-- 入った（セーブを読む前）
+function Analytics.arrive(self: any, player: Player)
+	if self.entries[player] == nil then
+		self.entries[player] = { at = os.clock(), stage = self.master.analytics.entryStages[1], book = false }
+	end
+end
+
+-- 端末の読み込み画面が次の場面へ進んだ（Track の Loading）
+function Analytics.entryStage(self: any, player: Player, payload: any)
+	local e = self.entries[player]
+	local stage = e and type(payload) == "table" and Core.entryStage(e.stage, payload.stage, self.master)
+	if stage then
+		e.stage = stage
+		e.book = e.book or stage == "book"
+	end
+end
+
+-- 抜けた（セーブを読み終えていなくても送る）
+function Analytics.depart(self: any, player: Player)
+	local e = self.entries[player]
+	if e then
+		self.entries[player] = nil
+		self:send(player, { Core.entryEnded(os.clock() - e.at, e.stage, e.book, self.master) })
 	end
 end
 

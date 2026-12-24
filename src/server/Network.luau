@@ -37,6 +37,10 @@ function Network.start(sessions: any)
 
 	-- 端末からの計測の知らせ（D-390）。状態は変えない
 	trackRemote.OnServerEvent:Connect(function(player: Player, name: any, payload: any)
+		if name == "Loading" then -- 読み込み画面の場面。セーブを読み終える前にも届く
+			sessions.analytics:entryStage(player, payload)
+			return
+		end
 		local session = sessions:get(player)
 		if session then
 			sessions.analytics:fromClient(session, name, payload)

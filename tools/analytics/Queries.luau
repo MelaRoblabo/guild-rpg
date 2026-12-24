@@ -198,6 +198,15 @@ function Queries.list(startTime: string, endTime: string, master: any): { Query 
 		{ CustomEventName = "SessionEnded", IsNewUser = "true" }
 	)
 
+	-- 新しい人だけの、入ってから抜けるまでの秒と場面
+	q(
+		"newEntries",
+		"CustomEventCount",
+		"None",
+		{ "CustomField1", "CustomField2", "CustomField3" },
+		{ CustomEventName = "EntryEnded", IsNewUser = "true" }
+	)
+
 	-- Journeys（FromNode＝その分かれ道に来た人）
 	q("journeyNodes", "JourneyNodeUserCount", "None", { "JourneyName", "FromNode" })
 

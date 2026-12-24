@@ -21,6 +21,7 @@ return {
 	-- 帯（下限の秒・分・日。昇順）。値は「下限-次の下限」の文字にする（最後は「下限+」）
 	bands = {
 		onboardingSeconds = { 0, 30, 60, 120, 300, 600, 900 }, -- オンボーディングの段：入ってからの秒（D-390。600 以上は P2「想定の2倍」を見るため：MA-3）
+		entrySeconds = { 0, 5, 10, 20, 30, 60 }, -- EntryEnded：入ってから抜けるまでの秒（最初の20秒を見る）
 		sessionMinutes = { 0, 1, 5, 10, 30, 60 }, -- SessionEnded：遊んだ分
 		daysSinceStart = { 0, 1, 2, 3, 7, 14, 30 }, -- 始めてからの日
 		floors = { 1, 4, 7, 10 }, -- 撤退した階
@@ -151,6 +152,9 @@ return {
 		JobChanged = { fields = { "from", "to" } },
 		Dismissed = { fields = { "roster" } }, -- 解雇したあとの人数の帯（解雇した人の Lv はもう残っていない）
 		SessionEnded = { fields = { "minutes", "progress", "doing" }, from = "leave" },
+		-- 入ってから抜けるまでの秒と、そのときの場面（stage＝entryStages）・見た読み込み画面（style＝book か compass）。
+		-- セーブを読み終える前に抜けた人も数える（SessionEnded は数えない）。1回の参加に1つ
+		EntryEnded = { fields = { "seconds", "stage", "style" }, from = "leave" },
 		QuestCompleted = { fields = { "period", "kind", "order" } },
 		PlaytimeClaimed = { fields = { "minutes" } },
 		LoginClaimed = { fields = { "day" } },
@@ -171,6 +175,9 @@ return {
 		StoreClosed = { fields = { "place", "product", "result" }, from = "server" }, -- 購入画面が閉じた（bought か cancelled）
 		InvitePrompted = { fields = {}, from = "client" }, -- 招待の窓を開いた
 	},
+
+	-- 入ってからの場面（端末が Track の Loading で知らせる。前へだけ進む）：羅針盤（2D）→ 絵本（3D）→ 地図
+	entryStages = { "compass", "book", "map" },
 
 	-- 端末から知らせる独自のイベントの値の候補（これ以外の値は送らない）
 	clientValues = {

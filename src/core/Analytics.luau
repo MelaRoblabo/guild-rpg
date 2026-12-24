@@ -551,6 +551,26 @@ function Analytics.onLeave(state: any, master: any, now: number, sessionStartedA
 	return b.out
 end
 
+-- 入ってからの場面を進める（端末の知らせ）。候補にない値と、後ろへ戻る知らせは nil
+function Analytics.entryStage(current: string, stage: any, master: any): string?
+	local list = master.analytics.entryStages
+	local i = if type(stage) == "string" then table.find(list, stage) else nil
+	return if i and i > (table.find(list, current) or 0) then stage else nil
+end
+
+-- 抜けたとき、入ってからの秒と場面（EntryEnded）。セーブの状態は使わない（読み終える前に抜けた人も数えるため）
+function Analytics.entryEnded(seconds: number, stage: string, sawBook: boolean, master: any): any
+	return {
+		kind = "custom",
+		name = "EntryEnded",
+		fields = {
+			seconds = Analytics.band(master.analytics.bands.entrySeconds, math.max(0, seconds)),
+			stage = stage,
+			style = if sawBook then "book" else "compass",
+		},
+	}
+end
+
 -- 自分で送り出すコマンド（Dispatch）の直前の目安の段（D-390 RiskyDispatch）。普通のダンジョンだけ。ほかは nil
 -- サーバーが Game.execute の直前（advance のあと）に呼び、collect の opts.forecast に渡す
 function Analytics.forecastBefore(state: any, command: any, master: any, now: number): string?

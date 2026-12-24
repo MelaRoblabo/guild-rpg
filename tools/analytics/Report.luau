@@ -30,6 +30,7 @@ local RATE = {
 	tutorialDoneRate = true,
 	firstOwnDispatchRate = true,
 	newOver10 = true,
+	entryLeave20 = true,
 	payerCvr = true,
 	crashRate = true,
 }
@@ -301,6 +302,23 @@ function Report.build(
 
 	-- 2. オンボーディング
 	line("## 2. オンボーディング（段ごとの人数と離脱）")
+	line()
+	if indicators.entryLeave20 then
+		local by = indicators.entryLeave20ByStage or {}
+		local function pct(stage: string): string
+			return string.format("%.1f%%", (by[stage] or 0) * 100)
+		end
+		line(
+			`**最初の{R.entryLeaveSeconds}秒で抜けた率（新しい人）：{Report.format(
+				"entryLeave20",
+				indicators.entryLeave20
+			)}**（{math.floor(indicators.entryCount + 0.5)} 回のうち）。抜けた場面：羅針盤 {pct(
+				"compass"
+			)}・絵本 {pct("book")}・地図 {pct("map")}。多ければ絵本をやめて 2D だけにする（決めるのは人）`
+		)
+	else
+		line(`最初の{R.entryLeaveSeconds}秒で抜けた率：取れなかった。`)
+	end
 	line()
 	local st = indicators.onboardingSteps
 	if type(st) == "table" then

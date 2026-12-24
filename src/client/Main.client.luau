@@ -250,6 +250,22 @@ do
 	local PRELOAD_CAP = 30 -- これより待っても読み終わらない絵は待たない（秒。画面の動きの値）
 	local CHUNK = 6
 
+	-- 計測：読み込み画面のどこまで見たか（絵本が始まった・地図に着いた）
+	do
+		local Track = require("./Track")
+		local player = Players.LocalPlayer :: Player
+		local function report()
+			if player:GetAttribute("LoadDone") then
+				Track.loading("map")
+			elseif player:GetAttribute("LoadStyle") == "book" then
+				Track.loading("book")
+			end
+		end
+		player:GetAttributeChangedSignal("LoadStyle"):Connect(report)
+		player:GetAttributeChangedSignal("LoadDone"):Connect(report)
+		report()
+	end
+
 	Intro.watch(function()
 		if not Motion.reduced() then
 			-- 「写本」の読み込み画面は朝日へ飛び込んで終わるので、地図の上を飛んで街へ近づく。着いたら知らせる（画面の部品を戻す）

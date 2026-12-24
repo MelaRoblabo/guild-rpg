@@ -41,6 +41,7 @@ Purchases.start(sessions, masterOrErr) -- Robux の購入・ゲームパス・Po
 notifications:start()
 
 local function onPlayerAdded(player: Player)
+	sessions.analytics:arrive(player) -- 入ってからの秒を数え始める
 	sessions.friends:onPlayerAdded(player) -- 友達の数え直し（D-157）
 	task.spawn(notifications.cancel, notifications, player.UserId) -- 遊んでいる人には通知を送らない（D-159）
 	sessions:onPlayerAdded(player)
@@ -50,6 +51,7 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 Players.PlayerRemoving:Connect(function(player)
+	sessions.analytics:depart(player) -- 入ってから抜けるまでの秒と場面
 	sessions.friends:onPlayerRemoving(player) -- 友達の数え直し（D-157）
 	-- 退出したセッションから通知を予約する（D-159）。読み込みが終わっていなければ予約しない
 	local session = sessions:get(player)
