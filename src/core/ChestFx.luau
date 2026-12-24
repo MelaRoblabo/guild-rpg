@@ -312,8 +312,8 @@ end
 
 -- 別の世界の演出（最大の段だけ。ChestFxWorlds）--------------------------------
 -- state.chestWorlds = {
---   seen = { [id] = true }, last = id か nil（nil はいつもの最大の演出）,
---   playedSeconds = 遊んだ時間の累計（オンラインだけ）, quietFrom = 最後の大きな出来事のときの累計, shownAt = 最後の初出しのときの累計か nil
+--   seen = { [id] = true }, last = 最後に流した別の世界の演出の id か nil,
+--   playedSeconds = 遊んだ時間の累計（オンラインだけ）, quietFrom = 最後の大きな出来事のときの累計, shownAt = 最後に別の世界の演出を流したときの累計か nil
 -- }
 
 -- 遊んだ時間を足す（オンラインの advance で呼ぶ）
@@ -359,7 +359,7 @@ function ChestFx.warmWorlds(state: any, master: any): { any }
 	return out
 end
 
--- 今の開封で初出しする演出。まだ早い・大きな出来事の直後・前の初出しから近い、なら nil
+-- 今の開封で初出しする演出。まだ早い・大きな出来事の直後・前の別の世界の演出から近い、なら nil
 function ChestFx.pendingWorld(state: any, master: any): any?
 	local w = ChestFx.nextWorld(state, master)
 	if w == nil then
@@ -380,7 +380,8 @@ function ChestFx.pendingWorld(state: any, master: any): any?
 end
 
 -- 最大の箱に流す演出を決めて記録する。戻り値は id（nil はいつもの最大の演出）と、初めて見るか
---   初出しの演出があればそれ。なければ、見た演出といつもの演出から等確率（直前と同じものは避ける）
+--   初出しの演出があればそれ。なければ、前の別の世界の演出（初出しも2回目からも）から repeatMinutes たっていれば、
+--   見た演出から等確率（直前と同じものは避ける。1種しか見ていなければそれ）。たっていなければいつもの最大の演出
 function ChestFx.takeWorld(state: any, rng: Rng.Rng, master: any): (string?, boolean)
 	local W = state.chestWorlds
 	local pending = ChestFx.pendingWorld(state, master)
@@ -390,20 +391,21 @@ function ChestFx.takeWorld(state: any, rng: Rng.Rng, master: any): (string?, boo
 		W.shownAt = W.playedSeconds
 		return pending.id, true
 	end
-	local pool: { any } = {}
-	if W.last ~= nil then
-		table.insert(pool, false) -- いつもの最大の演出
+	if W.shownAt and W.playedSeconds - W.shownAt < master.chestFxWorlds.repeatMinutes * 60 then
+		return nil, false
 	end
-	for _, w in ChestFx.seenWorlds(state, master) do
-		if w.id ~= W.last then
+	local seen = ChestFx.seenWorlds(state, master)
+	local pool: { string } = {}
+	for _, w in seen do
+		if w.id ~= W.last or #seen == 1 then
 			table.insert(pool, w.id)
 		end
 	end
 	if #pool == 0 then
 		return nil, false
 	end
-	local pick = pool[rng:int(1, #pool)]
-	W.last = if pick then pick else nil
+	W.last = pool[rng:int(1, #pool)]
+	W.shownAt = W.playedSeconds
 	return W.last, false
 end
 

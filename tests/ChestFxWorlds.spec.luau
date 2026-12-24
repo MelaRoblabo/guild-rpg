@@ -1,5 +1,5 @@
 --!strict
--- 別の世界の開封演出の初出し（ChestFxWorlds。06章 §25d。D-518・D-522）
+-- 別の世界の開封演出の初出し（ChestFxWorlds。06章 §25d。D-518・D-522・D-523）
 local Chest = require("../src/core/Chest")
 local ChestFx = require("../src/core/ChestFx")
 local Game = require("../src/core/Game")
@@ -197,26 +197,40 @@ return function(t)
 			expect(s.chestWorlds.seen.meadow).toBe(nil)
 			expect(#worldsOf(open(s, CASTLE, 1))).toBe(1)
 		end)
-		it("D-518 2回目からは直前と同じ演出を続けない。同じ束では1回だけ", function()
-			local s = state(5)
-			local rng = Rng.new(9)
-			local id, first = ChestFx.takeWorld(s, rng, master)
-			expect(id).toBe("meadow")
-			expect(first).toBe(true)
-			local prev = id
-			for _ = 1, 20 do
-				local nextId, again = ChestFx.takeWorld(s, rng, master)
-				expect(again).toBe(false)
-				expect(nextId ~= prev).toBeTruthy()
-				prev = nextId
+		it(
+			"D-523 2回目からは、前の別の世界の演出から30分たった次の最大で必ず流し、直前と同じものを続けない。同じ束では1回だけ",
+			function()
+				local s = state(5)
+				local rng = Rng.new(9)
+				local id, first = ChestFx.takeWorld(s, rng, master)
+				expect(id).toBe("meadow")
+				expect(first).toBe(true)
+				-- 1種しか見ていなければ、30分たつとそれをもう一度（海はまだ早い時刻のまま）
+				s.chestWorlds.shownAt = s.chestWorlds.playedSeconds - T.repeatMinutes * 60
+				expect(ChestFx.takeWorld(s, rng, master)).toBe("meadow")
+				for _, w in worlds do
+					s.chestWorlds.seen[w.id] = true
+				end
+				local prev = s.chestWorlds.last
+				for _ = 1, 20 do
+					-- 30分までは、いつもの最大の演出（時計は進み直さない）
+					expect(ChestFx.takeWorld(s, rng, master)).toBe(nil)
+					ChestFx.addPlayed(s, T.repeatMinutes * 60 - 1)
+					expect(ChestFx.takeWorld(s, rng, master)).toBe(nil)
+					ChestFx.addPlayed(s, 1)
+					local nextId, again = ChestFx.takeWorld(s, rng, master)
+					expect(again).toBe(false)
+					expect(nextId ~= nil and nextId ~= prev).toBeTruthy()
+					prev = nextId
+				end
+				local s2 = state(6)
+				expect(#worldsOf(open(s2, CASTLE, 3))).toBe(1)
+				expect(s2.chestBatch.world).toBe(true)
+				s2.chestWorlds.seen = {}
+				s2.chestWorlds.shownAt = nil -- もう一度未見にしても、続きの山では出さない
+				expect(#worldsOf(open(s2, CASTLE, 3, false))).toBe(0)
 			end
-			local s2 = state(6)
-			expect(#worldsOf(open(s2, CASTLE, 3))).toBe(1)
-			expect(s2.chestBatch.world).toBe(true)
-			s2.chestWorlds.seen = {}
-			s2.chestWorlds.shownAt = nil -- もう一度未見にしても、続きの山では出さない
-			expect(#worldsOf(open(s2, CASTLE, 3, false))).toBe(0)
-		end)
+		)
 		it("D-518・D-522 version 32 → 34 で記録と時計を足し、画面にも届く", function()
 			local s = state(7)
 			s.chestWorlds = nil

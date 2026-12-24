@@ -2828,6 +2828,7 @@ local function validateChestFxWorlds(c: Checker, d: any)
 	c:integer("ChestFxWorlds.first.tierBelow", t.first.tierBelow, 0)
 	c:number("ChestFxWorlds.quietMinutes", t.quietMinutes, 0)
 	c:number("ChestFxWorlds.gapMinutes", t.gapMinutes, 0)
+	c:number("ChestFxWorlds.repeatMinutes", t.repeatMinutes, 0)
 	c:number("ChestFxWorlds.warmMinutes", t.warmMinutes, 0)
 end
 
