@@ -10,7 +10,7 @@ local Growth = require("./Growth")
 
 local Migration = {}
 
-Migration.CURRENT = 33
+Migration.CURRENT = 34
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -514,6 +514,13 @@ local STEPS: { [number]: (any, any) -> () } = {
 			state.chestWorlds = { seen = {}, last = nil }
 		end
 		state.version = 33
+	end,
+	-- v33 → v34：演出の初出しを、踏破でなく遊んだ時間で決める（D-522）。時計は 0 から（もう深くまで進んだ人にも、続けてでなく間をあけて見せる）
+	[33] = function(state)
+		local W = state.chestWorlds
+		W.playedSeconds = W.playedSeconds or 0
+		W.quietFrom = W.quietFrom or 0
+		state.version = 34
 	end,
 }
 

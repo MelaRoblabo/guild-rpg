@@ -417,21 +417,19 @@ function Chest.firstUpgrade(state: any, dungeon: any, rng: Rng.Rng, master: any)
 	return Inventory.newEquipment(state, pick)
 end
 
--- 解放した別の世界の演出を初めて見せる品（ChestFxWorlds.first）：最大の段に届き、誰かの戦力が上がるもの。
+-- 別の世界の演出を初めて見せる品（ChestFxWorlds.first）：最大の段に届き、誰かの戦力が上がるもの。
 -- レアリティはその山の表の一番上と first.maxRarity の低いほう（出ないはずの品は当てない）。
 -- 解放のダンジョンより浅い山・rolls 回で出なかったときは nil（次の開封へ持ち越す）
-function Chest.worldItem(
-	state: any,
-	world: any,
-	source: any,
-	baselines: { [string]: number },
-	rng: Rng.Rng,
-	master: any
-): any?
-	if source.dungeon.tier < master.dungeons[world.afterClear].tier then
+function Chest.worldItem(state: any, source: any, baselines: { [string]: number }, rng: Rng.Rng, master: any): any?
+	local F = master.chestFxWorlds.first
+	local deepest = 0
+	for id in state.clearedDungeons do
+		local d = master.dungeons[id]
+		deepest = math.max(deepest, if d then d.tier else 0)
+	end
+	if source.dungeon.tier < deepest - F.tierBelow then
 		return nil
 	end
-	local F = master.chestFxWorlds.first
 	local rarity = math.min(Chest.topRank(source.rarityWeights), F.maxRarity)
 	local top = ChestFx.maxLevel(master.K)
 	for _ = 1, F.rolls do

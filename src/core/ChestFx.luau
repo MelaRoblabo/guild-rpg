@@ -311,22 +311,37 @@ function ChestFx.batchScript(topLevel: number, rng: Rng.Rng, master: any): { for
 end
 
 -- 別の世界の演出（最大の段だけ。ChestFxWorlds）--------------------------------
--- state.chestWorlds = { seen = { [id] = true }, last = id か nil（nil はいつもの最大の演出） }。解放は初回踏破から決まるので保存しない
+-- state.chestWorlds = {
+--   seen = { [id] = true }, last = id か nil（nil はいつもの最大の演出）,
+--   playedSeconds = 遊んだ時間の累計（オンラインだけ）, quietFrom = 最後の大きな出来事のときの累計, shownAt = 最後の初出しのときの累計か nil
+-- }
 
--- 解放した演出（表の順）
-function ChestFx.unlockedWorlds(state: any, master: any): { any }
+-- 遊んだ時間を足す（オンラインの advance で呼ぶ）
+function ChestFx.addPlayed(state: any, seconds: number)
+	local W = state.chestWorlds
+	W.playedSeconds += math.max(0, seconds)
+end
+
+-- 大きな出来事（初回踏破・転生）を記録する。初出しはここからしばらく待つ
+function ChestFx.markEvent(state: any)
+	local W = state.chestWorlds
+	W.quietFrom = W.playedSeconds
+end
+
+-- 見た演出（表の順）
+function ChestFx.seenWorlds(state: any, master: any): { any }
 	local out = {}
 	for _, w in master.chestFxWorlds.worlds do
-		if state.clearedDungeons[w.afterClear] then
+		if state.chestWorlds.seen[w.id] then
 			table.insert(out, w)
 		end
 	end
 	return out
 end
 
--- 解放したのにまだ見ていない演出（表の順で最初の1つ）。なければ nil
-function ChestFx.pendingWorld(state: any, master: any): any?
-	for _, w in ChestFx.unlockedWorlds(state, master) do
+-- 次に初出しする演出（表の順でまだ見ていない最初の1つ。時間は見ない）。全部見ていれば nil
+function ChestFx.nextWorld(state: any, master: any): any?
+	for _, w in master.chestFxWorlds.worlds do
 		if not state.chestWorlds.seen[w.id] then
 			return w
 		end
@@ -334,21 +349,52 @@ function ChestFx.pendingWorld(state: any, master: any): any?
 	return nil
 end
 
+-- 絵と音を先に読んでおく演出：見た演出と、もうすぐ初出しの演出
+function ChestFx.warmWorlds(state: any, master: any): { any }
+	local out = ChestFx.seenWorlds(state, master)
+	local w = ChestFx.nextWorld(state, master)
+	if w and state.chestWorlds.playedSeconds >= (w.minutes - master.chestFxWorlds.warmMinutes) * 60 then
+		table.insert(out, w)
+	end
+	return out
+end
+
+-- 今の開封で初出しする演出。まだ早い・大きな出来事の直後・前の初出しから近い、なら nil
+function ChestFx.pendingWorld(state: any, master: any): any?
+	local w = ChestFx.nextWorld(state, master)
+	if w == nil then
+		return nil
+	end
+	local W, T = state.chestWorlds, master.chestFxWorlds
+	local played = W.playedSeconds
+	if played < w.minutes * 60 then
+		return nil
+	end
+	if W.shownAt and played - W.shownAt < T.gapMinutes * 60 then
+		return nil
+	end
+	if played < (w.minutes + w.wait) * 60 and played - W.quietFrom < T.quietMinutes * 60 then
+		return nil
+	end
+	return w
+end
+
 -- 最大の箱に流す演出を決めて記録する。戻り値は id（nil はいつもの最大の演出）と、初めて見るか
---   まだ見ていない演出があればそれ。なければ、解放した演出といつもの演出から等確率（直前と同じものは避ける）
+--   初出しの演出があればそれ。なければ、見た演出といつもの演出から等確率（直前と同じものは避ける）
 function ChestFx.takeWorld(state: any, rng: Rng.Rng, master: any): (string?, boolean)
 	local W = state.chestWorlds
 	local pending = ChestFx.pendingWorld(state, master)
 	if pending then
 		W.seen[pending.id] = true
 		W.last = pending.id
+		W.shownAt = W.playedSeconds
 		return pending.id, true
 	end
 	local pool: { any } = {}
 	if W.last ~= nil then
 		table.insert(pool, false) -- いつもの最大の演出
 	end
-	for _, w in ChestFx.unlockedWorlds(state, master) do
+	for _, w in ChestFx.seenWorlds(state, master) do
 		if w.id ~= W.last then
 			table.insert(pool, w.id)
 		end

@@ -140,7 +140,8 @@ function Game.newState(master: any, seed: number, now: number, opts: { tutorial:
 		totals = { clears = 0, rebirths = 0 }, -- 踏破・転生の回数の累計（D-414：拡張の条件）。version 24
 		shop = Shop.newState(), -- Robux の購入の記録（D-458）。version 27
 		engage = Engage.newState(), -- お気に入り・コミュニティを勧める記録（D-462）。version 28
-		chestWorlds = { seen = {}, last = nil }, -- 別の世界の開封演出の記録（見た演出・直前の演出）。version 33
+		-- 別の世界の開封演出の記録（見た演出・直前の演出・遊んだ時間の累計・最後の大きな出来事と初出しのとき）。version 33・34
+		chestWorlds = { seen = {}, last = nil, playedSeconds = 0, quietFrom = 0, shownAt = nil },
 	}
 	for i = 1, state.expansions.partySlots do
 		state.parties[i] = { index = i, slots = Party.newSlots(), autoRepeat = nil }
@@ -546,6 +547,7 @@ local function collect(state: any, e: any, master: any, events: { any }, online:
 		if online and not toPile then
 			addHaulItems(state, e, fcItems) -- 帰還の獲得の画面に出す
 		end
+		ChestFx.markEvent(state) -- 別の世界の演出は、踏破の直後には出さない（D-522）
 		table.insert(events, { type = "FirstClear", at = e.returnAt, dungeonId = e.dungeonId, items = fcItems })
 		-- ユニークキャラの初回踏破報酬（02章 §2、企画書§16.7）。所属枠を超えても加入する
 		for _, u in master.raw.Uniques do
@@ -796,6 +798,7 @@ local function advanceOnline(state: any, ctx: Ctx, events: { any })
 	Login.advance(state, ctx.now, master, events) -- D-155・D-356：その日の最初のオンラインの advance で受け取れることを知らせる
 	-- プレイ時間：前回の advance からのオンラインの経過秒を足す（D-154。留守番の時間は数えない）。届いた段は画面で受け取る（D-356）
 	Playtime.advance(state, t0, ctx.now, master, events, rngTaker(state))
+	ChestFx.addPlayed(state, ctx.now - t0) -- 別の世界の演出の初出しの時計（D-522）
 	-- フレンドの宝箱：同じサーバーにフレンドがいる間だけ時計を進める（D-430。人数はサーバーが数えて ctx.friendCount）
 	Friend.advance(state, t0, ctx.now, ctx.friendCount or 0, master, events)
 end
@@ -1179,12 +1182,11 @@ handlers.OpenChests = function(state, cmd, ctx)
 		if opened == 0 and state.stats.firstChestOpenedAt == nil then
 			first = Chest.firstUpgrade(state, source.dungeon, takeRng(state), master)
 		end
-		-- 解放した別の世界の演出をまだ見ていなければ、最初の1箱を最大の演出に届く品に差し替える（ChestFxWorlds。自動売却しない）
+		-- 別の世界の演出の初出しなら、最初の1箱を最大の演出に届く品に差し替える（ChestFxWorlds。自動売却しない）
 		local worldItem: any = nil
 		if opened == 0 and first == nil then
-			local world = ChestFx.pendingWorld(state, master)
-			if world then
-				worldItem = Chest.worldItem(state, world, source, fx.baselines, takeRng(state), master)
+			if ChestFx.pendingWorld(state, master) then
+				worldItem = Chest.worldItem(state, source, fx.baselines, takeRng(state), master)
 			end
 		end
 		local swap = first or worldItem
@@ -1723,6 +1725,7 @@ handlers.RebirthChoose = function(state, cmd, ctx)
 		adv.appearanceId =
 			Appearance.roll(adv.gender, outfit, takeRng(state), ctx.master, previousAppearanceId).appearanceId
 	end
+	ChestFx.markEvent(state) -- 別の世界の演出は、転生の直後には出さない（D-522）
 	bump(state, "rebirths") -- 転生回数の累計（解雇で戻らない）。紹介の進み具合もこれで数える（D-195）
 	Requirement.bump(state, "rebirths") -- 拡張の条件（D-414）。stats はクライアントに送らないので別に持つ
 	local events: { any } = {

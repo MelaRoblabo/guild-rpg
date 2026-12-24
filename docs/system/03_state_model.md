@@ -392,11 +392,17 @@ D-152〜D-168 で足す状態は、まとめて1つの版にせず、**M7b の�
 | --- | --- | --- |
 | `settings.autoSell.ratio`・`settings.listPrefs.bulkSellRatio` | 線を戦力で比べるので、保存した割合 × 0.8 ÷ (2/3)（右端 `autoSellMaxRatio` まで）。前の初期値 2/3 は今の初期値に、0（売らない）はそのまま | D-504 |
 
-### version 32 → 33（別の世界の開封演出：D-518）　`Migration.CURRENT = 33`
+### version 32 → 33（別の世界の開封演出：D-518）
 
 | 項目 | 変換 | 根拠 |
 | --- | --- | --- |
-| `chestWorlds` | `{ seen = {}, last = nil }` を足す。`seen` は見た演出、`last` は直前の演出（nil はいつもの最大の演出）。解放は `clearedDungeons` から決まるので持たない | D-518 |
+| `chestWorlds` | `{ seen = {}, last = nil }` を足す。`seen` は見た演出、`last` は直前の演出（nil はいつもの最大の演出）。33 の間は解放を `clearedDungeons` から決めていた（34 で変更） | D-518 |
+
+### version 33 → 34（別の世界の開封演出の初出し：D-522）　`Migration.CURRENT = 34`
+
+| 項目 | 変換 | 根拠 |
+| --- | --- | --- |
+| `chestWorlds` | `playedSeconds`（遊んだ時間の累計。オンラインだけ）と `quietFrom`（最後の初回踏破・転生のときの累計）を 0 で足す。`shownAt`（最後の初出しのときの累計）は初めて見せるまで nil。`seen`・`last` はそのまま | D-522 |
 
 ### version 13 → 14 以降
 

@@ -1,26 +1,34 @@
 --!strict
--- 別の世界の開封演出（最大の段だけ。D-517・D-518・D-519。docs/reports/ChestFx_max8_design.md）の解放の表。値はすべて仮
--- worlds：解放の順。後ろの演出は、できあがったものから足す
---   id         演出の鍵（src/client/chest/FxDirector の WORLDS）
---   afterClear このダンジョンを初めて踏破すると解放する
+-- 別の世界の開封演出（最大の段だけ。D-517・D-518・D-519・D-522。docs/reports/ChestFx_max8_design.md）の初出しの表。値はすべて仮
+-- ねらい：「次の演出はなんだろう」で遊び続けてもらう。踏破の瞬間（もう盛り上がっている）でなく、大きな出来事が途切れた谷に置き、
+-- 遊びがルーチンになる約3時間までに8種を見せ終える
+-- worlds：見せる順
+--   id      演出の鍵（src/client/chest/FxDirector の WORLDS）
+--   minutes 遊んだ時間の累計がこの分に届いたら、次の開封で見せる
+--   wait    大きな出来事（初回踏破・転生）の直後なら静かになるまで待つ。この分だけ待っても静かにならなければ見せる
 --   badgeId・badgeIdProd 見た人に付ける Roblox のバッジ（開発版・本番。0 はまだない：付けない。src/server/Badges）
--- 解放してまだ見ていない演出があるとき、afterClear のダンジョンと同じか深い宝箱を開けると、
--- 最初の1箱を「最大の演出に届き、誰かの戦力が上がる品」にして、その演出を必ず1回見せる（ChestFx.worldItem）
---   maxRarity 当てる品のレアリティの上限。その山の表の一番上も超えない（出ないはずの品は当てない）
---   rolls     条件に合う品が出るまで引く回数の上限。出なければ次の開封へ持ち越す
+-- 見せるときは、最初の1箱を「最大の演出に届き、誰かの戦力が上がる品」にする（ChestFx.pendingWorld・Chest.worldItem）
 return {
 	worlds = {
-		{ id = "meadow", afterClear = "dng_castle", badgeId = 1832740761967553, badgeIdProd = 0 }, -- 光の大草原：4つ目のダンジョン
-		{ id = "ocean", afterClear = "dng_sunken_temple", badgeId = 4008418008995361, badgeIdProd = 0 }, -- 部屋が海に沈む：5つ目のダンジョン
-		{ id = "worldtree", afterClear = "dng_mist_forest", badgeId = 2220203290827159, badgeIdProd = 0 }, -- 世界樹：6つ目のダンジョン
-		{ id = "clockwork", afterClear = "dng_labyrinth", badgeId = 3066468105946476, badgeIdProd = 0 }, -- からくり宝箱：7つ目のダンジョン
-		{ id = "pillar", afterClear = "dng_abbey", badgeId = 2675572364802754, badgeIdProd = 0 }, -- 天を貫く光の柱：8つ目のダンジョン
+		{ id = "meadow", minutes = 8, wait = 3, badgeId = 1832740761967553, badgeIdProd = 0 }, -- 光の大草原：初日をやめる前（1回15分の人）
+		{ id = "ocean", minutes = 20, wait = 5, badgeId = 4008418008995361, badgeIdProd = 0 }, -- 部屋が海に沈む：1回目の転生のあと（1回15分の人の2回目の間に）
+		{ id = "dragon", minutes = 36, wait = 10, badgeId = 0, badgeIdProd = 0 }, -- 竜の宝：一番派手なものを、早くやめる人にも見せる
+		{ id = "clockwork", minutes = 62, wait = 10, badgeId = 3066468105946476, badgeIdProd = 0 }, -- からくり宝箱：2回目の転生のあとの長い谷
+		{ id = "pillar", minutes = 82, wait = 10, badgeId = 2675572364802754, badgeIdProd = 0 }, -- 天を貫く光の柱：同じ谷の後半
+		{ id = "starforge", minutes = 112, wait = 10, badgeId = 0, badgeIdProd = 0 }, -- 星の鍛冶場：地下大迷宮のあと
+		{ id = "worldtree", minutes = 142, wait = 10, badgeId = 2220203290827159, badgeIdProd = 0 }, -- 世界樹：4回目の転生のあと
+		{ id = "warp", minutes = 175, wait = 10, badgeId = 0, badgeIdProd = 0 }, -- 異空間ワープ：ルーチンになる手前
 	},
-	-- 8種すべてを見た人のバッジ。requires は8種の鍵（まだ作っていない演出も書いておく。全部見るまで付かない）
+	quietMinutes = 5, -- 大きな出来事からこの分だけたったら「谷」とみなす
+	gapMinutes = 10, -- 初出しどうしは、必ずこの分だけあける（長く遊んだあとの人にも続けて出さない）
+	warmMinutes = 4, -- 初出しのこの分だけ前から、絵と音を裏で読み始める（始めた直後の読み込みに重ねない）
+	-- 8種すべてを見た人のバッジ。requires は8種の鍵（全部見るまで付かない）
 	allBadge = {
 		badgeId = 0,
 		badgeIdProd = 0,
 		requires = { "meadow", "ocean", "worldtree", "clockwork", "pillar", "starforge", "dragon", "warp" },
 	},
-	first = { maxRarity = 4, rolls = 12000 }, -- エピック。古城で付けた人の戦力 +14%（中央値。自動プレイ5本）。1回あたり約0.2%で当たる
+	-- 当てる品。maxRarity レアリティの上限（その山の表の一番上も超えない）。rolls 条件に合う品が出るまで引く回数の上限（出なければ次の開封へ持ち越す）
+	--   tierBelow 踏破した一番深いダンジョンから、この段より浅い山では当てない（強くなる品が出ないので）
+	first = { maxRarity = 4, rolls = 12000, tierBelow = 2 },
 }

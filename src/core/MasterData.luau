@@ -2775,17 +2775,14 @@ local function validateChestFxScripts(c: Checker, d: any)
 	end
 end
 
--- 別の世界の開封演出の解放の表：id の重複なし、踏破するダンジョンがある、当てる品の決まり
+-- 別の世界の開封演出の初出しの表：id の重複なし、時刻は昇順、当てる品の決まり
 local function validateChestFxWorlds(c: Checker, d: any)
 	local t = d.ChestFxWorlds
 	if type(t) ~= "table" or type(t.worlds) ~= "table" or type(t.first) ~= "table" then
 		c:error("ChestFxWorlds", "worlds と first の表が必要")
 		return
 	end
-	local dungeons, seen = {}, {}
-	for _, row in d.Dungeons do
-		dungeons[row.id] = true
-	end
+	local seen, prev = {}, 0
 	for i, w in t.worlds do
 		local p = `ChestFxWorlds.worlds[{i}]`
 		if type(w.id) ~= "string" or w.id == "" or seen[w.id] then
@@ -2793,9 +2790,13 @@ local function validateChestFxWorlds(c: Checker, d: any)
 		else
 			seen[w.id] = true
 		end
-		if not dungeons[w.afterClear] then
-			c:error(p .. ".afterClear", "Dungeons にあるダンジョンが必要")
+		if c:number(p .. ".minutes", w.minutes, 0) then
+			if w.minutes <= prev then
+				c:error(p .. ".minutes", "前の演出より後の時刻が必要")
+			end
+			prev = w.minutes
 		end
+		c:number(p .. ".wait", w.wait, 0)
 	end
 	-- バッジ（0 はまだない）。同じ番号を2つの演出で使わない。8種すべての条件に、表の演出がもれなく入っている
 	local all = t.allBadge
@@ -2824,6 +2825,10 @@ local function validateChestFxWorlds(c: Checker, d: any)
 	end
 	c:integer("ChestFxWorlds.first.maxRarity", t.first.maxRarity, 1, rarityCount(d))
 	c:integer("ChestFxWorlds.first.rolls", t.first.rolls, 1)
+	c:integer("ChestFxWorlds.first.tierBelow", t.first.tierBelow, 0)
+	c:number("ChestFxWorlds.quietMinutes", t.quietMinutes, 0)
+	c:number("ChestFxWorlds.gapMinutes", t.gapMinutes, 0)
+	c:number("ChestFxWorlds.warmMinutes", t.warmMinutes, 0)
 end
 
 -- 計測の表（D-387・D-390）：Roblox の上限（limits）を超えない・名前の形・項目は3つまで
@@ -3583,7 +3588,7 @@ function MasterData.load(data: any): any
 		dailyTraitList = data.DailyTraits,
 		specialChests = specialChests,
 		chestFxScripts = data.ChestFxScripts, -- 開封演出の台本の信頼度の表（D-321）
-		chestFxWorlds = data.ChestFxWorlds, -- 別の世界の開封演出の解放の表
+		chestFxWorlds = data.ChestFxWorlds, -- 別の世界の開封演出の初出しの表
 		quests = byId(data.Quests),
 		questList = data.Quests,
 		loginBonus = data.LoginBonus,

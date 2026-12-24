@@ -1,5 +1,5 @@
 --!strict
--- 別の世界の開封演出の絵と音を、解放したあとに遊んでいる裏で読んでおく（最初の読み込み画面には足さない）
+-- 別の世界の開封演出の絵と音を、見た演出と、もうすぐ初出しの演出だけ、遊んでいる裏で読んでおく（最初の読み込み画面には足さない）
 
 local ContentProvider = game:GetService("ContentProvider")
 
@@ -35,7 +35,7 @@ local function check()
 	if view == nil then
 		return
 	end
-	for _, w in ChestFx.unlockedWorlds(view, master) do
+	for _, w in ChestFx.warmWorlds(view, master) do
 		local row = WORLDS[w.id]
 		if row and not done[w.id] then
 			done[w.id] = true

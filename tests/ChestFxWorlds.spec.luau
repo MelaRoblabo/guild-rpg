@@ -1,5 +1,5 @@
 --!strict
--- 別の世界の開封演出の解放（ChestFxWorlds。06章 §25d。D-518）
+-- 別の世界の開封演出の初出し（ChestFxWorlds。06章 §25d。D-518・D-522）
 local Chest = require("../src/core/Chest")
 local ChestFx = require("../src/core/ChestFx")
 local Game = require("../src/core/Game")
@@ -16,18 +16,32 @@ return function(t)
 	local master = Fixtures.master()
 	local top = ChestFx.maxLevel(master.K)
 
-	-- 古城を踏破し、初めての開封も済んだ状態
-	local function state(seed: number, last: string?): any
+	local worlds = master.chestFxWorlds.worlds
+	local T = master.chestFxWorlds
+
+	-- n つ目までの演出を見て、次の初出しの時刻に届き、静かな時間も過ぎた状態（深さは古城の踏破まで）
+	local function state(seed: number, seenCount: number?): any
 		local s = Game.newState(master, seed, T0)
 		s.stats.firstChestOpenedAt = T0
 		for _, d in master.dungeonList do
 			s.clearedDungeons[d.id] = true
 			s.unlockedDungeons[d.id] = true
-			if d.id == (last or CASTLE) then
+			if d.id == CASTLE then
 				break
 			end
 		end
+		local n = seenCount or 0
+		for i = 1, n do
+			s.chestWorlds.seen[worlds[i].id] = true
+		end
+		if worlds[n + 1] then
+			s.chestWorlds.playedSeconds = worlds[n + 1].minutes * 60
+		end
 		return s
+	end
+	local function pendingId(s: any): string?
+		local w = ChestFx.pendingWorld(s, master)
+		return if w then w.id else nil
 	end
 	local function open(s: any, pile: string, count: number, newBatch: boolean?): any
 		Chest.add(s, pile, 1, count)
@@ -49,8 +63,8 @@ return function(t)
 		return out
 	end
 
-	describe("別の世界の開封演出の解放", function()
-		it("D-518 解放後の最初の開封で、必ず最大の品と一緒に1回見せる", function()
+	describe("別の世界の開封演出の初出し", function()
+		it("D-522 時刻に届いた最初の開封で、必ず最大の品と一緒に1回見せる", function()
 			for seed = 1, 12 do
 				local s = state(seed)
 				local e = open(s, CASTLE, 5)
@@ -68,92 +82,113 @@ return function(t)
 				expect(item.itemLevel).toBe(master.dungeons[CASTLE].tier)
 			end
 		end)
-		it(
-			"D-518 世界樹は霧の大森林の踏破で解放し、森より浅い山では見せずに持ち越す",
-			function()
-				local FOREST = "dng_mist_forest"
-				expect(#ChestFx.unlockedWorlds(state(1, "dng_sunken_temple"), master)).toBe(2)
-				for seed = 1, 6 do
-					local s = state(seed, FOREST)
-					s.chestWorlds.seen.meadow = true
-					s.chestWorlds.seen.ocean = true
-					expect((ChestFx.pendingWorld(s, master) :: any).id).toBe("worldtree")
-					open(s, CASTLE, 5)
-					expect(s.chestWorlds.seen.worldtree).toBe(nil)
-					local list = worldsOf(open(s, FOREST, 5))
+		it("D-522 8種とも、表の時刻に届いた次の開封で、順番に必ず1回見せる", function()
+			expect(#worlds).toBe(8)
+			for n = 0, #worlds - 1 do
+				for seed = 1, 3 do
+					local s = state(seed, n)
+					s.chestWorlds.playedSeconds -= 1
+					expect(pendingId(s)).toBe(nil)
+					s.chestWorlds.playedSeconds += 1
+					expect(pendingId(s)).toBe(worlds[n + 1].id)
+					local list = worldsOf(open(s, CASTLE, 5))
 					expect(#list).toBe(1)
-					expect(list[1].fxScript.world).toBe("worldtree")
+					expect(list[1].fxScript.world).toBe(worlds[n + 1].id)
 					expect(list[1].fxScript.worldFirst).toBe(true)
+					expect(pendingId(s)).toBe(nil)
 				end
-				-- どれも未見なら、表の順に1本ずつ
-				local s = state(9, FOREST)
-				expect(worldsOf(open(s, FOREST, 5))[1].fxScript.world).toBe("meadow")
-				expect(worldsOf(open(s, FOREST, 5))[1].fxScript.world).toBe("ocean")
-				expect(worldsOf(open(s, FOREST, 5))[1].fxScript.world).toBe("worldtree")
-			end
-		)
-		it(
-			"D-518 からくり宝箱は地下大迷宮の踏破で解放し、迷宮の宝箱で必ず1回見せる",
-			function()
-				local MAZE = "dng_labyrinth"
-				for seed = 1, 6 do
-					local s = state(seed, MAZE)
-					for _, id in { "meadow", "ocean", "worldtree" } do
-						s.chestWorlds.seen[id] = true
-					end
-					expect((ChestFx.pendingWorld(s, master) :: any).id).toBe("clockwork")
-					open(s, "dng_mist_forest", 5)
-					expect(s.chestWorlds.seen.clockwork).toBe(nil)
-					local list = worldsOf(open(s, MAZE, 5))
-					expect(#list).toBe(1)
-					expect(list[1].fxScript.world).toBe("clockwork")
-					expect(list[1].fxScript.worldFirst).toBe(true)
-				end
-			end
-		)
-		it(
-			"D-518 天を貫く光の柱は呪われた修道院の踏破で解放し、修道院の宝箱で必ず1回見せる",
-			function()
-				local ABBEY = "dng_abbey"
-				for seed = 1, 6 do
-					local s = state(seed, ABBEY)
-					for _, id in { "meadow", "ocean", "worldtree", "clockwork" } do
-						s.chestWorlds.seen[id] = true
-					end
-					expect((ChestFx.pendingWorld(s, master) :: any).id).toBe("pillar")
-					open(s, "dng_labyrinth", 5)
-					expect(s.chestWorlds.seen.pillar).toBe(nil)
-					local list = worldsOf(open(s, ABBEY, 5))
-					expect(#list).toBe(1)
-					expect(list[1].fxScript.world).toBe("pillar")
-					expect(list[1].fxScript.worldFirst).toBe(true)
-				end
-			end
-		)
-		it("D-518 海は水没神殿の踏破で解放し、神殿の宝箱で必ず1回見せる", function()
-			local TEMPLE = "dng_sunken_temple"
-			for seed = 1, 6 do
-				local s = state(seed, TEMPLE)
-				s.chestWorlds.seen.meadow = true
-				expect((ChestFx.pendingWorld(s, master) :: any).id).toBe("ocean")
-				open(s, CASTLE, 5)
-				expect(s.chestWorlds.seen.ocean).toBe(nil)
-				local list = worldsOf(open(s, TEMPLE, 5))
-				expect(#list).toBe(1)
-				expect(list[1].fxScript.world).toBe("ocean")
-				expect(list[1].fxScript.worldFirst).toBe(true)
 			end
 		end)
-		it("D-518 解放の前・浅い山では差し替えず、記録もしない", function()
-			local s = state(3)
-			s.clearedDungeons[CASTLE] = nil
-			expect(ChestFx.pendingWorld(s, master)).toBe(nil)
-			expect(#worldsOf(open(s, CASTLE, 5))).toBe(0)
-			local s2 = state(3)
-			local src = Chest.pileSource("dng_graveyard", s2, master) :: any
-			local world = ChestFx.pendingWorld(s2, master)
-			expect(Chest.worldItem(s2, world, src, {}, Rng.new(1), master)).toBe(nil)
-			expect(s2.chestWorlds.seen.meadow).toBe(nil)
+		it("D-522 大きな出来事の直後は待ち、静かになるか、待つ上限で見せる", function()
+			local w = worlds[2]
+			local s = state(1, 1)
+			ChestFx.markEvent(s)
+			expect(pendingId(s)).toBe(nil)
+			ChestFx.addPlayed(s, T.quietMinutes * 60)
+			expect(pendingId(s)).toBe(w.id)
+			-- 出来事が続いても、待つ上限を過ぎたら見せる
+			s.chestWorlds.playedSeconds = (w.minutes + w.wait) * 60
+			ChestFx.markEvent(s)
+			expect(pendingId(s)).toBe(w.id)
+		end)
+		it(
+			"D-522 初出しどうしは必ず間をあける（長く遊んだ人にも続けて出さない）",
+			function()
+				local s = state(2)
+				s.chestWorlds.playedSeconds = 100 * 3600
+				expect(worldsOf(open(s, CASTLE, 5))[1].fxScript.world).toBe(worlds[1].id)
+				expect(pendingId(s)).toBe(nil)
+				ChestFx.addPlayed(s, T.gapMinutes * 60 - 1)
+				expect(pendingId(s)).toBe(nil)
+				ChestFx.addPlayed(s, 1)
+				expect(pendingId(s)).toBe(worlds[2].id)
+			end
+		)
+		it("D-522 初回踏破と転生を、大きな出来事として記録する", function()
+			local s = Game.newState(master, 1, T0)
+			ChestFx.addPlayed(s, 500)
+			local uid = s.parties[1].slots[1]
+			s.adventurers[uid].level = s.adventurers[uid].levelCap
+			s.gold = 10 ^ 9
+			for _, cmd in
+				{
+					{ type = "RebirthStart", adventurerUid = uid },
+					{ type = "RebirthAppearanceChoose" },
+					{ type = "RebirthChoose", which = "current" },
+				} :: { any }
+			do
+				local r = Game.execute(s, cmd, { now = T0, master = master, online = true })
+				assert(r.ok, r.error)
+			end
+			expect(s.chestWorlds.quietFrom).toBe(s.chestWorlds.playedSeconds)
+			expect(s.chestWorlds.quietFrom >= 500).toBeTruthy()
+
+			local cleared = false
+			for seed = 1, 50 do
+				local s2 = Game.newState(master, seed, T0)
+				ChestFx.addPlayed(s2, 500)
+				local ctx = { now = T0, master = master, online = true }
+				expect(Game.execute(s2, { type = "Dispatch", partyIndex = 1, dungeonId = "dng_graveyard" }, ctx).ok).toBe(
+					true
+				)
+				local e = Game.query.expeditionOf(s2, 1)
+				if e.log.result == "clear" then
+					Game.advance(s2, { now = e.returnAt, master = master, online = true })
+					expect(s2.chestWorlds.quietFrom >= 500).toBeTruthy()
+					cleared = true
+					break
+				end
+			end
+			expect(cleared).toBe(true)
+		end)
+		it("D-522 遊んだ時間はオンラインの間だけ数える", function()
+			local s = Game.newState(master, 8, T0)
+			local before = s.chestWorlds.playedSeconds
+			Game.advance(s, { now = T0 + 60, master = master, online = true })
+			expect(s.chestWorlds.playedSeconds).toBe(before + 60)
+			Game.advance(s, { now = T0 + 8 * 3600, master = master, online = false })
+			expect(s.chestWorlds.playedSeconds).toBe(before + 60)
+		end)
+		it(
+			"D-522 踏破した一番深い所よりずっと浅い山では差し替えず、記録もしない",
+			function()
+				local s = state(3)
+				for _, d in master.dungeonList do
+					s.clearedDungeons[d.id] = true
+				end
+				local src = Chest.pileSource("dng_graveyard", s, master) :: any
+				expect(Chest.worldItem(s, src, {}, Rng.new(1), master)).toBe(nil)
+				expect(next(s.chestWorlds.seen)).toBe(nil)
+			end
+		)
+		it("D-522 絵と音は、見た演出と、もうすぐ初出しの演出だけを先に読む", function()
+			local s = state(4, 1)
+			s.chestWorlds.playedSeconds = (worlds[2].minutes - T.warmMinutes) * 60 - 1
+			expect(#ChestFx.warmWorlds(s, master)).toBe(1)
+			ChestFx.addPlayed(s, 1)
+			local list = ChestFx.warmWorlds(s, master)
+			expect(#list).toBe(2)
+			expect(list[2].id).toBe(worlds[2].id)
 		end)
 		it("D-518・D-246 初めて開ける宝箱では差し替えない（次へ持ち越す）", function()
 			local s = state(4)
@@ -178,24 +213,38 @@ return function(t)
 			local s2 = state(6)
 			expect(#worldsOf(open(s2, CASTLE, 3))).toBe(1)
 			expect(s2.chestBatch.world).toBe(true)
-			s2.chestWorlds = { seen = {}, last = nil } -- もう一度未見にしても、続きの山では出さない
+			s2.chestWorlds.seen = {}
+			s2.chestWorlds.shownAt = nil -- もう一度未見にしても、続きの山では出さない
 			expect(#worldsOf(open(s2, CASTLE, 3, false))).toBe(0)
 		end)
-		it("D-518 version 32 → 33 で記録を足し、画面にも届く", function()
+		it("D-518・D-522 version 32 → 34 で記録と時計を足し、画面にも届く", function()
 			local s = state(7)
 			s.chestWorlds = nil
 			s.version = 32
 			Migration.migrate(s, master)
 			expect(s.version).toBe(Migration.CURRENT)
-			expect((ChestFx.pendingWorld(s, master) :: any).id).toBe("meadow")
+			expect(s.chestWorlds.playedSeconds).toBe(0)
+			expect(pendingId(s)).toBe(nil)
+			ChestFx.addPlayed(s, worlds[1].minutes * 60 + T.quietMinutes * 60)
+			expect(pendingId(s)).toBe(worlds[1].id)
 			local v = Protocol.view(s, master)
-			expect(#ChestFx.unlockedWorlds(v, master)).toBe(1)
+			expect(#ChestFx.warmWorlds(v, master)).toBe(1)
+			-- 前の版で見た演出は、見たまま残る
+			local s2 = state(7, 2)
+			s2.chestWorlds = { seen = s2.chestWorlds.seen, last = "ocean" }
+			s2.version = 33
+			Migration.migrate(s2, master)
+			expect((ChestFx.nextWorld(s2, master) :: any).id).toBe(worlds[3].id)
 		end)
-		it("D-518 表の間違い（ないダンジョン・重複）を検査で止める", function()
+		it("D-522 表の間違い（時刻の順・重複）を検査で止める", function()
 			local ok = pcall(Fixtures.master, function(d: any)
-				d.ChestFxWorlds.worlds[1].afterClear = "dng_none"
+				d.ChestFxWorlds.worlds[2].minutes = d.ChestFxWorlds.worlds[1].minutes
 			end)
 			expect(ok).toBe(false)
+			local ok2 = pcall(Fixtures.master, function(d: any)
+				d.ChestFxWorlds.worlds[2].id = d.ChestFxWorlds.worlds[1].id
+			end)
+			expect(ok2).toBe(false)
 		end)
 	end)
 end
