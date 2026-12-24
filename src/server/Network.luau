@@ -16,6 +16,7 @@ local Game = require("@game/ReplicatedStorage/Core/Game")
 local Protocol = require("@game/ReplicatedStorage/Core/Protocol")
 local Config = require("./Config")
 local Ads = require("./Ads")
+local Badges = require("./Badges")
 local Community = require("./Community")
 
 local Network = {}
@@ -35,6 +36,8 @@ function Network.start(sessions: any)
 	local queryRemote = remotes:WaitForChild("Query") :: RemoteFunction
 	local trackRemote = remotes:WaitForChild("Track") :: RemoteEvent
 
+	local badges = Badges.new(sessions)
+
 	-- 端末からの計測の知らせ（D-390）。状態は変えない
 	trackRemote.OnServerEvent:Connect(function(player: Player, name: any, payload: any)
 		if name == "Loading" then -- 読み込み画面の場面。セーブを読み終える前にも届く
@@ -42,7 +45,9 @@ function Network.start(sessions: any)
 			return
 		end
 		local session = sessions:get(player)
-		if session then
+		if session and name == "WorldSeen" then -- 宝箱の演出を見終わった（バッジを付けてよい合図）
+			badges:sync(session)
+		elseif session then
 			sessions.analytics:fromClient(session, name, payload)
 		end
 	end)
@@ -101,6 +106,7 @@ function Network.start(sessions: any)
 
 	sessions.onLoaded = function(session: any, offlineEvents: { any })
 		push(session, "load", offlineEvents)
+		badges:sync(session) -- 前に見た分・付けそこねた分
 	end
 	sessions.onChanged = function(session: any, events: { any })
 		push(session, "server", events)

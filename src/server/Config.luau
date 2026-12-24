@@ -30,6 +30,10 @@ return {
 	advanceIntervalSeconds = 1, -- 仮
 	commandRateLimit = 10, -- 仮。1人あたり1秒の上限
 
+	-- 宝箱の演出のバッジ（src/server/Badges）。表の番号が使える体験だけで動かす（未公開の Studio などでは何もしない）
+	badgeUniverses = { [10780161110] = true, [10791994147] = true } :: { [number]: boolean }, -- 開発版・本番
+	badgeRetrySeconds = { 5, 20, 60 }, -- 仮。失敗したときに次に試すまでの秒
+
 	-- 紹介の届け物を書くきっかけ（D-157・D-180・D-192、11章 §3.7）
 	referralRetrySeconds = 60, -- 仮。届け物を書けなかった（DataStore のエラー・箱がいっぱい）ときに次に試すまでの秒
 
