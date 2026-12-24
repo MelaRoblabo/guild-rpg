@@ -28,6 +28,7 @@ return {
 	DailyTraits = require("@self/DailyTraits"),
 	SpecialChests = require("@self/SpecialChests"),
 	ChestFxScripts = require("@self/ChestFxScripts"), -- 開封演出の台本の信頼度の表（D-321）
+	ChestFxWorlds = require("@self/ChestFxWorlds"), -- 別の世界の開封演出の解放の表
 	Quests = require("@self/Quests"),
 	LoginBonus = require("@self/LoginBonus"),
 	PlaytimeRewards = require("@self/PlaytimeRewards"),

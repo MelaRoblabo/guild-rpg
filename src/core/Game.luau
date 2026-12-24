@@ -140,6 +140,7 @@ function Game.newState(master: any, seed: number, now: number, opts: { tutorial:
 		totals = { clears = 0, rebirths = 0 }, -- 踏破・転生の回数の累計（D-414：拡張の条件）。version 24
 		shop = Shop.newState(), -- Robux の購入の記録（D-458）。version 27
 		engage = Engage.newState(), -- お気に入り・コミュニティを勧める記録（D-462）。version 28
+		chestWorlds = { seen = {}, last = nil }, -- 別の世界の開封演出の記録（見た演出・直前の演出）。version 33
 	}
 	for i = 1, state.expansions.partySlots do
 		state.parties[i] = { index = i, slots = Party.newSlots(), autoRepeat = nil }
@@ -1177,12 +1178,21 @@ handlers.OpenChests = function(state, cmd, ctx)
 		local first: any = nil
 		if opened == 0 and state.stats.firstChestOpenedAt == nil then
 			first = Chest.firstUpgrade(state, source.dungeon, takeRng(state), master)
-			if first then
-				for _, uid in res.equipmentUids do
-					state.equipment[uid] = nil
-				end
-				res.equipmentUids = {}
+		end
+		-- 解放した別の世界の演出をまだ見ていなければ、最初の1箱を最大の演出に届く品に差し替える（ChestFxWorlds。自動売却しない）
+		local worldItem: any = nil
+		if opened == 0 and first == nil then
+			local world = ChestFx.pendingWorld(state, master)
+			if world then
+				worldItem = Chest.worldItem(state, world, source, fx.baselines, takeRng(state), master)
 			end
+		end
+		local swap = first or worldItem
+		if swap then
+			for _, uid in res.equipmentUids do
+				state.equipment[uid] = nil
+			end
+			res.equipmentUids = {}
 		end
 		-- 自動売却（06章 §17b、D-167・D-504）：戦力が線以下の品を売る。品は開封の束に記録する
 		local kept, sold, soldGold = AutoSell.apply(state, res.equipmentUids, master)
@@ -1192,6 +1202,8 @@ handlers.OpenChests = function(state, cmd, ctx)
 		if first then
 			table.insert(res.equipmentUids, first.uid)
 			res.firstUpgrade = first.uid
+		elseif worldItem then
+			table.insert(res.equipmentUids, worldItem.uid)
 		end
 		opened += 1
 		res.order = opened
@@ -1239,8 +1251,18 @@ handlers.OpenChests = function(state, cmd, ctx)
 	for _, r in special do
 		topLevel = math.max(topLevel, r.fxLevel or 0)
 	end
-	local fxBatch =
-		ChestFx.batchScript(topLevel, ChestFx.scriptRng(state.seed, -(state.stats.chestsOpened or 0)), master)
+	local batchRng = ChestFx.scriptRng(state.seed, -(state.stats.chestsOpened or 0))
+	local fxBatch = ChestFx.batchScript(topLevel, batchRng, master)
+	-- 別の世界の演出（ChestFxWorlds）：一番派手な箱が最大なら、その1箱だけ。まとめて開けた山（同じ束）でも1回まで
+	local best = special[#special]
+	if best and best.fxScript and best.fxLevel >= ChestFx.maxLevel(master.K) and not state.chestBatch.world then
+		local world, isFirst = ChestFx.takeWorld(state, batchRng, master)
+		if world then
+			state.chestBatch.world = true
+			best.fxScript.world = world
+			best.fxScript.worldFirst = isFirst -- 初めて見る演出は、設定にかかわらず全部見せる
+		end
+	end
 	local events: { any } = {
 		{
 			type = "ChestsOpened",

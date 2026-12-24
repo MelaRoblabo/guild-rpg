@@ -310,6 +310,77 @@ function ChestFx.batchScript(topLevel: number, rng: Rng.Rng, master: any): { for
 	return { foreshadow = rng:chance(b.foreshadow[lv]), swarm = rng:chance(b.swarm[lv]) }
 end
 
+-- 別の世界の演出（最大の段だけ。ChestFxWorlds）--------------------------------
+-- state.chestWorlds = { seen = { [id] = true }, last = id か nil（nil はいつもの最大の演出） }。解放は初回踏破から決まるので保存しない
+
+-- 解放した演出（表の順）
+function ChestFx.unlockedWorlds(state: any, master: any): { any }
+	local out = {}
+	for _, w in master.chestFxWorlds.worlds do
+		if state.clearedDungeons[w.afterClear] then
+			table.insert(out, w)
+		end
+	end
+	return out
+end
+
+-- 解放したのにまだ見ていない演出（表の順で最初の1つ）。なければ nil
+function ChestFx.pendingWorld(state: any, master: any): any?
+	for _, w in ChestFx.unlockedWorlds(state, master) do
+		if not state.chestWorlds.seen[w.id] then
+			return w
+		end
+	end
+	return nil
+end
+
+-- 最大の箱に流す演出を決めて記録する。戻り値は id（nil はいつもの最大の演出）と、初めて見るか
+--   まだ見ていない演出があればそれ。なければ、解放した演出といつもの演出から等確率（直前と同じものは避ける）
+function ChestFx.takeWorld(state: any, rng: Rng.Rng, master: any): (string?, boolean)
+	local W = state.chestWorlds
+	local pending = ChestFx.pendingWorld(state, master)
+	if pending then
+		W.seen[pending.id] = true
+		W.last = pending.id
+		return pending.id, true
+	end
+	local pool: { any } = {}
+	if W.last ~= nil then
+		table.insert(pool, false) -- いつもの最大の演出
+	end
+	for _, w in ChestFx.unlockedWorlds(state, master) do
+		if w.id ~= W.last then
+			table.insert(pool, w.id)
+		end
+	end
+	if #pool == 0 then
+		return nil, false
+	end
+	local pick = pool[rng:int(1, #pool)]
+	W.last = if pick then pick else nil
+	return W.last, false
+end
+
+-- 見た演出の Roblox バッジの番号（表の順。番号が 0 のものは除く）。全部見ていれば「8種すべて」も入る
+function ChestFx.badgesFor(state: any, master: any): { number }
+	local seen, t = state.chestWorlds.seen, master.chestFxWorlds
+	local out: { number } = {}
+	for _, w in t.worlds do
+		if seen[w.id] and w.badgeId > 0 then
+			table.insert(out, w.badgeId)
+		end
+	end
+	if t.allBadge.badgeId > 0 then
+		for _, id in t.allBadge.requires do
+			if not seen[id] then
+				return out
+			end
+		end
+		table.insert(out, t.allBadge.badgeId)
+	end
+	return out
+end
+
 -- 台本専用の乱数（中身の抽選の並び state.rngCounter を変えない）。counter は開けた宝箱の通し番号
 local FX_STREAM = 0x4658 -- 台本の乱数の系列の印（ゲームの数値ではない）
 function ChestFx.scriptRng(seed: number, counter: number): Rng.Rng

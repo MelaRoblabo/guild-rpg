@@ -10,7 +10,7 @@ local Growth = require("./Growth")
 
 local Migration = {}
 
-Migration.CURRENT = 32
+Migration.CURRENT = 33
 
 local STEPS: { [number]: (any, any) -> () } = {
 	-- [1] = function(state) ... state.version = 2 end,
@@ -507,6 +507,13 @@ local STEPS: { [number]: (any, any) -> () } = {
 			settings.listPrefs.bulkSellRatio = convert(settings.listPrefs.bulkSellRatio)
 		end
 		state.version = 32
+	end,
+	-- v32 → v33：別の世界の開封演出の記録。もう踏破している人も、次に開ける宝箱で初めて見る
+	[32] = function(state)
+		if type(state.chestWorlds) ~= "table" then
+			state.chestWorlds = { seen = {}, last = nil }
+		end
+		state.version = 33
 	end,
 }
 

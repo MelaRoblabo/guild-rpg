@@ -518,6 +518,169 @@ return {
 			gap = 0.1,
 			jitter = 0,
 		}, -- 羽根が舞う
+		fx_tree_sprout = {
+			asset = "rbxassetid://140089376366302",
+			by = "group 377268203",
+			file = "assets/se/fx_tree_sprout.ogg",
+			volume = 0.8,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「世界樹」：光のしずくが落ちて芽が出る
+		fx_tree_grow = {
+			asset = "rbxassetid://127150856923854",
+			by = "group 377268203",
+			file = "assets/se/fx_tree_grow.ogg",
+			volume = 0.9,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「世界樹」：根と枝が伸びてきしむ
+		fx_tree_snap = {
+			asset = "rbxassetid://115693257883223",
+			by = "group 377268203",
+			file = "assets/se/fx_tree_snap.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「世界樹」：しなった枝がはじける
+		fx_tree_bloom = {
+			asset = "rbxassetid://134795369409041",
+			by = "group 377268203",
+			file = "assets/se/fx_tree_bloom.ogg",
+			volume = 0.9,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「世界樹」：一面に花が開く
+		fx_ocean_drop = {
+			asset = "rbxassetid://134687612971159",
+			by = "group 377268203",
+			file = "assets/se/fx_ocean_drop.ogg",
+			volume = 0.8,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「部屋が海に沈む」：光る水がひとしずく
+		fx_ocean_flood = {
+			asset = "rbxassetid://123589765264215",
+			by = "group 377268203",
+			file = "assets/se/fx_ocean_flood.ogg",
+			volume = 0.9,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「部屋が海に沈む」：水が流れこみ、もぐる
+		fx_ocean_whale = {
+			asset = "rbxassetid://82501819743446",
+			by = "group 377268203",
+			file = "assets/se/fx_ocean_whale.ogg",
+			volume = 0.9,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「部屋が海に沈む」：くじらの声
+		fx_ocean_breach = {
+			asset = "rbxassetid://81330555872014",
+			by = "group 377268203",
+			file = "assets/se/fx_ocean_breach.ogg",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「部屋が海に沈む」：水面を突き破る
+		fx_ocean_deep = {
+			asset = "rbxassetid://101135983162267",
+			by = "group 377268203",
+			file = "assets/se/fx_ocean_deep.ogg",
+			volume = 0.5,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「部屋が海に沈む」：水の中（ループ）
+		fx_clock_wind = {
+			asset = "rbxassetid://92459872468208",
+			by = "group 377268203",
+			file = "assets/se/fx_clock_wind.mp3",
+			volume = 5,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「からくり宝箱」：ゼンマイが1歯ずつ進む（元の音が小さいので大きめに鳴らす）
+		fx_clock_build = {
+			asset = "rbxassetid://109957664465021",
+			by = "group 377268203",
+			file = "assets/se/fx_clock_build.mp3",
+			volume = 0.9,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「からくり宝箱」：箱が開き続けて城になる
+		fx_clock_gate = {
+			asset = "rbxassetid://80895504591064",
+			by = "group 377268203",
+			file = "assets/se/fx_clock_gate.mp3",
+			volume = 0.9,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「からくり宝箱」：大きな門が開く
+		fx_clock_spring = {
+			asset = "rbxassetid://128603978197378",
+			by = "group 377268203",
+			file = "assets/se/fx_clock_spring.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「からくり宝箱」：巨大なばねが弾ける
+		fx_sky_rise = {
+			asset = "rbxassetid://117809803270888",
+			by = "group 377268203",
+			file = "assets/se/fx_pillar_rise.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「天を貫く光の柱」：白い柱が宝箱を下から打ち上げる
+		fx_sky_cloud = {
+			asset = "rbxassetid://99748546064339",
+			by = "group 377268203",
+			file = "assets/se/fx_pillar_cloud.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「天を貫く光の柱」：厚い雲を突き抜けて青空が開ける
+		fx_sky_star = {
+			asset = "rbxassetid://113803307082183",
+			by = "group 377268203",
+			file = "assets/se/fx_pillar_star.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「天を貫く光の柱」：ふたのすき間から夜と星がこぼれる
+		fx_sky_night = {
+			asset = "rbxassetid://138989472607731",
+			by = "group 377268203",
+			file = "assets/se/fx_pillar_night.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「天を貫く光の柱」：夜の輪が青空をのみこみ、七色の柱が貫く
+		fx_meadow_leak_1 = {
+			asset = "rbxassetid://114323101125711",
+			by = "group 377268203",
+			file = "assets/se/fx_meadow_leak.ogg",
+			volume = 0.7,
+			gap = 0.05,
+			jitter = 0,
+		}, -- 「光の大草原」：ふたの隙間から光が1本もれる（出るたびに高く。4 まで）
+		fx_meadow_leak_2 = { same = "fx_meadow_leak_1", speed = 1.12, volume = 1, gap = 0.05, jitter = 0 },
+		fx_meadow_leak_3 = { same = "fx_meadow_leak_1", speed = 1.26, volume = 1, gap = 0.05, jitter = 0 },
+		fx_meadow_leak_4 = { same = "fx_meadow_leak_1", speed = 1.41, volume = 1, gap = 0.05, jitter = 0 },
+		fx_meadow_swell = {
+			asset = "rbxassetid://138704592689277",
+			by = "group 377268203",
+			file = "assets/se/fx_meadow_swell.ogg",
+			volume = 0.9,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「光の大草原」：光が扇になって真っ白に満ちる
+		fx_meadow_wind = {
+			asset = "rbxassetid://136927916321948",
+			by = "group 377268203",
+			file = "assets/se/fx_meadow_wind.ogg",
+			volume = 0.6,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「光の大草原」：草原の風（ループ）
 		fx_finale_sting = { same = "fx_reveal_rank_6", volume = 1, gap = 0.1, jitter = 0 }, -- 大以上の最後（短いファンファーレ）
 		fx_equip = {
 			asset = "rbxassetid://130167244146847",

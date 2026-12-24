@@ -417,6 +417,35 @@ function Chest.firstUpgrade(state: any, dungeon: any, rng: Rng.Rng, master: any)
 	return Inventory.newEquipment(state, pick)
 end
 
+-- 解放した別の世界の演出を初めて見せる品（ChestFxWorlds.first）：最大の段に届き、誰かの戦力が上がるもの。
+-- レアリティはその山の表の一番上と first.maxRarity の低いほう（出ないはずの品は当てない）。
+-- 解放のダンジョンより浅い山・rolls 回で出なかったときは nil（次の開封へ持ち越す）
+function Chest.worldItem(
+	state: any,
+	world: any,
+	source: any,
+	baselines: { [string]: number },
+	rng: Rng.Rng,
+	master: any
+): any?
+	if source.dungeon.tier < master.dungeons[world.afterClear].tier then
+		return nil
+	end
+	local F = master.chestFxWorlds.first
+	local rarity = math.min(Chest.topRank(source.rarityWeights), F.maxRarity)
+	local top = ChestFx.maxLevel(master.K)
+	for _ = 1, F.rolls do
+		local item = Chest.rollEquipment(rarity, source.dungeon, rng, master)
+		if
+			ChestFx.level(ChestFx.ratio(state, item, master), master.K) >= top
+			and ChestFx.passes(state, item, baselines, master)
+		then
+			return Inventory.newEquipment(state, item)
+		end
+	end
+	return nil
+end
+
 -- 1箱で増える装備の数（倉庫の空き確認用）。宝箱1つ＝装備1つ
 function Chest.maxEquipmentPerChest(_master: any): number
 	return 1

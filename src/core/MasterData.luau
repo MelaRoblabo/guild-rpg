@@ -1564,6 +1564,26 @@ local function validateHiringData(c: Checker, d: any)
 			lightning = true,
 			streak = true,
 			wisp = true,
+			lightband = true,
+			cumulus = true,
+			petal = true,
+			clouds = true,
+			cloudsea = true,
+			ocean_temple = true,
+			ocean_spray = true,
+			ocean_bubbles = true,
+			chest_color = true,
+			chest_normal = true,
+			chest_rough = true,
+			ocean_sheet = true,
+			caustic = true,
+			clock_line = true,
+			clock_color = true,
+			clock_normal = true,
+			clock_rough = true,
+			pillar_night = true,
+			rainbow_ring = true,
+			rainbow_pillar = true,
 			cardback = true,
 			cardframe = true,
 			-- ジョブチェンジの演出「紋章の門」（D-454）の絵（roblox-vfx スキルの絵を上げたもの）
@@ -1583,6 +1603,14 @@ local function validateHiringData(c: Checker, d: any)
 			asset(`Images.fx.{key}`, v)
 			if not FX_KEYS[key] then
 				c:error(`Images.fx.{key}`, "知らない鍵（assets/fx の絵と jc_* の鍵だけ）")
+			end
+		end
+		for key, row in d.Images.meshes or {} do
+			asset(`Images.meshes.{key}.mesh`, row.mesh)
+			if row.texture ~= nil then
+				asset(`Images.meshes.{key}.texture`, row.texture)
+			elseif type(row.look) ~= "string" then
+				c:error(`Images.meshes.{key}`, "texture か look のどちらかが必要")
 			end
 		end
 		if d.Images.map then
@@ -2723,6 +2751,57 @@ local function validateChestFxScripts(c: Checker, d: any)
 	end
 end
 
+-- 別の世界の開封演出の解放の表：id の重複なし、踏破するダンジョンがある、当てる品の決まり
+local function validateChestFxWorlds(c: Checker, d: any)
+	local t = d.ChestFxWorlds
+	if type(t) ~= "table" or type(t.worlds) ~= "table" or type(t.first) ~= "table" then
+		c:error("ChestFxWorlds", "worlds と first の表が必要")
+		return
+	end
+	local dungeons, seen = {}, {}
+	for _, row in d.Dungeons do
+		dungeons[row.id] = true
+	end
+	for i, w in t.worlds do
+		local p = `ChestFxWorlds.worlds[{i}]`
+		if type(w.id) ~= "string" or w.id == "" or seen[w.id] then
+			c:error(p .. ".id", "重複のない鍵が必要")
+		else
+			seen[w.id] = true
+		end
+		if not dungeons[w.afterClear] then
+			c:error(p .. ".afterClear", "Dungeons にあるダンジョンが必要")
+		end
+	end
+	-- バッジ（0 はまだない）。同じ番号を2つの演出で使わない。8種すべての条件に、表の演出がもれなく入っている
+	local all = t.allBadge
+	if type(all) ~= "table" or type(all.requires) ~= "table" then
+		c:error("ChestFxWorlds.allBadge", "番号と requires が必要")
+		return
+	end
+	local rows = table.clone(t.worlds)
+	table.insert(rows, all)
+	for _, key in { "badgeId", "badgeIdProd" } do
+		local used = {}
+		for i, w in rows do
+			local p = `ChestFxWorlds.{if w == all then "allBadge" else `worlds[{i}]`}.{key}`
+			if c:integer(p, w[key], 0) and w[key] > 0 then
+				if used[w[key]] then
+					c:error(p, "バッジの番号が重複している")
+				end
+				used[w[key]] = true
+			end
+		end
+	end
+	for id in seen do
+		if not table.find(all.requires, id) then
+			c:error("ChestFxWorlds.allBadge.requires", `{id} がない`)
+		end
+	end
+	c:integer("ChestFxWorlds.first.maxRarity", t.first.maxRarity, 1, rarityCount(d))
+	c:integer("ChestFxWorlds.first.rolls", t.first.rolls, 1)
+end
+
 -- 計測の表（D-387・D-390）：Roblox の上限（limits）を超えない・名前の形・項目は3つまで
 local ANALYTICS_NAME = "^[%a%d%._%-]+$" -- Journeys の名前と同じ文字（英数字と . - _）。先頭の _ は不可
 local function validateAnalytics(c: Checker, d: any)
@@ -3253,6 +3332,7 @@ function MasterData.validate(data: any): { Issue }
 	validateSignatures(c, data)
 	validateGreatDungeons(c, data)
 	validateChestFxScripts(c, data)
+	validateChestFxWorlds(c, data)
 	validateRewardSources(c, data)
 	validateMapEvents(c, data)
 	validateEnglishNames(c, data)
@@ -3313,7 +3393,7 @@ local function eventTableFor(K: any, tier: number?): any
 end
 
 -- 動いているエクスペリエンス（宇宙の番号 gameId。Roblox では game.GameId）に合わせたデータを返す（2026-12-21 本番を分けた）。
--- 本番（Products.universes.prod）なら、商品・ゲームパスの robloxId を robloxIdProd に差し替えた写しを返す。
+-- 本番（Products.universes.prod）なら、商品・ゲームパスの robloxId を robloxIdProd に、演出のバッジの badgeId を badgeIdProd に差し替えた写しを返す。
 -- それ以外（開発版・Studio で未公開・Lune）は data をそのまま返す。load の前に呼ぶ
 function MasterData.forUniverse(data: any, gameId: number): any
 	local P = data.Products
@@ -3335,6 +3415,20 @@ function MasterData.forUniverse(data: any, gameId: number): any
 	products.ad = swap({ P.ad })[1]
 	local out = table.clone(data)
 	out.Products = products
+	-- 宝箱の演出のバッジも、体験ごとに別の番号
+	local W = data.ChestFxWorlds
+	if W then
+		local worlds = table.clone(W)
+		worlds.worlds = {}
+		for i, w in W.worlds do
+			local r = table.clone(w)
+			r.badgeId = w.badgeIdProd or 0
+			worlds.worlds[i] = r
+		end
+		worlds.allBadge = table.clone(W.allBadge)
+		worlds.allBadge.badgeId = W.allBadge.badgeIdProd or 0
+		out.ChestFxWorlds = worlds
+	end
 	return out
 end
 
@@ -3465,6 +3559,7 @@ function MasterData.load(data: any): any
 		dailyTraitList = data.DailyTraits,
 		specialChests = specialChests,
 		chestFxScripts = data.ChestFxScripts, -- 開封演出の台本の信頼度の表（D-321）
+		chestFxWorlds = data.ChestFxWorlds, -- 別の世界の開封演出の解放の表
 		quests = byId(data.Quests),
 		questList = data.Quests,
 		loginBonus = data.LoginBonus,

@@ -631,6 +631,26 @@ return {
 		wisp = "rbxassetid://137515044928044", -- 気の揺らぎ（立ちのぼる光）
 		cardback = "rbxassetid://138714891940748", -- カードの裏（色つき）
 		cardframe = "rbxassetid://83536451730712", -- カードの表の枠（白。レアリティの色で塗る）
+		lightband = "rbxassetid://93770220844901", -- 光の帯（柔らかい縁。最大の開封演出「光の大草原」）
+		cumulus = "rbxassetid://139744839829147", -- 入道雲（同上。色つき）
+		petal = "rbxassetid://76228263307156", -- 桜の花びら（2×2 の4種。色つき。最大の開封演出「世界樹」）
+		clouds = "rbxassetid://118254505032049", -- 雲2種（上下に1つずつ。色つき。世界樹）
+		cloudsea = "rbxassetid://124027318688904", -- 上から見た雲海（つなげて敷く。世界樹）
+		ocean_temple = "rbxassetid://137924803885560", -- 海底の神殿（800×550。最大の開封演出「部屋が海に沈む」）
+		ocean_spray = "rbxassetid://137668517942410", -- 海しぶき16種（4×4。粒で飛ばす。同上）
+		ocean_bubbles = "rbxassetid://122792266151657", -- 水中の泡16種（4×4。同上）
+		chest_color = "rbxassetid://101457425459200", -- 3D の宝箱（FxAssets.Chest）の表面：色・凹凸・ざらつき。模型に付けた番号と同じにする
+		chest_normal = "rbxassetid://107804199099189",
+		chest_rough = "rbxassetid://98324556781208",
+		ocean_sheet = "rbxassetid://137607710868838", -- 魚の群れ・海草・泡（896×896 の 2×2。右下は空。同上）
+		caustic = "rbxassetid://139329781756107", -- 水底にゆれる光（つなげて敷く。同上）
+		clock_line = "rbxassetid://119002084670178", -- 歯車の光の線（512×512 が横に2つ。最大の開封演出「からくり宝箱」）
+		clock_color = "rbxassetid://98713095088018", -- からくりの城の表面：色・凹凸・ざらつき。worlds/looks/clock と同じにする
+		clock_normal = "rbxassetid://123718174083303",
+		clock_rough = "rbxassetid://134440766436045",
+		pillar_night = "rbxassetid://136094048139706", -- 夜空（天球に横3周で貼る。最大の開封演出「天を貫く光の柱」）
+		rainbow_ring = "rbxassetid://110285615468072", -- 七色の輪（輪の太さの真ん中は、絵の半分の 80% の所。同上）
+		rainbow_pillar = "rbxassetid://139771183300409", -- 七色の柱（横に流れてつながる。横倒しの板に貼る。同上）
 		-- ジョブチェンジの演出「紋章の門」（D-454）。roblox-vfx スキルの絵（白黒。職の色で塗る）。_4x4・_8x8 はコマ送り
 		jc_gate_sigil = "rbxassetid://138326569882717", -- 空の門の裏で回る魔法陣
 		jc_floor_sigil = "rbxassetid://117942050872278", -- 台座の床の魔法陣
@@ -643,6 +663,24 @@ return {
 		jc_energy_beam = "rbxassetid://94487958617244", -- 光の尾（Beam）
 		jc_flare = "rbxassetid://100528140143355", -- 横長の光
 		jc_sparks_8x8 = "rbxassetid://83154830970326", -- 火花
+	},
+	-- 開封演出の模型（元は assets/fx/mesh）：mesh＝形、look＝表面（src/client/chest/worlds/looks/<名前>.model.json）
+	meshes = {
+		bark = { mesh = "rbxassetid://79810850863327", look = "bark" }, -- 枝の節（世界樹）
+		blossom = { mesh = "rbxassetid://96483400203302", look = "foliage" }, -- 桜の房（世界樹）
+		leaf = { mesh = "rbxassetid://131272377858236", look = "foliage" }, -- 若葉の茂み（世界樹）
+		bud = { mesh = "rbxassetid://79304485917461", look = "foliage" }, -- つぼみの小枝（世界樹）
+		whale = { mesh = "rbxassetid://131371559271888", look = "whale" }, -- くじら（骨は worlds/Whale.luau が付ける。部屋が海に沈む）
+		night_dome = { mesh = "rbxassetid://85396455124892", texture = "rbxassetid://136094048139706" }, -- 夜の天球。内側の面だけ（天を貫く光の柱）
+		clock_gear_l = { mesh = "rbxassetid://104379616278118", look = "clock" }, -- 歯車 大（からくり宝箱）
+		clock_gear_s = { mesh = "rbxassetid://125540891999836", look = "clock" }, -- 歯車 小（からくり宝箱）
+		clock_wall = { mesh = "rbxassetid://100386520200365", look = "clock" }, -- 壁（からくり宝箱）
+		clock_tower = { mesh = "rbxassetid://137088263472342", look = "clock" }, -- 塔（からくり宝箱）
+		clock_gate = { mesh = "rbxassetid://84663437855618", look = "clock" }, -- 門（からくり宝箱）
+		clock_door = { mesh = "rbxassetid://137021309150851", look = "clock" }, -- 扉の片側（からくり宝箱）
+		clock_spring = { mesh = "rbxassetid://87095328300096", look = "clock" }, -- ばね（からくり宝箱）
+		clock_flag = { mesh = "rbxassetid://129786773166955", look = "clock" }, -- 旗（からくり宝箱）
+		clock_banner = { mesh = "rbxassetid://103466688163714", look = "clock" }, -- 垂れ幕（からくり宝箱）
 	},
 	eventBackgrounds = {
 		rareDungeon = "rbxassetid://125938020114153",
