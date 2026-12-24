@@ -207,6 +207,10 @@ local Nav = require("./ui/Nav")
 local Root = require("./ui/Root")
 require("./screens/Gallery")
 local Hub = require("./screens/Hub")
+local FxWarm = require("./chest/FxWarm")
+
+-- 解放した別の世界の開封演出の絵と音を、裏で読んでおく
+FxWarm.start()
 
 Root.mount()
 Hub.mount()

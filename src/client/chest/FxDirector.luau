@@ -24,6 +24,12 @@ local Create = require("../ui/Create")
 local FxCamera = require("./FxCamera")
 local FxLighting = require("./FxLighting")
 local FxVfx = require("./FxVfx")
+local FxWorld = require("./FxWorld")
+local Clockwork = require("./worlds/Clockwork")
+local Meadow = require("./worlds/Meadow")
+local Ocean = require("./worlds/Ocean")
+local Pillar = require("./worlds/Pillar")
+local WorldTree = require("./worlds/WorldTree")
 local Motion = require("../ui/Motion")
 local Session = require("../Session")
 local Sfx = require("../audio/Sfx")
@@ -74,12 +80,14 @@ export type Ctx = {
 -- 宝箱の部品（root からの相対で置く。ふたは蝶番で回る）
 type ChestPart = { part: BasePart, rel: CFrame, lid: boolean }
 
+type Shot = { pos: Vector3, look: Vector3, fov: number }
 type Stage = {
 	folder: Folder,
 	origin: CFrame, -- 台座の上面の中心。-Z がカメラの側
 	root: CFrame, -- 宝箱の今の置き場（浮かせる・跳ねさせるときに動かす）
 	parts: { ChestPart },
 	hingeRel: CFrame, -- root からの蝶番
+	seam: Vector3, -- 合わせ目：X＝半幅、Y＝底からの高さ、Z＝半分の奥行き（模型の Body の属性 Seam）
 	gapRel: CFrame, -- root からのふたの合わせ目の中央（光があふれる所）
 	lidAngle: number,
 	body: BasePart,
@@ -95,6 +103,9 @@ type Stage = {
 	cardBase: CFrame?,
 	cardSpin: number,
 	conns: { RBXScriptConnection },
+	lanterns: { BasePart }, -- 台座のまわりを回る光る石
+	shots: { [string]: Shot }?, -- 別の世界でのショット（SHOTS より先に見る）
+	leaveWorld: (() -> ())?, -- 別の世界（FxWorld）にいる間の片付け
 }
 
 local stage: Stage? = nil
@@ -130,6 +141,12 @@ end
 local function addPart(st: Stage, p: BasePart, lid: boolean)
 	local rel = if lid then (st.root * st.hingeRel):ToObjectSpace(p.CFrame) else st.root:ToObjectSpace(p.CFrame)
 	table.insert(st.parts, { part = p, rel = rel, lid = lid })
+end
+
+-- 宝箱の合わせ目（Stage.seam）。金具・取っ手・蝶番は身の大きさに入るので、大きさからは決めずに属性を読む
+local function seamOf(body: BasePart): Vector3
+	local v = body:GetAttribute("Seam")
+	return if typeof(v) == "Vector3" then v else Vector3.new(body.Size.X / 2, body.Size.Y, body.Size.Z / 2)
 end
 
 -- 仮の舞台
@@ -179,11 +196,13 @@ local function buildStage(): Stage
 		parts = {},
 		hingeRel = CFrame.new(0, 2.8, 1.7),
 		gapRel = CFrame.new(0, 2.9, -0.2),
+		seam = Vector3.new(2.5, 2.8, 1.7),
 		lidAngle = 0,
 		body = nil :: any,
 		glow = nil :: any,
 		spot = nil :: any,
 		seals = {},
+		lanterns = {},
 		aura = nil :: any,
 		circle = nil,
 		circleSpeed = 20,
@@ -210,12 +229,22 @@ local function buildStage(): Stage
 		if hinge then
 			st.hingeRel = CFrame.new(origin:PointToObjectSpace(hinge.WorldPosition))
 		end
+		st.seam = seamOf(body)
 		if gap then
 			st.gapRel = CFrame.new(origin:PointToObjectSpace(gap.WorldPosition))
 		end
-		st.body = body
 		addPart(st, body, false)
 		addPart(st, lid, true)
+		-- 光・粒の土台：身と同じ大きさの見えない部品。模型の部品の向きに左右されず、-Z がいつも手前になる
+		local core = part(chest, {
+			Name = "Core",
+			Size = body.Size,
+			CFrame = origin * CFrame.new(origin:PointToObjectSpace(body.Position)),
+			Transparency = 1,
+			CastShadow = false,
+		})
+		addPart(st, core, false)
+		st.body = core
 		-- 封印の石4つ：模型の Body の中の目印 Seal1〜4（Studio で合わせた位置と向き）。大きさは Body の SealSize。
 		-- 目印がなければ錠前のまわりに並べる
 		local lockPos = if lockAtt then origin:PointToObjectSpace(lockAtt.WorldPosition) else Vector3.new(0, 1.4, -1.8)
@@ -367,7 +396,7 @@ local function buildStage(): Stage
 			Color3.fromRGB(255, 226, 170)
 		)
 	end
-	local lanterns = {}
+	local lanterns = st.lanterns
 	for i = 1, 4 do
 		local l = part(folder, {
 			Name = "Lantern" .. i,
@@ -628,7 +657,7 @@ FxDirector.elements = {} :: { [string]: (p: Player) -> () }
 local E = FxDirector.elements
 
 -- ショット（origin の向き。-Z がカメラの側）
-local SHOTS: { [string]: { pos: Vector3, look: Vector3, fov: number } } = {
+local SHOTS: { [string]: Shot } = {
 	map = { pos = Vector3.new(0, 30, -40), look = Vector3.new(0, 2, 0), fov = 60 },
 	wide = { pos = Vector3.new(0, 7, -17), look = Vector3.new(0, 2, 0), fov = 55 },
 	front = { pos = Vector3.new(0, 4.5, -10), look = Vector3.new(0, 2.2, 0), fov = 50 },
@@ -659,7 +688,7 @@ local function shotCFrame(st: Stage, name: string): (CFrame, number)
 		),
 			44
 	end
-	local s = SHOTS[name] or SHOTS.front
+	local s: Shot = (st.shots and st.shots[name]) or SHOTS[name] or SHOTS.front
 	return CFrame.lookAt(st.origin:PointToWorldSpace(s.pos), st.origin:PointToWorldSpace(s.look)), s.fov
 end
 
@@ -675,8 +704,22 @@ local function gapCFrame(st: Stage): CFrame
 	return st.root * st.gapRel
 end
 
--- 確定演出（最大だけ）：止まる → 鼓動3回 → 光の柱が落ちる（地割れ・破片・羽根）
-E.lock = function(p)
+-- 少し開いたふたの、手前の口の真ん中（光・火花が吹き出す所）
+local function mouthCFrame(st: Stage): CFrame
+	return st.root * CFrame.new(FxVfx.mouth(st.seam, st.lidAngle, 0))
+end
+
+-- 口からあふれる光線（宝箱に付いて動く）。peek＝少しだけ開いた口から手前へ
+local function lidRays(st: Stage, parent: Instance, color: Color3, n: number, length: number, peek: boolean): () -> ()
+	return FxVfx.lidRays(parent, function(): CFrame
+		return st.root
+	end, function(): number
+		return st.lidAngle
+	end, st.seam, color, n, length, peek)
+end
+
+-- 停電：プツッと切れて真っ暗 → 鼓動3回（確定演出と、別の世界の演出の頭で使う）
+local function outage(p: Player)
 	local st = p.st
 	-- 「プツッ」：電源が落ちたように画面も部品も全部消える。「あれ？」と思う間を置く（効果音もここで全部止める）
 	local restore = FxVfx.powerOff()
@@ -703,6 +746,12 @@ E.lock = function(p)
 		p.wait(0.5 - 0.08 * beat)
 		st.glow.Brightness = 0.5
 	end
+end
+
+-- 確定演出（最大だけ）：止まる → 鼓動3回 → 光の柱が落ちる（地割れ・破片・羽根）
+E.lock = function(p)
+	local st = p.st
+	outage(p)
 	local base = st.origin.Position
 	local pillar = FxVfx.pillar(st.folder, base + Vector3.new(0, 60, 0), 60, 7, Color3.fromRGB(255, 240, 200))
 	p.sfx("fx_pillar")
@@ -841,7 +890,7 @@ E.falseStarts = function(p)
 		)
 		setLid(st, 22 + 12 * k, 0.18, Enum.EasingStyle.Quad)
 		task.wait(0.12)
-		local stopRays = FxVfx.lidRays(st.folder, gapCFrame(st), col, 5 + 3 * k, 9 + 3 * k)
+		local stopRays = lidRays(st, st.folder, col, 5 + 3 * k, 9 + 3 * k, true)
 		p.sfx("fx_lid_burst")
 		FxVfx.glow(
 			st.folder,
@@ -849,10 +898,10 @@ E.falseStarts = function(p)
 			"flare",
 			col,
 			8 + 4 * k,
-			{ dur = 0.5, grow = 0.1, offset = Vector3.new(0, 1.6, 0) }
+			{ dur = 0.5, grow = 0.1, offset = Vector3.new(0, 1.4, -0.9) } -- 開いた口の手前
 		)
-		FxVfx.burst(st.folder, gapCFrame(st), col, 30 + 20 * k, 14, 0.45)
-		FxVfx.hitSparks(st.folder, gapCFrame(st), col, 20 + 10 * k, 35)
+		FxVfx.burst(st.folder, mouthCFrame(st), col, 30 + 20 * k, 14, 0.45)
+		FxVfx.hitSparks(st.folder, mouthCFrame(st), col, 20 + 10 * k, 35)
 		FxVfx.impactBurst(st.folder, st.body, col, 6 + 2 * k, Vector3.new(0, 1.8, 0))
 		st.glow.Brightness = 6 + 3 * k
 		st.glow.Color = col
@@ -995,6 +1044,35 @@ E.chance = function(p)
 	FxCamera.punch(6)
 end
 
+-- 品のカードが、回りながら宝箱から飛び出す（開く演出の締め。別の世界の演出でも使う）
+local function popCard(p: Player)
+	local st, sc = p.st, p.sc
+	makeCard(st, p.ctx.item, sc.climbFrom)
+	st.cardBase = st.root * CFrame.new(0, 1.6, 0)
+	spinCard(st, 0.6 * p.tempo, 2, Enum.EasingStyle.Quad)
+	p.sfx("fx_card_spin")
+	local v = Instance.new("CFrameValue")
+	v.Value = st.cardBase :: CFrame
+	local conn = v.Changed:Connect(function(cf)
+		st.cardBase = cf
+	end)
+	local t = TweenService:Create(
+		v,
+		TweenInfo.new(0.6 * p.tempo, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Value = st.origin * CFrame.new(0, 5.4, -0.5) }
+	)
+	t.Completed:Connect(function()
+		conn:Disconnect()
+		v:Destroy()
+	end)
+	t:Play()
+	if st.root.Position.Y - st.origin.Position.Y > 0.5 then
+		moveChest(st, CFrame.new(), 0.5, Enum.EasingStyle.Bounce)
+	end
+	p.shot("card", 0.6 * p.tempo)
+	p.wait(0.65 * p.tempo)
+end
+
 -- 開く：ふたが吹き飛ぶように開き、光線と光の筋があふれ、カードが回りながら飛び出す
 E.open = function(p)
 	local st, sc = p.st, p.sc
@@ -1011,7 +1089,7 @@ E.open = function(p)
 	task.wait(0.06)
 	p.sfx("fx_burst")
 	p.sfx("fx_impact")
-	local stopRays = FxVfx.lidRays(st.folder, gapCFrame(st), col, 6 + 3 * sc.level, 10 + 4 * sc.level)
+	local stopRays = lidRays(st, st.folder, col, 6 + 3 * sc.level, 10 + 4 * sc.level, false)
 	task.delay(0.45, stopRays) -- カードが出る前に消す（光線がカードを突き抜けて見えないように）
 	FxVfx.impactFrame()
 	FxVfx.impactBurst(st.folder, st.body, col, 9 + 4 * sc.level, Vector3.new(0, 2, 0))
@@ -1025,7 +1103,7 @@ E.open = function(p)
 		"flare",
 		col,
 		10 + 5 * sc.level,
-		{ dur = 0.7, grow = 0.12, offset = Vector3.new(0, 2.2, 0) }
+		{ dur = 0.7, grow = 0.12, offset = Vector3.new(0, 1.3, 0) }
 	)
 	if st.rays == nil then
 		local _, rays = FxVfx.glow(
@@ -1052,30 +1130,7 @@ E.open = function(p)
 		FxVfx.debris(st.folder, st.origin.Position + Vector3.new(0, 0.4, 0), STONE, 14, 16)
 		FxVfx.screenFlash(p.ctx.holder, col, 0.5)
 	end
-	makeCard(st, p.ctx.item, sc.climbFrom)
-	st.cardBase = st.root * CFrame.new(0, 1.6, 0)
-	spinCard(st, 0.6 * p.tempo, 2, Enum.EasingStyle.Quad)
-	p.sfx("fx_card_spin")
-	local v = Instance.new("CFrameValue")
-	v.Value = st.cardBase :: CFrame
-	local conn = v.Changed:Connect(function(cf)
-		st.cardBase = cf
-	end)
-	local t = TweenService:Create(
-		v,
-		TweenInfo.new(0.6 * p.tempo, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ Value = st.origin * CFrame.new(0, 5.4, -0.5) }
-	)
-	t.Completed:Connect(function()
-		conn:Disconnect()
-		v:Destroy()
-	end)
-	t:Play()
-	if st.root.Position.Y - st.origin.Position.Y > 0.5 then
-		moveChest(st, CFrame.new(), 0.5, Enum.EasingStyle.Bounce)
-	end
-	p.shot("card", 0.6 * p.tempo)
-	p.wait(0.65 * p.tempo)
+	popCard(p)
 end
 
 -- 昇格：カードが回るたびに格が1つ上がる（縁・光・札・光の筋の色が変わる）。最後の回転はゆっくり、止まったら大爆発
@@ -1245,8 +1300,79 @@ E.finale = function(p)
 	p.wait(0.6 * p.tempo)
 end
 
+-- 別の世界の演出（最大だけ。docs/reports/ChestFx_max8_design.md）。キーは台本の world
+local WORLDS: { [string]: (p: any, tools: Meadow.Tools) -> () } = {
+	meadow = Meadow.run,
+	worldtree = WorldTree.run,
+	ocean = Ocean.run,
+	clockwork = Clockwork.run,
+	pillar = Pillar.run,
+}
+
+-- 別の世界の絵を、舞台ができた瞬間から用意する
+local WARM: { [string]: (folder: Instance, origin: CFrame) -> () } = {
+	meadow = Meadow.warm,
+	worldtree = WorldTree.warm,
+	ocean = Ocean.warm,
+	clockwork = Clockwork.warm,
+	pillar = Pillar.warm,
+}
+
+-- 舞台の宝箱（とカード）を、その場所へ移す。ショットは origin からの相対なので、画面の中の見え方は変わらない
+local function moveStage(st: Stage, origin: CFrame)
+	local card = st.cardBase
+	if card then
+		st.cardBase = origin * st.origin:ToObjectSpace(card)
+	end
+	st.root = origin * st.origin:ToObjectSpace(st.root)
+	st.origin = origin
+	pose(st)
+end
+
+-- 宝箱の位置（舞台の真ん中からの相対）とふたの角度を、その場で決める（毎フレーム動かす踊り用）
+local function setChest(st: Stage, at: CFrame, lid: number)
+	st.root = st.origin * at
+	st.lidAngle = lid
+	pose(st)
+end
+
+-- 部屋の飾り（封印の石・台座のまわりの光る石）を外す
+local function bare(st: Stage)
+	for _, list in { st.seals, st.lanterns } do
+		for _, s in list do
+			s:Destroy()
+		end
+		table.clear(list)
+	end
+end
+
+-- 別の世界：停電から品が見えるまでを、その世界で演じて部屋へ戻る
+E.world = function(p)
+	local run = WORLDS[p.sc.world]
+	if run == nil then
+		return
+	end
+	run(p, {
+		outage = outage,
+		moveStage = moveStage,
+		setChest = setChest,
+		setLid = setLid,
+		lidRays = lidRays,
+		bare = bare,
+		popCard = popCard,
+		climb = E.climb,
+	})
+	if p.ctx.alive() and not p.ctx.skipped() then
+		FxLighting.scene("reveal", 0)
+		p.shot("card", 0.8, "inOut")
+	end
+end
+
 local function order(sc: any, full: boolean): { string }
 	local list = {}
+	if full and sc.world then
+		return { "world", "enchant" }
+	end
 	if full then
 		if sc.lock then
 			table.insert(list, "lock")
@@ -1291,6 +1417,12 @@ local function letterbox(holder: Frame)
 end
 
 local function cleanup(st: Stage)
+	local leave = st.leaveWorld
+	if leave then
+		st.leaveWorld = nil
+		leave()
+	end
+	FxWorld.leave()
 	for _, c in st.conns do
 		c:Disconnect()
 	end
@@ -1330,6 +1462,10 @@ function FxDirector.play(ctx: Ctx, done: () -> ())
 	end
 	local st = buildStage()
 	stage = st
+	local warm = if ctx.full and sc.world then WARM[sc.world] else nil
+	if warm then
+		warm(st.folder, st.origin)
+	end
 	FxCamera.begin()
 	FxLighting.begin()
 	letterbox(ctx.holder)
@@ -1600,9 +1736,9 @@ end
 local function seamLight(folder: Instance, body: BasePart, base: CFrame, color: Color3, lv: number)
 	local img = Art.fx("beam")
 	-- 合わせ目の高さの台の向きの座標（X が宝箱の幅＝画面の左右、-Z が手前）。胴は台座の上に底を置いている
-	local seam = base * CFrame.new(0, LINEUP_PED + body.Size.Y, 0)
-	local hw = body.Size.X / 2 * 0.98
-	local hd = body.Size.Z / 2 * 0.96
+	local edge = seamOf(body) * (if body:GetAttribute("Seam") then LINEUP_SCALE else 1) -- 属性は元の大きさの値
+	local seam = base * CFrame.new(0, LINEUP_PED + edge.Y, 0)
+	local hw, hd = edge.X, edge.Z
 	local edges = {
 		{ name = "SeamFront", size = Vector3.new(hw * 2, 0.06, 0.06), at = Vector3.new(0, 0, -hd) },
 		{ name = "SeamLeft", size = Vector3.new(0.06, 0.06, hd * 2), at = Vector3.new(hw, 0, 0) },

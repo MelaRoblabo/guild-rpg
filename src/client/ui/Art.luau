@@ -86,6 +86,11 @@ function Art.fx(key: string): string?
 	return FX_FALLBACK[key]
 end
 
+-- 演出の模型（Images.meshes）：{ mesh, texture }。切り抜きの絵を使う模型は texture の代わりに look（worlds/looks の名前）。なければ nil
+function Art.mesh(key: string): { mesh: string, texture: string?, look: string? }?
+	return if images.meshes then images.meshes[key] else nil
+end
+
 -- ハンコの絵（Images.stamps）。語（"Clear!"・"HIRED" など）の英字だけを小文字にしてキーにする。なければ nil
 function Art.stamp(word: string): string?
 	local key = string.lower((string.gsub(word, "[^%a]", "")))
@@ -162,17 +167,58 @@ function Art.chest(rank: number?, open: boolean?): string?
 	return if open then c.open else c.closed
 end
 
+-- 模型の表面（SurfaceAppearance）は、一度画面に描かれるまで作られない（それまで白い）。
+-- 点ほどの大きさの写しをカメラの前に少しの間置いて、作らせておく
+local WARM_SECONDS = 6
+local WARM_SCALE = 0.004
+local function warmModel(template: Model)
+	local RunService = game:GetService("RunService")
+	local copy = template:Clone()
+	copy.Name = "ChestWarm"
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CastShadow = false
+		end
+	end
+	copy:ScaleTo(copy:GetScale() * WARM_SCALE)
+	copy.Parent = workspace
+	local started = os.clock()
+	while os.clock() - started < WARM_SECONDS do
+		local camera = workspace.CurrentCamera
+		if camera then
+			copy:PivotTo(camera.CFrame * CFrame.new(0, 0, -3))
+		end
+		RunService.PreRender:Wait()
+	end
+	copy:Destroy()
+end
+
 -- 開封の演出で使う宝箱の絵（閉じた・開いた）を先に読み込む（初めて使うときに間に合わず、何も映らないため：D-267）
 function Art.preloadChests()
-	local list = {}
+	local list: { any } = {}
 	for _, c in (images.chests or {}) :: { any } do
 		table.insert(list, c.closed)
 		table.insert(list, c.open)
+	end
+	-- 3D の宝箱（ReplicatedStorage.FxAssets.Chest）の形と表面。表面の絵は番号で頼まないと読まれず、初めて出たとき白い箱になる
+	-- （模型の SurfaceAppearance の番号はスクリプトから読めないので、同じ番号を Images の fx に置く）
+	for _, key in { "chest_color", "chest_normal", "chest_rough" } do
+		table.insert(list, images.fx[key])
+	end
+	local assets = game:GetService("ReplicatedStorage"):FindFirstChild("FxAssets")
+	local chest = assets and assets:FindFirstChild("Chest")
+	for _, d in if chest then chest:GetChildren() else {} do
+		if d:IsA("MeshPart") then
+			table.insert(list, d)
+		end
 	end
 	task.spawn(function()
 		pcall(function()
 			game:GetService("ContentProvider"):PreloadAsync(list)
 		end)
+		if chest and chest:IsA("Model") then
+			warmModel(chest)
+		end
 	end)
 end
 

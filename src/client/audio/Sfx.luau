@@ -85,6 +85,16 @@ local function fadeOut(s: Sound)
 	tw:Play()
 end
 
+-- 音を先に読み込んでおく（鳴らさない）。初めて鳴らす瞬間に遅れると困る演出で使う
+function Sfx.prepare(keys: { string })
+	for _, key in keys do
+		local asset = gate:asset(key)
+		if asset then
+			template(key, asset)
+		end
+	end
+end
+
 function Sfx.play(key: string)
 	local asset = gate:asset(key)
 	if asset == nil or not gate:allow(key, os.clock()) then

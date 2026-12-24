@@ -415,26 +415,48 @@ function FxVfx.pillar(parent: Instance, base: Vector3, height: number, width: nu
 	return holder
 end
 
--- ふたの隙間から放つ光線（Beam を扇に）。n 本。戻り値：消す関数
-function FxVfx.lidRays(parent: Instance, origin: CFrame, color: Color3, n: number, length: number): () -> ()
+-- 少し開いたふたの口の真ん中（宝箱からの相対。x は左右）。大きく開くほど、手前のふちから箱の中へ寄る
+function FxVfx.mouth(seam: Vector3, lid: number, x: number): Vector3
+	local open = math.sin(math.rad(math.clamp(lid, 0, 90))) * seam.Z * 2
+	local depth = math.clamp(lid / 45, 0, 1) * 0.65
+	return Vector3.new(x, seam.Y + open * 0.45 * (1 - depth), -seam.Z * (1 - depth))
+end
+
+-- 宝箱の口からあふれる光線。毎フレーム宝箱に付いて動く。戻り値で消す
+--   root   宝箱の位置（底の中心。-Z が手前）
+--   lid    ふたの角度（度）
+--   seam   合わせ目：X＝半幅、Y＝高さ、Z＝半分の奥行き
+--   peek   true＝少しだけ開いた口から手前へ（ふたを突き抜けない）、false＝開いた口から上と奥へ
+function FxVfx.lidRays(
+	parent: Instance,
+	root: () -> CFrame,
+	lid: () -> number,
+	seam: Vector3,
+	color: Color3,
+	n: number,
+	length: number,
+	peek: boolean
+): () -> ()
 	local holder =
-		part(parent, { Name = "LidRays", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = origin, Transparency = 1 })
-	local a0 = Instance.new("Attachment")
-	a0.Parent = holder
+		part(parent, { Name = "LidRays", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = root(), Transparency = 1 })
 	local img = Art.fx("beam")
-	local beams = {}
+	local rows: { { a0: Attachment, a1: Attachment, beam: Beam, u: number, dir: Vector3 } } = {}
 	for i = 1, n do
-		local ang = math.rad(-70 + 140 * (i - 0.5) / n)
-		local a1 = Instance.new("Attachment")
-		-- 上と奥（カメラと反対の側）へ。手前へ向けるとカードを突き抜けて見える
-		a1.Position = Vector3.new(math.sin(ang) * length, math.cos(ang) * length * 0.8 + 1, length * 0.45)
+		local u = (i - 0.5) / n * 2 - 1 -- 口の左端から右端へ
+		local ang = math.rad(70 * u)
+		local dir = if peek
+			then Vector3.new(u * 1.3, 0.35 + 0.25 * (1 - math.abs(u)), -0.6).Unit * length
+			-- 上と奥（カメラと反対の側）へ。手前へ向けるとカードを突き抜けて見える
+			else Vector3.new(math.sin(ang) * length, math.cos(ang) * length * 0.8 + 1, length * 0.45)
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Parent = holder
 		a1.Parent = holder
 		local b = Instance.new("Beam")
 		b.Attachment0 = a0
 		b.Attachment1 = a1
 		b.Texture = img or ""
 		b.TextureSpeed = 2
-		b.Width0 = 0.15
+		b.Width0 = 0.3
 		b.Width1 = 1.6 + math.random() * 1.2
 		b.FaceCamera = true
 		b.LightEmission = 1
@@ -443,19 +465,33 @@ function FxVfx.lidRays(parent: Instance, origin: CFrame, color: Color3, n: numbe
 		b.Color = ColorSequence.new(color)
 		b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
 		b.Parent = holder
-		table.insert(beams, b)
+		table.insert(rows, { a0 = a0, a1 = a1, beam = b, u = u, dir = dir })
 	end
+	local function place()
+		holder.CFrame = root()
+		for _, r in rows do
+			local from = if peek
+				then FxVfx.mouth(seam, lid(), r.u * seam.X * 0.92)
+				else Vector3.new(r.u * seam.X * 0.8, seam.Y - 0.05, 0)
+			r.a0.Position = from
+			r.a1.Position = from + r.dir
+		end
+	end
+	place()
 	local alive = true
+	local follow = RunService.PreRender:Connect(place)
 	task.spawn(function()
 		while alive and holder.Parent do
-			for _, b in beams do
-				b.Width1 = 1.2 + math.random() * 1.8
+			for _, r in rows do
+				r.beam.Width1 = 1.2 + math.random() * 1.8
 			end
 			task.wait(0.05)
 		end
+		follow:Disconnect()
 	end)
 	return function()
 		alive = false
+		follow:Disconnect()
 		holder:Destroy()
 	end
 end

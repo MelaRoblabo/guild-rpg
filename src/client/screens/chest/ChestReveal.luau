@@ -24,6 +24,7 @@ local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
 local Tokens = require("../../ui/Tokens")
+local Track = require("../../Track")
 local Guide = require("../../hub/Guide")
 local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
@@ -322,7 +323,16 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		Visible = false,
 		Parent = frame,
 	})
+	-- 別の世界の演出を見終わった合図は1回だけ（品が見えた時か、途中で閉じた時）
+	local worldPending = res.fxScript ~= nil and res.fxScript.world ~= nil
+	local function worldDone()
+		if worldPending then
+			worldPending = false
+			Track.worldSeen()
+		end
+	end
 	local function showReveal()
+		worldDone()
 		buildUp.Visible = false
 		if multi then
 			-- 明かしたあとは左下へ（上は品のカードと重なる。右下はボタンの列）
@@ -495,7 +505,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		res = res,
 		item = if view0 and fxUid then view0.equipment[fxUid] else nil,
 		level = res.fxLevel or ChestFx.SMALL,
-		full = batch.first == true or prefs == nil or prefs.chestAnimation ~= false,
+		full = batch.first == true
+			or prefs == nil
+			or prefs.chestAnimation ~= false
+			or (res.fxScript ~= nil and res.fxScript.worldFirst == true), -- 初めて見る別の世界の演出
 		speed = function(): number
 			return speed
 		end,
@@ -531,6 +544,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		noGold = true, -- 3D の演出（D-365）
 		destroy = function()
 			alive = false
+			worldDone()
 			if showBelow then
 				showBelow()
 			end

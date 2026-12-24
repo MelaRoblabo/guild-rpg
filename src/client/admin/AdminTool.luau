@@ -293,9 +293,16 @@ function AdminTool.mount()
 		},
 		Parent = panel,
 	})
-	for i, name in { "FX S", "FX M", "FX L", "FX Max" } do
-		local lv = ChestFx.SMALL + i - 1 -- 3D の段（一覧の段の分だけ番号が1つ上：D-363）
-		local b = plainButton(name, C.bronze, 74, function()
+	for i, name in { "FX S", "FX M", "FX L", "FX Max", "Meadow", "Tree", "Ocean", "Clock", "Pillar" } do
+		local lv = math.min(ChestFx.SMALL + i - 1, ChestFx.maxLevel(master.K)) -- 3D の段（一覧の段の分だけ番号が1つ上：D-363）
+		local world = if name == "Meadow"
+			then "meadow"
+			elseif name == "Tree" then "worldtree"
+			elseif name == "Ocean" then "ocean"
+			elseif name == "Clock" then "clockwork"
+			elseif name == "Pillar" then "pillar"
+			else nil -- 別の世界の演出（まだ本物の開封では出ない）
+		local b = plainButton(name, C.bronze, 41, function()
 			local view = Session.view
 			local item = nil
 			if view then
@@ -342,14 +349,16 @@ function AdminTool.mount()
 				upgradeItems = 0,
 				first = true, -- 設定にかかわらずフル
 			}
+			local script: any = res.fxScript
+			script.world = world
 			panel.Visible = false
 			Nav.open("ChestReveal", { batch = batch, index = 1 })
 		end)
-		b.LayoutOrder = lv
+		b.LayoutOrder = ChestFx.SMALL + i - 1
 		b.Parent = fxRow
 	end
 	-- 一覧の段（D-363）：開封の画面の宝箱のマスと同じ形の見本を画面の真ん中に出し、光って開く動きを再生する（開封はしない）
-	local listBtn = plainButton("FX List", C.bronze, 74, function()
+	local listBtn = plainButton("FX List", C.bronze, 60, function()
 		panel.Visible = false
 		local Art = require("../ui/Art") :: any
 		local ListGlint = require("../chest/ListGlint") :: any
@@ -388,7 +397,7 @@ function AdminTool.mount()
 	listBtn.LayoutOrder = ChestFx.LIST
 	listBtn.Parent = fxRow
 	-- ログインのまとめ（S-01）：見本の報酬で「Welcome Back!」の獲得の演出を再生する（何も受け取らない）
-	local welcomeBtn = plainButton("FX Back", C.bronze, 80, function()
+	local welcomeBtn = plainButton("FX Back", C.bronze, 66, function()
 		panel.Visible = false
 		local LoginSummary = require("../screens/login/LoginSummary") :: any
 		LoginSummary.play({

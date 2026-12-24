@@ -51,6 +51,11 @@ function Track.loading(stage: string)
 	send("Loading", { stage = stage })
 end
 
+-- 宝箱の「別の世界」の演出で品が見えた、または閉じた。サーバーはこの合図のあとでバッジを付ける（獲得の知らせを演出より先に出さない）
+function Track.worldSeen()
+	send("WorldSeen", {})
+end
+
 -- 招待の窓を開いた
 function Track.invitePrompted()
 	send("InvitePrompted", {})
