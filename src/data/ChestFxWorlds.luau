@@ -10,11 +10,11 @@
 -- 見せるときは、最初の1箱を「最大の演出に届き、誰かの戦力が上がる品」にする（ChestFx.pendingWorld・Chest.worldItem）
 return {
 	worlds = {
-		{ id = "meadow", minutes = 8, wait = 3, badgeId = 1832740761967553, badgeIdProd = 0 }, -- 光の大草原：初日をやめる前（1回15分の人）
-		{ id = "ocean", minutes = 20, wait = 5, badgeId = 4008418008995361, badgeIdProd = 0 }, -- 部屋が海に沈む：1回目の転生のあと（1回15分の人の2回目の間に）
-		{ id = "dragon", minutes = 36, wait = 10, badgeId = 0, badgeIdProd = 0 }, -- 竜の宝：一番派手なものを、早くやめる人にも見せる
-		{ id = "clockwork", minutes = 62, wait = 10, badgeId = 3066468105946476, badgeIdProd = 0 }, -- からくり宝箱：2回目の転生のあとの長い谷
-		{ id = "pillar", minutes = 82, wait = 10, badgeId = 2675572364802754, badgeIdProd = 0 }, -- 天を貫く光の柱：同じ谷の後半
+		{ id = "meadow", minutes = 8, wait = 3, badgeId = 1832740761967553, badgeIdProd = 1383407658786593 }, -- 光の大草原：初日をやめる前（1回15分の人）
+		{ id = "ocean", minutes = 20, wait = 5, badgeId = 4008418008995361, badgeIdProd = 4364154841625551 }, -- 部屋が海に沈む：1回目の転生のあと（1回15分の人の2回目の間に）
+		{ id = "dragon", minutes = 36, wait = 10, badgeId = 0, badgeIdProd = 431240616764510 }, -- 竜の宝：一番派手なものを、早くやめる人にも見せる
+		{ id = "clockwork", minutes = 62, wait = 10, badgeId = 3066468105946476, badgeIdProd = 2123091338911827 }, -- からくり宝箱：2回目の転生のあとの長い谷
+		{ id = "pillar", minutes = 82, wait = 10, badgeId = 2675572364802754, badgeIdProd = 2461195850384453 }, -- 天を貫く光の柱：同じ谷の後半
 		{ id = "starforge", minutes = 112, wait = 10, badgeId = 0, badgeIdProd = 0 }, -- 星の鍛冶場：地下大迷宮のあと
 		{ id = "worldtree", minutes = 142, wait = 10, badgeId = 2220203290827159, badgeIdProd = 0 }, -- 世界樹：4回目の転生のあと
 		{ id = "warp", minutes = 175, wait = 10, badgeId = 0, badgeIdProd = 0 }, -- 異空間ワープ：ルーチンになる手前
