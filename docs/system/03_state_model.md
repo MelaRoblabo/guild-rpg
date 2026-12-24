@@ -392,6 +392,12 @@ D-152〜D-168 で足す状態は、まとめて1つの版にせず、**M7b の�
 | --- | --- | --- |
 | `settings.autoSell.ratio`・`settings.listPrefs.bulkSellRatio` | 線を戦力で比べるので、保存した割合 × 0.8 ÷ (2/3)（右端 `autoSellMaxRatio` まで）。前の初期値 2/3 は今の初期値に、0（売らない）はそのまま | D-504 |
 
+### version 32 → 33（別の世界の開封演出：D-518）　`Migration.CURRENT = 33`
+
+| 項目 | 変換 | 根拠 |
+| --- | --- | --- |
+| `chestWorlds` | `{ seen = {}, last = nil }` を足す。`seen` は見た演出、`last` は直前の演出（nil はいつもの最大の演出）。解放は `clearedDungeons` から決まるので持たない | D-518 |
+
 ### version 13 → 14 以降
 
 まだ足していない項目は今はない。次の段階で状態を足すときは、ここに表（項目・旧版からの変換・根拠・足す段階）を作ってから version を上げ、足した段階でこの表を「version n → n+1」の節に移す。
