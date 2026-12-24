@@ -293,7 +293,9 @@ function AdminTool.mount()
 		},
 		Parent = panel,
 	})
-	for i, name in { "FX S", "FX M", "FX L", "FX Max", "Meadow", "Tree", "Ocean", "Clock", "Pillar" } do
+	for i, name in
+		{ "FX S", "FX M", "FX L", "FX Max", "Meadow", "Tree", "Ocean", "Clock", "Pillar", "Forge", "Dragon", "Warp" }
+	do
 		local lv = math.min(ChestFx.SMALL + i - 1, ChestFx.maxLevel(master.K)) -- 3D の段（一覧の段の分だけ番号が1つ上：D-363）
 		local world = if name == "Meadow"
 			then "meadow"
@@ -301,6 +303,9 @@ function AdminTool.mount()
 			elseif name == "Ocean" then "ocean"
 			elseif name == "Clock" then "clockwork"
 			elseif name == "Pillar" then "pillar"
+			elseif name == "Forge" then "starforge"
+			elseif name == "Dragon" then "dragon"
+			elseif name == "Warp" then "warp"
 			else nil -- 別の世界の演出（まだ本物の開封では出ない）
 		local b = plainButton(name, C.bronze, 41, function()
 			local view = Session.view

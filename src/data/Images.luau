@@ -651,6 +651,30 @@ return {
 		pillar_night = "rbxassetid://136094048139706", -- 夜空（天球に横3周で貼る。最大の開封演出「天を貫く光の柱」）
 		rainbow_ring = "rbxassetid://110285615468072", -- 七色の輪（輪の太さの真ん中は、絵の半分の 80% の所。同上）
 		rainbow_pillar = "rbxassetid://139771183300409", -- 七色の柱（横に流れてつながる。横倒しの板に貼る。同上）
+		forge_color = "rbxassetid://71798635054672", -- 金床と岩の表面：色・凹凸・ざらつき・光る割れ目。worlds/looks/forge と同じにする（最大の開封演出「星の鍛冶場」）
+		forge_normal = "rbxassetid://88855094239631",
+		forge_rough = "rbxassetid://114344676817281",
+		forge_glow = "rbxassetid://130529335580891",
+		lava = "rbxassetid://131738831210419", -- 溶岩（つなげて敷く。同上）
+		spark_ring = "rbxassetid://77634709313429", -- 火花の輪（輪の太さの真ん中は、絵の半分の 70% の所。同上）
+		galaxy = "rbxassetid://122340462201590", -- 天の川の帯（同上）
+		dragon_color = "rbxassetid://91464192120337", -- 竜の表面：色・凹凸・ざらつき。worlds/looks/dragon と同じにする（最大の開封演出「竜の宝」）
+		dragon_normal = "rbxassetid://103475730345467",
+		dragon_rough = "rbxassetid://88410147917121",
+		dragon_wing = "rbxassetid://127699946810442", -- 竜の翼の色（同上）
+		dragon_eye = "rbxassetid://117767987069356", -- 竜の目（左 256×256）とひとみ（右 256×256。同上）
+		hoard_color = "rbxassetid://140643151224778", -- 金貨の山の表面：色・凹凸。worlds/looks/hoard と同じにする（同上）
+		hoard_normal = "rbxassetid://106094955863862",
+		coin_spin_4x4 = "rbxassetid://82918692473410", -- 回る金貨のコマ（同上）
+		fire_burst_4x4 = "rbxassetid://72036248032122", -- 燃え上がって消える炎のコマ（同上）
+		warp_space = "rbxassetid://87894380827217", -- 亜空間の空と、割れた破片の表面（上下左右につながる。最大の開封演出「異空間ワープ」）
+		warp_rift = "rbxassetid://136586959350702", -- 裂け目の光（縦長 1:2。同上）
+		warp_flow = "rbxassetid://103400979745401", -- 流れる光の線（横につながる。同上）
+		warp_smoke_4x4 = "rbxassetid://110451830463580", -- 黒いオーラのコマ（同上）
+		warp_gate_color = "rbxassetid://136678718735417", -- 門の表面：色・凹凸（大型ダンジョン4の模型と同じ絵）。worlds/looks/warp_gate と同じにする（同上）
+		warp_gate_normal = "rbxassetid://83030416489637",
+		warp_book_color = "rbxassetid://98321596368912", -- 本の表面：色・凹凸（地図の部屋の本と同じ絵）。worlds/looks/warp_book と同じにする（同上）
+		warp_book_normal = "rbxassetid://113298369713707",
 		-- ジョブチェンジの演出「紋章の門」（D-454）。roblox-vfx スキルの絵（白黒。職の色で塗る）。_4x4・_8x8 はコマ送り
 		jc_gate_sigil = "rbxassetid://138326569882717", -- 空の門の裏で回る魔法陣
 		jc_floor_sigil = "rbxassetid://117942050872278", -- 台座の床の魔法陣
@@ -681,6 +705,22 @@ return {
 		clock_spring = { mesh = "rbxassetid://87095328300096", look = "clock" }, -- ばね（からくり宝箱）
 		clock_flag = { mesh = "rbxassetid://129786773166955", look = "clock" }, -- 旗（からくり宝箱）
 		clock_banner = { mesh = "rbxassetid://103466688163714", look = "clock" }, -- 垂れ幕（からくり宝箱）
+		forge_anvil = { mesh = "rbxassetid://129760397006182", look = "forge" }, -- 金床（星の鍛冶場）
+		forge_base = { mesh = "rbxassetid://131664626494605", look = "forge" }, -- 金床の下の岩（星の鍛冶場）
+		forge_crag_a = { mesh = "rbxassetid://93652838048499", look = "forge" }, -- 岩山（星の鍛冶場）
+		forge_crag_b = { mesh = "rbxassetid://125503220280478", look = "forge" }, -- 岩山（星の鍛冶場）
+		forge_hammer = { mesh = "rbxassetid://83880509042809", texture = "rbxassetid://136094048139706" }, -- 星の槌。夜空の絵を貼る（星の鍛冶場）
+		dragon = { mesh = "rbxassetid://135866727457700", look = "dragon" }, -- 竜の頭と首（骨は worlds/Dragon.luau が付ける。竜の宝）
+		dragon_wings = { mesh = "rbxassetid://97900480834353", texture = "rbxassetid://127699946810442" }, -- 竜の翼（骨は同上。竜の宝）
+		dragon_coin = { mesh = "rbxassetid://94316134057170", texture = "rbxassetid://140643151224778" }, -- 金貨1枚（竜の宝）
+		dragon_hoard = { mesh = "rbxassetid://110588192861736", look = "hoard" }, -- 金貨の床（竜の宝）
+		dragon_mound = { mesh = "rbxassetid://102233514321842", look = "hoard" }, -- 金貨の山（竜の宝）
+		warp_gate = { mesh = "rbxassetid://129074936426454", look = "warp_gate" }, -- 門（大型ダンジョン4と同じ模型。異空間ワープ）
+		warp_pane = { mesh = "rbxassetid://77643343600737", texture = "rbxassetid://87894380827217" }, -- 割れる空間の面。破片ごとに骨1本（骨は worlds/Warp.luau が付ける。同上）
+		warp_edge = { mesh = "rbxassetid://95774026117652", texture = "rbxassetid://87894380827217" }, -- 破片のふち。骨は面と同じ（絵は使うときに外して光らせる。同上）
+		warp_rock = { mesh = "rbxassetid://114715228304741", texture = "rbxassetid://87894380827217" }, -- 漂う岩（絵は使うときに外して岩肌にする。同上）
+		warp_book = { mesh = "rbxassetid://72786258998991", look = "warp_book" }, -- 本1冊（同上）
+		warp_paper = { mesh = "rbxassetid://120204207700203", texture = "rbxassetid://87894380827217" }, -- 紙1枚（絵は使うときに外す。同上）
 	},
 	eventBackgrounds = {
 		rareDungeon = "rbxassetid://125938020114153",

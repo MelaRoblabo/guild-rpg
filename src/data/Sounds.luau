@@ -654,6 +654,120 @@ return {
 			gap = 0.1,
 			jitter = 0,
 		}, -- 「天を貫く光の柱」：夜の輪が青空をのみこみ、七色の柱が貫く
+		fx_forge_open = {
+			asset = "rbxassetid://127239942869599",
+			by = "group 377268203",
+			file = "assets/se/fx_forge_open.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「星の鍛冶場」：熱い割れ目が走り、床が割れて宝箱が沈む
+		fx_forge_lava = {
+			asset = "rbxassetid://109591446294291",
+			by = "group 377268203",
+			file = "assets/se/fx_forge_lava.mp3",
+			volume = 0.6,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「星の鍛冶場」：溶岩の川（くり返し）
+		fx_forge_hammer = {
+			asset = "rbxassetid://107295608388099",
+			by = "group 377268203",
+			file = "assets/se/fx_forge_hammer.mp3",
+			volume = 0.8,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「星の鍛冶場」：星の槌の一打目
+		fx_forge_hammer_2 = { same = "fx_forge_hammer", speed = 1.12, volume = 0.9, gap = 0.1, jitter = 0 }, -- 二打目（高く）
+		fx_forge_hammer_3 = { same = "fx_forge_hammer", speed = 0.86, volume = 1, gap = 0.1, jitter = 0 }, -- 三打目（最大）
+		fx_forge_hammer_4 = { same = "fx_forge_hammer", speed = 0.72, volume = 0.7, gap = 0.1, jitter = 0 }, -- 金床へ落ちる（低く）
+		fx_forge_quench = {
+			asset = "rbxassetid://129064608452698",
+			by = "group 377268203",
+			file = "assets/se/fx_forge_quench.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「星の鍛冶場」：赤く焼けた品が冷えて、蒸気が立つ
+		fx_dragon_inhale = {
+			asset = "rbxassetid://129778260183883",
+			by = "group 377268203",
+			file = "assets/se/fx_dragon_inhale.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「竜の宝」：竜が深く息を吸う
+		fx_dragon_inhale_2 = { same = "fx_dragon_inhale", speed = 0.8, volume = 0.9, gap = 0.1, jitter = 0 }, -- 箱が炎を飲みこむ（低く）
+		fx_dragon_fire = {
+			asset = "rbxassetid://71264372779849",
+			by = "group 377268203",
+			file = "assets/se/fx_dragon_fire.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「竜の宝」：炎の咆哮
+		fx_dragon_fire_2 = { same = "fx_dragon_fire", speed = 0.78, volume = 0.9, gap = 0.1, jitter = 0 }, -- 山場のほえ声（低く）
+		fx_dragon_growl = {
+			asset = "rbxassetid://111559626753591",
+			by = "group 377268203",
+			file = "assets/se/fx_dragon_growl.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「竜の宝」：竜ののど鳴り
+		fx_dragon_coins = {
+			asset = "rbxassetid://138879319843922",
+			by = "group 377268203",
+			file = "assets/se/fx_dragon_coins.mp3",
+			volume = 1,
+			gap = 0.1,
+			jitter = 0,
+		}, -- 「竜の宝」：金貨の山が崩れる
+		fx_warp_aura = {
+			asset = "rbxassetid://102886890545238",
+			by = "group 377268203",
+			file = "assets/se/fx_warp_aura.mp3",
+			volume = 1,
+			gap = 0.05,
+			jitter = 0,
+		}, -- 「異空間ワープ」：箱から黒いオーラが噴き出す
+		fx_warp_suck = {
+			asset = "rbxassetid://115662190920770",
+			by = "group 377268203",
+			file = "assets/se/fx_warp_suck.mp3",
+			volume = 1,
+			gap = 0.05,
+			jitter = 0,
+		}, -- 「異空間ワープ」：門に吸い込まれ、最後にふっと切れる
+		fx_warp_void = {
+			asset = "rbxassetid://105743769379090",
+			by = "group 377268203",
+			file = "assets/se/fx_warp_void.mp3",
+			volume = 0.8,
+			gap = 0.05,
+			jitter = 0,
+		}, -- 「異空間ワープ」：静かな亜空間（繰り返す）
+		fx_warp_crack = {
+			asset = "rbxassetid://97726274073226",
+			by = "group 377268203",
+			file = "assets/se/fx_warp_crack.mp3",
+			volume = 0.8,
+			gap = 0.05,
+			jitter = 0,
+		}, -- 「異空間ワープ」：空間にひびが1本走る（1本ごとに高く。6 まで）
+		fx_warp_crack_2 = { same = "fx_warp_crack", speed = 1.09, volume = 1, gap = 0.05, jitter = 0 },
+		fx_warp_crack_3 = { same = "fx_warp_crack", speed = 1.19, volume = 1, gap = 0.05, jitter = 0 },
+		fx_warp_crack_4 = { same = "fx_warp_crack", speed = 1.3, volume = 1, gap = 0.05, jitter = 0 },
+		fx_warp_crack_5 = { same = "fx_warp_crack", speed = 1.41, volume = 1, gap = 0.05, jitter = 0 },
+		fx_warp_crack_6 = { same = "fx_warp_crack", speed = 1.54, volume = 1, gap = 0.05, jitter = 0 },
+		fx_warp_shatter = {
+			asset = "rbxassetid://125331625611310",
+			by = "group 377268203",
+			file = "assets/se/fx_warp_shatter.mp3",
+			volume = 1,
+			gap = 0.05,
+			jitter = 0,
+		}, -- 「異空間ワープ」：宝箱が空間を突き破る
 		fx_meadow_leak_1 = {
 			asset = "rbxassetid://114323101125711",
 			by = "group 377268203",

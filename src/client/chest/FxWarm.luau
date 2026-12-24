@@ -8,6 +8,9 @@ local Clockwork = require("./worlds/Clockwork")
 local Meadow = require("./worlds/Meadow")
 local Pillar = require("./worlds/Pillar")
 local Session = require("../Session")
+local Starforge = require("./worlds/Starforge")
+local DragonHoard = require("./worlds/DragonHoard")
+local Warp = require("./worlds/Warp")
 local Ocean = require("./worlds/Ocean")
 local WorldTree = require("./worlds/WorldTree")
 local master = require("../Master")
@@ -19,6 +22,9 @@ local WORLDS: { [string]: { images: () -> { string }, sounds: () -> () } } = {
 	clockwork = { images = Clockwork.images, sounds = Clockwork.prepareSounds },
 	ocean = { images = Ocean.images, sounds = Ocean.prepareSounds },
 	pillar = { images = Pillar.images, sounds = Pillar.prepareSounds },
+	starforge = { images = Starforge.images, sounds = Starforge.prepareSounds },
+	dragon = { images = DragonHoard.images, sounds = DragonHoard.prepareSounds },
+	warp = { images = Warp.images, sounds = Warp.prepareSounds },
 	worldtree = { images = WorldTree.images, sounds = WorldTree.prepareSounds },
 }
 

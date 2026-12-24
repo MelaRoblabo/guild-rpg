@@ -29,6 +29,9 @@ local Clockwork = require("./worlds/Clockwork")
 local Meadow = require("./worlds/Meadow")
 local Ocean = require("./worlds/Ocean")
 local Pillar = require("./worlds/Pillar")
+local Starforge = require("./worlds/Starforge")
+local DragonHoard = require("./worlds/DragonHoard")
+local Warp = require("./worlds/Warp")
 local WorldTree = require("./worlds/WorldTree")
 local Motion = require("../ui/Motion")
 local Session = require("../Session")
@@ -1307,6 +1310,9 @@ local WORLDS: { [string]: (p: any, tools: Meadow.Tools) -> () } = {
 	ocean = Ocean.run,
 	clockwork = Clockwork.run,
 	pillar = Pillar.run,
+	starforge = Starforge.run,
+	dragon = DragonHoard.run,
+	warp = Warp.run,
 }
 
 -- 別の世界の絵を、舞台ができた瞬間から用意する
@@ -1316,6 +1322,9 @@ local WARM: { [string]: (folder: Instance, origin: CFrame) -> () } = {
 	ocean = Ocean.warm,
 	clockwork = Clockwork.warm,
 	pillar = Pillar.warm,
+	starforge = Starforge.warm,
+	dragon = DragonHoard.warm,
+	warp = Warp.warm,
 }
 
 -- 舞台の宝箱（とカード）を、その場所へ移す。ショットは origin からの相対なので、画面の中の見え方は変わらない

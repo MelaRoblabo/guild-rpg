@@ -1,0 +1,1 @@
+{ "className": "SurfaceAppearance", "properties": { "AlphaMode": "Overlay", "ColorMap": "rbxassetid://71798635054672", "NormalMap": "rbxassetid://88855094239631", "RoughnessMap": "rbxassetid://114344676817281", "EmissiveMaskContent": "rbxassetid://130529335580891", "EmissiveStrength": 4, "EmissiveTint": [1, 0.42, 0.1] } }
