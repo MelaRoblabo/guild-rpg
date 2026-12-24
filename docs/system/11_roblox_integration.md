@@ -279,6 +279,9 @@ patch = {
 ### 5.1 読み込み画面（D-431）
 
 - `ReplicatedFirst.Loading`（`src/first/init.client.luau`）が、ゲームに入った直後に画面を出し、`ReplicatedFirst:RemoveDefaultLoadingScreen()` で Roblox の標準の画面を消す。ReplicatedStorage より先に動くので、`Core`・`Data`・`src/client` を require しない（色・文字は Guild UI の値を写す）。画像・音は使わない。
+- **順番**：①羅針盤（`Compass`。枠・線・文字だけの 2D）がすぐ出て、本当の読み込みを見せる → ②その裏で写本（`Book`。3D）を作り、灯りをともした始まりの姿のまま描き続ける → ③読み込みが全部終わり（`LoadReady`）、裏の絵が落ち着いたら（`LoadingPlan.nextScreen`：描いた秒と、続けて滑らかだったコマ数）、羅針盤の窓の向こうで写本が始まる。
+- **写本を出さないとき**：読み込みが終わってから `WARM_GIVE_UP` 秒たっても落ち着かない（重い端末）・作れなかった・点滅を減らす設定・時間切れ（60秒）。羅針盤の窓がそのまま地図へ開く。
+- **理由**：初めて開く端末では、標準の素材・灯り・描く準備が後から届く。最初から 3D を見せると、自分で光る物（炎・窓）だけが暗闇に浮かび、本は途中から現れる。標準の素材や灯りの準備が済んだかを知る命令は Roblox になく、`PreloadAsync` も画像・メッシュ・音が相手なので効かない。Roblox の公式の案内も、ReplicatedFirst は 3D でなく基本的な画面の部品にすることを勧めている。
 - 合図は `Players.LocalPlayer` の属性で受け渡す（その端末の中だけ。複製されない）。
 
 | 属性 | 書く側 | 意味 |
@@ -295,7 +298,7 @@ patch = {
 - 閉じ込めない：読み込み画面は合図が来なくても 60 秒で閉じる。`Intro` も `LoadReady` から 5 秒で `LoadDone` を待たずに先へ進む。
 - 題の下の「NOW LOADING」は、`LoadReady` のあと「TAP TO START」に変わる（近道できる合図。訳さない：D-506）。
 - メイン画面の部品は `hub/HubVeil` で隠しておく（D-507）。留守の報酬のまとめ「おかえりなさい」（S-01）があれば、地図の上に出し、回収したところで部品を見せる（宝箱・所持金は増えたあとの数で現れ、前後で動かない）。まとめがなければ、カメラが街に着いたところで見せる。
-- 確かめ方（Studio）：Edit で `Workspace` の属性 `LoadingHold = true` にしてから Play すると、読み込み中の画面のまま止まる。Client で `false` にすると切り替えが始まる。確かめ終えたら属性を消す。
+- 確かめ方（Studio）：Edit で `Workspace` の属性 `LoadingHold` を `true` にしてから Play すると羅針盤で、`"book"` にすると写本の終わりの手前で止まる。Client で `nil` にすると先へ進む。`ReplicatedFirst` の属性 `LoadingStyle = "compass"` で、写本を出さない場合を見られる。確かめ終えたら属性を消す。
 
 ## 6. マルチ表示（廃止：D-371）
 
@@ -387,6 +390,7 @@ Roblox のエクスペリエンス通知で、遊んでいないプレイヤー�
   - コマンド（`Network`）：advance の前に `Analytics.snapshot`、execute の直前に `Analytics.forecastBefore`（自分で送り出す先の目安：RiskyDispatch）、push のあとに `track`。失敗したコマンドは、時間が進んだ分の出来事だけを送る。
   - 定期の時間経過：前後で `track`（コマンドなし）。
   - 退出時・サーバー終了時：保存の前に `leave`（SessionEnded。1人1回の印 `analytics.once` をセーブに入れるため）。
+  - 最初の20秒（D-515）：`arrive`（PlayerAdded）から `depart`（PlayerRemoving）までの秒と、そのときの場面を `EntryEnded` で送る。セーブを読み終える前に抜けた人も数える。場面は端末が `Track` の `Loading` で知らせる（羅針盤 → 絵本 → 地図。前へだけ進む）。
   - 端末からの知らせ：`Track`（RemoteEvent）。灰色のボタンを押して押せない理由を出したとき（`Components.button` の `blocked`、`src/client/Track.luau`）。値は `Analytics.fromClient` が `clientValues` と照らし、候補にない値は捨てる。1人1分に `send.clientPerMinute` 回まで。
 - **Roblox への写し方**：項目は表の `fields` の順に `CustomField01〜03`（値は文字）。ファネルの回の ID・回ごとの journey の ID は人の ID を前に付ける。1人1回の journey（FirstDay）の ID は「人の ID-journey 名」。
 - **送る量**：1分に `send.perMinuteBase + send.perMinutePerPlayer × 人数`（Roblox の上限 120 + 20 × 同時の人数）まで。超えた分は捨てて、1分ごとに捨てた数を warn する。送るのに失敗してもゲームは止めない。
