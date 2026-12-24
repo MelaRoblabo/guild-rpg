@@ -126,4 +126,26 @@ function LoadingPlan.total(): number
 	return LoadingPlan.LOCK + LoadingPlan.CLEAR + LoadingPlan.OPEN
 end
 
+-- 羅針盤の次に何を出すか。写本（3D）は、読み込みが全部終わり、裏で描いた絵が落ち着いてから見せる。
+-- 3D の物が描けたかを知る命令は Roblox にないので、「描き続けた秒」と「続けて滑らかに描けたコマ数」で決める。
+LoadingPlan.WARM_SETTLE = 0.3 -- 読み込みが終わってから、少なくとも待つ秒
+LoadingPlan.WARM_DRAWN = 1.5 -- 裏で描き続ける最短の秒
+LoadingPlan.WARM_FRAME = 1 / 20 -- これより長くかかったコマは「まだ準備中」とみなす
+LoadingPlan.WARM_SMOOTH = 20 -- 続けて滑らかに描けたコマ数
+LoadingPlan.WARM_GIVE_UP = 3 -- 読み込みが終わってからこの秒で落ち着かなければ、写本を出さずに地図へ入る
+
+-- waited：読み込みが終わってからの秒、drawn：写本を裏で描いた秒、smooth：続けて滑らかだったコマ数、
+-- failed：写本を作れなかった
+function LoadingPlan.nextScreen(waited: number, drawn: number, smooth: number, failed: boolean): "wait" | "book" | "map"
+	local P = LoadingPlan
+	if failed then
+		return "map"
+	elseif waited >= P.WARM_SETTLE and drawn >= P.WARM_DRAWN and smooth >= P.WARM_SMOOTH then
+		return "book"
+	elseif waited >= P.WARM_GIVE_UP then
+		return "map"
+	end
+	return "wait"
+end
+
 return LoadingPlan

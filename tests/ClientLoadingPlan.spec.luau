@@ -97,4 +97,23 @@ return function(t)
 			end)
 		end
 	)
+
+	describe(
+		"D-482 写本（3D）は、読み込みが終わり、裏で描いた絵が落ち着いてから出す",
+		function()
+			local settle, drawn, smooth = P.WARM_SETTLE, P.WARM_DRAWN, P.WARM_SMOOTH
+			it("落ち着くまでは羅針盤のまま待つ", function()
+				expect(P.nextScreen(0, 10, 100, false)).toBe("wait")
+				expect(P.nextScreen(settle, drawn - 0.1, smooth, false)).toBe("wait")
+				expect(P.nextScreen(settle, drawn, smooth - 1, false)).toBe("wait")
+				expect(P.nextScreen(settle, drawn, smooth, false)).toBe("book")
+			end)
+			it("落ち着かない・作れなかったときは、写本を出さずに地図へ入る", function()
+				expect(P.nextScreen(P.WARM_GIVE_UP, 0, 0, false)).toBe("map")
+				expect(P.nextScreen(P.WARM_GIVE_UP, 30, 3, false)).toBe("map")
+				expect(P.nextScreen(0, 30, 100, true)).toBe("map")
+				expect(P.WARM_GIVE_UP > P.WARM_SETTLE + P.WARM_DRAWN).toBe(true)
+			end)
+		end
+	)
 end

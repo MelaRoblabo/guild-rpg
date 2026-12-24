@@ -927,6 +927,7 @@ function Stage.build(origin: CFrame, seed: number): any
 		sinceOpen: number, -- 開き始めてからの秒
 		s: number, -- 物語の進み（0〜1）
 		o: number, -- 組み紐が閉じてからの秒（まだなら -1）
+		lit: boolean?, -- 始まりから灯りがともっている（裏で描いて、灯りの準備を済ませてある）
 	}
 	function self.update(st: State)
 		local t, s, o = st.t, st.s, st.o
@@ -1107,11 +1108,11 @@ function Stage.build(origin: CFrame, seed: number): any
 		-- 光
 		for _, f in flames do
 			local n = math.noise(t * 2.4, f.seed) + 0.4 * math.noise(t * 7, f.seed + 9)
-			local up = f.y * (1 + 0.16 * n) * Plan.easeOut((t - 0.05) / 0.5)
+			local up = f.y * (1 + 0.16 * n) * (if st.lit then 1 else Plan.easeOut((t - 0.05) / 0.5))
 			f.part.CFrame = f.home * ANG(0.07 * n * f.y, 0, 0.1 * n * f.y) * CF(0, up, 0)
 		end
 		local fl = 1 + 0.16 * math.noise(t * 2.4, 3.3)
-		local lightUp = Plan.easeOut((t - 0.05) / 0.9)
+		local lightUp = if st.lit then 1 else Plan.easeOut((t - 0.05) / 0.9)
 		for _, l in lamps do
 			local on = if l.at < 0 then lightUp * fl else Plan.clamp01((s - l.at) / 0.08)
 			l.light.Brightness = l.base * on

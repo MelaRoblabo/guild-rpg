@@ -1,5 +1,8 @@
 --!strict
--- 読み込み画面「写本」の進行役。
+-- 読み込み画面「写本」の進行役。羅針盤（Compass）が本当の読み込みを見せている裏で舞台を作って描いておき、
+--   読み込みが終わって絵が落ち着いたら、羅針盤の窓の向こうで始まる（start）。
+--   初めて開く端末では、標準の素材・灯り・描く準備が後から届く。最初から見せると、自分で光る物（炎・窓）だけが
+--   暗闇に浮かび、本は途中から現れる。描けたかを知る命令はないので、描き続けた時間とコマの滑らかさで見分ける。
 --   ろうそくの灯る洋館の机に、古い本が1冊。題名が光り、表紙が開き、ページがめくれて、紙の世界が立ち上がる。
 --   ページの縁の組み紐が、本当の読み込みに合わせて奥から手前へ金に染まる。その間に夜が明け、冒険者の馬車がギルドから城へ進む。
 --   左右のひもが手前で結ばれると、金の光が広がり、カメラが紙の世界の上を朝日へ向かって飛ぶ。光が引くと、本物の地図の上を
@@ -11,7 +14,6 @@
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
-local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
@@ -58,7 +60,15 @@ local function new(className: string, props: { [string]: any }): any
 	return inst
 end
 
-return function(gui: ScreenGui)
+export type Book = {
+	drawn: number, -- 裏で描いた秒
+	smooth: number, -- 続けて滑らかに描けたコマ数
+	failed: boolean,
+	start: () -> (), -- 物語を始める
+	drop: () -> (), -- 出さずに片付ける（地図へは羅針盤から入る）
+}
+
+return function(gui: ScreenGui): Book
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 	local rng = Random.new()
@@ -221,7 +231,6 @@ return function(gui: ScreenGui)
 	end
 
 	gui.Parent = playerGui
-	ReplicatedFirst:RemoveDefaultLoadingScreen()
 	local scene = Stage.build(ORIGIN, 7)
 
 	-- 画面のほかの物を隠す ------------------------------------------------------
@@ -230,7 +239,12 @@ return function(gui: ScreenGui)
 	local hidden: { [ScreenGui]: boolean } = {}
 	local function hideGuis()
 		for _, g in playerGui:GetChildren() do
-			if g:IsA("ScreenGui") and g ~= gui and g.Enabled and not (released and g.Name == "MapVignette") then
+			if
+				g:IsA("ScreenGui")
+				and g.Name ~= gui.Name
+				and g.Enabled
+				and not (released and g.Name == "MapVignette")
+			then
 				hidden[g] = true
 				g.Enabled = false
 			end
@@ -279,9 +293,9 @@ return function(gui: ScreenGui)
 		end
 	end
 
-	-- 地図へ渡す（光の幕が満ちている間に、全部を元へ戻す）
+	-- 地図へ渡す（光の幕が満ちている間に、全部を元へ戻す）。quiet は写本を出さずに片付けるとき（合図を出さない）
 	local cam0Fov = FOV_GAME
-	local function release()
+	local function release(quiet: boolean?)
 		if released then
 			return
 		end
@@ -312,7 +326,9 @@ return function(gui: ScreenGui)
 				c:Destroy()
 			end
 		end
-		player:SetAttribute("LoadReveal", true)
+		if not quiet then
+			player:SetAttribute("LoadReveal", true)
+		end
 	end
 	local landed = false
 	local function land()
@@ -394,6 +410,8 @@ return function(gui: ScreenGui)
 	end
 
 	-- 進める --------------------------------------------------------------------
+	local book: Book
+	local running = false -- 物語を始めたか（それまでは裏で最初の姿を描き続ける）
 	local started: number? = nil
 	local shown, s = 0, 0
 	local closedAt: number? = nil
@@ -433,6 +451,19 @@ return function(gui: ScreenGui)
 		padConn:Disconnect()
 	end)
 
+	-- 裏で描いておく：始まりの姿のまま、カメラと光を合わせて描き続け、落ち着いたかを数える
+	local function warm(dt: number)
+		hideGuis()
+		light()
+		if not coreHidden then
+			coreHidden = core(false)
+		end
+		scene.update({ t = 0, open = 0, sinceOpen = 0, s = 0, o = -1, lit = true })
+		camera(0, 0, 0, -1, 0)
+		book.drawn += dt
+		book.smooth = if dt <= LoadingPlan.WARM_FRAME then book.smooth + 1 else 0
+	end
+
 	local function step(dt: number)
 		local now = os.clock()
 		local begin = started or now
@@ -452,8 +483,8 @@ return function(gui: ScreenGui)
 		end
 
 		-- 本当の進み具合（羅針盤と同じ合図・同じ寄せ方）
-		-- 確かめる用：Workspace の属性 LoadingHold が true の間は、終わらせずに止めておく
-		local hold = Workspace:GetAttribute("LoadingHold") == true
+		-- 確かめる用：Workspace の属性 LoadingHold が "book" の間は、終わらせずに止めておく（true は羅針盤で止まる）
+		local hold = Workspace:GetAttribute("LoadingHold") == "book"
 		if readyAt == nil and ((player:GetAttribute("LoadReady") == true and not hold) or t > SAFETY) then
 			readyAt = now
 			reduced = player:GetAttribute("LoadLessMotion") == true
@@ -484,7 +515,7 @@ return function(gui: ScreenGui)
 		if reduced and readyAt then
 			local r = now - (readyAt :: number)
 			if not released then
-				scene.update({ t = t, open = open, sinceOpen = sinceOpen, s = s, o = -1 })
+				scene.update({ t = t, open = open, sinceOpen = sinceOpen, s = s, o = -1, lit = true })
 				camera(t, open, s, -1, 0)
 				dark.BackgroundTransparency = 1 - Plan.clamp01(r / 0.5)
 				if r >= 0.6 then
@@ -500,9 +531,9 @@ return function(gui: ScreenGui)
 		end
 
 		if not released then
-			scene.update({ t = t, open = open, sinceOpen = sinceOpen, s = s, o = o })
+			scene.update({ t = t, open = open, sinceOpen = sinceOpen, s = s, o = o, lit = true })
 			camera(t, open, s, o, skipK)
-			dark.BackgroundTransparency = Plan.smooth(0.05, 0.9, t)
+			dark.BackgroundTransparency = 1 -- 始まりの暗がりは、裏で描いている間だけ（羅針盤の窓が幕の代わり）
 			local a = Plan.smooth(0.55, 1, open) * (if o >= 0 then 1 - Plan.clamp01(o / 0.4) else 1) * (1 - skipK)
 			title.TextTransparency = 1 - a
 			titleStroke.Transparency = 1 - 0.8 * a
@@ -608,10 +639,37 @@ return function(gui: ScreenGui)
 		end
 	end
 
-	step(0)
+	-- 出さずに片付ける
+	local function drop()
+		if finished or running then
+			return
+		end
+		finished = true
+		conn:Disconnect()
+		release(true)
+		land()
+		if coreHidden then
+			core(true)
+		end
+		gui:Destroy()
+	end
+	book = {
+		drawn = 0,
+		smooth = 0,
+		failed = false,
+		start = function()
+			running = true
+		end,
+		drop = drop,
+	}
+	warm(0)
 	conn = RunService.PreRender:Connect(function(dt: number)
-		local ok, err = pcall(step, dt)
-		if not ok then
+		local ok, err = pcall(if running then step else warm, dt)
+		if not ok and not running then
+			warn("[Loading] 写本を裏で描けない: " .. tostring(err))
+			book.failed = true
+			drop()
+		elseif not ok then
 			-- 途中で壊れても、画面に閉じ込めない
 			warn("[Loading] 写本が止まった: " .. tostring(err))
 			finish()
@@ -626,4 +684,5 @@ return function(gui: ScreenGui)
 			cam.FieldOfView = pose.fov
 		end
 	end)
+	return book
 end

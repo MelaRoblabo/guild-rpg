@@ -19,8 +19,16 @@ local StarterGui = game:GetService("StarterGui")
 
 local Plan = require("./LoadingPlan")
 
+-- 羅針盤のあとに写本を出すときの受け渡し（入口が渡す）
+export type Gate = {
+	ask: (waited: number) -> "wait" | "book" | "map", -- 読み込みが終わってからの秒を渡し、次に出す物を聞く
+	open: () -> (), -- 窓が開き始めた：写本を始める
+	drop: () -> (), -- 写本は出さない：片付ける
+}
+
 -- gui：入口が作った ScreenGui（この中に作る）
-return function(gui: ScreenGui)
+-- gate：あれば、窓の向こうに出す物（写本か地図か）を聞く。なければ地図へ入る
+return function(gui: ScreenGui, gate: Gate?)
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 	-- 画面は横向き専用（D-353）。場所の設定（StarterGui）でも横にしてあるが、念のため最初に決める
@@ -659,7 +667,9 @@ return function(gui: ScreenGui)
 
 	local started = os.clock()
 	local shown = 0
-	local readyAt: number? = nil
+	local signalAt: number? = nil -- 読み込みが終わった時
+	local readyAt: number? = nil -- 終わりの動きを始めた時
+	local toBook = false -- 窓の向こうは写本か
 	local needleFrom = 0
 	local needleAngle = 0
 	local revealed = false
@@ -684,6 +694,14 @@ return function(gui: ScreenGui)
 			return
 		end
 		finished = true
+		if toBook then
+			-- 続きは写本が受け持つ（LoadReveal・LoadDone も写本が出す）
+			gui:Destroy()
+			return
+		end
+		if gate then
+			gate.drop()
+		end
 		player:SetAttribute("LoadReveal", true)
 		player:SetAttribute("LoadDone", true)
 		if hidCore then
@@ -696,15 +714,27 @@ return function(gui: ScreenGui)
 	end
 
 	local conn: RBXScriptConnection
-	conn = RunService.RenderStepped:Connect(function(dt: number)
+	local function step(dt: number)
 		local now = os.clock()
 		local t = now - started
 		-- 確かめる用：Workspace の属性 LoadingHold が true の間は読み込み中の画面のまま止める（Studio で見た目を見る）
 		local hold = workspace:GetAttribute("LoadingHold") == true
-		if readyAt == nil and ((player:GetAttribute("LoadReady") == true and not hold) or t > SAFETY) then
-			readyAt = now
-			needleFrom = needleAngle
+		local late = t > SAFETY
+		if signalAt == nil and ((player:GetAttribute("LoadReady") == true and not hold) or late) then
+			signalAt = now
 			reduced = player:GetAttribute("LoadLessMotion") == true
+		end
+		if signalAt and readyAt == nil then
+			-- 動きを減らす設定と、読み込みが時間切れのときは、写本を出さない
+			local to = if gate == nil or reduced or late then "map" else gate.ask(now - signalAt)
+			if to ~= "wait" then
+				readyAt = now
+				needleFrom = needleAngle
+				toBook = to == "book"
+				if gate and not toBook then
+					gate.drop()
+				end
+			end
 		end
 		local o = if readyAt then now - readyAt else -1
 		local outro = if o >= 0 then Plan.outro(o, compassD, diag) else nil
@@ -826,7 +856,11 @@ return function(gui: ScreenGui)
 		end
 		if o >= Plan.revealAt() and not revealed then
 			revealed = true
-			player:SetAttribute("LoadReveal", true)
+			if toBook and gate then
+				gate.open()
+			else
+				player:SetAttribute("LoadReveal", true)
+			end
 		end
 		local fo = o - Plan.revealAt()
 		if fo >= 0 and not reduced then
@@ -877,6 +911,18 @@ return function(gui: ScreenGui)
 		lines.Rotation += 8 * outro.open
 		if outro.done then
 			conn:Disconnect()
+			finish()
+		end
+	end
+	conn = RunService.RenderStepped:Connect(function(dt: number)
+		local ok, err = pcall(step, dt)
+		if not ok then
+			-- 途中で壊れても、画面に閉じ込めない
+			warn("[Loading] 羅針盤が止まった: " .. tostring(err))
+			conn:Disconnect()
+			if toBook and gate and not revealed then
+				gate.open()
+			end
 			finish()
 		end
 	end)
