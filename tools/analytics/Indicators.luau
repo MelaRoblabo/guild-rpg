@@ -74,6 +74,9 @@ Indicators.NAMES = {
 	"entryLeave20ByStage", -- その内訳（場面ごと。全体に対する率）
 	"entryLeave20ByStyle", -- 見た読み込み画面ごとの人数
 	"entryCount",
+	"entryOver5m", -- 同じことを自分の計測（EntryEnded）で出した値。K17 と照らす
+	"firstSession5m",
+	"firstSessionBuckets", -- Roblox の帯のままの人数
 	"revenue",
 	"revenuePerMonth",
 	"revenueBySource",
@@ -419,15 +422,37 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 		I.newOver10 = ratio(long, all)
 	end
 
+	-- K17：新しい人の最初のセッションで、5分後も遊んでいる率。
+	-- 帯の名前の形は資料にない。先頭の数字を分として読み、5分の境目がない・読めない帯があるときは率を出さない
+	if series.firstSessions then
+		local buckets = byDim(series.firstSessions, "SessionTimeBucket")
+		local all, long, edge, readable = 0, 0, false, true
+		for band, n in buckets do
+			local lo = bandLow(band)
+			if lo == nil then
+				readable = false
+			else
+				all += n
+				long += if lo >= R.firstSessionMinutes then n else 0
+				edge = edge or lo == R.firstSessionMinutes
+			end
+		end
+		I.firstSessionBuckets = buckets
+		if readable and edge then
+			I.firstSession5m = ratio(long, all)
+		end
+	end
+
 	-- 最初の20秒（EntryEnded）
 	if series.newEntries then
-		local all, left = 0, 0
+		local all, left, stayed = 0, 0, 0
 		local stages: { [string]: number }, styles: { [string]: number } = {}, {}
 		for _, s in series.newEntries do
 			local lo = bandLow(s.dims.CustomField1 or "")
 			if lo then
 				local n = Snapshot.sum(s)
 				all += n
+				stayed += if lo >= R.firstSessionMinutes * 60 then n else 0
 				if lo < R.entryLeaveSeconds then
 					left += n
 					local stage, style = s.dims.CustomField2 or "?", s.dims.CustomField3 or "?"
@@ -442,6 +467,7 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 			end
 			I.entryCount = all
 			I.entryLeave20 = left / all
+			I.entryOver5m = stayed / all
 			I.entryLeave20ByStage = stages
 			I.entryLeave20ByStyle = styles
 		end

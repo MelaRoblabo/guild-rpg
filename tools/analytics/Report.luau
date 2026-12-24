@@ -31,6 +31,8 @@ local RATE = {
 	firstOwnDispatchRate = true,
 	newOver10 = true,
 	entryLeave20 = true,
+	entryOver5m = true,
+	firstSession5m = true,
 	payerCvr = true,
 	crashRate = true,
 }
@@ -154,6 +156,17 @@ local function goalSection(line: (string?) -> (), I: { [string]: any }, R: any)
 		)
 	end
 	line()
+	for _, r in Kpi.rows(I, R, stage) do
+		if r.kpi.floor and r.status == "fail" then
+			line(
+				`🚨 **{r.kpi.id} {r.kpi.label}が {Report.format(r.kpi.metric, r.value)} で、下回ってはいけない {Report.format(
+					r.kpi.metric,
+					r.target
+				)} を割った。ほかより先に直す。** 見る所：{r.kpi.act}`
+			)
+			line()
+		end
+	end
 	line(
 		"| # | KPI | 今 | この段の目安 | ほかのゲーム（中央／上位） | 判定 | 足りないとき最初に見る所 |"
 	)
@@ -172,6 +185,13 @@ local function goalSection(line: (string?) -> (), I: { [string]: any }, R: any)
 	end
 	line()
 	line("太字は次の段へ進むのに必須。")
+	line()
+	line(
+		`K17 の元（Roblox の帯のままの人数）：{Report.format("", I.firstSessionBuckets)}。自分の計測では {Report.format(
+			"entryOver5m",
+			I.entryOver5m
+		)}（新しい人の2回目以降の参加も入る）。大きく違うときは、帯の読み方を Creator Hub の画面と照らす。`
+	)
 	line()
 	if I.d1 and I.d7 and I.d30 and I.playtimePerDau and I.playtimePerDau > 0 then
 		local need = Goal.need(R.goal, {

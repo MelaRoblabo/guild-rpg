@@ -194,6 +194,12 @@ function Sample.answers(master: any, opts: { [string]: any }?): { [string]: any 
 			RFYDuration0To60 = answer({ series({}, { o.bounce or 0.2 }) }),
 			RFYD2To7PlayDays = answer({ series({}, { 1.4 }) }),
 			RFYD2To7CoplayDays = answer({ series({}, { 0.1 }) }),
+			firstSessions = answer({
+				series({ SessionTimeBucket = "0-1" }, { 150 }),
+				series({ SessionTimeBucket = "1-5" }, { o.firstSessionShort or 150 }),
+				series({ SessionTimeBucket = "5-10" }, { 200 }),
+				series({ SessionTimeBucket = "10+" }, { 500 }),
+			}),
 			newEntries = answer({
 				series({ CustomField1 = "0-5", CustomField2 = "compass", CustomField3 = "compass" }, { 50 }),
 				series({ CustomField1 = "10-20", CustomField2 = "book", CustomField3 = "book" }, { 100 }),

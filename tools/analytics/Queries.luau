@@ -198,6 +198,8 @@ function Queries.list(startTime: string, endTime: string, master: any): { Query 
 		{ CustomEventName = "SessionEnded", IsNewUser = "true" }
 	)
 
+	-- 新しい人の最初のセッションの長さ（K17）
+	q("firstSessions", "TotalSessionsEndedInBucket", "None", { "SessionTimeBucket" })
 	-- 新しい人だけの、入ってから抜けるまでの秒と場面
 	q(
 		"newEntries",

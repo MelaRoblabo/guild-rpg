@@ -326,6 +326,24 @@ ApiSpec.METRICS = {
 		},
 		filterOnly = {},
 	},
+	-- 新しい人の最初のセッションが、どの長さで終わったか（Creator Hub「新規ユーザーの最初のセッションのリテンション」の元）
+	TotalSessionsEndedInBucket = {
+		granularities = { "OneDay", "OneWeek", "OneMonth", "None" },
+		breakdown = {
+			"AgeGroupV2",
+			"Gender",
+			"OperatingSystem",
+			"Platform",
+			"SessionTimeBucket",
+			"UserSegmentationAccountAge",
+			"UserSegmentationActivationStatus",
+			"UserSegmentationEngagementLevel",
+			"UserSegmentationPayerStatus",
+			"UserSegmentationPlatformActivationStatus",
+			"UserSegmentationPlatformSpenderStatus",
+		},
+		filterOnly = {},
+	},
 	RFYPlayThroughRate = {
 		granularities = { "OneDay" },
 		breakdown = { "AgeGroupV2", "Gender" },

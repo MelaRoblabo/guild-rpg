@@ -16,6 +16,8 @@ return {
 	tutorialSecondsExpected = 300,
 	-- 「最初の何秒で抜けたか」の秒（EntryEnded。Analytics.bands.entrySeconds の境目にそろえる）
 	entryLeaveSeconds = 20,
+	-- K17 の分：新しい人の最初のセッションで、この分のあとも遊んでいる率（2026-12-24 ユーザー）
+	firstSessionMinutes = 5,
 	-- 「大きく変わった」とする前の週との差（割合）。報告の先頭に出す
 	bigChange = 0.2,
 
@@ -54,6 +56,16 @@ return {
 			bench = "RFYDuration0To60",
 			must = true,
 			act = "ローディングの長さ、最初の10秒の絵、サムネイルとの食い違い",
+		},
+		{
+			id = "K17",
+			label = "最初のセッションで5分後も遊んでいる率",
+			layer = "入り口",
+			metric = "firstSession5m",
+			gate = { 0.65, 0.65, 0.65 }, -- どの段でも 65% を下回らない（2026-12-24 ユーザー）
+			floor = true, -- 下回ったら報告の先頭で知らせる
+			must = true,
+			act = "最初の20秒で抜けた率と場面（報告 §2）→ チュートリアルのいちばん離れる段（P1〜P3）",
 		},
 		{
 			id = "K3",

@@ -288,6 +288,40 @@ return function(t)
 			expect(I.itemFlow.itm_potion_appearance_keep.source).toBe(248)
 			expect(near(I.newOver10, 0.5)).toBe(true)
 		end)
+		it(
+			"D-516 最初のセッションで5分後も遊んでいる率（K17）は、65% を割ったら報告の先頭で知らせる",
+			function()
+				local function build(o: any?): (any, string)
+					local I = indicatorsOf(o)
+					return I, Report.build(I, nil, master, { startTime = "s", endTime = "e" }, "{}")
+				end
+				local good, goodMd = build()
+				expect(near(good.firstSession5m, 0.7)).toBe(true)
+				expect(string.find(goodMd, "🚨", 1, true)).toBe(nil)
+				local bad, badMd = build({ firstSessionShort = 350 })
+				expect(bad.firstSession5m < 0.65).toBe(true)
+				expect(string.find(badMd, "🚨 **K17", 1, true) ~= nil).toBe(true)
+				expect(Kpi.stage(bad, R)).toBe(1)
+				for _, k in R.kpis do
+					if k.id == "K17" then
+						for _, g in k.gate do
+							expect(g).toBe(0.65)
+						end
+					end
+				end
+			end
+		)
+		it("D-516 帯の名前が読めない・5分の境目がないときは、率を出さない", function()
+			local function compute(names: { string }): any
+				local list = {}
+				for _, n in names do
+					table.insert(list, { dims = { SessionTimeBucket = n }, points = { { value = 10 } } })
+				end
+				return Indicators.compute({ firstSessions = list } :: any, master)
+			end
+			expect(compute({ "0-1", "Under5" }).firstSession5m).toBe(nil)
+			expect(compute({ "0-3", "3-10", "10+" }).firstSession5m).toBe(nil)
+		end)
 		it("D-515 新しい人が最初の20秒で抜けた率を、場面ごとに出す", function()
 			local I = indicatorsOf()
 			expect(near(I.entryLeave20, 0.15)).toBe(true) -- 20-30 の帯は入れない
