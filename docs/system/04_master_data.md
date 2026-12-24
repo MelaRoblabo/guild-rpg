@@ -24,7 +24,7 @@
 | `Dungeons.luau` | ダンジョン | `dng_` |
 | `Monsters.luau` | モンスター | `mon_` |
 | `LootTables.luau` | 抽選テーブル | `lt_` |
-| `Appearances.luau` | 見た目（240種） | `chr_` |
+| `Appearances.luau` | 見た目（280種） | `chr_` |
 | `Names.luau` | 名前リスト | — |
 | `Uniques.luau` | ユニークキャラ | `uni_` |
 | `Signatures.luau` | 特産品（D-411。ダンジョンごとの名前つきの装備） | `sig_` |
