@@ -21,6 +21,7 @@ local ChestCommon = require("../screens/chest/ChestCommon")
 local ChestFx = require("@game/ReplicatedStorage/Core/ChestFx")
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
+local CutInBoard = require("./CutInBoard")
 local FxCamera = require("./FxCamera")
 local FxLighting = require("./FxLighting")
 local FxVfx = require("./FxVfx")
@@ -938,47 +939,23 @@ E.falseStarts = function(p)
 end
 
 -- カットイン：その品で強くなる冒険者の板が飛び込む（台詞なし。枠の色で信頼度）
-E.cutIn = function(p)
+local function cutInFace(item: any?): any?
 	local view = Session.view
-	local item = p.ctx.item
 	local best = if view and item then Upgrades.forItem(view, item.uid, master, ChestCommon.deps)[1] else nil
-	local adv = if best and view then view.adventurers[best.advUid] else nil
+	return if best and view then view.adventurers[best.advUid] else nil
+end
+E.cutIn = function(p)
+	local adv = cutInFace(p.ctx.item)
 	if adv == nil then
 		return
 	end
 	local col = FRAME_COLOR[p.sc.cutIn] or C.bronze
-	local camCf = FxCamera.current()
-	local board = part(p.st.folder, {
-		Name = "CutIn",
-		Size = Vector3.new(4.6, 5.6, 0.1),
-		CFrame = camCf * CFrame.new(-10, 0, -8),
-		Color = col,
-		Material = Enum.Material.Neon,
-	})
-	local gui = Instance.new("SurfaceGui")
-	gui.AutoLocalize = false -- Roblox の自動翻訳は使わない（D-438）
-	gui.Face = Enum.NormalId.Back
-	gui.CanvasSize = Vector2.new(300, 380)
-	gui.LightInfluence = 0
-	gui.Parent = board
-	local bust = ChestCommon.bust(Vector2.new(280, 360), adv.appearanceId)
-	bust.Position = UDim2.fromOffset(10, 10)
-	bust.Parent = gui
-	FxVfx.glow(p.st.folder, board, "rays", col, 12, { spin = 40, dur = 1.2, alpha = 0.3 })
-	tween(
-		board,
-		0.24,
-		{ CFrame = camCf * CFrame.new(-2.6, -0.3, -8) * CFrame.Angles(0, 0, math.rad(-6)) },
-		Enum.EasingStyle.Back
-	)
+	local leave = CutInBoard.show(p.ctx.holder, adv.appearanceId, col)
 	p.sfx("fx_cutin")
 	task.wait(0.2)
 	p.impact(0.35, col)
 	p.wait(0.95 * p.tempo)
-	tween(board, 0.18, { CFrame = camCf * CFrame.new(10, 0, -8) }, Enum.EasingStyle.Quad)
-	task.delay(0.22, function()
-		board:Destroy()
-	end)
+	leave()
 	p.wait(0.15)
 end
 
@@ -1474,6 +1451,12 @@ function FxDirector.play(ctx: Ctx, done: () -> ())
 	local warm = if ctx.full and sc.world then WARM[sc.world] else nil
 	if warm then
 		warm(st.folder, st.origin)
+	end
+	if ctx.full and not sc.world and sc.cutIn ~= "none" then
+		local adv = cutInFace(ctx.item)
+		if adv then
+			CutInBoard.preload(adv.appearanceId)
+		end
 	end
 	FxCamera.begin()
 	FxLighting.begin()

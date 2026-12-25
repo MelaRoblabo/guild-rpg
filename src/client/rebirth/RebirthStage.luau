@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 
 local Components = require("../ui/Components")
 local Create = require("../ui/Create")
+local CutInBoard = require("../chest/CutInBoard")
 local FxCamera = require("../chest/FxCamera")
 local FxLighting = require("../chest/FxLighting")
 local FxVfx = require("../chest/FxVfx")
@@ -35,6 +36,7 @@ local SOUL = Color3.fromRGB(150, 210, 255) -- 魂の青白
 local SOUL_HI = Color3.fromRGB(220, 240, 255)
 local GOLD = Color3.fromRGB(255, 214, 110)
 local WHITE = Color3.new(1, 1, 1)
+local FACE_BRIGHTNESS = 1.3 -- 顔の絵の明るさ（場面を暗くした分は毎フレーム戻す：FxLighting.guiBrightness）
 local CARD_Y = 4.6 -- カードの中心の高さ（台座の上面から）
 
 export type Ctx = {
@@ -107,7 +109,7 @@ local function makeCard(folder: Folder, origin: CFrame, appearanceId: string, hi
 		gui.Face = face
 		gui.CanvasSize = Vector2.new(340, 380)
 		gui.LightInfluence = 0
-		gui.Brightness = 1.3
+		gui.Brightness = FACE_BRIGHTNESS
 		gui.Parent = card
 		local bg = new("Frame", {
 			Size = UDim2.fromScale(1, 1),
@@ -115,8 +117,10 @@ local function makeCard(folder: Folder, origin: CFrame, appearanceId: string, hi
 			Parent = gui,
 		}) :: Frame
 		Components.stroke(hi, 10).Parent = bg
+		CutInBoard.backlight(bg, base, 1) -- 顔の後ろから光が当たっている地
 		new("ImageLabel", {
 			Name = "Face",
+			ZIndex = 3,
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 			ScaleType = Enum.ScaleType.Crop,
@@ -204,6 +208,12 @@ local function buildStage(from: string, tint: Color3, tintHi: Color3, plain: boo
 	spot.Shadows = true
 	spot.Parent = spotHolder
 	folder.Parent = Workspace
+	local faces: { SurfaceGui } = {}
+	for _, g in st.card:GetChildren() do
+		if g:IsA("SurfaceGui") then
+			table.insert(faces, g)
+		end
+	end
 	local angle = 0
 	table.insert(
 		st.conns,
@@ -211,6 +221,10 @@ local function buildStage(from: string, tint: Color3, tintHi: Color3, plain: boo
 			angle += math.rad(st.circleSpeed) * dt
 			if circle then
 				circle.CFrame = origin * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, angle, 0)
+			end
+			local bright = FxLighting.guiBrightness(FACE_BRIGHTNESS)
+			for _, g in faces do
+				g.Brightness = bright
 			end
 			local bob = math.sin(os.clock() * 1.6) * 0.15
 			st.card.CFrame = origin

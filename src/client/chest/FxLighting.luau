@@ -140,6 +140,12 @@ function FxLighting.tint(color: Color3?, seconds: number, amount: number?)
 	tweenTo(grade, { TintColor = if color then base:Lerp(color, amount or 0.4) else base }, seconds)
 end
 
+-- 3D に置いた絵（SurfaceGui）を、場面の暗さに関係なく base の明るさで見せるための Brightness。
+-- LightInfluence 0 でも露出（ExposureCompensation）では暗くなるので、露出を下げた分（1段で半分）だけ戻す
+function FxLighting.guiBrightness(base: number): number
+	return base * 2 ^ math.max(0, -Lighting.ExposureCompensation)
+end
+
 -- ピントをその距離へ（被写界深度）
 function FxLighting.focus(distance: number, radius: number)
 	local d = find("DepthOfField") :: DepthOfFieldEffect?
