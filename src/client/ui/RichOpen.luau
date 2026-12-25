@@ -19,7 +19,6 @@ local SCREENS = {
 	EquipSelect = true,
 	Expand = true,
 	GreatCamp = true,
-	GuildHall = true,
 	GuildHelp = true,
 	GuildTraining = true,
 	HireDesk = true,

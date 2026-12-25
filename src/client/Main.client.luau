@@ -208,9 +208,11 @@ local Root = require("./ui/Root")
 require("./screens/Gallery")
 local Hub = require("./screens/Hub")
 local FxWarm = require("./chest/FxWarm")
+local HallStage = require("./guild/HallStage")
 
 -- 解放した別の世界の開封演出の絵と音を、裏で読んでおく
 FxWarm.start()
+task.spawn(HallStage.warm)
 
 Root.mount()
 Hub.mount()

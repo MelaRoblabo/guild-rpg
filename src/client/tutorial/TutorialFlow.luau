@@ -288,7 +288,7 @@ refresh = function()
 		face = row.face,
 		advance = row.advance,
 		dock = dock,
-		art = topId() ~= "GuildHall", -- ギルドの広間には受付嬢の大きな絵があるので、小さな絵は出さない
+		art = true,
 		voice = voiceOf(lineId),
 		autoSeconds = AUTO_SECONDS[lineId],
 		onNext = function()

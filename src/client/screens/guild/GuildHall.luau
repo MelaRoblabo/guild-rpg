@@ -1,24 +1,28 @@
 --!strict
--- S-20 Guild＝分かれ道（D-326 ①）。下メニューのギルド・マップのギルドから開く。問い＝「今日はギルドで何をする？」
---   - 左＝受付嬢のバストアップと台詞の TIPS（1行・12語まで）。いまの状態で1つ選ぶ：
---     新しいパーティ枠（空のパーティ）→ 満員 → 買える拡張 → 回り持ち（今週の訪問者・練習場の上限・拡張の解き方）。
---   - 右＝Hire・Training・Upgrades を縦に同じ大きさで並べる（どれも金にしない。重みは同じ）。
---     札＝アイコン・語・説明1行・いまの状態の札・▶。Hire＝在籍の数と訪問者の残り日数（新しいパーティ枠があれば札が光る）、
---     Training＝Max Lv、Upgrades＝買える数（あれば NEW）。
+-- S-20 Guild：地図の上のギルドが、中の見える模型になって開く。場所そのものを押す。問い＝「今日はギルドで何をする？」
+--   - 3D（模型・屋根・灯り・駒・カメラ）は guild/HallStage。ここは画面の札とボタン。
+--   - 受付＝Hire、訓練場＝Training、足場＝Upgrades（名前＋今の状態の札）。寝室・倉庫・馬車小屋＝その拡張の行を開く。
+--     買える拡張の場所には緑の▲（拡張の画面をその行で開く）。拡張を買うと、その場所の物が増える。
+--   - 左下＝Nora の台詞の TIPS（1行・12語まで）。待機中の冒険者は駒で立ち、頭の上に顔。
 --   - 右上＝ゴールド（帯の右端：D-327）と × （ギルドを閉じる。× はこのページだけ：D-326 ①）。
 --   - 途中の雇用があれば、開いたときに Hire へ進み、そこから続き（求人票・引き直し）へ（D-131・D-232 ①）。
+
+local RunService = game:GetService("RunService")
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Training = require("@game/ReplicatedStorage/Core/Training")
-local Art = require("../../ui/Art")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local ExpandInfo = require("../../guild/ExpandInfo")
 local HallInfo = require("../../guild/HallInfo")
+local HallStage = require("../../guild/HallStage")
+local JobChangeCommon = require("../jobchange/JobChangeCommon")
 local Guide = require("../../hub/Guide")
 local TutorialFlow = require("../../tutorial/TutorialFlow")
+local Motion = require("../../ui/Motion")
 local Nav = require("../../ui/Nav")
+local Portrait = require("../../ui/Portrait")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
@@ -31,9 +35,27 @@ local C = Tokens.color
 local new = Create.new
 local CHILDREN = Create.Children
 
--- 受付嬢と台詞の高さ（帯の下端から。台詞は受付嬢の胸、カウンターのすぐ上）
-local LADY_Y = 30
-local TIP_Y = 440
+local STEM = 30 -- 札から場所へ下ろす線の長さ
+local FACE = 40 -- 駒の頭の上の顔の丸
+local MARK = 56 -- 買える拡張の▲（押せる大きさ）
+-- 拡張の種類 → 模型の場所（▲を出す所）
+local PLACE = {
+	partySlots = "partySlots",
+	candidateSlots = "hire",
+	rosterSize = "rosterSize",
+	warehouseSize = "warehouseSize",
+	trainingLevel = "training",
+}
+local ORDER = { "warehouseSize", "partySlots", "rosterSize", "hire", "training", "upgrades" } -- 後ろほど手前（重なったとき先に押せる）
+-- 模型が読めないときの場所（基準の単位の画面に対する割合）
+local FALLBACK = {
+	hire = Vector2.new(0.5, 0.45),
+	training = Vector2.new(0.76, 0.5),
+	upgrades = Vector2.new(0.8, 0.25),
+	rosterSize = Vector2.new(0.4, 0.28),
+	warehouseSize = Vector2.new(0.2, 0.42),
+	partySlots = Vector2.new(0.25, 0.65),
+}
 
 local function count(t: any): number
 	local n = 0
@@ -65,110 +87,83 @@ local function facts(view: any, now: number): HallInfo.Facts
 	}
 end
 
-local function card(parent: Frame, order: number, o: any): TextButton
-	-- 札：羊皮紙のカードの部品（D-395）。新しいパーティ枠があるときは光の縁。並べる列（Row）は部品の中に分ける
+-- 模型に渡す今の様子：拡張の段と、待機中の冒険者（Lv の高い順）
+local function look(view: any): HallStage.Look
+	local levels = {}
+	for _, r in ExpandInfo.rows(view, master, ExpandInfo.UPGRADE_KINDS) do
+		levels[r.kind] = r.bought + 1
+	end
+	local idle = {}
+	for uid, a in view.adventurers do
+		if not Party.isAdventurerBusy(view, uid) then
+			table.insert(idle, a)
+		end
+	end
+	table.sort(idle, function(x: any, y: any)
+		if x.level ~= y.level then
+			return x.level > y.level
+		end
+		return x.uid < y.uid
+	end)
+	local pawns = {}
+	for _, a in idle do
+		local job = master.jobs[a.jobId]
+		table.insert(pawns, { uid = a.uid, line = if job then job.line else "warrior" })
+	end
+	return { levels = levels, pawns = pawns }
+end
+
+-- 場所の札（名前＋今の状態）。下へ線が下りて場所を指す
+local function placeTag(o: any): TextButton
 	local outer = Components.skin("card", {
 		name = o.name,
-		size = UDim2.new(1, 0, 0, 132),
+		size = UDim2.fromOffset(0, 0),
 		button = true,
-		material = "parchment",
-		grain = 0.85,
+		material = "wood",
+		grain = 0.8,
 	}) :: TextButton
-	outer.LayoutOrder = order
-	outer.ZIndex = 6
+	outer.AnchorPoint = Vector2.new(0.5, 1)
+	outer.ZIndex = 8
 	if o.glow then
 		Components.corner(9).Parent = outer
 		Components.stroke(C.rewardGlow, 4).Parent = outer
 	end
-	outer.Parent = parent
-	local b: Frame = new("Frame", {
-		Name = "Row",
-		Size = UDim2.fromScale(1, 1),
+	local col: Frame = new("Frame", {
+		Name = "Text",
+		AutomaticSize = Enum.AutomaticSize.XY,
 		BackgroundTransparency = 1,
-		ZIndex = 3,
+		ZIndex = 9,
 		[CHILDREN] = {
-			Components.padding(0, 22, 0, 12),
+			Components.padding(12, 24, 12, 24),
 			new("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 18),
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				Padding = UDim.new(0, 2),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		},
 		Parent = outer,
 	})
-	-- 絵の枠（仮：アイコン。分かれ道の3つの絵はアセット制作リストへ：D-326 ⑦）。くぼんだ溝の部品（D-395）
-	local art = Components.skin("well", {
-		name = "Art",
-		size = UDim2.fromOffset(104, 104),
-		material = "well",
-	})
-	art.LayoutOrder = 1
-	art.ZIndex = 7
-	art.Parent = b
-	local icon = Components.text({ text = o.icon, size = 52, color = C.bronzeHi, font = Tokens.font.number })
-	icon.AutomaticSize = Enum.AutomaticSize.None
-	icon.Size = UDim2.fromScale(1, 1)
-	icon.ZIndex = 8
-	icon.Parent = art
-	local col: Frame = new("Frame", {
-		Name = "Text",
-		LayoutOrder = 2,
-		Size = UDim2.new(1, -190, 1, -20),
-		BackgroundTransparency = 1,
-		ZIndex = 7,
-		[CHILDREN] = {
-			new("UIListLayout", {
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 4),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		},
-		Parent = b,
-	})
-	local title = Components.text({ text = o.title, size = 30, color = C.inkDark, font = Tokens.font.display })
+	local title = Components.text({ text = o.title, size = 30, color = C.inkLight, font = Tokens.font.display })
 	title.LayoutOrder = 1
-	title.ZIndex = 8
+	title.ZIndex = 10
 	title.Parent = col
-	local desc = Components.text({ text = o.desc, size = 21, color = C.ch28, font = Tokens.font.bodyStrong })
-	desc.LayoutOrder = 2
-	desc.ZIndex = 8
-	desc.Parent = col
-	if #o.chips > 0 then
-		local chips: Frame = new("Frame", {
-			Name = "Status",
-			LayoutOrder = 3,
-			Size = UDim2.fromOffset(0, 42),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundTransparency = 1,
-			ZIndex = 8,
-			[CHILDREN] = {
-				new("UIListLayout", {
-					FillDirection = Enum.FillDirection.Horizontal,
-					Padding = UDim.new(0, 8),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-			},
-			Parent = col,
+	for i, c in o.chips do
+		local sub = Components.text({
+			text = c.text,
+			size = 21,
+			color = if c.warn then C.lvOrange else C.bronzeHi,
+			font = Tokens.font.bodyStrong,
 		})
-		for i, c in o.chips do
-			local chip = Components.chip(c.icon, c.text, if c.warn then C.warnDark else C.bronzeHi)
-			chip.LayoutOrder = i
-			chip.ZIndex = 9
-			chip.Parent = chips
-			if c.warn then
-				for _, d in chip:GetDescendants() do
-					if d:IsA("TextLabel") then
-						d.TextColor3 = C.warnDark
-					end
-				end
-			end
-		end
+		sub.LayoutOrder = 1 + i
+		sub.ZIndex = 10
+		sub.Parent = col
 	end
-	local arrow = Components.text({ text = "▶", size = 25, color = C.ch28, font = Tokens.font.number })
-	arrow.LayoutOrder = 3
-	arrow.ZIndex = 8
-	arrow.Parent = b
+	-- 下地の絵は札いっぱいに広がるので、自動の大きさにせず、中の文字の大きさに合わせる
+	local function fit()
+		local size = col.AbsoluteSize / math.max(Root.frame.scale, 0.01)
+		outer.Size = UDim2.fromOffset(math.ceil(size.X), math.ceil(size.Y))
+	end
+	col:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	if o.isNew then
 		new("TextLabel", {
 			Name = "New",
@@ -177,16 +172,14 @@ local function card(parent: Frame, order: number, o: any): TextButton
 			FontFace = Tokens.font.number,
 			TextColor3 = C.inkWhite,
 			BackgroundColor3 = C.notice, -- メイン画面の Guild の赤い丸と同じ赤（D-357・D-366）
-			-- 札の中は横並び（UIListLayout）なので、並びの外の絵の枠の左上の角に重ねる
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(8, 8),
+			Position = UDim2.new(1, -6, 0, 2),
 			Size = UDim2.fromOffset(64, 32),
-			ZIndex = 10,
+			ZIndex = 12,
 			[CHILDREN] = { Components.corner(16), Components.stroke(C.ch16, 2) },
-			Parent = art,
+			Parent = outer,
 		})
 	end
-	outer.Activated:Connect(o.onClick)
 	return outer
 end
 
@@ -199,7 +192,12 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		end)
 	end
 	local band = Root.bandBottom()
-	local frame = Screen.scene("GuildHall")
+	local frame: Frame = new("Frame", {
+		Name = "GuildHall",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+	})
+	local showBelow = Screen.hideBelow(frame)
 	local title = Screen.title(frame, "@guild", Words.guild)
 	-- 題の横の ?：ギルドの機能の説明の窓（D-499）
 	local help = StatHelp.button(nil, "GuildHelp")
@@ -207,108 +205,313 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	help.Parent = title
 	Screen.closeTopRight(frame, api.close)
 
-	-- 画面いっぱいの背景：ギルドの受付（カウンター越し）。受付嬢は奥の絵と手前のカウンターの間に立つ
-	Screen.backdrop(frame, "guild_hall")
-	Screen.backdrop(frame, "guild_hall_front", nil, 3)
-
-	-- 左：受付嬢（押せない飾り。明るさを1段落とす）
-	local lady: Frame = new("Frame", {
-		Name = "Receptionist",
-		Position = UDim2.fromOffset(40, band + LADY_Y),
-		Size = UDim2.fromOffset(520, 560),
-		BackgroundTransparency = 1,
-		ZIndex = 2,
-		Parent = frame,
-	})
-	local ph = Components.text({ text = "Receptionist (placeholder)", size = 21, color = C.ch28 })
-	ph.AutomaticSize = Enum.AutomaticSize.None
-	ph.Size = UDim2.fromScale(1, 1)
-	ph.Parent = lady
-	if Art.put(lady, Art.npc("npc_receptionist")) then
-		ph.Visible = false
+	local staged = view ~= nil and HallStage.available()
+	if not staged then
+		Screen.backdrop(frame, "guild_hall", 0.35)
 	end
 
 	local body: Frame = new("Frame", {
 		Name = "Body",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
+		Visible = false,
 		ZIndex = 4,
 		Parent = frame,
 	})
+	local ready = false
+	local follow: { () -> () } = {} -- 毎フレーム、模型の今の位置に合わせる
+	local pops: { [string]: number } = {} -- 札が上から下りてくる始まりの時刻
+	local dirty = false -- ほかの画面を重ねている間に変わった
+
+	local function spotOf(id: string): (Vector2, Vector2?, Vector2?)
+		local at, lo, hi = HallStage.spot(id)
+		if at then
+			return at, lo, hi
+		end
+		local f = FALLBACK[id]
+		return Vector2.new(f.X * Root.frame.width, f.Y * Root.frame.height), nil, nil
+	end
 
 	local function render()
 		body:ClearAllChildren()
+		table.clear(follow)
 		local v = Session.view
 		if v == nil then
 			return
 		end
 		local now = Session.now()
-		-- 台詞の TIPS（受付嬢の頭の上）
 		local f = facts(v, now)
-		local bubble = Components.speechBubble(HallInfo.tip(f, now), 500)
-		bubble.Name = "Tip"
-		bubble.Position = UDim2.fromOffset(40, band + TIP_Y)
-		bubble.ZIndex = 7
-		bubble.Parent = body
-		-- 右：3つの導線を縦に
-		local list: Frame = new("Frame", {
-			Name = "Paths",
-			-- 状態の札に語を足した分（Members 8 / 12・Visitor 5 days left：D-264 ②）、▶ に重ならないよう左へ広げる
-			Position = UDim2.fromOffset(560, band + 100),
-			Size = UDim2.fromOffset(700, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			ZIndex = 6,
-			[CHILDREN] = {
-				new("UIListLayout", { Padding = UDim.new(0, 18), SortOrder = Enum.SortOrder.LayoutOrder }),
-			},
-			Parent = body,
-		})
 		local st = HallInfo.status(f)
-		local hire = card(list, 1, {
-			name = "Hire",
-			icon = Components.icon.bell,
-			title = Words.hire,
-			desc = Words.guildDesc.hire,
-			chips = st.hire,
-			glow = f.emptyParty,
-			onClick = function()
-				api.open("HireDesk")
-			end,
-		})
-		Guide.mark(hire, Guide.is("hire"), 18) -- チュートリアルの雇う章（D-372 ②）
-		local training = card(list, 2, {
-			name = "Training",
-			icon = "@train",
-			title = Words.training,
-			desc = Words.guildDesc.training,
-			chips = st.training,
-			onClick = function()
-				api.open("GuildTraining")
-			end,
-		})
-		local upgrades = card(list, 3, {
-			name = "Upgrades",
-			icon = "@expand",
-			title = Words.upgrades,
-			desc = Words.guildDesc.upgrades,
-			chips = st.upgrades,
-			isNew = st.upgradesNew,
-			onClick = function()
-				api.open("Expand")
-			end,
-		})
-		-- チュートリアル中、今の章で使わない入口は隠す（D-496）
-		training.Visible = TutorialFlow.blockReason("GuildTraining") == nil
-		upgrades.Visible = TutorialFlow.blockReason("Expand") == nil
+		local locked = TutorialFlow.blockReason("GuildTraining") ~= nil
+
+		local function openRow(kind: string)
+			api.open("Expand", { kind = kind })
+		end
+		local places: { [string]: any } = {
+			hire = {
+				name = "Hire",
+				title = Words.hire,
+				chips = st.hire,
+				glow = f.emptyParty,
+				onClick = function()
+					api.open("HireDesk")
+				end,
+			},
+			-- チュートリアル中、今の章で使わない入口は隠す（D-496）
+			training = if TutorialFlow.blockReason("GuildTraining") == nil
+				then {
+					name = "Training",
+					title = Words.training,
+					chips = st.training,
+					onClick = function()
+						api.open("GuildTraining")
+					end,
+				}
+				else nil,
+		}
+		if TutorialFlow.blockReason("Expand") == nil then
+			places.upgrades = {
+				name = "Upgrades",
+				title = Words.upgrades,
+				chips = st.upgrades,
+				isNew = st.upgradesNew,
+				onClick = function()
+					api.open("Expand")
+				end,
+			}
+			for _, kind in { "rosterSize", "warehouseSize", "partySlots" } do
+				places[kind] = {
+					name = "Place_" .. kind,
+					onClick = function()
+						openRow(kind)
+					end,
+				}
+			end
+		end
+
+		for z, id in ORDER do
+			local p = places[id]
+			if p == nil then
+				continue
+			end
+			-- 場所そのもの（模型の上の見えない押す面）
+			local area: TextButton = new("TextButton", {
+				Name = "Area_" .. id,
+				Text = "",
+				AutoButtonColor = false,
+				BackgroundTransparency = 1,
+				Selectable = p.title == nil, -- ゲームパッドは札のほうを選ぶ
+				ZIndex = z,
+				Parent = body,
+			})
+			area.Activated:Connect(p.onClick)
+			local tag: TextButton? = nil
+			local stem: Frame? = nil
+			if p.title then
+				local t = placeTag(p)
+				t.Activated:Connect(p.onClick)
+				t.Parent = body
+				tag = t
+				stem = new("Frame", {
+					Name = "Stem",
+					AnchorPoint = Vector2.new(0.5, 1),
+					Size = UDim2.fromOffset(3, STEM),
+					BackgroundColor3 = C.bronzeHi,
+					BorderSizePixel = 0,
+					ZIndex = 7,
+					[CHILDREN] = {
+						new("Frame", {
+							AnchorPoint = Vector2.new(0.5, 0.5),
+							Position = UDim2.fromScale(0.5, 1),
+							Size = UDim2.fromOffset(14, 14),
+							BackgroundColor3 = C.rewardGlow,
+							ZIndex = 7,
+							[CHILDREN] = { Components.corner(7), Components.stroke(C.ch16, 2) },
+						}),
+					},
+					Parent = body,
+				})
+				if id == "hire" then
+					Guide.mark(t, Guide.is("hire"), 18) -- チュートリアルの雇う章（D-372 ②）
+				end
+			end
+			table.insert(follow, function()
+				local at, lo, hi = spotOf(id)
+				if lo and hi then
+					area.Position = UDim2.fromOffset(lo.X, lo.Y)
+					area.Size = UDim2.fromOffset(hi.X - lo.X, hi.Y - lo.Y)
+				end
+				area.Visible = lo ~= nil
+				if tag and stem then
+					-- 画面の端と上の帯（題・ゴールド・×）からはみ出さない
+					local size = tag.AbsoluteSize / math.max(Root.frame.scale, 0.01)
+					local x = math.clamp(at.X, size.X / 2 + 24, Root.frame.width - size.X / 2 - 24)
+					local bottom = math.max(at.Y - STEM, band + 20 + size.Y)
+					local k = math.clamp((os.clock() - (pops[p.name] or 0)) / 0.35, 0, 1)
+					tag.Position = UDim2.fromOffset(x, bottom - 46 * (1 - k) ^ 3)
+					tag.Visible = k > 0
+					stem.Visible = k > 0
+					stem.Position = UDim2.fromOffset(at.X, math.max(at.Y, bottom + 8))
+					stem.Size = UDim2.fromOffset(3, math.max(8, at.Y - bottom))
+				end
+			end)
+		end
+
+		-- 買える拡張の場所に緑の▲
+		if places.upgrades then
+			for _, r in ExpandInfo.rows(v, master, ExpandInfo.UPGRADE_KINDS) do
+				if not r.canBuy then
+					continue
+				end
+				local id = PLACE[r.kind]
+				local mark: TextButton = new("TextButton", {
+					Name = "Ready_" .. r.kind,
+					Text = "▲",
+					TextSize = 26,
+					FontFace = Tokens.font.number,
+					TextColor3 = C.inkWhite,
+					AutoButtonColor = false,
+					BackgroundColor3 = C.up,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Size = UDim2.fromOffset(MARK, MARK),
+					ZIndex = 9,
+					[CHILDREN] = { Components.corner(MARK / 2), Components.stroke(C.ch16, 3) },
+					Parent = body,
+				})
+				mark.Activated:Connect(function()
+					openRow(r.kind)
+				end)
+				table.insert(follow, function()
+					local at = spotOf(id)
+					-- 札のある場所は、札の右の縁に付ける（人の顔に重ねない）
+					local tag = body:FindFirstChild(if id == "hire" then "Hire" else "Training") :: GuiObject?
+					if tag and (id == "hire" or id == "training") then
+						local size = tag.AbsoluteSize / math.max(Root.frame.scale, 0.01)
+						at = Vector2.new(
+							tag.Position.X.Offset + size.X / 2 + MARK / 2 + 6,
+							tag.Position.Y.Offset - size.Y / 2
+						)
+						mark.Visible = tag.Visible
+					end
+					mark.Position = UDim2.fromOffset(at.X, at.Y)
+				end)
+			end
+		end
+
+		-- 待機中の冒険者の顔（駒の頭の上）
+		for _, p in look(v).pawns do
+			local a = v.adventurers[p.uid]
+			if HallStage.pawnPoint(p.uid) == nil then
+				continue
+			end
+			local img = Portrait.image(a.appearanceId)
+			if img == nil then
+				continue
+			end
+			local line = JobChangeCommon.LINE_COLORS[p.line]
+			local face: Frame = new("Frame", {
+				Name = "Face",
+				AnchorPoint = Vector2.new(0.5, 1),
+				Size = UDim2.fromOffset(FACE, FACE),
+				BackgroundColor3 = (if line then line.tint else C.bronzeHi):Lerp(C.ch05, 0.45),
+				ZIndex = 6,
+				[CHILDREN] = {
+					Components.corner(FACE / 2),
+					Components.stroke(C.bronzeHi, 2),
+					new("ImageLabel", {
+						Image = img,
+						Size = UDim2.fromScale(1, 1),
+						BackgroundTransparency = 1,
+						ScaleType = Enum.ScaleType.Crop,
+						ZIndex = 6,
+						[CHILDREN] = { Components.corner(FACE / 2) },
+					}),
+				},
+				Parent = body,
+			})
+			table.insert(follow, function()
+				local at = HallStage.pawnPoint(p.uid)
+				face.Visible = at ~= nil
+				if at then
+					face.Position = UDim2.fromOffset(at.X, at.Y)
+				end
+			end)
+		end
+
+		-- Nora の台詞の TIPS（左下）。チュートリアル中は会話の枠が下に出るので出さない
+		if not locked then
+			local bubble = Components.speechBubble(HallInfo.tip(f, now), 620)
+			bubble.Name = "Tip"
+			bubble.AnchorPoint = Vector2.new(0, 1)
+			bubble.Position = UDim2.new(0, 40, 1, -28)
+			bubble.ZIndex = 9
+			bubble.Parent = body
+		end
+		for _, fn in follow do
+			fn()
+		end
 	end
-	render()
-	local conn = Session.changed:connect(render)
+
+	local function appear()
+		ready = true
+		render()
+		body.Visible = true
+		if Motion.reduced() then
+			return
+		end
+		local i = 0
+		for _, c in body:GetChildren() do
+			if c:IsA("GuiObject") and (c.Name == "Hire" or c.Name == "Training" or c.Name == "Upgrades") then
+				pops[c.Name] = os.clock() + i * 0.07
+				i += 1
+			end
+		end
+	end
+	if staged and view then
+		HallStage.open(look(view), appear)
+	else
+		appear()
+	end
+
+	local function refresh()
+		if not ready then
+			return
+		end
+		-- 上に別の画面がある間は待ち、戻ってきたときに増えた物が組み上がるのを見せる
+		if Nav.topId() ~= "GuildHall" then
+			dirty = true
+			return
+		end
+		dirty = false
+		if staged and Session.view then
+			HallStage.update(look(Session.view))
+		end
+		render()
+	end
+	local conn = Session.changed:connect(refresh)
+	local navConn = Nav.changed:connect(function()
+		if dirty then
+			refresh()
+		end
+	end)
+	local step = RunService.RenderStepped:Connect(function()
+		if ready and Nav.topId() == "GuildHall" then
+			for _, fn in follow do
+				fn()
+			end
+		end
+	end)
 	return {
 		frame = frame,
 		scrim = 1,
 		destroy = function()
 			conn.disconnect()
+			navConn.disconnect()
+			step:Disconnect()
+			showBelow()
+			if staged then
+				HallStage.close()
+			end
 		end,
 	}
 end

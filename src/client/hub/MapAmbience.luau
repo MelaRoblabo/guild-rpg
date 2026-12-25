@@ -108,6 +108,12 @@ local function startAir()
 	end
 end
 
+-- ピントを地図の注目点でなく、決めた位置に合わせる（ギルドの模型を開いている間）。nil で元に戻す
+local pinned: { at: Vector3, radius: number }? = nil
+function MapAmbience.pinFocus(at: Vector3?, radius: number?)
+	pinned = if at then { at = at, radius = radius or 10 } else nil
+end
+
 function MapAmbience.pause(on: boolean)
 	paused = on
 	-- 開封演出・転生の舞台の間は部屋の空気の音を止め、地図に戻ったら鳴らし直す（Sfx.hush で消えても戻る）
@@ -157,6 +163,11 @@ function MapAmbience.mount(mapPart: BasePart?)
 			e.FocusDistance = (cam.CFrame.Position - focus).Magnitude
 			local k = math.clamp((dist - DOF_DIST_NEAR) / (DOF_DIST_FAR - DOF_DIST_NEAR), 0, 1)
 			e.InFocusRadius = dist * (DOF_RADIUS_NEAR + (DOF_RADIUS_FAR - DOF_RADIUS_NEAR) * k)
+			local pin = pinned
+			if pin then
+				e.FocusDistance = (cam.CFrame.Position - pin.at).Magnitude
+				e.InFocusRadius = pin.radius
+			end
 		end
 		-- 炎の揺れ（ゆっくりした揺らぎに、ときどき小さなちらつき）
 		local t = os.clock() * FLICKER_SPEED

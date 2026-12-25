@@ -19,6 +19,7 @@ local PlaytimeFlow = require("../hub/PlaytimeFlow")
 local Motion = require("../ui/Motion")
 local Portrait = require("../ui/Portrait")
 local PartyIcon = require("../ui/PartyIcon")
+local HallStage = require("../guild/HallStage")
 local MapCamera = require("../hub/MapCamera")
 local World3D = require("../hub/World3D")
 local EventWorld = require("../hub/EventWorld")
@@ -214,6 +215,11 @@ local function openGuild()
 	end
 	local guard = Nav.guard
 	if guard and not guard("GuildHall") then
+		return
+	end
+	-- ギルドの模型があれば、画面を開くのと一緒に模型が浮き上がる（カメラも guild/HallStage が動かす）
+	if HallStage.available() and Nav.depth() == 0 and not MapCamera.isSuspended() then
+		Nav.open("GuildHall")
 		return
 	end
 	local wait = if Motion.reduced() or Nav.depth() > 0 or MapCamera.isSuspended() then nil else World3D.diveGuild()

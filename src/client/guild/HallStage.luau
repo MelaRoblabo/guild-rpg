@@ -1,0 +1,389 @@
+--!strict
+-- ギルドの模型（S-20）：地図の上のギルドの街が、中の見える大きな模型になって浮き上がり、屋根が開く。
+--   - 模型は Studio に置いた ReplicatedStorage/MapModels/GuildHall（正面が +Z、足もとの中心が PrimaryPart）。
+--       Building・Lights・Scaffold＝いつも出す / Roof＝開くと持ち上がって消える / Nora・Spots・Stands
+--       Grow_<拡張の種類>/1..n＝拡張の段。買った段まで出す（1番目は初めからある物）
+--       Spots/<場所>＝押せる範囲の見えない箱。中の Attachment「Tag」が札の止まる点
+--       Stands/1..n＝待機中の冒険者の駒が立つ所
+--   - 冒険者の人形は MapModels/GuildPawns の職業の系統ごと（warrior・scout・mage・support）
+--   - カメラは開封演出の部品（FxCamera）を使う。地図の頭上の札もその間は消える。
+--   - 画面の札とボタンは screens/guild/GuildHall。ここは 3D だけ。ここの値は見た目の調整用（ゲームの数値ではない）。
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local FxCamera = require("../chest/FxCamera")
+local MapAmbience = require("../hub/MapAmbience")
+local Motion = require("../ui/Motion")
+local Root = require("../ui/Root")
+local World3D = require("../hub/World3D")
+
+local HallStage = {}
+
+export type Pawn = { uid: string, line: string }
+export type Look = { levels: { [string]: number }, pawns: { Pawn } }
+
+local LIFT = 9 -- 地図から浮かせる高さ（隣のダンジョンの模型に隠れないように）
+local START_SCALE = 0.5 -- 街の大きさから育って見えるように、小さく始める
+local FOV = 34
+local PITCH = math.rad(38)
+local TURN = math.rad(10) -- 真正面から少し横へ回る
+local LOOK_Y = 1.6 -- 見る高さ（模型の足もとから）
+local HALF_W, HALF_H = 9.4, 8.2 -- 画面に収める幅と高さの半分
+local T =
+	{ rise = 0.7, camera = 1.05, roofAt = 0.55, roof = 0.75, lightAt = 0.7, lightGap = 0.07, ready = 1.25, close = 0.5 }
+local ROOF_UP = CFrame.new(0, 3.4, -3.2) * CFrame.Angles(math.rad(-10), 0, 0)
+
+type Stage = {
+	model: Model,
+	base: CFrame,
+	scale: number,
+	roof: { { part: BasePart, at: CFrame } },
+	roofK: number,
+	lights: { { light: PointLight, bulb: BasePart, full: number } },
+	pawns: { [string]: { model: BasePart, stand: BasePart } },
+	town: { { part: BasePart, t: number } },
+	shown: { [string]: number },
+	exposure: number,
+}
+local stage: Stage? = nil
+local seq = 0
+
+local function template(): Model?
+	local models = ReplicatedStorage:FindFirstChild("MapModels")
+	local m = models and models:FindFirstChild("GuildHall")
+	return if m and m:IsA("Model") and m.PrimaryPart then m else nil
+end
+
+local function pawnModels(): Instance?
+	local models = ReplicatedStorage:FindFirstChild("MapModels")
+	return models and models:FindFirstChild("GuildPawns")
+end
+
+-- 模型とギルドの場所があるか（なければ画面は今までの絵を敷く）
+function HallStage.available(): boolean
+	return template() ~= nil and World3D.guild() ~= nil
+end
+
+-- 建物の質感の画像を先に読む。SurfaceAppearance の画像は、画面に描かれるまで来ない（開いた直後に白く見える）。
+-- 建物の部品はどれも同じ画像なので、1つだけごく小さくし、ほぼ透明にしてギルドの街に置いておく
+function HallStage.warm()
+	local src = template()
+	local building = src and src:FindFirstChild("Building")
+	local look = building and building:FindFirstChildWhichIsA("SurfaceAppearance", true)
+	if look == nil then
+		return
+	end
+	while World3D.guild() == nil do
+		task.wait(0.2)
+	end
+	local guild = World3D.guild() :: BasePart
+	local bit = (look.Parent :: MeshPart):Clone()
+	bit.Name = "HallWarm"
+	bit.Size = bit.Size.Unit * 0.4
+	bit.Position = guild.Position + Vector3.new(0, guild.Size.Y / 2, 0)
+	bit.Transparency = 0.98
+	bit.CastShadow = false
+	bit.Parent = Workspace
+end
+
+local function backOut(x: number): number
+	local c = 1.2
+	return 1 + (c + 1) * (x - 1) ^ 3 + c * (x - 1) ^ 2
+end
+
+local function setRoof(s: Stage, k: number)
+	s.roofK = k
+	local ratio = s.model:GetScale() / s.scale -- 縮んでいる途中でも、建物の上に合わせる
+	local at = s.model:GetPivot()
+	local lift = CFrame.new():Lerp(ROOF_UP, k)
+	local fade = math.clamp((k - 0.3) / 0.6, 0, 1) -- 上に残って中や題字を隠さないように、離れたら消す
+	for _, r in s.roof do
+		local cf = lift * r.at
+		r.part.CFrame = at * (cf.Rotation + cf.Position * ratio)
+		r.part.LocalTransparencyModifier = fade
+		r.part.CastShadow = fade < 0.5
+	end
+end
+
+local function setTown(s: Stage, alpha: number)
+	for _, t in s.town do
+		t.part.LocalTransparencyModifier = alpha
+	end
+end
+
+-- 段の物を出す。pop なら、増えた段の物が小さい所から組み上がる
+local function applyLevels(s: Stage, levels: { [string]: number }, pop: boolean)
+	for _, g in s.model:GetChildren() do
+		local kind = string.match(g.Name, "^Grow_(.+)$")
+		if kind then
+			local level = levels[kind] or 1
+			local before = s.shown[kind] or 0
+			s.shown[kind] = level
+			for _, m in g:GetChildren() do
+				local n = tonumber(m.Name) or 0
+				for _, d in m:GetDescendants() do
+					if d:IsA("BasePart") then
+						d.LocalTransparencyModifier = if n <= level then 0 else 1
+						d.CastShadow = n <= level
+					end
+				end
+				if pop and n <= level and n > before and m:IsA("Model") and not Motion.reduced() then
+					task.spawn(function()
+						local full, at = m:GetScale(), m:GetPivot()
+						local t = 0
+						while t < 1 and m.Parent do
+							t = math.min(1, t + RunService.Heartbeat:Wait() / 0.6)
+							m:ScaleTo(full * math.max(0.05, backOut(t)))
+							m:PivotTo(at + Vector3.new(0, (1 - t) * 1.6, 0))
+						end
+					end)
+				end
+			end
+		end
+	end
+end
+
+local function placePawns(s: Stage, pawns: { Pawn })
+	for _, p in s.pawns do
+		p.model:Destroy()
+	end
+	table.clear(s.pawns)
+	local stands, figures = s.model:FindFirstChild("Stands"), pawnModels()
+	if stands == nil or figures == nil then
+		return
+	end
+	local ratio = s.model:GetScale() / s.scale
+	for i, p in pawns do
+		local stand = stands:FindFirstChild(tostring(i)) :: BasePart?
+		local src = figures:FindFirstChild(p.line) :: BasePart?
+		if stand == nil then
+			break
+		end
+		if src then
+			local c = src:Clone()
+			c.Name = "Pawn"
+			c.Size = src.Size * ratio
+			-- 立つ向きを少しずつ変える（同じ人形が並んでも、そろって見えないように）
+			local turn = math.rad((i * 47) % 70 - 35)
+			c.CFrame = stand.CFrame
+				* CFrame.new(0, c.Size.Y / 2 - stand.Size.Y / 2, 0)
+				* CFrame.Angles(0, math.pi + turn, 0)
+			c.Parent = s.model
+			s.pawns[p.uid] = { model = c, stand = stand }
+		end
+	end
+end
+
+-- 進み（0〜1）を毎フレーム渡す
+local function run(my: number, seconds: number, draw: (k: number) -> ())
+	local t = 0
+	while t < 1 do
+		t = if seconds <= 0 then 1 else math.min(1, t + RunService.Heartbeat:Wait() / seconds)
+		if my ~= seq then
+			return
+		end
+		draw(t)
+	end
+end
+
+local function cleanup(s: Stage)
+	setTown(s, 0)
+	s.model:Destroy()
+	MapAmbience.pinFocus(nil)
+	Lighting.ExposureCompensation = s.exposure
+end
+
+-- 開く。開ききったら onReady（札を出す）
+function HallStage.open(look: Look, onReady: () -> ())
+	local src, guild, cam = template(), World3D.guild(), Workspace.CurrentCamera
+	if src == nil or guild == nil or cam == nil then
+		onReady()
+		return
+	end
+	seq += 1
+	local my = seq
+	local old = stage
+	if old then
+		cleanup(old) -- 閉じる途中でまた開いた
+	end
+	FxCamera.begin()
+	local model = src:Clone()
+	-- 正面を、今のカメラの側へ向ける（カメラを大きく回さずに済む）
+	local flat = cam.CFrame.Position - guild.Position
+	local yaw = math.atan2(flat.X, flat.Z)
+	local ground = Vector3.new(guild.Position.X, guild.Position.Y - guild.Size.Y / 2, guild.Position.Z)
+	local base = CFrame.new(ground + Vector3.new(0, LIFT, 0)) * CFrame.Angles(0, yaw, 0)
+	local s: Stage = {
+		model = model,
+		base = base,
+		scale = model:GetScale(),
+		roof = {},
+		roofK = 0,
+		lights = {},
+		pawns = {},
+		town = {},
+		shown = {},
+		exposure = Lighting.ExposureCompensation,
+	}
+	stage = s
+	for _, d in guild:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(s.town, { part = d, t = d.Transparency })
+		end
+	end
+	local pivot = model:GetPivot()
+	local roof = model:FindFirstChild("Roof")
+	for _, d in if roof then roof:GetDescendants() else {} do
+		if d:IsA("BasePart") then
+			table.insert(s.roof, { part = d, at = pivot:ToObjectSpace(d.CFrame) })
+		end
+	end
+	local bulbs = model:FindFirstChild("Lights")
+	for _, b in if bulbs then bulbs:GetChildren() else {} do
+		local l = b:FindFirstChildOfClass("PointLight")
+		if b:IsA("BasePart") and l then
+			table.insert(s.lights, { light = l, bulb = b, full = l.Brightness })
+			l.Brightness = 0
+		end
+	end
+	table.sort(s.lights, function(a, b)
+		return (a.bulb:GetAttribute("Order") or 0) < (b.bulb:GetAttribute("Order") or 0)
+	end)
+	applyLevels(s, look.levels, false)
+	placePawns(s, look.pawns)
+	model:PivotTo(base)
+	model.Parent = Workspace
+
+	-- カメラ：幅と高さの両方が入る距離（端末の縦横の比で決める）
+	local view = cam.ViewportSize
+	local fov = if Motion.reduced() then (cam.FieldOfView + FOV) / 2 else FOV
+	local half = math.tan(math.rad(fov) / 2)
+	local dist = math.max(HALF_W / (half * (view.X / math.max(1, view.Y))) + 4, HALF_H / half)
+	local at = (base * CFrame.new(0, LOOK_Y, 0)).Position
+	local dir = base:VectorToWorldSpace(
+		Vector3.new(math.sin(TURN) * math.cos(PITCH), math.sin(PITCH), math.cos(TURN) * math.cos(PITCH))
+	)
+	local shot = CFrame.lookAt(at + dir * dist, at)
+	MapAmbience.pinFocus(at, 9)
+
+	local quick = Motion.reduced()
+	FxCamera.move(shot, if quick then 0 else T.camera, "inOut", FOV)
+	if quick then
+		setTown(s, 1)
+		setRoof(s, 1)
+		for _, l in s.lights do
+			l.light.Brightness = l.full
+		end
+		task.delay(0.1, function()
+			if my == seq then
+				onReady()
+			end
+		end)
+		return
+	end
+	task.spawn(run, my, T.rise, function(k: number)
+		local e = 1 - (1 - k) ^ 3
+		model:ScaleTo(s.scale * (START_SCALE + (1 - START_SCALE) * e))
+		model:PivotTo(base - Vector3.new(0, LIFT * (1 - e), 0))
+		setTown(s, math.min(1, k * 3))
+	end)
+	task.delay(math.max(T.roofAt, T.rise), function()
+		if my ~= seq then
+			return
+		end
+		run(my, T.roof, function(k)
+			setRoof(s, 1 - (1 - k) ^ 3)
+		end)
+	end)
+	for i, l in s.lights do
+		task.delay(T.lightAt + T.lightGap * i, function()
+			if my == seq then
+				TweenService:Create(l.light, TweenInfo.new(0.35), { Brightness = l.full }):Play()
+			end
+		end)
+	end
+	task.delay(T.ready, function()
+		if my == seq then
+			onReady()
+		end
+	end)
+end
+
+-- 拡張を買った・待機の人が変わった
+function HallStage.update(look: Look)
+	local s = stage
+	if s then
+		applyLevels(s, look.levels, true)
+		placePawns(s, look.pawns)
+	end
+end
+
+-- 閉じる：屋根が戻り、街の大きさへ縮んで地図に下りる。カメラは地図へ返す
+function HallStage.close()
+	local s = stage
+	if s == nil then
+		return
+	end
+	seq += 1
+	local my = seq
+	local seconds = if Motion.reduced() then 0 else T.close
+	FxCamera.finish(seconds)
+	MapAmbience.pinFocus(nil)
+	local from = s.roofK
+	task.spawn(function()
+		run(my, seconds, function(k)
+			local e = k * k
+			s.model:ScaleTo(s.scale * (1 - (1 - START_SCALE) * e))
+			s.model:PivotTo(s.base - Vector3.new(0, LIFT * e, 0))
+			setRoof(s, from * (1 - math.min(1, k * 2.2)))
+			setTown(s, 1 - math.max(0, k * 3 - 2))
+		end)
+		if my == seq then
+			cleanup(s)
+			stage = nil
+		end
+	end)
+end
+
+-- 3D の位置 → 画面の位置（基準の単位）
+local function toCanvas(p: Vector3): Vector2
+	local cam = Workspace.CurrentCamera :: Camera
+	local v = cam:WorldToViewportPoint(p)
+	local inset = game:GetService("GuiService"):GetGuiInset()
+	return (Vector2.new(v.X, v.Y) - inset - Root.canvas.AbsolutePosition) / math.max(Root.frame.scale, 0.01)
+end
+
+-- 場所の札の止まる点と、押せる範囲（左上・右下）
+function HallStage.spot(id: string): (Vector2?, Vector2?, Vector2?)
+	local s = stage
+	local spots = s and s.model:FindFirstChild("Spots")
+	local box = spots and spots:FindFirstChild(id) :: BasePart?
+	if box == nil then
+		return nil, nil, nil
+	end
+	local b = box :: BasePart
+	local tag = b:FindFirstChild("Tag") :: Attachment?
+	local lo, hi = Vector2.new(math.huge, math.huge), Vector2.new(-math.huge, -math.huge)
+	for _, x in { -0.5, 0.5 } do
+		for _, y in { -0.5, 0.5 } do
+			for _, z in { -0.5, 0.5 } do
+				local p = toCanvas((b.CFrame * CFrame.new(b.Size * Vector3.new(x, y, z))).Position)
+				lo, hi = lo:Min(p), hi:Max(p)
+			end
+		end
+	end
+	return toCanvas(if tag then tag.WorldPosition else b.Position), lo, hi
+end
+
+-- 駒の頭の上の画面の位置
+function HallStage.pawnPoint(uid: string): Vector2?
+	local s = stage
+	local p = s and s.pawns[uid]
+	return if p then toCanvas(p.stand.Position + Vector3.new(0, 1.5, 0)) else nil
+end
+
+return HallStage
