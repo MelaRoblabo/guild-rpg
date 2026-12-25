@@ -6,6 +6,7 @@
 --     右に「誰が強くなるか」（バストアップ・名前の札・比べる値の行）。Equip が金、次の宝箱が茶（D-223 ③）。
 --     強くなる人がいなければ品のカードだけ。強くなる人が探索中なら Equip は押せない（05章 §5）。
 --   × は残りを飛ばして結果へ。
+--   別の世界の演出（fxScript.world：D-532）は、触っても速まらず、長押し・X でも飛ばせない。× は品が見えるまで出さない（ほかの演出と間違えて飛ばさないように）。
 --   D-351：開封の画面から1つずつ呼ぶとき（params.onDone）は、明かしたら閉じて開封の画面へ戻る。Equip と「誰が強くなるか」は出さない
 
 local UserInputService = game:GetService("UserInputService")
@@ -40,6 +41,7 @@ local new = Create.new
 local CHILDREN = Create.Children
 
 local HOLD_SKIP = 0.6
+local WORLD_CLOSE_AFTER = 60 -- 別の世界の演出が何かの理由で終わらないとき、この秒数で × を出す（ふつうは20秒ほどで終わる）
 
 -- 品のカード
 -- power：装備の戦力（D-505）。0 なら出さない
@@ -331,8 +333,17 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			Track.worldSeen()
 		end
 	end
+	-- × と B・Esc で閉じられるようにする（別の世界の演出の間だけ閉じられない）
+	local built: Nav.Built
+	local function allowClose()
+		close.Visible = true
+		if built then
+			built.locked = nil
+		end
+	end
 	local function showReveal()
 		worldDone()
+		allowClose()
 		buildUp.Visible = false
 		if multi then
 			-- 明かしたあとは左下へ（上は品のカードと重なる。右下はボタンの列）
@@ -463,6 +474,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 	-- 触ると速まる・長押しで飛ばす（溜めの間だけ）
 	local speed, skip, holding = 1, false, false
+	local unskippable = false -- 別の世界の演出の間は、速めることも飛ばすこともできない
 	local tap: TextButton = new("TextButton", {
 		Name = "SpeedUp",
 		Text = "",
@@ -472,6 +484,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		Parent = buildUp,
 	})
 	tap.MouseButton1Down:Connect(function()
+		if unskippable then
+			return
+		end
 		speed = 4
 		holding = true
 		local started = os.clock()
@@ -488,7 +503,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		holding = false
 	end)
 	local inputConn = UserInputService.InputBegan:Connect(function(input)
-		if input.KeyCode == Enum.KeyCode.ButtonX and buildUp.Visible then
+		if input.KeyCode == Enum.KeyCode.ButtonX and buildUp.Visible and not unskippable then
 			skip = true
 		end
 	end)
@@ -498,6 +513,20 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local view0 = Session.view
 	local prefs = if view0 then Game.query.preferences(view0, master) else nil
 	local fxUid = res.fxUid or res.equipmentUids[1]
+	local full = batch.first == true
+		or prefs == nil
+		or prefs.chestAnimation ~= false
+		or (res.fxScript ~= nil and res.fxScript.worldFirst == true) -- 初めて見る別の世界の演出
+	-- 別の世界の演出は最後まで見せる。短い版（設定がオフの2回目から）は別の世界を流さないので、いつもどおり飛ばせる
+	if use3D and full and res.fxScript ~= nil and res.fxScript.world ~= nil then
+		unskippable = true
+		close.Visible = false
+		task.delay(WORLD_CLOSE_AFTER, function()
+			if alive then
+				allowClose()
+			end
+		end)
+	end
 	local stageCtx = {
 		lineup = p.lineup ~= nil or p.lineupShown == true, -- 宝箱が並ぶ場面（D-470）の光から上げる
 		holder = buildUp,
@@ -505,10 +534,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		res = res,
 		item = if view0 and fxUid then view0.equipment[fxUid] else nil,
 		level = res.fxLevel or ChestFx.SMALL,
-		full = batch.first == true
-			or prefs == nil
-			or prefs.chestAnimation ~= false
-			or (res.fxScript ~= nil and res.fxScript.worldFirst == true), -- 初めて見る別の世界の演出
+		full = full,
 		speed = function(): number
 			return speed
 		end,
@@ -538,8 +564,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		FxStages.play(stageCtx :: any, showReveal)
 	end
 
-	return {
+	built = {
 		frame = frame,
+		locked = if unskippable and buildUp.Visible then true else nil,
 		scrim = 1,
 		noGold = true, -- 3D の演出（D-365）
 		destroy = function()
@@ -553,6 +580,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			inputConn:Disconnect()
 		end,
 	}
+	return built
 end
 
 Nav.register("ChestReveal", build)

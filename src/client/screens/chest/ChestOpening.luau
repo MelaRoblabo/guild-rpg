@@ -653,8 +653,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local lineupShown = false
 	local function revealOne(r: any, k: number, total: number)
 		local index = table.find(batch.special, r) or 1
-		-- 「残りを飛ばす」のあとでも、初めて見る別の世界の演出は出す（1回しかない）
-		if revealSkipAll and not (r.fxScript and r.fxScript.worldFirst) then
+		-- 「残りを飛ばす」のあとでも、別の世界の演出は出す（間違えて飛ばすともったいない）
+		if revealSkipAll and not (r.fxScript and r.fxScript.world) then
 			openOne(r, k, total)
 			return
 		end
