@@ -165,8 +165,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			portrait,
 			adv.appearanceId,
 			if lineColor then lineColor.tint else C.bronzeHi,
-			adv.rebirthCount or 0,
-			adv.uniqueId ~= nil,
+			{ grade = adv.rebirthCount or 0, foil = adv.uniqueId ~= nil },
 			actor
 		)
 		-- 保護のピン（D-217）。語を添える（D-245）

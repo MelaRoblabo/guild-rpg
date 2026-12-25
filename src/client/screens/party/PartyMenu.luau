@@ -25,7 +25,12 @@
 --   - Best Party（D-463 ②）：このパーティと控えの人から強い順に4人（Formation.preview）。押すと入れ替わった並びと差（▲▼）を見せ、
 --     入れ替わる隊列が脈打つ。金の Form で決め、茶の Cancel でやめる。Undo が出ている間は Undo を優先して出さない（右下の幅）。
 
+--   質感と動き（D-528。部品は ui/Rich）：肖像は小さなカード。枠は全員同じ真鍮（段の色は詳細だけ。並ぶとうるさい）。
+--     開く・タブを替える・おまかせの並びを見せると、人が替わった隊列のカードがめくれる。隊列の上に指を乗せるとカードが傾く。
+--     持ち上げたカードは動かす向きに傾き、落とすと打ち込まれる。戦力が上がった隊列は縁を光が走り、数字が数え上がる。
+
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
 local AutoEquip = require("@game/ReplicatedStorage/Core/AutoEquip")
 local Formation = require("@game/ReplicatedStorage/Core/Formation")
@@ -38,14 +43,15 @@ local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local Art = require("../../ui/Art")
 local HitMark = require("./HitMark")
+local JobChangeCommon = require("../jobchange/JobChangeCommon")
 local Guide = require("../../hub/Guide")
 local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
-local Portrait = require("../../ui/Portrait")
 local Nav = require("../../ui/Nav")
 local PartyIcon = require("../../ui/PartyIcon")
 require("./DungeonPick") -- 行き先の一覧の窓を登録する（D-282）
 local PowerUp = require("../../ui/PowerUp")
+local Rich = require("../../ui/Rich")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Session = require("../../Session")
@@ -66,6 +72,16 @@ local RESERVE_W = 530 -- 控えの列の幅（右下のボタン3つと重なら
 local TAB_W, TAB_H = 84, 56 -- パーティのタブ（上は Roblox の帯の下から、下はパネルの縁に重なる）
 local TAB_SINK = 12 -- タブの下をパネルの縁に重ねる量（縁の太さ 14 の内側）
 local DRAG_START = 12 -- これだけ動いたらドラッグ（基準の単位ではなく画面の画素）
+
+local FACE_W, FACE_H = 100, 134 -- 肖像のカードの窓
+local FLY = 0.4 -- カードが隊列へ飛ぶ時間（秒）
+
+-- カードの地の色：職の系統の色（転職・詳細と同じ）
+local function tintOf(adv: any): Color3
+	local job = master.jobs[adv.jobId]
+	local c = JobChangeCommon.LINE_COLORS[if job then job.line else "warrior"]
+	return if c then c.tint else C.bronzeHi
+end
 
 local STAT_WORD = { atk = "ATK", pdef = "DEF", mdef = "MDEF" } -- 意味の決まらない数字に語（D-264 ②・D-269 ④）
 
@@ -139,9 +155,33 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local cards: { [number]: Frame } = {} -- 隊列のカード（ドラッグの落とし先・飛ぶ先）
 	local statLabels: { [number]: { [string]: TextLabel } } = {}
 	local reserveCards: { [string]: GuiObject } = {}
+	local faces: { [number]: Frame } = {} -- 隊列の肖像のカード（置き場の中の、動く方）
+	local actors: { [string]: Rich.Actor } = {} -- 人ごとのカード（画面を作り直しても使い続ける）
+	local shownUid: { [number]: string } = {} -- 前に描いた並び（人が替わった隊列だけ、めくって見せる）
+	local shownMember: { [string]: number } = {} -- 前に描いた人ごとの戦力（上がったら光らせる）
+	local shownGear: { [string]: string } = {} -- 前に描いた装備（人＋枠 → 品）
+	local landing: { [number]: boolean } = {} -- カードが飛んで来る隊列（めくらず、着いたときに打ち込む）
+	local entered = false -- 開く動きは1回だけ
+	local stale = false -- 装備を選ぶ画面が上に開いている間に変わった（戻ったら描き直す）
 	local shownPower: number? = nil -- 前に描いたパーティの戦力（変わったら増えた分を浮かべる：D-500）
 	local markSize: { [number]: number } = {} -- 前に描いた的の直径（変わったら育つ・縮む）
 	local render: () -> ()
+	-- 「ここに入れられる・ここが替わる」：隊列の縁を琥珀にして、肖像のカードだけを脈打たせる
+	-- （隊列ごと膨らませると、窓からはみ出して隣の隊列を押す）
+	local function beckon(slot: number)
+		local card = cards[slot]
+		if card == nil then
+			return
+		end
+		if card:FindFirstChildOfClass("UIStroke") == nil then
+			Components.corner(6).Parent = card
+			Components.stroke(C.selAmber, 3).Parent = card
+		end
+		local target = faces[slot] or card:FindFirstChild("Face")
+		if target then
+			table.insert(stops, Motion.pulse(target :: GuiObject))
+		end
+	end
 	local tabIcons: { [number]: Frame } = {} -- 冒険中のパーティのタブの顔（状態の印を動かす）
 
 	-- タブで別のパーティの編成に替える（選びかけ・Undo・差は前のパーティの物なので捨てる）
@@ -151,6 +191,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		equipMode, bestMode = false, false
 		shownPower = nil
 		markSize = {}
+		shownUid = {}
 		render()
 	end
 
@@ -170,14 +211,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 	end
 
-	-- 顔の絵（飛ばす物）
+	-- 飛ばすカード
 	local function faceVisual(adv: any): Frame
-		local face: Frame = new("Frame", {
-			BackgroundColor3 = C.ch13,
-			[CHILDREN] = { Components.corner(12) },
-		})
-		Portrait.fill(face, adv.appearanceId)
-		return face
+		return Rich.flatCard(adv.appearanceId, tintOf(adv))
 	end
 
 	-- 控えの人（uid）を隊列（slot）へ入れる。入った人の分だけ自動装備し、動きで見せる（D-266 ②）
@@ -227,7 +263,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			prevEquip = prevEquip,
 			other = if fromOther then { otherIndex :: number, otherSlot :: number } else nil,
 		}
+		landing[slot] = fromAt ~= nil
 		render()
+		landing = {}
 		-- ほかのパーティから入れたとき：押し出された人の顔が、控えの列のその人（元のパーティの札つき）へ飛ぶ（D-463 ①）
 		local outCard = reserveCards[prevUid]
 		if outAt and outCard and view.adventurers[prevUid] then
@@ -235,20 +273,22 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				from = outAt,
 				to = outCard,
 				visual = faceVisual(view.adventurers[prevUid]),
-				size = 96,
-				endSize = 66,
-				duration = 0.4,
+				size = 134,
+				endSize = 72,
+				duration = FLY,
 			})
 		end
 		-- 入った人のカードが弾み、控えから顔が飛んで来る
 		local card = cards[slot]
 		if card and fromAt then
-			local face: Frame = new("Frame", {
-				BackgroundColor3 = C.ch13,
-				[CHILDREN] = { Components.corner(12) },
+			Motion.fly({
+				from = fromAt,
+				to = faces[slot] or card,
+				visual = faceVisual(adv),
+				size = 110,
+				endSize = 150,
+				duration = FLY,
 			})
-			Portrait.fill(face, adv.appearanceId)
-			Motion.fly({ from = fromAt, to = card, visual = face, size = 80, endSize = 96, duration = 0.4 })
 		end
 		-- 自動装備：倉庫（右下の Auto Equip の辺り）から品が枠へ飛び、数字がカウントアップする
 		local v3 = Session.view
@@ -270,6 +310,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local labels = statLabels[slot]
 		if labels and #plan > 0 then
 			task.delay(0.35 + #plan * 0.15 + 0.4, function()
+				if card and card.Parent and faces[slot] and cards[slot] == card then
+					Rich.surge(card, faces[slot], 1, true) -- 装備が付いて強くなった
+				end
 				for key, label in labels do
 					if label.Parent and before[key] ~= after[key] then
 						Motion.countUp(label, before[key], after[key])
@@ -334,29 +377,33 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local r = if advA
 			then send({ type = "SetPartySlot", partyIndex = partyIndex, slot = to, adventurerUid = a })
 			else send({ type = "SetPartySlot", partyIndex = partyIndex, slot = from, adventurerUid = b })
+		local ok = r ~= nil and r.ok
+		landing[to] = ok and advA ~= nil
+		landing[from] = ok and advB ~= nil
 		render()
-		if not (r and r.ok) then
+		landing = {}
+		if not ok then
 			return
 		end
 		-- 2人の顔が互いの隊列へ飛ぶ（D-269 ⑤ の Fly）
 		if advA and cards[to] and (fromAt or atFrom) then
 			Motion.fly({
 				from = (fromAt or atFrom) :: Vector2,
-				to = cards[to],
+				to = faces[to] or cards[to],
 				visual = faceVisual(advA),
-				size = 96,
-				endSize = 96,
-				duration = 0.35,
+				size = 150,
+				endSize = 150,
+				duration = FLY,
 			})
 		end
 		if advB and cards[from] and atTo then
 			Motion.fly({
 				from = atTo,
-				to = cards[from],
+				to = faces[from] or cards[from],
 				visual = faceVisual(advB),
-				size = 96,
-				endSize = 96,
-				duration = 0.35,
+				size = 150,
+				endSize = 150,
+				duration = FLY,
 			})
 		end
 	end
@@ -419,37 +466,60 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			if not d.moved and (pos - d.start).Magnitude >= DRAG_START then
 				d.moved = true
 				local adv = Session.view and Session.view.adventurers[d.uid]
+				-- 持ち上げたカード：影を落とし、動かす向きに傾く
 				local ghost: Frame = new("Frame", {
 					Name = "DragGhost",
 					AnchorPoint = Vector2.new(0.5, 0.5),
-					Size = UDim2.fromOffset(96, 96),
-					BackgroundColor3 = C.ch13,
+					Size = UDim2.fromOffset(160, 160),
+					BackgroundTransparency = 1,
 					ZIndex = 905,
-					[CHILDREN] = { Components.corner(14), Components.stroke(C.selAmber, 4) },
 					Parent = Motion.layer(),
 				})
+				new("ImageLabel", {
+					Name = "Shade",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.new(0.5, 10, 0.5, 22),
+					Size = UDim2.fromScale(1.15, 1.3),
+					BackgroundTransparency = 1,
+					Image = Art.fx("orb") or "",
+					ImageColor3 = Color3.new(0, 0, 0),
+					ImageTransparency = 0.35,
+					Parent = ghost,
+				})
 				if adv then
-					Portrait.fill(ghost, adv.appearanceId)
+					local v = faceVisual(adv)
+					v.ZIndex = 2
+					v.Parent = ghost
+				end
+				local at = toCanvas(pos)
+				ghost.Position = UDim2.fromOffset(at.X, at.Y)
+				Motion.bump(ghost, 0.12)
+				if not Motion.reduced() then
+					local lastX, lean = at.X, 0
+					local conn: RBXScriptConnection
+					conn = RunService.RenderStepped:Connect(function(dt)
+						if ghost.Parent == nil then
+							conn:Disconnect()
+							return
+						end
+						local x = ghost.Position.X.Offset
+						local speed = (x - lastX) / math.max(dt, 1 / 240)
+						lastX = x
+						lean += (math.clamp(speed / 60, -16, 16) - lean) * (1 - math.exp(-12 * dt))
+						ghost.Rotation = lean
+					end)
 				end
 				d.ghost = ghost
 				-- 隊列のカードが脈打って「ここに落とせる」を示す（持ち上げた隊列は除く）
-				for slot, card in cards do
+				for slot in cards do
 					if slot ~= d.from then
-						table.insert(stops, Motion.pulse(card))
+						beckon(slot)
 					end
 				end
-				-- 持ち上げた隊列のカードは顔を薄くして「ここから動いている」を示す
-				local src = if d.from then cards[d.from] else nil
-				-- 肖像は溝の部品の中の面（Fill）に入っている（D-395）
-				local srcHolder = if src then src:FindFirstChild("Face") else nil
-				local srcFace = if srcHolder then srcHolder:FindFirstChild("Fill") else nil
-				if srcFace and srcFace:IsA("Frame") then
-					srcFace.BackgroundTransparency = 0.6
-					for _, g in srcFace:GetDescendants() do
-						if g:IsA("ImageLabel") then
-							g.ImageTransparency = 0.6
-						end
-					end
+				-- 持ち上げた隊列は、カードの置き場（溝）だけが残る
+				local src = if d.from then faces[d.from] else nil
+				if src then
+					src.Visible = false
 				end
 			end
 			if d.ghost then
@@ -537,6 +607,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		statLabels = {}
 		reserveCards = {}
 		tabIcons = {}
+		faces = {}
+		for _, a in actors do
+			a.detach() -- カードは作り直さず、新しい置き場へ付け替える
+		end
 		body:ClearAllChildren()
 		local view = Session.view
 		if view == nil then
@@ -577,6 +651,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		panel.Name = "Formation"
 		panel.Parent = body
+		Rich.rim(panel)
 		local plaque = panel:FindFirstChild("TitlePlaque") :: Frame?
 		-- パーティのタブがあるときは、タブの顔が今のパーティを示すので、題の札には顔を付けない（D-524）
 		local showTabs = #view.parties >= 2 and not previewing()
@@ -700,6 +775,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				task.defer(function()
 					if powerText.Parent then
 						PowerUp.float(powerText, partyAfter - from)
+						if partyAfter > from then
+							Rich.embers(powerPill, 10)
+						end
 					end
 				end)
 			end
@@ -727,6 +805,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 		local stock = AutoEquip.stock(view, master)
 		local sizes: { [number]: number } = {}
+		local bars: { GuiObject } = {} -- 開くときに伸びる棒
+		local gears: { GuiObject } = {} -- 開くときにはまる装備
+		local dealt: { GuiObject } = {} -- めくって見せるカード
+		local used: { [string]: Rich.Actor } = {}
 		for slot = 1, Party.SIZE do
 			local uid = party.slots[slot]
 			local adv = view.adventurers[uid]
@@ -751,27 +833,63 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Components.stroke(C.selAmber, if selected then 4 else 2).Parent = card
 			end
 			cards[slot] = card
-			-- 控えを選んでいる：入れられる隊列が脈打つ。おまかせ編成では人が替わる隊列が脈打つ（D-463 ②）
-			if pickAdv ~= nil or (bestMode and party.slots[slot] ~= realSlots[slot]) then
-				table.insert(stops, Motion.pulse(card))
+			-- 職の色の光が、肖像のカードの後ろから木の面ににじむ
+			if adv then
+				new("ImageLabel", {
+					Name = "Glow",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromOffset(FACE_W / 2, FACE_H / 2),
+					Size = UDim2.fromOffset(250, 270),
+					BackgroundTransparency = 1,
+					Image = Art.fx("orb") or "",
+					ImageColor3 = tintOf(adv),
+					ImageTransparency = 0.72,
+					ZIndex = 0,
+					Parent = card,
+				})
 			end
-			-- 肖像はくぼんだ溝の中（D-395。溝の内側の影が肖像の上にかかる）
-			local faceHolder, face = Components.skin("well", {
+			-- 肖像のカードと、その置き場（溝：D-395）。持ち上げると溝だけが残る
+			local faceHolder = Components.skin("well", {
 				name = "Face",
-				size = UDim2.fromOffset(96, 96),
+				anchor = Vector2.new(0.5, 0.5),
+				position = UDim2.fromOffset(FACE_W / 2, FACE_H / 2),
+				size = UDim2.fromOffset(FACE_W - 8, FACE_H - 10),
 				material = "well",
 			})
 			faceHolder.Parent = card
-			if not (adv and Portrait.fill(face, adv.appearanceId)) then
-				local t = Components.text({
-					text = if adv then I.party else "✚",
-					size = 44,
-					color = if adv then C.ch45 else C.inkMid,
-					font = Tokens.font.number,
+			if adv then
+				local face: Frame = new("Frame", {
+					Name = "CardFace",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromOffset(FACE_W / 2, FACE_H / 2),
+					Size = UDim2.fromOffset(FACE_W, FACE_H),
+					BackgroundTransparency = 1,
+					ZIndex = 3,
+					Parent = card,
 				})
+				faces[slot] = face
+				local actor =
+					Rich.card(face, adv.appearanceId, tintOf(adv), { common = true }, actors[uid], card :: GuiObject)
+				if actor then
+					actors[uid] = actor
+					used[uid] = actor
+				end
+				if landing[slot] then
+					Rich.slam(face, FLY)
+				elseif shownUid[slot] ~= uid then
+					table.insert(dealt, face)
+				end
+			else
+				local t = Components.text({ text = "✚", size = 44, color = C.inkMid, font = Tokens.font.number })
 				t.AutomaticSize = Enum.AutomaticSize.None
 				t.Size = UDim2.fromScale(1, 1)
-				t.Parent = face
+				t.ZIndex = 3
+				t.Parent = faceHolder
+			end
+			shownUid[slot] = uid
+			-- 控えを選んでいる：入れられる隊列が脈打つ。おまかせ編成では人が替わる隊列が脈打つ（D-463 ②）
+			if pickAdv ~= nil or (bestMode and party.slots[slot] ~= realSlots[slot]) then
+				beckon(slot)
 			end
 			-- 被弾の的（カードの下の縁。空いている隊列には出さない：D-284）
 			local share = shares[slot]
@@ -846,8 +964,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local job = master.jobs[adv.jobId]
 				local info: Frame = new("Frame", {
 					Name = "Info",
-					Position = UDim2.fromOffset(106, 0),
-					Size = UDim2.new(1, -106, 0, 96),
+					Position = UDim2.fromOffset(FACE_W + 10, 0),
+					Size = UDim2.new(1, -FACE_W - 10, 0, 96),
 					BackgroundTransparency = 1,
 					[CHILDREN] = {
 						new("UIListLayout", { Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -893,16 +1011,35 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				lv.Parent = info
 				-- ATK・DEF・MDEF（語つき。自動装備の差は ▲▼）
 				local before, after = snaps[slot].before, snaps[slot].after
-				-- 戦力（D-500）：肖像の下に1行。差を見せている間は増える分も
+				-- 戦力（D-500）：肖像のカードの右、名前の並びの下。差を見せている間は増える分も
 				local pw = Power.member(after, master.K)
-				local pp = WarehouseCommon.powerPill(
+				local pp, pt = WarehouseCommon.powerPill(
 					pw,
 					23,
 					nil,
 					if previewing() then pw - Power.member(before, master.K) else nil
 				)
-				pp.Position = UDim2.fromOffset(0, 100)
+				pp.Position = UDim2.fromOffset(FACE_W + 10, 96)
 				pp.Parent = card
+				-- 戦力が前より上がった隊列：縁を光が走り、数字が数え上がる
+				if not previewing() then
+					local was = shownMember[uid]
+					shownMember[uid] = pw
+					if was and pw > was and not landing[slot] then
+						task.defer(function()
+							if pt.Parent and faces[slot] then
+								Rich.surge(card, faces[slot], 1, true)
+								local goal = HubState.formatNumber(pw)
+								for _, d in pp:GetDescendants() do
+									if d:IsA("TextLabel") and d.Text == goal then
+										Motion.countUp(d, was, pw, { float = false, format = HubState.formatNumber })
+										break
+									end
+								end
+							end
+						end)
+					end
+				end
 				local stats: Frame = new("Frame", {
 					Name = "Stats",
 					Position = UDim2.fromOffset(0, 140),
@@ -967,15 +1104,27 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				local ht = Components.text({ text = I.hp, size = 21, color = C.statHp, font = Tokens.font.number })
 				ht.Position = UDim2.fromOffset(0, 198)
 				ht.Parent = card
-				new("Frame", {
+				local value: Frame = new("Frame", {
 					Name = "Value", -- 部品の面（Fill）と名前を分ける
 					Position = UDim2.fromOffset(2, 2),
 					Size = UDim2.new(math.clamp(after.maxHp / hpTop, 0, 1), -4, 1, -4),
 					BackgroundColor3 = C.barFill,
 					ZIndex = 3,
-					[CHILDREN] = { Components.corner(6) },
+					[CHILDREN] = {
+						Components.corner(6),
+						-- 上が明るい金属の棒
+						new("UIGradient", {
+							Rotation = 90,
+							Color = ColorSequence.new({
+								ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+								ColorSequenceKeypoint.new(0.45, Color3.fromRGB(236, 224, 206)),
+								ColorSequenceKeypoint.new(1, Color3.fromRGB(176, 150, 122)),
+							}),
+						}),
+					},
 					Parent = hpTrack,
 				})
+				table.insert(bars, value)
 				local hn = Components.text({
 					text = Loc.key("UI.PartyMenu.hpValue", "HP {1}", { tostring(after.maxHp) }),
 					size = 23,
@@ -1025,11 +1174,26 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					if changing or item then
 						-- レアリティ（付け替わる枠は緑）の縁は部品の縁の上に重ねる
 						Components.corner(10).Parent = b
-						Components.stroke(if changing then C.okGreen else ChestCommon.rarityColor(item.rarity), 3).Parent =
-							b
+						local edge =
+							Components.stroke(if changing then C.okGreen else ChestCommon.rarityColor(item.rarity), 3)
+						Rich.metal(edge)
+						edge.Parent = b
 					end
 					b.Parent = eqRow
-					if not Art.put(b, Art.equip(item), { inset = 6, zIndex = 3 }) then
+					local pic = Art.put(b, Art.equip(item), { inset = 6, zIndex = 3 })
+					if pic then
+						table.insert(gears, pic)
+						-- 付け替わった品は、枠に打ち込まれる
+						local gearKey = uid .. s
+						if not previewing() then
+							local was = shownGear[gearKey]
+							shownGear[gearKey] = itemUid
+							if was and was ~= itemUid and entered then
+								Rich.seat(pic, 0.05 * k, true)
+							end
+						end
+					end
+					if not pic then
 						local g = Components.text({
 							text = Components.plain(I[s]),
 							size = 28,
@@ -1088,6 +1252,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 
 		markSize = sizes
+		for uid, a in actors do
+			if used[uid] == nil then
+				a.destroy() -- このパーティから外れた人
+			end
+		end
+		actors = used
 
 		-- 控えの列（常に出す：D-265 ④）
 		local reserve: Frame = new("Frame", {
@@ -1188,6 +1358,16 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			end
 			return x.uid < y.uid
 		end)
+		-- タブで替えるとすぐ見えるので、ほかのパーティの人から
+		local ids = {}
+		for _, away in { true, false } do
+			for _, o in others do
+				if (o.p ~= nil) == away then
+					table.insert(ids, o.adv.appearanceId)
+				end
+			end
+		end
+		Rich.warmCards(ids) -- 隊列へ入れたときのカードの絵を先に読む
 		for i, o in others do
 			local free = o.p == nil
 			-- 入れられる人：控えの人と、待機中のほかのパーティの人（D-463 ①）。冒険中のパーティの人は沈めたまま
@@ -1215,14 +1395,22 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				Components.stroke(C.selAmber, 4).Parent = rc
 			end
 			reserveCards[o.uid] = rc
-			local faceHolder, face = Components.skin("well", {
-				name = "Face",
-				position = UDim2.fromOffset(5, 5),
-				size = UDim2.fromOffset(66, 66),
-				material = "well",
-			}) -- 肖像はくぼんだ溝の中（D-395）
-			faceHolder.Parent = rc
-			Portrait.fill(face, o.adv.appearanceId, not usable)
+			-- 肖像は小さなカード（枠は共通の真鍮）。入れられない人は暗く沈める
+			local mini = Rich.flatCard(o.adv.appearanceId, tintOf(o.adv))
+			mini.Name = "Face"
+			mini.Position = UDim2.fromOffset(1, 0)
+			mini.Size = UDim2.fromOffset(76, 76)
+			mini.ZIndex = 2
+			mini.Parent = rc
+			if not usable then
+				for _, d in mini:GetDescendants() do
+					if d:IsA("ImageLabel") then
+						d.ImageColor3 = d.ImageColor3:Lerp(Color3.new(0, 0, 0), 0.55)
+					elseif d:IsA("Frame") and d.Name == "Plate" then
+						d.BackgroundColor3 = Color3.fromRGB(110, 110, 110)
+					end
+				end
+			end
 			local job = master.jobs[o.adv.jobId]
 			local nm = Components.text({
 				text = o.adv.name,
@@ -1323,6 +1511,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 		-- 右下：Undo（茶）・自動装備（茶）・行き先（金）。自動装備の差を見せている間は Cancel（茶）と Equip（金）
 		local actions = Screen.actionRow(body)
+		local main: GuiObject? = nil
 		if previewing() then
 			local cancel = Components.button({
 				kind = "brown",
@@ -1331,6 +1520,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = Words.cancel,
 				name = "Cancel",
 				glyph = "Y",
+				rich = true,
 				onClick = function()
 					equipMode, bestMode = false, false
 					render()
@@ -1346,6 +1536,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = if forming then Words.form else Words.equip,
 				name = if forming then "Form" else "Equip",
 				glyph = "A",
+				rich = true,
 				onClick = function()
 					if busy then
 						return
@@ -1372,6 +1563,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					label = Words.undo,
 					name = "Undo",
 					glyph = "Y",
+					rich = true,
 					onClick = doUndo,
 				})
 				u.LayoutOrder = 0
@@ -1387,6 +1579,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					label = Words.bestParty,
 					name = "BestParty",
 					glyph = "Y",
+					rich = true,
 					reason = Words.reason.alreadyBest,
 					onClick = function()
 						if bestSlots and not busy then
@@ -1407,6 +1600,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = Words.autoEquip,
 				name = "AutoEquip",
 				glyph = "X",
+				rich = true,
 				reason = Words.reason.noBetterGear, -- 付け替えがなくても押せて理由を出す（D-266 ④）
 				onClick = function()
 					if #plan > 0 then
@@ -1441,6 +1635,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = Words.go,
 				name = "Go",
 				glyph = "A",
+				rich = true,
 				onClick = function()
 					-- 行けるダンジョンの一覧の窓（パーティの面の Go と同じ：D-282）。選ぶとこのパーティで出発する
 					api.open("DungeonPick", { partyIndex = partyIndex })
@@ -1448,7 +1643,25 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			})
 			dest.LayoutOrder = 2
 			dest.Parent = actions
+			main = dest
 			Guide.mark(dest, Guide.is("go"), 18, true) -- チュートリアルの再挑戦の章：4人そろった編成の Go（D-372 ②）
+		end
+
+		-- 開く動き（最初の1回）。そのあとは、人が替わった隊列のカードだけをめくる
+		if not entered then
+			entered = true
+			Rich.enter({
+				right = panel,
+				rows = { reserve, actions },
+				bars = bars,
+				wells = gears,
+				cards = dealt,
+				main = main,
+			})
+		else
+			for i, face in dealt do
+				Rich.deal(face, (i - 1) * 0.07)
+			end
 		end
 	end
 
@@ -1469,6 +1682,17 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	end)
 	local conn = Session.changed:connect(function()
 		if not busy and drag == nil then
+			-- 装備を選ぶ画面が上にある間は描かず、戻ったときに描く（強くなった瞬間を、見えないうちに終わらせない）
+			if Nav.topId() == "EquipSelect" then
+				stale = true
+			else
+				render()
+			end
+		end
+	end)
+	local back = Nav.changed:connect(function(id)
+		if id == "PartyMenu" and stale and not busy then
+			stale = false
 			render()
 		end
 	end)
@@ -1477,7 +1701,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		scrim = 1,
 		destroy = function()
 			conn.disconnect()
+			back.disconnect()
 			task.cancel(ticking)
+			for _, a in actors do
+				a.destroy()
+			end
 			local d = drag
 			if d then
 				drag = nil

@@ -1,5 +1,5 @@
 --!strict
--- 画面の質感と手応えの部品（D-525・D-526。今は冒険者の詳細 S-41 だけで使う）。
+-- 画面の質感と手応えの部品（D-525・D-526。冒険者の詳細 S-41 と編成 S-12 で使う）。
 --   enter        開き方：枠が奥からせり出し、装備が順にはまり、下のボタンが上がり、最後に金のボタンを光が横切る
 --   press        ボタンの手応え：深く沈んで弾み、離すと光が横切って火の粉が散る
 --   card         人物のカード：裏からめくれて現れ、触ると傾いて箔と光沢が光る。枠は転生の回数で9段に変わる
@@ -237,7 +237,7 @@ end
 local CARD_W, CARD_H = 9.2, 12.3 -- カードの大きさ（スタッド）
 local PLATE_W, PLATE_H = 8.9, 11.7 -- 地の板（枠の線の真ん中まで。枠の外へ出さない）
 local CAM_D = 60 -- カメラとの距離（遠くして、傾けたときのゆがみを抑える）
-local MARGIN = 56 -- 傾いた角と頭がはみ出す分の余白（基準の単位）
+local MARGIN = 0.13 -- 傾いた角と頭がはみ出す分の余白（窓の高さに対する割合）
 local FIG_W, FIG = 8.5, 12.5 -- 人物の絵の見える幅と、絵の一辺（左右は枠の中で切る）
 local FIG_Y = -5.75 -- 人物の絵の下の端（枠の下の内側）
 local TILT_X, TILT_Y = 15, 10 -- いちばん傾いたときの角度（度）
@@ -262,12 +262,41 @@ local BANDS = 16 -- 虹の枠を横に分ける数（1枚の絵には1色しか�
 local function rainbow(at: number, shift: number): Color3
 	return Color3.fromHSV((0.12 + at * 0.9 + shift) % 1, 0.52, 1)
 end
+-- 何人も並ぶ画面（編成・控え）の枠。段の色を並べるとうるさいので、全員同じ真鍮にする。
+-- 小さいと細かい飾りの絵はつぶれるので、窓の縁と同じ太い真鍮の棒と角の飾りで組む（光は右上から）
+type Bar = { x: number, y: number, w: number, h: number, color: Color3, turn: number? }
+local COMMON_BARS: { Bar } = {}
+do
+	local rgb = Color3.fromRGB
+	local X, Y, T = 4.45, 5.85, 0.6 -- 線の真ん中の位置と太さ（カードの面の座標）
+	-- out：線の真ん中を外へずらす量
+	local function edge(t: number, out: number, top: Color3, right: Color3, bottom: Color3, left: Color3)
+		local x, y = X + out, Y + out
+		table.insert(COMMON_BARS, { x = 0, y = -y, w = x * 2 + t, h = t, color = bottom })
+		table.insert(COMMON_BARS, { x = -x, y = 0, w = t, h = y * 2 + t, color = left })
+		table.insert(COMMON_BARS, { x = x, y = 0, w = t, h = y * 2 + t, color = right })
+		table.insert(COMMON_BARS, { x = 0, y = y, w = x * 2 + t, h = t, color = top })
+	end
+	local dark = rgb(40, 22, 12)
+	edge(T + 0.36, 0, dark, dark, dark, dark)
+	edge(T, 0, rgb(226, 172, 92), rgb(206, 150, 76), rgb(132, 86, 42), rgb(154, 104, 52))
+	edge(0.17, 0.12, rgb(255, 238, 190), rgb(255, 222, 158), rgb(186, 132, 70), rgb(212, 158, 88)) -- 照り
+	for _, c in { { -X, Y }, { X, Y }, { -X, -Y }, { X, -Y } } do
+		for _, d in { { 1.35, dark }, { 1.02, rgb(222, 166, 84) }, { 0.5, rgb(255, 242, 200) } } do
+			table.insert(
+				COMMON_BARS,
+				{ x = c[1], y = c[2], w = d[1] :: number, h = d[1] :: number, color = d[2] :: Color3, turn = 45 }
+			)
+		end
+	end
+end
 local FOIL_FROM = 7 -- この段から虹の箔が付く（ユニークはいつも付く）
 
 -- カードに貼る絵（3D 用）は、画面で見えている絵とは別に読み込まれ、3〜5秒かかる（2026-12-25 に実測）。
 -- 冒険者の一覧を開いたときに、上に並ぶ人から先に読んでおく
 local WARM_MAX = 24
 local warmed: { [string]: boolean } = {}
+local sharp: { [string]: boolean } = {} -- 3D で細かい所まで描けた絵
 function Rich.warmCards(appearanceIds: { string })
 	local list = {}
 	for i, id in appearanceIds do
@@ -280,6 +309,9 @@ function Rich.warmCards(appearanceIds: { string })
 			local decal = Instance.new("Decal")
 			decal.Texture = image
 			table.insert(list, decal)
+			local label = Instance.new("ImageLabel") -- 届くまでの間に出す普通の絵も
+			label.Image = image
+			table.insert(list, label)
 		end
 	end
 	if #list > 0 then
@@ -306,24 +338,133 @@ end)
 
 export type Actor = {
 	key: string,
-	attach: (panel: GuiObject) -> (),
+	attach: (panel: GuiObject, area: GuiObject?) -> (), -- area：この部品の上に指があれば傾く（なければカードの上）
 	detach: () -> (),
 	destroy: () -> (),
 }
 
--- panel は肖像の窓（HireCommon.portrait）。窓の枠を隠して、同じ場所にカードを置く。grade＝転生の回数（0〜8）。foil＝いつも虹の箔を付ける
+-- カードの2D の見た目（人物・枠・枠の上に出る頭）。parent はカードと同じ縦横比の枠
+local HEAD_W, HEAD_Y, HEAD_TOP = 6.4, 3.6, FIG_Y + FIG - FIG * 2 / 512 -- 絵の端の画素は使わない（反対側の端の色がにじむ）
+local FACE_TOP = PLATE_H / 2 - 0.05
+local FRAME_W, FRAME_H = CARD_W * 1.08, CARD_H * 1.05
+-- 位置と大きさはカードの面の座標
+local function flat(
+	parent: GuiObject,
+	image: string?,
+	w: number,
+	h: number,
+	x: number,
+	y: number,
+	z: number,
+	color: Color3?
+): ImageLabel
+	return new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5 + x / CARD_W, 0.5 - y / CARD_H),
+		Size = UDim2.fromScale(w / CARD_W, h / CARD_H),
+		BackgroundTransparency = 1,
+		Image = image or "",
+		ImageColor3 = color or WHITE,
+		ZIndex = z,
+		Parent = parent,
+	})
+end
+-- 共通の枠（2D）
+local function flatBars(parent: GuiObject)
+	for _, b in COMMON_BARS do
+		new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5 + b.x / CARD_W, 0.5 - b.y / CARD_H),
+			Size = UDim2.fromScale(b.w / CARD_W, b.h / CARD_H),
+			Rotation = b.turn or 0,
+			BackgroundColor3 = b.color,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+			Parent = parent,
+		})
+	end
+end
+-- metal がなければ共通の枠。戻り値は枠の絵
+local function flatLayers(parent: GuiObject, img: string, metal: Color3?): ImageLabel?
+	local function figure(w: number, bottom: number, top: number, z: number)
+		local label = flat(parent, img, w, top - bottom, 0, (top + bottom) / 2, z)
+		local px = 512 / FIG
+		label.ImageRectOffset = Vector2.new((FIG - w) / 2 * px, (FIG_Y + FIG - top) * px)
+		label.ImageRectSize = Vector2.new(w * px, (top - bottom) * px)
+	end
+	figure(FIG_W, FIG_Y, FACE_TOP, 2)
+	local frame: ImageLabel? = nil
+	if metal then
+		frame = flat(parent, Art.fx("cardframe"), FRAME_W, FRAME_H, 0, 0, 3, metal)
+	else
+		flatBars(parent)
+	end
+	figure(HEAD_W, HEAD_Y, HEAD_TOP, 4)
+	return frame
+end
+
+-- 動かない小さなカード（控えの列・持ち上げたカード・飛ばすカード）。枠は共通の真鍮。
+-- 正方形などの枠の中に、カードの縦横比で真ん中に収まる
+function Rich.flatCard(appearanceId: string, tint: Color3): Frame
+	local root: Frame = new("Frame", {
+		Name = "FlatCard",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+	})
+	local inner: Frame = new("Frame", {
+		Name = "Inner",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.94, 0.94),
+		BackgroundTransparency = 1,
+		[CHILDREN] = { new("UIAspectRatioConstraint", { AspectRatio = CARD_W / CARD_H }) },
+		Parent = root,
+	})
+	new("Frame", {
+		Name = "Plate",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(PLATE_W / CARD_W, PLATE_H / CARD_H),
+		BackgroundColor3 = WHITE,
+		BorderSizePixel = 0,
+		ZIndex = 1,
+		[CHILDREN] = {
+			new("UIGradient", {
+				Rotation = 90,
+				Color = ColorSequence.new(tint:Lerp(BLACK, 0.35), tint:Lerp(BLACK, 0.8)),
+			}),
+		},
+		Parent = inner,
+	})
+	local img = Portrait.image(appearanceId)
+	if img then
+		flatLayers(inner, img)
+	else
+		flatBars(inner)
+	end
+	return root
+end
+
+-- grade＝転生の回数（0〜8。枠の色と★）。foil＝いつも虹の箔を付ける。
+-- common＝何人も並ぶ画面：枠は共通の真鍮、★と箔は出さない
+export type Look = { grade: number?, foil: boolean?, common: boolean? }
+
+-- panel は肖像の窓（HireCommon.portrait など）。中の Frame（窓の枠）を隠して、同じ場所にカードを置く。
 -- 画面は操作のたびに作り直されるが、カードは作り直さずに付け替える（prev。読み込み直しでちらつかないように）
 function Rich.card(
 	panel: GuiObject,
 	appearanceId: string,
 	tint: Color3,
-	grade: number,
-	foilAlways: boolean,
-	prev: Actor?
+	look: Look,
+	prev: Actor?,
+	area: GuiObject?
 ): Actor?
-	local key = appearanceId .. tint:ToHex() .. grade .. tostring(foilAlways)
+	local common = look.common == true
+	local grade = if common then 0 else math.clamp(look.grade or 0, 0, GRADE_MAX)
+	local foilAlways = look.foil == true and not common
+	local key = appearanceId .. tint:ToHex() .. grade .. tostring(foilAlways) .. tostring(common)
 	if prev and prev.key == key then
-		prev.attach(panel)
+		prev.attach(panel, area)
 		return prev
 	end
 	if prev then
@@ -335,13 +476,14 @@ function Rich.card(
 	end
 	local owner = panel
 	local reduced = Motion.reduced()
-	grade = math.clamp(grade, 0, GRADE_MAX)
+	local hit = area
 	local metal = METAL[grade]
 	local holo = foilAlways or grade >= FOIL_FROM
 	local clip: Frame = new("Frame", {
 		Name = "Card",
-		Position = UDim2.fromOffset(-MARGIN, -MARGIN),
-		Size = UDim2.new(1, MARGIN * 2, 1, MARGIN * 2),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1 + MARGIN * 2.4, 1 + MARGIN * 2),
 		BackgroundTransparency = 1,
 		ZIndex = 3,
 	})
@@ -406,7 +548,6 @@ function Rich.card(
 	foil.StudsPerTileU = CARD_W * 1.6
 	foil.StudsPerTileV = CARD_H * 0.8
 	-- 人物：枠の下に敷き、頭の真ん中だけをもう1枚、枠の上に重ねる（枠から乗り出して見える）
-	local edge = FIG * 2 / 512 -- 絵の端の画素は使わない（反対側の端の色がにじむ）
 	local function figure(w: number, bottom: number, top: number, order: number): Texture
 		local tex = paste(piece(w, top - bottom, 0, (top + bottom) / 2, order), img, 1)
 		local n = near(order)
@@ -416,11 +557,19 @@ function Rich.card(
 		tex.OffsetStudsV = (FIG_Y + FIG - top) * n
 		return tex
 	end
-	local FACE_TOP = PLATE_H / 2 - 0.05
 	local face = figure(FIG_W, FIG_Y, FACE_TOP, 1)
-	local FRAME_W, FRAME_H = CARD_W * 1.08, CARD_H * 1.05
 	local bands: { Texture } = {}
-	if grade == GRADE_MAX then
+	if common then
+		for i, b in COMMON_BARS do
+			-- 画面の右はカメラから見て -X
+			local bar = piece(b.w, b.h, -b.x, b.y, 2 + i * 0.01, true)
+			if b.turn then
+				local q = pieces[#pieces]
+				q.offset *= CFrame.Angles(0, 0, math.rad(b.turn))
+			end
+			bar.Color = b.color
+		end
+	elseif grade == GRADE_MAX then
 		local h, n = FRAME_H / BANDS, near(2)
 		for b = 1, BANDS do
 			local tex = paste(
@@ -436,7 +585,6 @@ function Rich.card(
 	else
 		paste(piece(FRAME_W, FRAME_H, 0, 0, 2), Art.fx("cardframe"), 1, metal)
 	end
-	local HEAD_W, HEAD_Y, HEAD_TOP = 6.4, 3.6, FIG_Y + FIG - edge
 	local head = figure(HEAD_W, HEAD_Y, HEAD_TOP, 3)
 	-- 届く途中の粗い絵は見せない（端に線が出る）
 	face.Transparency = 1
@@ -451,35 +599,7 @@ function Rich.card(
 		ZIndex = 2,
 		Parent = clip,
 	})
-	-- 位置と大きさはカードの面の座標（still はカードと同じ大きさ）
-	local function flat(
-		image: string?,
-		w: number,
-		h: number,
-		x: number,
-		y: number,
-		z: number,
-		color: Color3?
-	): ImageLabel
-		return new("ImageLabel", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5 + x / CARD_W, 0.5 - y / CARD_H),
-			Size = UDim2.fromScale(w / CARD_W, h / CARD_H),
-			BackgroundTransparency = 1,
-			Image = image or "",
-			ImageColor3 = color or WHITE,
-			ZIndex = z,
-			Parent = still,
-		})
-	end
-	local function flatFigure(w: number, bottom: number, top: number, z: number)
-		local label = flat(img, w, top - bottom, 0, (top + bottom) / 2, z)
-		local px = 512 / FIG
-		label.ImageRectOffset = Vector2.new((FIG - w) / 2 * px, (FIG_Y + FIG - top) * px)
-		label.ImageRectSize = Vector2.new(w * px, (top - bottom) * px)
-	end
-	flatFigure(FIG_W, FIG_Y, FACE_TOP, 1)
-	local flatFrame = flat(Art.fx("cardframe"), FRAME_W, FRAME_H, 0, 0, 2, metal)
+	local flatFrame = flatLayers(still, img, if common then nil else metal)
 	if grade == GRADE_MAX then
 		local keys = {}
 		for k = 0, 10 do
@@ -487,7 +607,10 @@ function Rich.card(
 		end
 		new("UIGradient", { Rotation = 90, Color = ColorSequence.new(keys), Parent = flatFrame })
 	end
-	flatFigure(HEAD_W, HEAD_Y, HEAD_TOP, 3)
+	-- 裏の面も、3D の絵が届くまでは普通の絵で見せる（無地の板が見えないように）
+	local flatBack = flat(clip, Art.fx("cardback"), CARD_W, CARD_H, 0, 0, 2)
+	flatBack.Position = UDim2.fromScale(0.5, 0.5)
+	flatBack.Visible = false
 
 	-- ★（転生の回数。5つからは小さくして1列に収める）
 	local star = if grade <= 4 then 1.25 else 0.98
@@ -496,8 +619,8 @@ function Rich.card(
 		local ink = Color3.fromRGB(60, 34, 14)
 		paste(piece(star * 1.2, star * 1.2, x, -5.2, 4), Art.ui("special"), 1, ink)
 		paste(piece(star * 0.88, star * 0.88, x, -5.17, 5), Art.ui("special"), 1, C.rewardGlow)
-		flat(Art.ui("special"), star * 1.2, star * 1.2, x, -5.2, 4, ink)
-		flat(Art.ui("special"), star * 0.88, star * 0.88, x, -5.17, 5, C.rewardGlow)
+		flat(still, Art.ui("special"), star * 1.2, star * 1.2, x, -5.2, 5, ink)
+		flat(still, Art.ui("special"), star * 0.88, star * 0.88, x, -5.17, 6, C.rewardGlow)
 	end
 	-- 表面の光沢：ふだんはカードの外にあり、傾けると横切る
 	local TOP = 6
@@ -515,13 +638,16 @@ function Rich.card(
 		-- 読み終えても、描き始めは粗い絵から細かくなる。ほぼ見えない濃さで描かせておき、そろってから入れ替える
 		face.Transparency = 0.98
 		head.Transparency = 0.98
-		task.wait(0.9)
+		-- 初めて使う絵は、細かくなるまで1.6秒ほどかかる（2026-12-25 に実測）。一度そろえば次からはすぐ
+		task.wait(if sharp[img] then 0.3 else 2.4)
+		sharp[img] = true
 		face.Transparency = 0
 		head.Transparency = 0
 		loaded = true
 		still:Destroy()
+		flatBack:Destroy()
 		-- 待たせたときは、触れるようになった合図に光沢をもう一度流す
-		if not reduced and clip.Parent and os.clock() - from > 2.1 then
+		if not reduced and clip.Parent and os.clock() - from > 1.5 then
 			local to = owner
 			drive(to, 0, 0.6, function(k)
 				to:SetAttribute("Sweep", k)
@@ -539,31 +665,56 @@ function Rich.card(
 			return nil, nil
 		end
 		local at = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
-		local c = clip.AbsolutePosition + clip.AbsoluteSize / 2
-		local unit = clip.AbsoluteSize.Y / cam:GetAttribute("H")
-		local x, y = (at.X - c.X) / (CARD_W / 2 * unit), (at.Y - c.Y) / (CARD_H / 2 * unit)
+		local half: Vector2
+		local c: Vector2
+		if hit then
+			c, half = hit.AbsolutePosition + hit.AbsoluteSize / 2, hit.AbsoluteSize / 2
+		else
+			c = clip.AbsolutePosition + clip.AbsoluteSize / 2
+			half = Vector2.new(CARD_W, CARD_H) / 2 * (clip.AbsoluteSize.Y / cam:GetAttribute("H"))
+		end
+		local x, y = (at.X - c.X) / half.X, (at.Y - c.Y) / half.Y
 		if math.abs(x) > 1 or math.abs(y) > 1 then
 			return nil, nil
 		end
 		return x, y
 	end
+	local drawn = "" -- 前に描いた姿勢。同じなら何も書き換えない（止まっているカードを描き直させない）
 	local function pose(_: number, dt: number)
 		local size, whole = clip.AbsoluteSize, owner.AbsoluteSize
 		if size.Y < 1 or whole.Y < 1 then
 			return
 		end
-		-- 窓の高さがカードの高さになるカメラ
-		local h = CARD_H * 1.05 * size.Y / whole.Y -- 少し小さめに（下のボタンに触れないように）
+		local h = CARD_H * 1.05 * size.Y / whole.Y -- 窓の高さがカードの高さ。少し小さめに（下のボタンに触れないように）
 		cam:SetAttribute("H", h)
-		cam.FieldOfView = math.deg(2 * math.atan(h / 2 / CAM_D))
-		cam.CFrame = CFrame.lookAt(eye, Vector3.zero)
 		local x, y = pointer()
 		local k = 1 - math.exp(-SOFT * dt)
 		tx += ((x or 0) - tx) * k
 		ty += ((y or 0) - ty) * k
+		if x == nil and math.abs(tx) + math.abs(ty) < 0.004 then
+			tx, ty = 0, 0
+		end
 		local flare = (owner:GetAttribute("Flare") :: number?) or 0
 		local sweep = (owner:GetAttribute("Sweep") :: number?) or 0 -- 光沢が横切る（0〜1）
 		local turn = (owner:GetAttribute("Turn") :: number?) or 0 -- めくる角度（度）
+		local now = string.format(
+			"%.4f %.4f %.3f %.3f %.2f %.3f %d %d %s",
+			tx,
+			ty,
+			flare,
+			sweep,
+			turn,
+			h,
+			size.X,
+			size.Y,
+			tostring(still.Parent ~= nil)
+		)
+		if now == drawn then
+			return
+		end
+		drawn = now
+		cam.FieldOfView = math.deg(2 * math.atan(h / 2 / CAM_D))
+		cam.CFrame = CFrame.lookAt(eye, Vector3.zero)
 		local cf = CFrame.Angles(math.rad(-ty * TILT_Y), math.rad(tx * TILT_X + turn), 0)
 		for _, q in pieces do
 			q.part.CFrame = toward(cf * q.offset, q.order)
@@ -608,10 +759,14 @@ function Rich.card(
 			local c = math.cos(math.rad(turn))
 			still.Size = UDim2.fromScale(CARD_W * size.Y / (h * size.X) * math.max(c, 0), CARD_H / h)
 			still.Visible = c > 0.02
+			flatBack.Size = UDim2.fromScale(PLATE_W * size.Y / (h * size.X) * math.max(-c, 0), PLATE_H / h)
+			flatBack.Visible = c < -0.02
 		end
 	end
-	local function attach(to: GuiObject)
+	local function attach(to: GuiObject, over: GuiObject?)
 		owner = to
+		hit = over
+		drawn = ""
 		local frame = to:FindFirstChild("Frame")
 		if frame and frame:IsA("GuiObject") then
 			frame.Visible = false
@@ -620,7 +775,7 @@ function Rich.card(
 		pose(0, 0)
 	end
 	eachFrame(clip, pose)
-	attach(panel)
+	attach(panel, area)
 	return {
 		key = key,
 		attach = attach,
@@ -634,11 +789,14 @@ function Rich.card(
 end
 
 -- カードが裏からめくれて現れ、止まると光沢が横切る
-local function dealCard(panel: GuiObject)
-	drive(panel, 0.05, 0.55, function(k)
+function Rich.deal(panel: GuiObject, delay: number)
+	if Motion.reduced() then
+		return
+	end
+	drive(panel, delay + 0.05, 0.55, function(k)
 		panel:SetAttribute("Turn", 180 * (1 - ease(k, Enum.EasingStyle.Back)))
 	end)
-	drive(panel, 0.5, 0.6, function(k)
+	drive(panel, delay + 0.5, 0.6, function(k)
 		panel:SetAttribute("Sweep", k)
 	end)
 end
@@ -668,10 +826,19 @@ end
 ---------------------------------------------------------------------------
 -- 開き方
 
+-- 部品の大きさ（基準の単位）。親に対する割合で決まる部品は、実際の大きさから求める
+local function extent(g: GuiObject): Vector2
+	local size = g.Size
+	if size.X.Scale == 0 and size.Y.Scale == 0 then
+		return Vector2.new(size.X.Offset, size.Y.Offset)
+	end
+	return g.AbsoluteSize / math.max(0.01, Root.frame.scale)
+end
+
 -- 枠：奥（小さく・少し下）からせり出す
 local function rise(panel: GuiObject, delay: number, fromX: number)
 	local s = scaleOf(panel, "EnterScale")
-	local home, anchor, size = panel.Position, panel.AnchorPoint, panel.Size
+	local home, anchor, size = panel.Position, panel.AnchorPoint, extent(panel)
 	drive(panel, delay, 0.34, function(k)
 		local e = ease(k, Enum.EasingStyle.Back)
 		local v = 0.82 + 0.18 * e
@@ -679,8 +846,8 @@ local function rise(panel: GuiObject, delay: number, fromX: number)
 		-- 縮めても枠の真ん中が動かないように、基準点の分を戻す
 		panel.Position = home
 			+ UDim2.fromOffset(
-				size.X.Offset * (1 - v) * (0.5 - anchor.X) + fromX * (1 - e),
-				size.Y.Offset * (1 - v) * (0.5 - anchor.Y) + 26 * (1 - e)
+				size.X * (1 - v) * (0.5 - anchor.X) + fromX * (1 - e),
+				size.Y * (1 - v) * (0.5 - anchor.Y) + 26 * (1 - e)
 			)
 	end)
 end
@@ -695,6 +862,7 @@ end
 
 export type Enter = {
 	left: GuiObject?,
+	cards: { GuiObject }?, -- 順にめくれるカード（何人も並ぶ画面）
 	right: GuiObject?,
 	rows: { GuiObject }, -- 下から上がる段
 	bars: { GuiObject }, -- 伸びる棒の中身（Fill）
@@ -708,10 +876,13 @@ function Rich.enter(e: Enter)
 	local left = e.left
 	if left then
 		rise(left, 0, -30)
-		dealCard(left)
+		Rich.deal(left, 0)
 	end
 	if e.right then
-		rise(e.right, 0.04, 50)
+		rise(e.right, 0.04, if left then 50 else 0)
+	end
+	for i, c in e.cards or {} do
+		Rich.deal(c, 0.1 + (i - 1) * 0.09)
 	end
 	for _, r in e.rows do
 		lift(r, 0.1)
@@ -741,7 +912,7 @@ function Rich.seat(well: GuiObject, delay: number, strong: boolean)
 		return
 	end
 	local s = scaleOf(well, "SeatScale")
-	local home, size = well.Position, well.Size
+	local home, size, anchor = well.Position, extent(well), well.AnchorPoint
 	local from = if strong then 1.7 else 0
 	drive(well, delay, if strong then 0.2 else 0.24, function(k)
 		local e = if strong
@@ -749,7 +920,8 @@ function Rich.seat(well: GuiObject, delay: number, strong: boolean)
 			else ease(k, Enum.EasingStyle.Back)
 		local v = from + (1 - from) * e
 		s.Scale = v
-		well.Position = home + UDim2.fromOffset(size.X.Offset * (1 - v) / 2, size.Y.Offset * (1 - v) / 2)
+		well.Position = home
+			+ UDim2.fromOffset(size.X * (1 - v) * (0.5 - anchor.X), size.Y * (1 - v) * (0.5 - anchor.Y))
 	end)
 	if strong then
 		task.delay(delay + 0.2, function()
@@ -763,7 +935,8 @@ function Rich.seat(well: GuiObject, delay: number, strong: boolean)
 end
 
 -- power 0〜1（装備＝1、Lv アップ＝0.5 くらい）。panel＝能力の窓、portrait＝肖像の窓
-function Rich.surge(panel: GuiObject, portrait: GuiObject, power: number)
+-- small：何人も並ぶ画面の1人分（枠の光は panel だけ、線は細く）
+function Rich.surge(panel: GuiObject, portrait: GuiObject, power: number, small: boolean?)
 	-- カードの奥の光と箔（card が毎フレーム Flare を読む）
 	local peak = if Motion.reduced() then 0.3 else power
 	drive(portrait, 0, 0.9, function(k)
@@ -785,12 +958,16 @@ function Rich.surge(panel: GuiObject, portrait: GuiObject, power: number)
 		end)
 	end
 	-- 枠を走る光：縁の線のグラデーションを1周回す
-	for _, target in { panel, portrait } do
+	local thin = if small then 0.6 else 1
+	for _, target in if small then { panel } else { panel, portrait } do
+		-- 余白（UIPadding）のある枠では、余白の分を外へ広げて縁に合わせる
+		local pad = target:FindFirstChildOfClass("UIPadding")
+		local px, py = if pad then pad.PaddingLeft.Offset else 0, if pad then pad.PaddingTop.Offset else 0
 		local side = if target == portrait then 0.1 else 0 -- カードは窓より細い
 		local ring: Frame = new("Frame", {
 			Name = "Surge",
-			Position = UDim2.new(side, 4, 0, 4),
-			Size = UDim2.new(1 - side * 2, -8, 1, -8),
+			Position = UDim2.new(side, 4 - px, 0, 4 - py),
+			Size = UDim2.new(1 - side * 2, px * 2 - 8, 1, py * 2 - 8),
 			BackgroundTransparency = 1,
 			ZIndex = 5,
 			[CHILDREN] = { Components.corner(8) },
@@ -798,7 +975,7 @@ function Rich.surge(panel: GuiObject, portrait: GuiObject, power: number)
 		})
 		-- 広くにじむ光と、細く明るい芯の2本
 		local lines = {}
-		for _, l in { { w = 18, t = 0.6, core = false }, { w = 7, t = 0, core = true } } do
+		for _, l in { { w = 18 * thin, t = 0.6, core = false }, { w = 7 * thin, t = 0, core = true } } do
 			local line: Frame = new("Frame", {
 				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
@@ -833,6 +1010,42 @@ function Rich.surge(panel: GuiObject, portrait: GuiObject, power: number)
 		end)
 	end
 	Rich.embers(portrait, math.floor(8 + 14 * power))
+end
+
+-- カードが上から打ち込まれて止まる（控えから入れた・並び替えた）。delay のあとに現れる
+function Rich.slam(face: GuiObject, delay: number)
+	if Motion.reduced() then
+		return
+	end
+	local s = scaleOf(face, "SlamScale")
+	local home, size, anchor = face.Position, extent(face), face.AnchorPoint
+	face.Visible = false
+	drive(face, delay, 0.16, function(k)
+		if k > 0 then
+			face.Visible = true
+		end
+		local v = 1.45 - 0.45 * TweenService:GetValue(k, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		s.Scale = v
+		face.Position = home
+			+ UDim2.fromOffset(size.X * (1 - v) * (0.5 - anchor.X), size.Y * (1 - v) * (0.5 - anchor.Y))
+	end)
+	drive(face, delay + 0.16, 0.6, function(k)
+		face:SetAttribute("Sweep", k)
+	end)
+	task.delay(delay + 0.16, function()
+		if face.Parent then
+			Rich.embers(face, 14)
+		end
+	end)
+end
+
+-- 縁の線に当たる金属の光（右上が明るく、左下が暗い）
+function Rich.metal(stroke: UIStroke)
+	new("UIGradient", {
+		Rotation = 115,
+		Color = ColorSequence.new(WHITE, Color3.fromRGB(150, 140, 135)),
+		Parent = stroke,
+	})
 end
 
 return Rich
