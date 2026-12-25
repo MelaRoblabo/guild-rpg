@@ -58,6 +58,27 @@ function Party.fixLeader(state: any, partyIndex: number)
 	end
 end
 
+-- プレイヤーが選んだリーダーの控え（パーティ番号 → 人）。入れ替えの前に取り、「元に戻す」で使う（D-266 ③・D-271 ①）
+function Party.chosenLeaders(state: any): { [number]: string }
+	local out: { [number]: string } = {}
+	for i, p in state.parties do
+		out[i] = p.leaderUid
+	end
+	return out
+end
+
+-- 控えと比べて、リーダーに戻す必要があるパーティ（並びを戻したあとに呼ぶ。もうパーティにいない人は含めない）
+function Party.leadersToRestore(state: any, before: { [number]: string }): { [number]: string }
+	local out: { [number]: string } = {}
+	for i, uid in before do
+		local p = state.parties[i]
+		if p and p.leaderUid ~= uid and table.find(p.slots, uid) and state.adventurers[uid] then
+			out[i] = uid
+		end
+	end
+	return out
+end
+
 function Party.isBusy(state: any, partyIndex: number): boolean
 	for _, e in state.expeditions do
 		if e.partyIndex == partyIndex then

@@ -84,6 +84,37 @@ return function(t)
 			end
 		)
 
+		it("D-266 入れ替えを元に戻すと、両方のパーティのリーダーも元に戻る", function()
+			local s = Game.newState(master, 1, T0)
+			local p2 = secondParty(s)
+			local mine, theirs = s.parties[1].slots[2], s.parties[p2].slots[3]
+			exec(s, { type = "SetPartyLeader", partyIndex = 1, adventurerUid = mine })
+			exec(s, { type = "SetPartyLeader", partyIndex = p2, adventurerUid = theirs })
+			local before = Party.chosenLeaders(s)
+			exec(s, { type = "SwapPartyMember", partyIndex = 1, slot = 2, adventurerUid = theirs })
+			expect(next(Party.leadersToRestore(s, before))).toBe(nil) -- 外れている間は戻さない
+			exec(s, { type = "SwapPartyMember", partyIndex = p2, slot = 3, adventurerUid = theirs })
+			for i, uid in Party.leadersToRestore(s, before) do
+				expect(exec(s, { type = "SetPartyLeader", partyIndex = i, adventurerUid = uid }).ok).toBe(true)
+			end
+			expect(Party.leader(s, 1)).toBe(mine)
+			expect(Party.leader(s, p2)).toBe(theirs)
+		end)
+
+		it(
+			"D-266 リーダーを選んでいないパーティは、元に戻しても選んだことにしない",
+			function()
+				local s = Game.newState(master, 1, T0)
+				local p2 = secondParty(s)
+				local theirs = s.parties[p2].slots[1]
+				local before = Party.chosenLeaders(s)
+				exec(s, { type = "SwapPartyMember", partyIndex = 1, slot = 1, adventurerUid = theirs })
+				exec(s, { type = "SwapPartyMember", partyIndex = p2, slot = 1, adventurerUid = theirs })
+				expect(next(Party.leadersToRestore(s, before))).toBe(nil)
+				expect(Party.leader(s, p2)).toBe(theirs)
+			end
+		)
+
 		it("D-463 どちらかのパーティが冒険に出ている間は入れ替えられない", function()
 			local s = Game.newState(master, 1, T0)
 			local p2 = secondParty(s)

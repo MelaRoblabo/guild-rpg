@@ -127,7 +127,15 @@ local function itemVisual(item: any, slot: string): GuiObject
 end
 
 -- other：ほかのパーティから入れたときの元のパーティと隊列（戻すときはそこへ戻し、押し出された人がここへ戻る：D-463 ①）
-type Undo = { slot: number, prevUid: string, uid: string, prevEquip: { [string]: string? }, other: { number }? }
+-- leaders：入れ替える前に選んであったリーダー（パーティ番号 → 人）
+type Undo = {
+	slot: number,
+	prevUid: string,
+	uid: string,
+	prevEquip: { [string]: string? },
+	other: { number }?,
+	leaders: { [number]: string },
+}
 
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local partyIndex = (params :: any).partyIndex :: number
@@ -231,6 +239,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		local from = reserveCards[uid]
 		local fromAt = if from then Motion.center(from) else nil
 		local prevEquip = table.clone(adv.equipment)
+		local leaders = Party.chosenLeaders(view)
 		local otherIndex, otherSlot = Party.find(view, uid)
 		local fromOther = otherIndex ~= nil and otherIndex ~= partyIndex
 		local outAt = if fromOther
@@ -262,6 +271,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			uid = uid,
 			prevEquip = prevEquip,
 			other = if fromOther then { otherIndex :: number, otherSlot :: number } else nil,
+			leaders = leaders,
 		}
 		landing[slot] = fromAt ~= nil
 		render()
@@ -322,7 +332,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 	end
 
-	-- 入れ替えと自動装備をまとめて戻す（D-266 ③）
+	-- 入れ替えと自動装備をまとめて戻す（D-266 ③）。外れて消えたリーダーの記録も戻す
 	local function doUndo()
 		local u = undo
 		local view = Session.view
@@ -332,7 +342,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		undo = nil
 		local adv = view.adventurers[u.uid]
 		if adv then
-			for _, s in { "weapon", "armor" } do
+			for _, s in { "weapon", "armor", "sub" } do
 				local want = u.prevEquip[s]
 				if adv.equipment[s] ~= want then
 					if want and view.equipment[want] and view.equipment[want].equippedBy == nil then
@@ -349,6 +359,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			send({ type = "SwapPartyMember", partyIndex = o[1], slot = o[2], adventurerUid = u.uid })
 		else
 			send({ type = "SetPartySlot", partyIndex = partyIndex, slot = u.slot, adventurerUid = u.prevUid })
+		end
+		for i, uid in Party.leadersToRestore(Session.view, u.leaders) do
+			send({ type = "SetPartyLeader", partyIndex = i, adventurerUid = uid })
 		end
 		render()
 	end
