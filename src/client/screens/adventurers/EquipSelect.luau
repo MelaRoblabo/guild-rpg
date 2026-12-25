@@ -1,7 +1,7 @@
 --!strict
 -- S-42 装備の選択（D-130・D-218 ③・D-231 ⑤⑭・D-232 ⑥）。問い＝「どれを着ける？」。宝箱の明かす画面の右の面と同じ形。
 --   - 上の並んだタブ＝枠（武器・防具・補助）。左＝付けられる倉庫の品だけの一覧（他の人が付けている品は出さない）。
---     一覧の先頭は「外す（空き）」の行。初期の選択は差が一番大きい品。
+--     一覧の先頭は今の装備の行：能力・エンチャントと「外す」のボタン（押すとすぐ外れ、上に外すと下がる戦力）。初期の選択は差が一番大きい品。
 --   - 差は戦力（D-500）で、大きい順。補助も同じ数字で比べる（D-501）。護符は XP の倍率。
 --   - 右＝その人の面：変わる値の行だけ。新しい値の棒、白い目盛り＝今の値、右に▲▼（前と今を2枚並べない）。
 --   - Equip＝右下の金（人＋剣）。「外す」の行を選んだときはアイコンが「外す」に変わる（D-232 ⑥）。外した品は倉庫へ。
@@ -88,6 +88,23 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local pick: string? = nil -- 選んだ品の uid（"" は外す）
 	local busy = false
 	local render: () -> ()
+	-- 付け替える・外す（id が "" なら外す）
+	local function apply(id: string)
+		if busy then
+			return
+		end
+		busy = true
+		local r = if id == ""
+			then Session.sendAndWait({ type = "Unequip", adventurerUid = uid, slot = tab })
+			else Session.sendAndWait({ type = "Equip", adventurerUid = uid, equipmentUid = id })
+		busy = false
+		if r and r.ok then
+			Sfx.play("equip_change") -- 装備の金具の音（D-393）
+			api.close()
+		else
+			render()
+		end
+	end
 
 	render = function()
 		body:ClearAllChildren()
@@ -180,17 +197,15 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			icon: string,
 			rarity: number?,
 			grade: number?,
-			dashed: boolean,
 			image: string?,
 			item: any?
 		)
-			-- 品の絵はくぼみの部品（D-395）。エンチャントのランクは面の色（D-316）、レアリティは細い輪。外す（空き）は半透明のくぼみ
+			-- 品の絵はくぼみの部品（D-395）。エンチャントのランクは面の色（D-316）、レアリティは細い輪
 			local w, wFill = ChestCommon.equipWell(item, {
 				name = "Icon",
 				position = UDim2.fromOffset(10, 10),
 				size = UDim2.fromOffset(66, 66),
 				ring = 0,
-				fillTransparency = if dashed then 0.45 else 0,
 			})
 			w.ZIndex = 3
 			w.Parent = parent
@@ -200,7 +215,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local t = Components.text({
 				text = icon,
 				size = 34,
-				color = if dashed then C.ch45 else C.inkLight,
+				color = C.inkLight,
 				font = Tokens.font.number,
 			})
 			t.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -236,31 +251,12 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			d.ZIndex = 3
 			d.Parent = parent
 		end
-		-- 先頭：外す（空き）の行。外したときに下がる値を▼
-		if curUid then
-			local r = row(1, "", pick == "")
-			well(r, I[tab], nil, nil, true)
-			local cur = view.equipment[curUid]
-			local loss = if cur then -EquipChoice.powerDelta(view, adv, tab, nil, master, deps) else 0
-			delta(r, if loss > 0 then "▼" .. HubState.formatNumber(loss) else "", C.warn)
-		end
-		for i, c in list do
-			local item = view.equipment[c.uid]
-			-- エンチャント（最大3つ＋特産品の効果）は札に並べると行からはみ出すので、値の札の下に折り返す行で出す（D-410）。
-			-- 2行になる品の行だけ高くする
-			local enchant = ChestCommon.enchantLabel(item, 17, true)
-			local long = enchant ~= nil and #enchant.Text > 50 -- 1行（約50字）に収まらないときだけ高くする
-			local h = if long then 124 else 86
-			local r = row(1 + i, c.uid, pick == c.uid, h)
-			well(r, I[tab], item.rarity, item.grade, false, Art.equip(item), item)
-			local icon = r:FindFirstChild("Icon") :: GuiObject?
-			if icon then
-				icon.Position = UDim2.fromOffset(10, (h - 66) // 2)
-			end
+		-- 性能の札とエンチャントの行。right は右の数字・ボタンのために空ける幅
+		local function values(r: GuiObject, item: any, enchant: TextLabel?, right: number): Frame
 			local vals: Frame = new("Frame", {
 				Name = "Values",
 				Position = UDim2.fromOffset(86, 0),
-				Size = UDim2.new(1, -86 - 150, 1, 0),
+				Size = UDim2.new(1, -86 - right, 1, 0),
 				BackgroundTransparency = 1,
 				ZIndex = 3,
 				[CHILDREN] = {
@@ -301,6 +297,68 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				enchant.ZIndex = 3
 				enchant.Parent = vals
 			end
+			return vals
+		end
+		-- 先頭：今の装備。能力を確かめる行で、右のボタンを押すと外れる（上の▼は外すと下がる戦力）
+		local cur = if curUid then view.equipment[curUid] else nil
+		if cur then
+			local h = 132
+			local r = row(1, "", pick == "", h)
+			well(r, I[tab], cur.rarity, cur.grade, Art.equip(cur), cur)
+			local icon = r:FindFirstChild("Icon") :: GuiObject?
+			if icon then
+				icon.Position = UDim2.fromOffset(10, (h - 66) // 2)
+			end
+			local vals = values(r, cur, ChestCommon.enchantLabel(cur, 17, true), 176)
+			local head =
+				Components.text({ text = Words.smith.equipped, size = 21, color = C.numHi, font = Tokens.font.display })
+			head.Name = "Equipped"
+			head.LayoutOrder = 0
+			head.ZIndex = 3
+			head.Parent = vals
+			local off = Components.button({
+				kind = "brown",
+				width = 148,
+				height = 66,
+				label = Words.unequip,
+				name = "UnequipNow",
+				onClick = function()
+					apply("")
+				end,
+			})
+			off.AnchorPoint = Vector2.new(1, 1)
+			off.Position = UDim2.new(1, -12, 1, -10)
+			off.ZIndex = 4
+			off.Parent = r
+			local loss = -EquipChoice.powerDelta(view, adv, tab, nil, master, deps)
+			if loss > 0 then
+				local d = Components.text({
+					text = "▼" .. HubState.formatNumber(loss),
+					size = 23,
+					color = C.warnDark,
+					font = Tokens.font.number,
+				})
+				d.Name = "Loss"
+				d.AnchorPoint = Vector2.new(0.5, 0)
+				d.Position = UDim2.new(1, -86, 0, 12)
+				d.ZIndex = 4
+				d.Parent = r
+			end
+		end
+		for i, c in list do
+			local item = view.equipment[c.uid]
+			-- エンチャント（最大3つ＋特産品の効果）は札に並べると行からはみ出すので、値の札の下に折り返す行で出す（D-410）。
+			-- 2行になる品の行だけ高くする
+			local enchant = ChestCommon.enchantLabel(item, 17, true)
+			local long = enchant ~= nil and #enchant.Text > 50 -- 1行（約50字）に収まらないときだけ高くする
+			local h = if long then 124 else 86
+			local r = row(1 + i, c.uid, pick == c.uid, h)
+			well(r, I[tab], item.rarity, item.grade, Art.equip(item), item)
+			local icon = r:FindFirstChild("Icon") :: GuiObject?
+			if icon then
+				icon.Position = UDim2.fromOffset(10, (h - 66) // 2)
+			end
+			values(r, item, enchant, 150)
 			local txt, col = deltaText(c)
 			delta(r, txt, col)
 		end
@@ -417,22 +475,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			name = if unequip then "Unequip" else "Equip",
 			glyph = "A",
 			onClick = function()
-				if busy or pick == nil then
-					return
-				end
-				busy = true
-				local r
-				if pick == "" then
-					r = Session.sendAndWait({ type = "Unequip", adventurerUid = uid, slot = tab })
-				else
-					r = Session.sendAndWait({ type = "Equip", adventurerUid = uid, equipmentUid = pick })
-				end
-				busy = false
-				if r and r.ok then
-					Sfx.play("equip_change") -- 装備の金具の音（D-393）
-					api.close()
-				else
-					render()
+				if pick ~= nil then
+					apply(pick)
 				end
 			end,
 		})
