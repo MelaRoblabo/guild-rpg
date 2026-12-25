@@ -12,12 +12,12 @@ return {
 	worlds = {
 		{ id = "meadow", minutes = 8, wait = 3, badgeId = 1832740761967553, badgeIdProd = 1383407658786593 }, -- 光の大草原：初日をやめる前（1回15分の人）
 		{ id = "ocean", minutes = 20, wait = 5, badgeId = 4008418008995361, badgeIdProd = 4364154841625551 }, -- 部屋が海に沈む：1回目の転生のあと（1回15分の人の2回目の間に）
-		{ id = "dragon", minutes = 36, wait = 10, badgeId = 0, badgeIdProd = 431240616764510 }, -- 竜の宝：一番派手なものを、早くやめる人にも見せる
+		{ id = "dragon", minutes = 36, wait = 10, badgeId = 3120246649806685, badgeIdProd = 431240616764510 }, -- 竜の宝：一番派手なものを、早くやめる人にも見せる
 		{ id = "clockwork", minutes = 62, wait = 10, badgeId = 3066468105946476, badgeIdProd = 2123091338911827 }, -- からくり宝箱：2回目の転生のあとの長い谷
 		{ id = "pillar", minutes = 82, wait = 10, badgeId = 2675572364802754, badgeIdProd = 2461195850384453 }, -- 天を貫く光の柱：同じ谷の後半
-		{ id = "starforge", minutes = 112, wait = 10, badgeId = 0, badgeIdProd = 0 }, -- 星の鍛冶場：地下大迷宮のあと
-		{ id = "worldtree", minutes = 142, wait = 10, badgeId = 2220203290827159, badgeIdProd = 0 }, -- 世界樹：4回目の転生のあと
-		{ id = "warp", minutes = 175, wait = 10, badgeId = 0, badgeIdProd = 0 }, -- 異空間ワープ：ルーチンになる手前
+		{ id = "starforge", minutes = 112, wait = 10, badgeId = 3640914382396395, badgeIdProd = 2644762795187036 }, -- 星の鍛冶場：地下大迷宮のあと
+		{ id = "worldtree", minutes = 142, wait = 10, badgeId = 2220203290827159, badgeIdProd = 1977088548876657 }, -- 世界樹：4回目の転生のあと
+		{ id = "warp", minutes = 175, wait = 10, badgeId = 4084460553068340, badgeIdProd = 351882525289440 }, -- 異空間ワープ：ルーチンになる手前
 	},
 	quietMinutes = 5, -- 大きな出来事からこの分だけたったら「谷」とみなす
 	gapMinutes = 10, -- 初出しは、前の別の世界の演出（初出しも2回目からも）から必ずこの分だけあける（長く遊んだあとの人にも続けて出さない）
@@ -25,8 +25,8 @@ return {
 	warmMinutes = 4, -- 初出しのこの分だけ前から、絵と音を裏で読み始める（始めた直後の読み込みに重ねない）
 	-- 8種すべてを見た人のバッジ。requires は8種の鍵（全部見るまで付かない）
 	allBadge = {
-		badgeId = 0,
-		badgeIdProd = 0,
+		badgeId = 800851097135223,
+		badgeIdProd = 1272472303692806,
 		requires = { "meadow", "ocean", "worldtree", "clockwork", "pillar", "starforge", "dragon", "warp" },
 	},
 	-- 当てる品。maxRarity レアリティの上限（その山の表の一番上も超えない）。rolls 条件に合う品が出るまで引く回数の上限（出なければ次の開封へ持ち越す）
