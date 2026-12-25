@@ -664,7 +664,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		panel.Name = "Formation"
 		panel.Parent = body
-		Rich.rim(panel)
 		local plaque = panel:FindFirstChild("TitlePlaque") :: Frame?
 		-- パーティのタブがあるときは、タブの顔が今のパーティを示すので、題の札には顔を付けない（D-524）
 		local showTabs = #view.parties >= 2 and not previewing()
@@ -1533,7 +1532,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = Words.cancel,
 				name = "Cancel",
 				glyph = "Y",
-				rich = true,
 				onClick = function()
 					equipMode, bestMode = false, false
 					render()
@@ -1549,7 +1547,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = if forming then Words.form else Words.equip,
 				name = if forming then "Form" else "Equip",
 				glyph = "A",
-				rich = true,
 				onClick = function()
 					if busy then
 						return
@@ -1576,7 +1573,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					label = Words.undo,
 					name = "Undo",
 					glyph = "Y",
-					rich = true,
 					onClick = doUndo,
 				})
 				u.LayoutOrder = 0
@@ -1592,7 +1588,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					label = Words.bestParty,
 					name = "BestParty",
 					glyph = "Y",
-					rich = true,
 					reason = Words.reason.alreadyBest,
 					onClick = function()
 						if bestSlots and not busy then
@@ -1613,7 +1608,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = Words.autoEquip,
 				name = "AutoEquip",
 				glyph = "X",
-				rich = true,
 				reason = Words.reason.noBetterGear, -- 付け替えがなくても押せて理由を出す（D-266 ④）
 				onClick = function()
 					if #plan > 0 then
@@ -1648,7 +1642,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = Words.go,
 				name = "Go",
 				glyph = "A",
-				rich = true,
 				onClick = function()
 					-- 行けるダンジョンの一覧の窓（パーティの面の Go と同じ：D-282）。選ぶとこのパーティで出発する
 					api.open("DungeonPick", { partyIndex = partyIndex })

@@ -13,6 +13,7 @@ local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local HireCommon = require("./HireCommon")
 local Motion = require("../../ui/Motion")
+local Rich = require("../../ui/Rich")
 local Nav = require("../../ui/Nav")
 local Session = require("../../Session")
 local Sfx = require("../../audio/Sfx")
@@ -111,8 +112,13 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	end
 	local candidate = h.candidates[h.pickedIndex]
 	local portrait = HireCommon.portrait(frame, candidate)
+	HireCommon.card(portrait, candidate)
 	local panel = HireCommon.statPanel(frame, candidate, h.currentRoll, nil, true) -- Total は各行が決まるたびに増やす
 	panel.totalValue.Text = "0"
+	-- 開き方：2枚の面がせり出し、カードがめくれて顔が見える（D-526）
+	Rich.rise(portrait, 0, -30)
+	Rich.deal(portrait, 0)
+	Rich.rise(panel.frame, 0.04, 50)
 	-- 進行中は × を薄くする（介入しない：D-220）
 	local close = HireCommon.closeTopRight(frame, api.close)
 	close.BackgroundTransparency = 0.5
@@ -166,6 +172,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		stopPulse = Motion.pulse(panel.total)
 		local word = string.upper(if tier == "amazing" then Words.amazing else Words.greatTier) .. "!"
 		Motion.stamp(portrait, word, fx.color, fx.stamp)
+		Rich.surge(panel.frame, portrait, if tier == "amazing" then 0.9 else 0.5)
 	end
 	task.spawn(function()
 		task.wait(0.3)

@@ -37,7 +37,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local showingPrevious = params ~= nil and (params :: any).previous == true and h.previousRoll ~= nil
 	local roll = if showingPrevious then h.previousRoll else h.currentRoll
 	local prev = if showingPrevious then nil else h.previousRoll
-	HireCommon.portrait(frame, candidate)
+	HireCommon.card(HireCommon.portrait(frame, candidate), candidate)
 	local panel = HireCommon.statPanel(frame, candidate, roll, prev)
 	HireCommon.closeTopRight(frame, api.close)
 

@@ -834,6 +834,19 @@ local function skinnedPanel(p: PanelProps): (Frame, Frame)
 	frame.ZIndex = 2
 	frame.Parent = outer
 	fill.Name = "Fill"
+	-- 縁の真鍮に当たる光：右上が明るく、左下が暗い（D-526）
+	local rim = frame:FindFirstChild("Rim")
+	if rim then
+		new("UIGradient", {
+			Rotation = 115,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 246, 226)),
+				ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 226, 188)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 116, 92)),
+			}),
+			Parent = rim,
+		})
+	end
 	local inset = (skinOf("frame") or { inset = Tokens.spacing.frame }).inset
 	local padTop = if p.title then Tokens.spacing.panelPadPlaque else Tokens.spacing.panelPad
 	local content: Frame = new("Frame", {
@@ -923,7 +936,7 @@ export type ButtonProps = {
 	glyph: string?, -- ゲームパッドの印
 	onClick: (() -> ())?,
 	reason: string?, -- 押せない色のときに押すと出す理由（1行の吹き出し2秒：D-264 ②）
-	rich: boolean?, -- 手応えの強いボタン（ui/Rich の press。D-526）
+	rich: boolean?, -- 手応え（ui/Rich の press。D-526）。false で前の小さい沈み方
 	blocked: { reason: string, target: string }?, -- 押せない色で押したとき計測に知らせる種類（D-390 Blocked。Track）
 }
 
@@ -1143,7 +1156,7 @@ function Components.button(p: ButtonProps): Frame
 		add(pill)
 	end
 	if enabled then
-		if p.rich then
+		if p.rich ~= false then
 			-- Rich は Components を使うので、ここで読み込む
 			local Rich = require("./Rich") :: any
 			Rich.press(holder, face, lip)

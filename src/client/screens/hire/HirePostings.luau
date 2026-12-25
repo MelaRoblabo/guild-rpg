@@ -409,17 +409,20 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		return UDim2.new(0.5, x, 0, rowY)
 	end
 
+	local first = true -- 開いたときは、票が上から順に机へ落ちてくる
 	local function refresh()
 		for i, s in sheets do
 			local on = selected == i
 			s.ring.Transparency = if on then 0 else 1
 			s.button.ZIndex = if on then 40 else 2
 			s.growth.Visible = growthOpen == i
-			local info = TweenInfo.new(MOVE, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			local delay = if first then 0.05 + (i - 1) * 0.08 else 0
+			local info = TweenInfo.new(MOVE, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, delay)
 			TweenService:Create(s.button, info, { Position = if on then UDim2.new(0.5, 0, 0, bigY) else slotPos(i) })
 				:Play()
 			TweenService:Create(s.zoom, info, { Scale = if on then BIG else fit }):Play()
 		end
+		first = false
 		scrim.Visible = selected ~= nil
 		if selected ~= nil then
 			scrim.BackgroundTransparency = 1
@@ -502,6 +505,10 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		local s = sheet(c, i, Formation.fillsLine(view, joinIndex, c.jobId, master))
 		s.button.Position = slotPos(i)
 		s.zoom.Scale = fit
+		if not Motion.reduced() then
+			s.button.Position -= UDim2.fromOffset(0, 620)
+			s.zoom.Scale = fit * 1.25
+		end
 		s.button.Parent = frame
 		sheets[i] = s
 		s.button.Activated:Connect(function()

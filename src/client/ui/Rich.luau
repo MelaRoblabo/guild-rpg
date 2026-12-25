@@ -5,7 +5,6 @@
 --   card         人物のカード：裏からめくれて現れ、触ると傾いて箔と光沢が光る。枠は転生の回数で9段に変わる
 --   surge        強くなった瞬間：枠を光が走り、人物の後ろが輝き、火の粉が散る
 --   seat         装備がはまる：上から打ち込まれて止まり、光が横切る
---   rim          枠の金属に当たる光（右上が明るく、左下が暗い）
 -- レイアウト（位置・大きさの最後の値）は変えない。「点滅を減らす」（D-145）なら、開く動き・火の粉・ゆらぎは出さない。
 -- 画面は操作のたびに作り直されるので、動き続ける物は時計（os.clock）から位置を決める（作り直しても途切れない）。
 -- ここの値は見た目の調整用（ゲームの数値ではない）。
@@ -611,6 +610,8 @@ function Rich.card(
 	local flatBack = flat(clip, Art.fx("cardback"), CARD_W, CARD_H, 0, 0, 2)
 	flatBack.Position = UDim2.fromScale(0.5, 0.5)
 	flatBack.Visible = false
+	flatBack.BackgroundColor3 = Color3.fromRGB(38, 26, 20) -- 絵が届く前の一瞬、職の色の板が見えないように
+	flatBack.BackgroundTransparency = 0
 
 	-- ★（転生の回数。5つからは小さくして1列に収める）
 	local star = if grade <= 4 then 1.25 else 0.98
@@ -802,28 +803,6 @@ function Rich.deal(panel: GuiObject, delay: number)
 end
 
 ---------------------------------------------------------------------------
--- 枠に当たる光
-
--- 窓の縁：光の来る側（右上）を明るく、遠い側を暗くする。
--- ゆらさない（枠の裏で何かが点滅しているように見えた）
-function Rich.rim(panel: GuiObject)
-	local frame = panel:FindFirstChild("Frame")
-	local rim = frame and frame:FindFirstChild("Rim")
-	if not (rim and rim:IsA("ImageLabel")) then
-		return
-	end
-	new("UIGradient", {
-		Rotation = 115, -- 右上から左下へ
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 246, 226)),
-			ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 226, 188)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 116, 92)),
-		}),
-		Parent = rim,
-	})
-end
-
----------------------------------------------------------------------------
 -- 開き方
 
 -- 部品の大きさ（基準の単位）。親に対する割合で決まる部品は、実際の大きさから求める
@@ -836,18 +815,22 @@ local function extent(g: GuiObject): Vector2
 end
 
 -- 枠：奥（小さく・少し下）からせり出す
-local function rise(panel: GuiObject, delay: number, fromX: number)
+-- slide：大きさは変えずに寄せるだけ（格子の並ぶ窓。縮めると列の数が変わって並びがずれる）
+function Rich.rise(panel: GuiObject, delay: number, fromX: number, slide: boolean?)
+	if Motion.reduced() then
+		return
+	end
 	local s = scaleOf(panel, "EnterScale")
 	local home, anchor, size = panel.Position, panel.AnchorPoint, extent(panel)
 	drive(panel, delay, 0.34, function(k)
 		local e = ease(k, Enum.EasingStyle.Back)
-		local v = 0.82 + 0.18 * e
+		local v = if slide then 1 else 0.82 + 0.18 * e
 		s.Scale = v
 		-- 縮めても枠の真ん中が動かないように、基準点の分を戻す
 		panel.Position = home
 			+ UDim2.fromOffset(
 				size.X * (1 - v) * (0.5 - anchor.X) + fromX * (1 - e),
-				size.Y * (1 - v) * (0.5 - anchor.Y) + 26 * (1 - e)
+				size.Y * (1 - v) * (0.5 - anchor.Y) + (if slide then 70 else 26) * (1 - e)
 			)
 	end)
 end
@@ -875,11 +858,11 @@ function Rich.enter(e: Enter)
 	end
 	local left = e.left
 	if left then
-		rise(left, 0, -30)
+		Rich.rise(left, 0, -30)
 		Rich.deal(left, 0)
 	end
 	if e.right then
-		rise(e.right, 0.04, if left then 50 else 0)
+		Rich.rise(e.right, 0.04, if left then 50 else 0)
 	end
 	for i, c in e.cards or {} do
 		Rich.deal(c, 0.1 + (i - 1) * 0.09)

@@ -284,7 +284,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		panel.Name = "Stats"
 		panel.Parent = body
-		Rich.rim(panel)
 		-- 札は1枚：職業・転生・Lv・戦力（D-500）。戦力が変わった分は札の上に浮かべる
 		local tags: Frame
 		local function putTags(level: number, now: any, float: boolean)
@@ -709,7 +708,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = Words.autoEquip,
 				name = "AutoEquip",
 				glyph = "X",
-				rich = true,
 				reason = Words.reason.noBetterGear,
 				onClick = function()
 					if can and not busy then
@@ -745,7 +743,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = Words.addToParty,
 				name = "AddToParty",
 				glyph = "X",
-				rich = true,
 				reason = Words.reason.partyOut,
 				onClick = function()
 					if target == nil then
@@ -795,7 +792,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				cost = HubState.formatNumber(cost),
 				name = "Rebirth",
 				glyph = "A",
-				rich = true,
 				onClick = function()
 					local id, prm = RebirthCommon.entry(view, uid)
 					api.open(id, prm)
@@ -852,7 +848,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					costIcon = if useTicket then Art.item(Training.TICKET) else nil,
 					name = if useTicket then "TrainTicket" else "Train",
 					glyph = if useTicket then "Y" else "A",
-					rich = true,
 					reason = why,
 					onClick = function()
 						if held then

@@ -21,6 +21,7 @@ local HireCommon = require("./HireCommon")
 local Guide = require("../../hub/Guide")
 local HubState = require("../../hub/HubState")
 local Motion = require("../../ui/Motion")
+local Rich = require("../../ui/Rich")
 local Nav = require("../../ui/Nav")
 local Portrait = require("../../ui/Portrait")
 local Root = require("../../ui/Root")
@@ -72,6 +73,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		appearanceId = adv.appearanceId,
 	}
 	local portrait = HireCommon.portrait(frame, candidate)
+	HireCommon.card(portrait, candidate)
 	local panel = HireCommon.statPanel(frame, candidate, adv.baseStats, nil)
 	panel.frame.Visible = false
 
@@ -231,6 +233,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			stamp.Position = UDim2.new(1, -70, 1, -70)
 			panel.frame.Visible = true
 			actions.Visible = true
+			Rich.enter({ right = panel.frame, rows = { actions }, bars = {}, wells = {}, main = add })
 		end
 	end)
 	return { frame = frame, scrim = 1 }

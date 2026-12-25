@@ -8,7 +8,9 @@ local Hiring = require("@game/ReplicatedStorage/Core/Hiring")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
+local JobChangeCommon = require("../jobchange/JobChangeCommon")
 local Portrait = require("../../ui/Portrait")
+local Rich = require("../../ui/Rich")
 local Root = require("../../ui/Root")
 local Screen = require("../Screen")
 local Tokens = require("../../ui/Tokens")
@@ -92,6 +94,18 @@ function HireCommon.portrait(parent: Frame, candidate: any)
 		star.Parent = content
 	end
 	return frame
+end
+
+-- 肖像を冒険者の詳細と同じカードにする（D-525）。雇うときは転生0回の枠、特別な訪問者は虹の箔
+function HireCommon.card(portrait: GuiObject, candidate: any)
+	local job = master.jobs[candidate.jobId]
+	local line = JobChangeCommon.LINE_COLORS[if job then job.line else "warrior"]
+	Rich.card(
+		portrait,
+		candidate.appearanceId,
+		if line then line.tint else C.bronzeHi,
+		{ grade = 0, foil = candidate.kind == "unique" }
+	)
 end
 
 -- Total の段（D-283）："great"・"amazing"・nil。境目はマスターデータ（K.hireTotalGreat・K.hireTotalAmazing）

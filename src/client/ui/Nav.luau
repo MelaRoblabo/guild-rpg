@@ -240,6 +240,15 @@ local function sfx(key: string)
 	Sfx.play(key)
 end
 
+-- 開いたときの共通の動き（ui/RichOpen）。部品の側から読み込みが回らないよう、使うときに読み込む
+local function enter(id: string)
+	local top = layers[#layers]
+	if top and top.built.frame.Parent then
+		local RichOpen = require("./RichOpen") :: any
+		RichOpen.play(id, top.built.frame)
+	end
+end
+
 Nav.guard = nil :: ((id: string, params: any?) -> boolean)?
 
 function Nav.open(id: string, params: any?)
@@ -252,17 +261,22 @@ function Nav.open(id: string, params: any?)
 		destroyLayer(table.remove(layers, 1) :: any)
 	end
 	table.insert(layers, makeLayer(id, params))
+	enter(id)
 	sfx("ui_open_panel")
 	Nav.changed:fire(Nav.topId())
 end
 
 function Nav.replace(id: string, params: any?)
+	local was = Nav.topId()
 	stack:replace(id, params)
 	local top = table.remove(layers)
 	if top then
 		destroyLayer(top)
 	end
 	table.insert(layers, makeLayer(id, params))
+	if was ~= id then -- 同じ画面の作り直しでは動かさない
+		enter(id)
+	end
 	Nav.changed:fire(Nav.topId())
 end
 
