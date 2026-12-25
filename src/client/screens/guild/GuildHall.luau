@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Training = require("@game/ReplicatedStorage/Core/Training")
+local Art = require("../../ui/Art")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local ExpandInfo = require("../../guild/ExpandInfo")
@@ -38,6 +39,7 @@ local new = Create.new
 local CHILDREN = Create.Children
 
 local STEM = 30 -- 札から場所へ下ろす線の長さ
+local NORA = 88 -- 台詞の左の Nora の顔
 local FACE = 40 -- 駒の頭の上の顔の丸
 local FACE_TAP = 96 -- 顔から人形の足もとまで（押せる高さ）
 local TITLE_W, CLOSE_W, CORNER_H = 300, 160, 66 -- 札がよける、左上の題と右上の×の幅と高さ
@@ -414,6 +416,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				Parent = body,
 			})
 			face.Activated:Connect(tap(function()
+				HallStage.focusPawn(p.uid)
 				api.open("AdvDetail", { uid = p.uid })
 			end))
 			table.insert(follow, function()
@@ -430,9 +433,32 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			local bubble = Components.speechBubble(HallInfo.tip(f, now), 620)
 			bubble.Name = "Tip"
 			bubble.AnchorPoint = Vector2.new(0, 1)
-			bubble.Position = UDim2.new(0, 40, 1, -28)
+			bubble.Position = UDim2.new(0, 40 + NORA - 12, 1, -28)
 			bubble.ZIndex = 9
 			bubble.Parent = body
+			-- 話している Nora の顔（設定の声の行と同じ部品と切り抜き）
+			local face, fill = Components.skin("well", {
+				name = "NoraFace",
+				anchor = Vector2.new(0, 1),
+				position = UDim2.new(0, 40, 1, -20),
+				size = UDim2.fromOffset(NORA, NORA),
+				material = "well",
+			})
+			face.ZIndex = 10
+			fill.ClipsDescendants = true
+			Components.corner(9).Parent = face
+			Components.stroke(C.bronzeHi, 3).Parent = face
+			face.Parent = body
+			local art: Frame = new("Frame", {
+				Name = "Art",
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.new(0.5, 0, 0, -6),
+				Size = UDim2.fromOffset(NORA * 2.2, NORA * 2.6),
+				ZIndex = 11,
+				Parent = fill,
+			})
+			Art.put(art, Art.npc("npc_receptionist"))
 		end
 		for _, fn in follow do
 			fn()
@@ -560,6 +586,7 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	local step = RunService.RenderStepped:Connect(function(dt: number)
 		if ready and Nav.topId() == "GuildHall" then
 			if staged then
+				HallStage.unfocus()
 				HallStage.orbit(dt)
 			end
 			for _, fn in follow do

@@ -13,6 +13,7 @@
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local ExpandInfo = require("../../guild/ExpandInfo")
+local HallStage = require("../../guild/HallStage")
 local HubState = require("../../hub/HubState")
 local Nav = require("../../ui/Nav")
 local Root = require("../../ui/Root")
@@ -40,12 +41,22 @@ local ICON = {
 local SUMMARY_W = 320
 local ROW_H, ROW_GAP = 66, 8 -- 一覧の行の高さと間
 local LIST_PAD_V = 58 -- 一覧の面の中身の上下の余白の合計（枠 10×2＋上 24＋下 14：Components.panel）
+-- 選んだ拡張 → 後ろの模型で寄る場所
+local PLACE = {
+	partySlots = "partySlots",
+	candidateSlots = "hire",
+	rosterSize = "rosterSize",
+	warehouseSize = "warehouseSize",
+	trainingLevel = "training",
+}
 local DIM = 0.55 -- 背景の絵の上の暗い膜（札を読みやすく）
 
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local band = Root.bandBottom()
 	local frame = Screen.scene("Expand")
-	Screen.backdrop(frame, "guild_hall", DIM)
+	if not HallStage.isOpen() then
+		Screen.backdrop(frame, "guild_hall", DIM) -- 模型がないときだけ絵を敷く
+	end
 	Screen.title(frame, "@expand", Words.upgrades)
 	-- 閉じるのは右上の ×（D-460）
 	Screen.closeTopRight(frame, function()
@@ -58,6 +69,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		Parent = frame,
 	})
 	local select = (params and (params :: any).kind) or "partySlots"
+	local placed: string? = nil -- 後ろの模型で寄っている拡張
 	local busy = false
 	local render: () -> ()
 	-- 転生のやり方の窓（D-497）
@@ -67,6 +79,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 	render = function()
 		body:ClearAllChildren()
+		if placed ~= select then
+			placed = select
+			HallStage.focus(PLACE[select] or "warehouseSize", true)
+		end
 		local view = Session.view
 		if view == nil then
 			return

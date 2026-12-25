@@ -12,6 +12,7 @@
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Party = require("@game/ReplicatedStorage/Core/Party")
+local HallStage = require("../../guild/HallStage")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local HireCommon = require("./HireCommon")
@@ -102,7 +103,12 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	end
 	local band = Root.bandBottom()
 	local frame = HireCommon.scene("HireDesk")
-	Screen.backdrop(frame, "guild_hall", 0.55) -- 背景の絵の上に暗い膜（札を読みやすく）
+	-- 背景は後ろの模型（その場所へ寄る）。模型がないときだけ、絵の上に暗い膜を重ねて敷く
+	if HallStage.isOpen() then
+		HallStage.focus("hire")
+	else
+		Screen.backdrop(frame, "guild_hall", 0.55)
+	end
 	-- 閉じるのは右上の ×（ギルドのほかの画面とそろえる：D-461）
 	Screen.closeTopRight(frame, function()
 		api.close()

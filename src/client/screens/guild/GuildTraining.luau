@@ -19,6 +19,7 @@ local TweenService = game:GetService("TweenService")
 local Formulas = require("@game/ReplicatedStorage/Core/Formulas")
 local Party = require("@game/ReplicatedStorage/Core/Party")
 local Training = require("@game/ReplicatedStorage/Core/Training")
+local HallStage = require("../../guild/HallStage")
 local Components = require("../../ui/Components")
 local Create = require("../../ui/Create")
 local TrainHold = require("../../guild/TrainHold")
@@ -196,7 +197,12 @@ type Anim = { level: number, ratio: number, gain: number, stats: { [string]: num
 local function build(params: any?, api: Nav.Api): Nav.Built
 	local band = Root.bandBottom()
 	local frame = Screen.scene("GuildTraining")
-	Screen.backdrop(frame, "guild_hall", DIM)
+	-- 背景は後ろの模型（その場所へ寄る）。模型がないときだけ、絵の上に暗い膜を重ねて敷く
+	if HallStage.isOpen() then
+		HallStage.focus("training", true)
+	else
+		Screen.backdrop(frame, "guild_hall", DIM)
+	end
 	Screen.title(frame, "@train", Words.training)
 	-- 閉じるのは右上の ×（2026-12-17 ユーザーの判断で Back から変えた：D-460）
 	Screen.closeTopRight(frame, function()

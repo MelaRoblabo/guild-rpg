@@ -42,6 +42,12 @@ local YAW_MAX = math.rad(55)
 local PITCH_MIN, PITCH_MAX = math.rad(22), math.rad(60)
 local ZOOM_MIN = 0.45 -- いちばん寄ったときの距離の割合（1＝全体が入る）
 local PAN_MAX = 7 -- 寄ったときに見る点を動かせる幅
+-- 上に別の画面を重ねたとき：その場所へ寄って止まる（背景でそのあたりが見える）
+local FOCUS_ZOOM = 0.5
+local ABOVE_PANEL = Vector2.new(0, 0.33) -- 一覧の面の上の帯
+local BESIDE_CARD = Vector2.new(-0.09, -0.02) -- 冒険者の詳細の、カードと面の間
+local FOCUS_SPEED, HAND_SPEED = 4, 12 -- 目標へ追いつく速さ（寄る・戻る／指の操作）
+local FOCUS_SECONDS = 1.6 -- 寄りきったら止める（画面の裏で動かし続けない）
 local ROOF_UP = CFrame.new(0, 3.4, -3.2) * CFrame.Angles(math.rad(-10), 0, 0)
 
 type Stage = {
@@ -59,8 +65,13 @@ type Stage = {
 	pitch: number,
 	zoom: number,
 	pan: Vector3, -- 見る点のずれ（模型の向きで）
-	now: { yaw: number, pitch: number, zoom: number, pan: Vector3 }, -- 目標へなめらかに追いつく今の値
+	shift: Vector2, -- 寄った場所を画面の真ん中からずらす割合（右・上）
+	now: { yaw: number, pitch: number, zoom: number, pan: Vector3, shift: Vector2 }, -- 目標へなめらかに追いつく今の値
 	phase: number, -- 振れの進み
+	focus: Vector3?, -- 寄っている場所（模型の向きで。nil は寄っていない）
+	settle: number, -- 寄る動きの残りの秒
+	speed: number,
+	ready: boolean, -- 開ききった
 	rest: number, -- また振れ始めるまでの残りの秒
 }
 local stage: Stage? = nil
@@ -223,7 +234,9 @@ local function shotOf(s: Stage, cam: Camera): (CFrame, Vector3)
 	local dir = s.base:VectorToWorldSpace(
 		Vector3.new(math.sin(yaw) * math.cos(n.pitch), math.sin(n.pitch), math.cos(yaw) * math.cos(n.pitch))
 	)
-	return CFrame.lookAt(at + dir * dist, at), at
+	local h = 2 * dist * half
+	local w = h * view.X / math.max(1, view.Y)
+	return CFrame.lookAt(at + dir * dist, at) * CFrame.new(-n.shift.X * w, -n.shift.Y * h, 0), at
 end
 
 -- 毎フレーム（ギルドの画面が一番上にある間だけ画面から呼ぶ）
@@ -234,26 +247,93 @@ function HallStage.orbit(dt: number)
 	end
 	FxCamera.begin() -- 上に重ねた画面の演出（転生・転職）が地図へ返していたら、取り直す
 	s.rest = math.max(0, s.rest - dt)
-	if s.rest <= 0 and not Motion.reduced() then
+	if s.rest <= 0 and s.focus == nil and not Motion.reduced() then
 		s.phase += dt * 2 * math.pi / SWAY_SECONDS
 	end
 	local n = s.now
-	local k = 1 - math.exp(-dt * 12)
+	local k = if Motion.reduced() then 1 else 1 - math.exp(-dt * s.speed)
 	n.yaw += (s.yaw - n.yaw) * k
 	n.pitch += (s.pitch - n.pitch) * k
-	n.zoom += (s.zoom - n.zoom) * k
-	n.pan = n.pan:Lerp(s.pan, k)
+	n.zoom += ((if s.focus then FOCUS_ZOOM else s.zoom) - n.zoom) * k
+	n.pan = n.pan:Lerp(s.focus or s.pan, k)
+	n.shift = n.shift:Lerp(if s.focus then s.shift else Vector2.zero, k)
 	local shot, at = shotOf(s, cam)
 	FxCamera.cut(shot, if Motion.reduced() then nil else FOV)
 	cam.CFrame = shot -- 同じフレームの札の位置とそろえる
 	MapAmbience.pinFocus(at, 9)
 end
 
+-- 寄る動き。ギルドの画面が上に隠れている間は orbit が呼ばれないので、ここで止まるまで進める
+local moving = false
+local function settle(s: Stage)
+	if moving or not s.ready then
+		return
+	end
+	moving = true
+	task.spawn(function()
+		while stage == s and s.focus and s.settle > 0 do
+			local dt = RunService.RenderStepped:Wait()
+			if stage == s and s.focus and s.ready then
+				s.settle -= dt
+				HallStage.orbit(dt)
+			end
+		end
+		moving = false
+	end)
+end
+
+local function focusAt(world: Vector3, shift: Vector2)
+	local s = stage
+	if s then
+		s.focus = s.base:PointToObjectSpace(world) - Vector3.new(0, LOOK_Y, 0)
+		s.shift = shift
+		s.settle, s.speed = FOCUS_SECONDS, FOCUS_SPEED
+		settle(s)
+	end
+end
+
+-- 場所（Spots の名前）へ寄る。under＝画面の下のほうを一覧の面が覆う画面：場所を上の見えている帯へ出す
+function HallStage.focus(id: string, under: boolean?)
+	local s = stage
+	local spots = s and s.model:FindFirstChild("Spots")
+	local box = spots and spots:FindFirstChild(id) :: BasePart?
+	local home = template()
+	if s and box and home then
+		-- 開く途中は模型が縮んでいるので、元の模型の中の位置から求める
+		local at = home:GetPivot():PointToObjectSpace(((home :: any).Spots[id] :: BasePart).Position)
+		focusAt(s.base:PointToWorldSpace(at), if under then ABOVE_PANEL else Vector2.zero)
+	end
+end
+
+-- 待機中の冒険者の人形へ寄る
+function HallStage.focusPawn(uid: string)
+	local s = stage
+	local p = s and s.pawns[uid]
+	if p then
+		focusAt(p.stand.Position + Vector3.new(0, 0.7, 0), BESIDE_CARD)
+	end
+end
+
+-- ギルドの画面に戻った：元の見え方へ引く
+function HallStage.unfocus()
+	local s = stage
+	if s and s.focus then
+		s.focus = nil
+		s.speed = FOCUS_SPEED
+		s.rest = 1
+	end
+end
+
+-- 模型が開いているか（上に重ねる画面は、開いていれば背景の絵を敷かずに模型を透かす）
+function HallStage.isOpen(): boolean
+	return stage ~= nil
+end
+
 -- 指・マウスで回す（画面の幅に対する割合）
 function HallStage.turn(dx: number, dy: number)
 	local s = stage
 	if s then
-		s.rest = REST
+		s.rest, s.speed = REST, HAND_SPEED
 		s.yaw = math.clamp(s.yaw - dx * math.rad(130), -YAW_MAX, YAW_MAX)
 		s.pitch = math.clamp(s.pitch + dy * math.rad(90), PITCH_MIN, PITCH_MAX)
 	end
@@ -265,7 +345,7 @@ function HallStage.zoom(ratio: number, screenPos: Vector2)
 	if s == nil or cam == nil then
 		return
 	end
-	s.rest = REST
+	s.rest, s.speed = REST, HAND_SPEED
 	local zoom = math.clamp(s.zoom * ratio, ZOOM_MIN, 1)
 	local ray = cam:ScreenPointToRay(screenPos.X, screenPos.Y)
 	local from, dir = s.base:PointToObjectSpace(ray.Origin), s.base:VectorToObjectSpace(ray.Direction)
@@ -317,9 +397,14 @@ function HallStage.open(look: Look, onReady: () -> ())
 		pitch = PITCH,
 		zoom = 1,
 		pan = Vector3.zero,
-		now = { yaw = 0, pitch = PITCH, zoom = 1, pan = Vector3.zero },
+		shift = Vector2.zero,
+		now = { yaw = 0, pitch = PITCH, zoom = 1, pan = Vector3.zero, shift = Vector2.zero },
 		phase = 0,
 		rest = 0,
+		focus = nil,
+		settle = 0,
+		speed = HAND_SPEED,
+		ready = false,
 	}
 	stage = s
 	for _, d in guild:GetDescendants() do
@@ -345,6 +430,13 @@ function HallStage.open(look: Look, onReady: () -> ())
 	table.sort(s.lights, function(a, b)
 		return (a.bulb:GetAttribute("Order") or 0) < (b.bulb:GetAttribute("Order") or 0)
 	end)
+	local function finish()
+		s.ready = true
+		if s.focus then
+			settle(s) -- 開いている途中に、もう次の画面が重なっていた
+		end
+		onReady()
+	end
 	applyLevels(s, look.levels, false)
 	placePawns(s, look.pawns)
 	model:PivotTo(base)
@@ -363,7 +455,7 @@ function HallStage.open(look: Look, onReady: () -> ())
 		end
 		task.delay(0.1, function()
 			if my == seq then
-				onReady()
+				finish()
 			end
 		end)
 		return
@@ -391,7 +483,7 @@ function HallStage.open(look: Look, onReady: () -> ())
 	end
 	task.delay(T.ready, function()
 		if my == seq then
-			onReady()
+			finish()
 		end
 	end)
 end
@@ -413,6 +505,8 @@ function HallStage.close()
 	end
 	seq += 1
 	local my = seq
+	s.ready = false
+	s.focus = nil
 	local seconds = if Motion.reduced() then 0 else T.close
 	FxCamera.finish(seconds)
 	MapAmbience.pinFocus(nil)
