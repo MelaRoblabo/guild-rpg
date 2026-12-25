@@ -186,6 +186,21 @@ function AutoSell.apply(state: any, uids: { string }, master: any): ({ string },
 	return kept, sold, gold
 end
 
+-- 束に入れたあとで品の中身が変わったとき（別の世界の演出のグレードの上乗せ）、束の写しと売値を今の品に合わせる
+function AutoSell.refreshEntry(state: any, uid: string, master: any)
+	local item = state.equipment[uid]
+	local b = state.chestBatch
+	if item == nil or b == nil then
+		return
+	end
+	for _, e in b.entries do
+		if e.uid == uid and not e.sold then
+			e.item = snapshot(item)
+			e.price = Inventory.equipmentSellPrice(item, master)
+		end
+	end
+end
+
 export type Totals = {
 	items: number, -- 束の品の数
 	kept: number, -- 倉庫に残っている品（装備した品を含まない）

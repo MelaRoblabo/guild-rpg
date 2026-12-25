@@ -369,7 +369,7 @@ M7b-4 で置いた候補（すべて仮。M7b-6）：デイリーは5種類（�
 | `batch.foreshadow` / `batch.swarm` | 束で一番良い段ごとの、先読み・群予告の確率 |
 
 - 値はすべて仮（M8-FX で自動プレイと実機で調整する）。
-- `ChestFxWorlds.luau`（D-518・D-519・D-522・D-523）：別の世界の開封演出の初出し。`worlds`（`{ id, minutes, wait, badgeId, badgeIdProd }`。表の順に見せる。`minutes` は遊んだ時間の累計〔昇順〕、`wait` は静かになるのを待つ上限〔分〕。番号は Roblox のバッジで、0 は「まだない」）・`allBadge`（8種すべて見た人のバッジ。`requires` に8種の鍵）と `first`（初めて見せる品：`maxRarity`・`rolls`・`tierBelow`）、`quietMinutes`・`gapMinutes`・`repeatMinutes`（2回目からの間隔）・`warmMinutes`。使い方は 06章 §25d。
+- `ChestFxWorlds.luau`（D-518・D-519・D-522・D-523・D-533）：別の世界の開封演出の初出し。`worlds`（`{ id, minutes, wait, badgeId, badgeIdProd }`。表の順に見せる。`minutes` は遊んだ時間の累計〔昇順〕、`wait` は静かになるのを待つ上限〔分〕。番号は Roblox のバッジで、0 は「まだない」）・`allBadge`（8種すべて見た人のバッジ。`requires` に8種の鍵）と `first`（初めて見せる品：`maxRarity`・`weaponRolls`・`weaponMinGain`・`rolls`・`tierBelow`）・`gradeUp`（別の世界の演出で出る品のグレードに足す数）、`quietMinutes`・`gapMinutes`・`repeatMinutes`（2回目からの間隔）・`warmMinutes`。使い方は 06章 §25d。
 - 検証：段の数が合うこと。確定演出（`lock` > 0）は最大の段だけ。封印4つ（`seals` の v = 4）は大以上の段だけ（D-141）。
 
 ## 12. マップイベント・旅の商人（MapEvents.luau・Merchant.luau、D-152）

@@ -2824,6 +2824,9 @@ local function validateChestFxWorlds(c: Checker, d: any)
 		end
 	end
 	c:integer("ChestFxWorlds.first.maxRarity", t.first.maxRarity, 1, rarityCount(d))
+	c:integer("ChestFxWorlds.gradeUp", t.gradeUp, 0)
+	c:integer("ChestFxWorlds.first.weaponRolls", t.first.weaponRolls, 0)
+	c:number("ChestFxWorlds.first.weaponMinGain", t.first.weaponMinGain, 0)
 	c:integer("ChestFxWorlds.first.rolls", t.first.rolls, 1)
 	c:integer("ChestFxWorlds.first.tierBelow", t.first.tierBelow, 0)
 	c:number("ChestFxWorlds.quietMinutes", t.quietMinutes, 0)

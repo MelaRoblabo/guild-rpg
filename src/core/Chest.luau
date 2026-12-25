@@ -417,9 +417,11 @@ function Chest.firstUpgrade(state: any, dungeon: any, rng: Rng.Rng, master: any)
 	return Inventory.newEquipment(state, pick)
 end
 
--- 別の世界の演出を初めて見せる品（ChestFxWorlds.first）：最大の段に届き、誰かの戦力が上がるもの。
+-- 別の世界の演出を初めて見せる品（ChestFxWorlds.first）。グレードは gradeUp を足したあと。
+--   ① 武器で、職業に合う誰かの戦力が weaponMinGain 以上あがるもの（指輪などより、上がったのがはっきり分かる）
+--   ② なければ（もう強い武器を持っている）、枠を問わず、最大の段に届き、誰かの戦力が上がるもの
 -- レアリティはその山の表の一番上と first.maxRarity の低いほう（出ないはずの品は当てない）。
--- 解放のダンジョンより浅い山・rolls 回で出なかったときは nil（次の開封へ持ち越す）
+-- 踏破した一番深い所より浅い山・どちらも出なかったときは nil（次の開封へ持ち越す）
 function Chest.worldItem(state: any, source: any, baselines: { [string]: number }, rng: Rng.Rng, master: any): any?
 	local F = master.chestFxWorlds.first
 	local deepest = 0
@@ -431,9 +433,23 @@ function Chest.worldItem(state: any, source: any, baselines: { [string]: number 
 		return nil
 	end
 	local rarity = math.min(Chest.topRank(source.rarityWeights), F.maxRarity)
+	local function roll(): any
+		local item = Chest.rollEquipment(rarity, source.dungeon, rng, master)
+		item.grade = ChestFx.worldGrade(item.grade, master)
+		return item
+	end
+	for _ = 1, F.weaponRolls do
+		local item = roll()
+		if
+			master.equipmentBases[item.baseId].slot == "weapon"
+			and ChestFx.bestGainRate(state, item, master) >= F.weaponMinGain
+		then
+			return Inventory.newEquipment(state, item)
+		end
+	end
 	local top = ChestFx.maxLevel(master.K)
 	for _ = 1, F.rolls do
-		local item = Chest.rollEquipment(rarity, source.dungeon, rng, master)
+		local item = roll()
 		if
 			ChestFx.level(ChestFx.ratio(state, item, master), master.K) >= top
 			and ChestFx.passes(state, item, baselines, master)

@@ -3,6 +3,7 @@
 local Chest = require("../src/core/Chest")
 local ChestFx = require("../src/core/ChestFx")
 local Game = require("../src/core/Game")
+local Inventory = require("../src/core/Inventory")
 local Migration = require("../src/core/Migration")
 local Protocol = require("../src/core/Protocol")
 local Rng = require("../src/core/Rng")
@@ -64,7 +65,7 @@ return function(t)
 	end
 
 	describe("別の世界の開封演出の初出し", function()
-		it("D-522 時刻に届いた最初の開封で、必ず最大の品と一緒に1回見せる", function()
+		it("D-522・D-533 時刻に届いた最初の開封で、必ず最大の段で1回見せる", function()
 			for seed = 1, 12 do
 				local s = state(seed)
 				local e = open(s, CASTLE, 5)
@@ -75,12 +76,74 @@ return function(t)
 				expect(r.fxScript.worldFirst).toBe(true)
 				expect(r.fxLevel).toBe(top)
 				expect(s.chestWorlds.seen.meadow).toBe(true)
-				-- D-141：見せかけでなく、本当に最大に届く品。表の一番上を超えない
+				-- 品は、誰かの戦力がはっきり上がる武器で、グレードは上乗せしたあと。レアリティは表の一番上を超えない
 				local item = s.equipment[r.fxUid]
-				expect(ChestFx.level(ChestFx.ratio(s, item, master), master.K)).toBe(top)
+				expect(master.equipmentBases[item.baseId].slot).toBe("weapon")
+				expect(ChestFx.bestGainRate(s, item, master) >= T.first.weaponMinGain).toBeTruthy()
+				expect(item.grade >= T.gradeUp).toBeTruthy()
+				expect(e.special[#e.special]).toBe(r) -- この回の最後に明かす
 				expect(item.rarity <= master.chestFxWorlds.first.maxRarity).toBeTruthy()
 				expect(item.itemLevel).toBe(master.dungeons[CASTLE].tier)
 			end
+		end)
+		it("D-533 強くなる武器がなければ、枠を問わず最大の演出に届く品にする", function()
+			local s = state(3)
+			for _, uid in s.parties[1].slots do
+				local adv = s.adventurers[uid]
+				if adv then
+					for _, b in master.raw.EquipmentBases do
+						if b.slot == "weapon" and Inventory.fitsJob(adv.jobId, b.id, master) then
+							local e =
+								Inventory.newEquipment(s, { baseId = b.id, rarity = 6, grade = 6, itemLevel = 16 })
+							adv.equipment.weapon = e.uid
+							e.equippedBy = adv.uid
+							break
+						end
+					end
+				end
+			end
+			local list = worldsOf(open(s, CASTLE, 1))
+			expect(#list).toBe(1)
+			local item = s.equipment[list[1].fxUid]
+			expect(master.equipmentBases[item.baseId].slot ~= "weapon").toBeTruthy()
+			expect(ChestFx.level(ChestFx.ratio(s, item, master), master.K)).toBe(top)
+			expect(item.grade >= T.gradeUp).toBeTruthy()
+		end)
+		it("D-533 2回目からの品もグレードを上乗せし、束の写しと売値も合わせる", function()
+			expect(ChestFx.worldGrade(0, master)).toBe(T.gradeUp)
+			expect(ChestFx.worldGrade(master.K.smith.maxGrade, master)).toBe(master.K.smith.maxGrade)
+			local shown = 0
+			for seed = 1, 30 do
+				-- 同じ種で、特別な演出が出る状態と、まだ間隔があいていない状態を比べる
+				local function run(ready: boolean): (any, any)
+					local s = state(seed, #worlds)
+					s.settings.autoSell.ratio = 0
+					s.chestWorlds.playedSeconds = 100 * 3600
+					s.chestWorlds.shownAt = s.chestWorlds.playedSeconds - (if ready then T.repeatMinutes * 60 else 0)
+					Chest.add(s, CASTLE, 4, 60)
+					return s, open(s, CASTLE, 60)
+				end
+				local s, e = run(true)
+				local list = worldsOf(e)
+				if #list == 1 then
+					shown += 1
+					local plain = run(false)
+					local uid = list[1].fxUid
+					local item = s.equipment[uid]
+					expect(list[1].fxScript.worldFirst).toBe(false)
+					expect(item.grade).toBe(ChestFx.worldGrade(plain.equipment[uid].grade, master))
+					local found = false
+					for _, x in s.chestBatch.entries do
+						if x.uid == uid then
+							found = true
+							expect(x.item.grade).toBe(item.grade)
+							expect(x.price).toBe(Inventory.equipmentSellPrice(item, master))
+						end
+					end
+					expect(found).toBe(true)
+				end
+			end
+			expect(shown > 0).toBeTruthy()
 		end)
 		it("D-522 8種とも、表の時刻に届いた次の開封で、順番に必ず1回見せる", function()
 			expect(#worlds).toBe(8)

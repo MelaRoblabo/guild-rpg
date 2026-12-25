@@ -1167,6 +1167,7 @@ handlers.OpenChests = function(state, cmd, ctx)
 	local fx = ChestFx.context(state, source, master)
 	local normal, special = {}, {}
 	local results = {} -- 開けた順の箱（段は最後にまとめて決める：D-364）
+	local worldRes: any, worldUid: string? = nil, nil -- 別の世界の演出の初出しの箱と品
 	local opened = 0
 	local stoppedBy = nil
 	for _ = 1, n do
@@ -1182,7 +1183,7 @@ handlers.OpenChests = function(state, cmd, ctx)
 		if opened == 0 and state.stats.firstChestOpenedAt == nil then
 			first = Chest.firstUpgrade(state, source.dungeon, takeRng(state), master)
 		end
-		-- 別の世界の演出の初出しなら、最初の1箱を最大の演出に届く品に差し替える（ChestFxWorlds。自動売却しない）
+		-- 別の世界の演出の初出しなら、最初の1箱を誰かがはっきり強くなる武器に差し替える（ChestFxWorlds。自動売却しない）
 		local worldItem: any = nil
 		if opened == 0 and first == nil then
 			if ChestFx.pendingWorld(state, master) then
@@ -1206,6 +1207,7 @@ handlers.OpenChests = function(state, cmd, ctx)
 			res.firstUpgrade = first.uid
 		elseif worldItem then
 			table.insert(res.equipmentUids, worldItem.uid)
+			worldRes, worldUid = res, worldItem.uid
 		end
 		opened += 1
 		res.order = opened
@@ -1215,6 +1217,14 @@ handlers.OpenChests = function(state, cmd, ctx)
 	end
 	-- D-317・D-364：箱ごとの段を、1回の開封の品をまとめて決める（同じ束で同じ人を何度も強くする品は数えない）
 	ChestFx.assign(state, results, fx, master)
+	if worldRes then
+		-- 別の世界の演出の初出しの箱は、品の倍率にかかわらず最大の段で、この回の最後に明かす
+		local top = 0
+		for _, res in results do
+			top = math.max(top, res.fxMargin or 0)
+		end
+		worldRes.fxLevel, worldRes.fxUid, worldRes.fxMargin = ChestFx.maxLevel(master.K), worldUid, top + 1
+	end
 	for _, res in results do
 		local level = res.fxLevel
 		if res.firstUpgrade and level < ChestFx.SMALL then
@@ -1263,6 +1273,12 @@ handlers.OpenChests = function(state, cmd, ctx)
 			state.chestBatch.world = true
 			best.fxScript.world = world
 			best.fxScript.worldFirst = isFirst -- 初めて見る演出は、設定にかかわらず全部見せる
+			local item = state.equipment[best.fxUid]
+			if item and best.fxUid ~= worldUid then
+				-- 特別な演出の品はグレードを上乗せする（初出しの差し替えの品は、作るときに足してある）
+				item.grade = ChestFx.worldGrade(item.grade, master)
+				AutoSell.refreshEntry(state, item.uid, master)
+			end
 		end
 	end
 	local events: { any } = {

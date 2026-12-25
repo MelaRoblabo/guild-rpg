@@ -114,6 +114,20 @@ local function gainFor(state: any, adv: any, item: any, master: any): number
 	return (Power.gain(state, adv, item, master))
 end
 
+-- 職業に合う人のうち、付けると戦力が一番大きな割合で上がる人の割合（0.2 = 20%。誰も上がらなければ 0）
+function ChestFx.bestGainRate(state: any, item: any, master: any): number
+	local best = 0
+	for _, adv in members(state) do
+		if Inventory.fitsJob(adv.jobId, item.baseId, master) then
+			local gain, before = Power.gain(state, adv, item, master)
+			if before > 0 then
+				best = math.max(best, gain / before)
+			end
+		end
+	end
+	return best
+end
+
 -- 門を通るか。2つ目の戻り値は基準点を上回る幅（倍率 − 基準点）
 function ChestFx.passes(state: any, item: any, baselines: { [string]: number }, master: any): (boolean, number)
 	local slot = slotOf(item, master)
@@ -407,6 +421,11 @@ function ChestFx.takeWorld(state: any, rng: Rng.Rng, master: any): (string?, boo
 	W.last = pool[rng:int(1, #pool)]
 	W.shownAt = W.playedSeconds
 	return W.last, false
+end
+
+-- 別の世界の演出で出る品のグレード（ChestFxWorlds.gradeUp を足す。上限は鍛冶と同じ）
+function ChestFx.worldGrade(grade: number, master: any): number
+	return math.max(grade, math.min(master.K.smith.maxGrade, grade + master.chestFxWorlds.gradeUp))
 end
 
 -- 見た演出の Roblox バッジの番号（表の順。番号が 0 のものは除く）。全部見ていれば「8種すべて」も入る

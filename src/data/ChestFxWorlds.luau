@@ -1,5 +1,5 @@
 --!strict
--- 別の世界の開封演出（最大の段だけ。D-517・D-518・D-519・D-522・D-523。docs/reports/ChestFx_max8_design.md）の初出しの表。値はすべて仮
+-- 別の世界の開封演出（最大の段だけ。D-517・D-518・D-519・D-522・D-523・D-533。docs/reports/ChestFx_max8_design.md）の初出しの表。値はすべて仮
 -- ねらい：「次の演出はなんだろう」で遊び続けてもらう。踏破の瞬間（もう盛り上がっている）でなく、大きな出来事が途切れた谷に置き、
 -- 遊びがルーチンになる約3時間までに8種を見せ終える
 -- worlds：見せる順
@@ -7,7 +7,7 @@
 --   minutes 遊んだ時間の累計がこの分に届いたら、次の開封で見せる
 --   wait    大きな出来事（初回踏破・転生）の直後なら静かになるまで待つ。この分だけ待っても静かにならなければ見せる
 --   badgeId・badgeIdProd 見た人に付ける Roblox のバッジ（開発版・本番。0 はまだない：付けない。src/server/Badges）
--- 見せるときは、最初の1箱を「最大の演出に届き、誰かの戦力が上がる品」にする（ChestFx.pendingWorld・Chest.worldItem）
+-- 見せるときは、最初の1箱を「誰かの戦力がはっきり上がる武器」にする（ChestFx.pendingWorld・Chest.worldItem）
 return {
 	worlds = {
 		{ id = "meadow", minutes = 8, wait = 3, badgeId = 1832740761967553, badgeIdProd = 1383407658786593 }, -- 光の大草原：初日をやめる前（1回15分の人）
@@ -29,7 +29,12 @@ return {
 		badgeIdProd = 1272472303692806,
 		requires = { "meadow", "ocean", "worldtree", "clockwork", "pillar", "starforge", "dragon", "warp" },
 	},
-	-- 当てる品。maxRarity レアリティの上限（その山の表の一番上も超えない）。rolls 条件に合う品が出るまで引く回数の上限（出なければ次の開封へ持ち越す）
+	-- 別の世界の演出で出る品（初出しも2回目からも）のグレードに足す数（上限は鍛冶と同じ smith.maxGrade）。
+	-- 特別な演出のあとの品が「こんなもの？」とならないように、ふつうに引いた品より強くする
+	gradeUp = 2,
+	-- 当てる品（初出し）。maxRarity レアリティの上限（その山の表の一番上も超えない）
+	--   weaponRolls 武器を引く回数の上限。weaponMinGain 職業に合う誰かの戦力がこの割合以上あがる武器なら決める
+	--   rolls そういう武器が出ないとき（もう強い武器を持っている）に、枠を問わず最大の演出に届く品を引く回数の上限（それも出なければ次の開封へ持ち越す）
 	--   tierBelow 踏破した一番深いダンジョンから、この段より浅い山では当てない（強くなる品が出ないので）
-	first = { maxRarity = 4, rolls = 12000, tierBelow = 2 },
+	first = { maxRarity = 4, weaponRolls = 300, weaponMinGain = 0.15, rolls = 12000, tierBelow = 2 },
 }
