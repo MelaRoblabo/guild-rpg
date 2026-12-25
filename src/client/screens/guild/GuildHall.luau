@@ -1,13 +1,15 @@
 --!strict
 -- S-20 Guild：地図の上のギルドが、中の見える模型になって開く。場所そのものを押す。問い＝「今日はギルドで何をする？」
 --   - 3D（模型・屋根・灯り・駒・カメラ）は guild/HallStage。ここは画面の札とボタン。
---   - 受付＝Hire、訓練場＝Training、足場＝Upgrades（名前＋今の状態の札）。寝室・倉庫・馬車小屋＝その拡張の行を開く。
---     買える拡張の場所には緑の▲（拡張の画面をその行で開く）。拡張を買うと、その場所の物が増える。
---   - 左下＝Nora の台詞の TIPS（1行・12語まで）。待機中の冒険者は駒で立ち、頭の上に顔。
+--   - 受付＝Hire、訓練場＝Training、左上の倉庫＝Upgrades（名前＋今の状態の札）。足場も Upgrades。
+--     寝室・馬車小屋＝その拡張の行を開く。拡張を買うと、その場所の物が増える。
+--   - 模型はゆっくり左右に振れる。なぞると回り、2本指・ホイールで寄れる（なぞった指を離しても押したことにしない）。
+--   - 左下＝Nora の台詞の TIPS（1行・12語まで）。待機中の冒険者は駒で立ち、頭の上に顔。押すとその人の詳細。
 --   - 右上＝ゴールド（帯の右端：D-327）と × （ギルドを閉じる。× はこのページだけ：D-326 ①）。
 --   - 途中の雇用があれば、開いたときに Hire へ進み、そこから続き（求人票・引き直し）へ（D-131・D-232 ①）。
 
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Game = require("@game/ReplicatedStorage/Core/Game")
 local Party = require("@game/ReplicatedStorage/Core/Party")
@@ -37,25 +39,22 @@ local CHILDREN = Create.Children
 
 local STEM = 30 -- 札から場所へ下ろす線の長さ
 local FACE = 40 -- 駒の頭の上の顔の丸
-local MARK = 56 -- 買える拡張の▲（押せる大きさ）
--- 拡張の種類 → 模型の場所（▲を出す所）
-local PLACE = {
-	partySlots = "partySlots",
-	candidateSlots = "hire",
-	rosterSize = "rosterSize",
-	warehouseSize = "warehouseSize",
-	trainingLevel = "training",
-}
-local ORDER = { "warehouseSize", "partySlots", "rosterSize", "hire", "training", "upgrades" } -- 後ろほど手前（重なったとき先に押せる）
+local FACE_TAP = 96 -- 顔から人形の足もとまで（押せる高さ）
+local TITLE_W, CLOSE_W, CORNER_H = 300, 160, 66 -- 札がよける、左上の題と右上の×の幅と高さ
+local DRAG = 10 -- これより動いたら、押したのではなく回した（画面の点）
+local ORDER = { "partySlots", "rosterSize", "scaffold", "upgrades", "hire", "training" } -- 後ろほど手前（重なったとき先に押せる）
 -- 模型が読めないときの場所（基準の単位の画面に対する割合）
 local FALLBACK = {
 	hire = Vector2.new(0.5, 0.45),
 	training = Vector2.new(0.76, 0.5),
-	upgrades = Vector2.new(0.8, 0.25),
+	scaffold = Vector2.new(0.8, 0.25),
 	rosterSize = Vector2.new(0.4, 0.28),
-	warehouseSize = Vector2.new(0.2, 0.42),
+	upgrades = Vector2.new(0.2, 0.42),
 	partySlots = Vector2.new(0.25, 0.65),
 }
+
+-- 画面の入口 → 模型の場所（Spots の名前）
+local SPOT = { upgrades = "warehouseSize", scaffold = "upgrades" }
 
 local function count(t: any): number
 	local n = 0
@@ -221,10 +220,18 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 	local ready = false
 	local follow: { () -> () } = {} -- 毎フレーム、模型の今の位置に合わせる
 	local pops: { [string]: number } = {} -- 札が上から下りてくる始まりの時刻
+	local dragged = false -- 今の指は回している（離しても押したことにしない）
+	local function tap(fn: () -> ()): () -> ()
+		return function()
+			if not dragged then
+				fn()
+			end
+		end
+	end
 	local dirty = false -- ほかの画面を重ねている間に変わった
 
 	local function spotOf(id: string): (Vector2, Vector2?, Vector2?)
-		local at, lo, hi = HallStage.spot(id)
+		local at, lo, hi = HallStage.spot(SPOT[id] or id)
 		if at then
 			return at, lo, hi
 		end
@@ -279,7 +286,8 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 					api.open("Expand")
 				end,
 			}
-			for _, kind in { "rosterSize", "warehouseSize", "partySlots" } do
+			places.scaffold = { name = "Place_scaffold", onClick = places.upgrades.onClick }
+			for _, kind in { "rosterSize", "partySlots" } do
 				places[kind] = {
 					name = "Place_" .. kind,
 					onClick = function()
@@ -304,12 +312,12 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				ZIndex = z,
 				Parent = body,
 			})
-			area.Activated:Connect(p.onClick)
+			area.Activated:Connect(tap(p.onClick))
 			local tag: TextButton? = nil
 			local stem: Frame? = nil
 			if p.title then
 				local t = placeTag(p)
-				t.Activated:Connect(p.onClick)
+				t.Activated:Connect(tap(p.onClick))
 				t.Parent = body
 				tag = t
 				stem = new("Frame", {
@@ -346,59 +354,23 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 					-- 画面の端と上の帯（題・ゴールド・×）からはみ出さない
 					local size = tag.AbsoluteSize / math.max(Root.frame.scale, 0.01)
 					local x = math.clamp(at.X, size.X / 2 + 24, Root.frame.width - size.X / 2 - 24)
-					local bottom = math.max(at.Y - STEM, band + 20 + size.Y)
+					-- 題（左上）と×（右上）の下へよける。近づくほど下げて、急に飛ばない
+					local near = math.max(TITLE_W - (x - size.X / 2), (x + size.X / 2) - (Root.frame.width - CLOSE_W))
+					local top = band + 20 + CORNER_H * math.clamp(near / 60, 0, 1)
+					local bottom = math.max(at.Y - STEM, top + size.Y)
 					local k = math.clamp((os.clock() - (pops[p.name] or 0)) / 0.35, 0, 1)
 					tag.Position = UDim2.fromOffset(x, bottom - 46 * (1 - k) ^ 3)
-					tag.Visible = k > 0
-					stem.Visible = k > 0
+					-- 寄って場所が画面の外へ出たら、札も出さない
+					local inside = at.X > 0 and at.X < Root.frame.width and at.Y > 0 and at.Y < Root.frame.height
+					tag.Visible = k > 0 and inside
+					stem.Visible = tag.Visible
 					stem.Position = UDim2.fromOffset(at.X, math.max(at.Y, bottom + 8))
 					stem.Size = UDim2.fromOffset(3, math.max(8, at.Y - bottom))
 				end
 			end)
 		end
 
-		-- 買える拡張の場所に緑の▲
-		if places.upgrades then
-			for _, r in ExpandInfo.rows(v, master, ExpandInfo.UPGRADE_KINDS) do
-				if not r.canBuy then
-					continue
-				end
-				local id = PLACE[r.kind]
-				local mark: TextButton = new("TextButton", {
-					Name = "Ready_" .. r.kind,
-					Text = "▲",
-					TextSize = 26,
-					FontFace = Tokens.font.number,
-					TextColor3 = C.inkWhite,
-					AutoButtonColor = false,
-					BackgroundColor3 = C.up,
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Size = UDim2.fromOffset(MARK, MARK),
-					ZIndex = 9,
-					[CHILDREN] = { Components.corner(MARK / 2), Components.stroke(C.ch16, 3) },
-					Parent = body,
-				})
-				mark.Activated:Connect(function()
-					openRow(r.kind)
-				end)
-				table.insert(follow, function()
-					local at = spotOf(id)
-					-- 札のある場所は、札の右の縁に付ける（人の顔に重ねない）
-					local tag = body:FindFirstChild(if id == "hire" then "Hire" else "Training") :: GuiObject?
-					if tag and (id == "hire" or id == "training") then
-						local size = tag.AbsoluteSize / math.max(Root.frame.scale, 0.01)
-						at = Vector2.new(
-							tag.Position.X.Offset + size.X / 2 + MARK / 2 + 6,
-							tag.Position.Y.Offset - size.Y / 2
-						)
-						mark.Visible = tag.Visible
-					end
-					mark.Position = UDim2.fromOffset(at.X, at.Y)
-				end)
-			end
-		end
-
-		-- 待機中の冒険者の顔（駒の頭の上）
+		-- 待機中の冒険者の顔（駒の頭の上）。顔か人形を押すと、その人の詳細
 		for _, p in look(v).pawns do
 			local a = v.adventurers[p.uid]
 			if HallStage.pawnPoint(p.uid) == nil then
@@ -409,31 +381,46 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 				continue
 			end
 			local line = JobChangeCommon.LINE_COLORS[p.line]
-			local face: Frame = new("Frame", {
+			local face: TextButton = new("TextButton", {
 				Name = "Face",
-				AnchorPoint = Vector2.new(0.5, 1),
-				Size = UDim2.fromOffset(FACE, FACE),
-				BackgroundColor3 = (if line then line.tint else C.bronzeHi):Lerp(C.ch05, 0.45),
-				ZIndex = 6,
+				Text = "",
+				AutoButtonColor = false,
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Size = UDim2.fromOffset(FACE + 12, FACE_TAP),
+				ZIndex = 7,
 				[CHILDREN] = {
-					Components.corner(FACE / 2),
-					Components.stroke(C.bronzeHi, 2),
-					new("ImageLabel", {
-						Image = img,
-						Size = UDim2.fromScale(1, 1),
-						BackgroundTransparency = 1,
-						ScaleType = Enum.ScaleType.Crop,
-						ZIndex = 6,
-						[CHILDREN] = { Components.corner(FACE / 2) },
+					new("Frame", {
+						Name = "Disc",
+						AnchorPoint = Vector2.new(0.5, 0),
+						Position = UDim2.fromScale(0.5, 0),
+						Size = UDim2.fromOffset(FACE, FACE),
+						BackgroundColor3 = (if line then line.tint else C.bronzeHi):Lerp(C.ch05, 0.45),
+						ZIndex = 7,
+						[CHILDREN] = {
+							Components.corner(FACE / 2),
+							Components.stroke(C.bronzeHi, 2),
+							new("ImageLabel", {
+								Image = img,
+								Size = UDim2.fromScale(1, 1),
+								BackgroundTransparency = 1,
+								ScaleType = Enum.ScaleType.Crop,
+								ZIndex = 7,
+								[CHILDREN] = { Components.corner(FACE / 2) },
+							}),
+						},
 					}),
 				},
 				Parent = body,
 			})
+			face.Activated:Connect(tap(function()
+				api.open("AdvDetail", { uid = p.uid })
+			end))
 			table.insert(follow, function()
 				local at = HallStage.pawnPoint(p.uid)
 				face.Visible = at ~= nil
 				if at then
-					face.Position = UDim2.fromOffset(at.X, at.Y)
+					face.Position = UDim2.fromOffset(at.X, at.Y - FACE)
 				end
 			end)
 		end
@@ -494,8 +481,87 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			refresh()
 		end
 	end)
-	local step = RunService.RenderStepped:Connect(function()
+	-- なぞって回す・2本指かホイールで寄る。札や場所の上から始めても効くように、画面の入力をそのまま見る
+	local fingers: { [InputObject]: Vector2 } = {}
+	local travel = 0
+	local function free(): boolean
+		return staged and ready and Nav.topId() == "GuildHall"
+	end
+	local function isPress(input: InputObject): boolean
+		local k = input.UserInputType
+		return k == Enum.UserInputType.MouseButton1 or k == Enum.UserInputType.Touch
+	end
+	local function xy(input: InputObject): Vector2
+		return Vector2.new(input.Position.X, input.Position.Y)
+	end
+	local inputs = {
+		UserInputService.InputBegan:Connect(function(input)
+			if next(fingers) == nil then
+				dragged, travel = false, 0
+			end
+			if free() and isPress(input) then
+				fingers[input] = xy(input)
+			end
+		end),
+		UserInputService.InputChanged:Connect(function(input)
+			if not free() then
+				return
+			end
+			if input.UserInputType == Enum.UserInputType.MouseWheel then
+				HallStage.zoom(if input.Position.Z > 0 then 0.88 else 1 / 0.88, xy(input))
+				return
+			end
+			local key: InputObject? = input
+			if input.UserInputType == Enum.UserInputType.MouseMovement then
+				key = nil
+				for f in fingers do
+					if f.UserInputType == Enum.UserInputType.MouseButton1 then
+						key = f
+					end
+				end
+			end
+			local was = key and fingers[key]
+			if key == nil or was == nil then
+				return
+			end
+			local to = xy(input)
+			local other: Vector2? = nil
+			for f, at in fingers do
+				if f ~= key then
+					other = at
+				end
+			end
+			fingers[key] = to
+			if other then
+				dragged = true
+				local gap0, gap1 = (was - other).Magnitude, (to - other).Magnitude
+				if gap0 > 1 and gap1 > 1 then
+					HallStage.zoom(gap0 / gap1, (to + other) / 2)
+				end
+				return
+			end
+			travel += (to - was).Magnitude
+			if travel > DRAG then
+				dragged = true
+			end
+			local cam = workspace.CurrentCamera
+			if dragged and cam then
+				local w = math.max(1, cam.ViewportSize.X)
+				HallStage.turn((to.X - was.X) / w, (to.Y - was.Y) / w)
+			end
+		end),
+		UserInputService.InputEnded:Connect(function(input)
+			fingers[input] = nil
+		end),
+		UserInputService.WindowFocusReleased:Connect(function()
+			table.clear(fingers)
+		end),
+	}
+	local step = RunService.RenderStepped:Connect(function(dt: number)
 		if ready and Nav.topId() == "GuildHall" then
+			if staged then
+				HallStage.orbit(dt)
+			end
 			for _, fn in follow do
 				fn()
 			end
@@ -508,6 +574,9 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 			conn.disconnect()
 			navConn.disconnect()
 			step:Disconnect()
+			for _, c in inputs do
+				c:Disconnect()
+			end
 			showBelow()
 			if staged then
 				HallStage.close()

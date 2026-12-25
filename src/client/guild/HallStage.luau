@@ -35,6 +35,13 @@ local LOOK_Y = 1.6 -- 見る高さ（模型の足もとから）
 local HALF_W, HALF_H = 9.4, 8.2 -- 画面に収める幅と高さの半分
 local T =
 	{ rise = 0.7, camera = 1.05, roofAt = 0.55, roof = 0.75, lightAt = 0.7, lightGap = 0.07, ready = 1.25, close = 0.5 }
+-- 開ききったあとの見回し：放っておくとゆっくり左右に振れ、指で回す・広げて寄ることもできる
+local SWAY, SWAY_SECONDS = math.rad(8), 18 -- 振れ幅（片側）と1往復の時間
+local REST = 3 -- 触ったあと、また振れ始めるまで
+local YAW_MAX = math.rad(55)
+local PITCH_MIN, PITCH_MAX = math.rad(22), math.rad(60)
+local ZOOM_MIN = 0.45 -- いちばん寄ったときの距離の割合（1＝全体が入る）
+local PAN_MAX = 7 -- 寄ったときに見る点を動かせる幅
 local ROOF_UP = CFrame.new(0, 3.4, -3.2) * CFrame.Angles(math.rad(-10), 0, 0)
 
 type Stage = {
@@ -48,6 +55,13 @@ type Stage = {
 	town: { { part: BasePart, t: number } },
 	shown: { [string]: number },
 	exposure: number,
+	yaw: number, -- 指で回した角度（目標）
+	pitch: number,
+	zoom: number,
+	pan: Vector3, -- 見る点のずれ（模型の向きで）
+	now: { yaw: number, pitch: number, zoom: number, pan: Vector3 }, -- 目標へなめらかに追いつく今の値
+	phase: number, -- 振れの進み
+	rest: number, -- また振れ始めるまでの残りの秒
 }
 local stage: Stage? = nil
 local seq = 0
@@ -197,6 +211,77 @@ local function cleanup(s: Stage)
 	Lighting.ExposureCompensation = s.exposure
 end
 
+-- 今の角度・寄りのカメラの位置と、見る点。幅と高さの両方が入る距離（端末の縦横の比で決める）
+local function shotOf(s: Stage, cam: Camera): (CFrame, Vector3)
+	local n = s.now
+	local view = cam.ViewportSize
+	local fov = if Motion.reduced() then (70 + FOV) / 2 else FOV
+	local half = math.tan(math.rad(fov) / 2)
+	local dist = math.max(HALF_W / (half * (view.X / math.max(1, view.Y))) + 4, HALF_H / half) * n.zoom
+	local yaw = TURN + n.yaw + SWAY * math.sin(s.phase)
+	local at = (s.base * CFrame.new(n.pan + Vector3.new(0, LOOK_Y, 0))).Position
+	local dir = s.base:VectorToWorldSpace(
+		Vector3.new(math.sin(yaw) * math.cos(n.pitch), math.sin(n.pitch), math.cos(yaw) * math.cos(n.pitch))
+	)
+	return CFrame.lookAt(at + dir * dist, at), at
+end
+
+-- 毎フレーム（ギルドの画面が一番上にある間だけ画面から呼ぶ）
+function HallStage.orbit(dt: number)
+	local s, cam = stage, Workspace.CurrentCamera
+	if s == nil or cam == nil then
+		return
+	end
+	FxCamera.begin() -- 上に重ねた画面の演出（転生・転職）が地図へ返していたら、取り直す
+	s.rest = math.max(0, s.rest - dt)
+	if s.rest <= 0 and not Motion.reduced() then
+		s.phase += dt * 2 * math.pi / SWAY_SECONDS
+	end
+	local n = s.now
+	local k = 1 - math.exp(-dt * 12)
+	n.yaw += (s.yaw - n.yaw) * k
+	n.pitch += (s.pitch - n.pitch) * k
+	n.zoom += (s.zoom - n.zoom) * k
+	n.pan = n.pan:Lerp(s.pan, k)
+	local shot, at = shotOf(s, cam)
+	FxCamera.cut(shot, if Motion.reduced() then nil else FOV)
+	cam.CFrame = shot -- 同じフレームの札の位置とそろえる
+	MapAmbience.pinFocus(at, 9)
+end
+
+-- 指・マウスで回す（画面の幅に対する割合）
+function HallStage.turn(dx: number, dy: number)
+	local s = stage
+	if s then
+		s.rest = REST
+		s.yaw = math.clamp(s.yaw - dx * math.rad(130), -YAW_MAX, YAW_MAX)
+		s.pitch = math.clamp(s.pitch + dy * math.rad(90), PITCH_MIN, PITCH_MAX)
+	end
+end
+
+-- 寄る・引く（ratio < 1 で寄る）。画面のその点の下にある場所が、指の下に残るように見る点をずらす
+function HallStage.zoom(ratio: number, screenPos: Vector2)
+	local s, cam = stage, Workspace.CurrentCamera
+	if s == nil or cam == nil then
+		return
+	end
+	s.rest = REST
+	local zoom = math.clamp(s.zoom * ratio, ZOOM_MIN, 1)
+	local ray = cam:ScreenPointToRay(screenPos.X, screenPos.Y)
+	local from, dir = s.base:PointToObjectSpace(ray.Origin), s.base:VectorToObjectSpace(ray.Direction)
+	if dir.Y < -0.05 then
+		local hit = from + dir * ((LOOK_Y - from.Y) / dir.Y)
+		local flat = Vector3.new(hit.X, 0, hit.Z)
+		s.pan = flat + (s.pan - flat) * (zoom / s.zoom)
+	end
+	s.zoom = zoom
+	-- 引ききったら真ん中へ戻る
+	local reach = PAN_MAX * (1 - zoom) / (1 - ZOOM_MIN)
+	if s.pan.Magnitude > reach then
+		s.pan = if reach <= 0 then Vector3.zero else s.pan.Unit * reach
+	end
+end
+
 -- 開く。開ききったら onReady（札を出す）
 function HallStage.open(look: Look, onReady: () -> ())
 	local src, guild, cam = template(), World3D.guild(), Workspace.CurrentCamera
@@ -228,6 +313,13 @@ function HallStage.open(look: Look, onReady: () -> ())
 		town = {},
 		shown = {},
 		exposure = Lighting.ExposureCompensation,
+		yaw = 0,
+		pitch = PITCH,
+		zoom = 1,
+		pan = Vector3.zero,
+		now = { yaw = 0, pitch = PITCH, zoom = 1, pan = Vector3.zero },
+		phase = 0,
+		rest = 0,
 	}
 	stage = s
 	for _, d in guild:GetDescendants() do
@@ -258,16 +350,7 @@ function HallStage.open(look: Look, onReady: () -> ())
 	model:PivotTo(base)
 	model.Parent = Workspace
 
-	-- カメラ：幅と高さの両方が入る距離（端末の縦横の比で決める）
-	local view = cam.ViewportSize
-	local fov = if Motion.reduced() then (cam.FieldOfView + FOV) / 2 else FOV
-	local half = math.tan(math.rad(fov) / 2)
-	local dist = math.max(HALF_W / (half * (view.X / math.max(1, view.Y))) + 4, HALF_H / half)
-	local at = (base * CFrame.new(0, LOOK_Y, 0)).Position
-	local dir = base:VectorToWorldSpace(
-		Vector3.new(math.sin(TURN) * math.cos(PITCH), math.sin(PITCH), math.cos(TURN) * math.cos(PITCH))
-	)
-	local shot = CFrame.lookAt(at + dir * dist, at)
+	local shot, at = shotOf(s, cam)
 	MapAmbience.pinFocus(at, 9)
 
 	local quick = Motion.reduced()
