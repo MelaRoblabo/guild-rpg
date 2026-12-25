@@ -8,6 +8,8 @@
 --     戦力（D-500）は肖像の下と右上（パーティの合計）。装備の枠の右に、その人だけの自動装備（D-501）。
 --   - パーティの中の並び替え（D-284）：隊列のカードを持ち上げてほかの隊列へ落とすと入れ替わる（空きなら移る）。
 --     SetPartySlot 1回で入れ替わる（同じパーティの人なら入れ替え）。2人の顔が互いの隊列へ飛ぶ。
+--   - パーティが2つ以上あるとき（D-524）：パネルの上の縁に、リーダーの顔のタブを並べる（題の札の右）。押すとそのパーティの編成に替わる。
+--     今のパーティは金。冒険中のパーティは沈めて状態の印を付け、押すと理由。差を見せている間（自動装備・おまかせ編成）は出さない。
 --   - 左下：控えの列（Reserve）を常に出す。カードは顔の絵・名前・Lv・職業のアイコン。新しく来た人は先頭に NEW で脈打つ。
 --     ほかのパーティの人はそのパーティのリーダーの顔のアイコンつきで沈める（入れられない：D-288）。
 --   - 入れ替え（D-265 ④）：
@@ -61,6 +63,8 @@ local CHILDREN = Create.Children
 local AUTO_ICON = "@auto_equip" -- 自動装備（D-258 の ui_auto_equip。絵がなければ記号）
 local PANEL_H = 408 -- 隊列のパネルの高さ（被弾の帯をやめた分だけ低い）
 local RESERVE_W = 530 -- 控えの列の幅（右下のボタン3つと重ならない幅：D-463 で Best Party を足した）
+local TAB_W, TAB_H = 84, 56 -- パーティのタブ（上は Roblox の帯の下から、下はパネルの縁に重なる）
+local TAB_SINK = 12 -- タブの下をパネルの縁に重ねる量（縁の太さ 14 の内側）
 local DRAG_START = 12 -- これだけ動いたらドラッグ（基準の単位ではなく画面の画素）
 
 local STAT_WORD = { atk = "ATK", pdef = "DEF", mdef = "MDEF" } -- 意味の決まらない数字に語（D-264 ②・D-269 ④）
@@ -138,6 +142,17 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local shownPower: number? = nil -- 前に描いたパーティの戦力（変わったら増えた分を浮かべる：D-500）
 	local markSize: { [number]: number } = {} -- 前に描いた的の直径（変わったら育つ・縮む）
 	local render: () -> ()
+	local tabIcons: { [number]: Frame } = {} -- 冒険中のパーティのタブの顔（状態の印を動かす）
+
+	-- タブで別のパーティの編成に替える（選びかけ・Undo・差は前のパーティの物なので捨てる）
+	local function switchParty(index: number)
+		partyIndex = index
+		pickSlot, pickAdv, undo = nil, nil, nil
+		equipMode, bestMode = false, false
+		shownPower = nil
+		markSize = {}
+		render()
+	end
 
 	local function send(cmd: any): any?
 		busy = true
@@ -521,6 +536,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		cards = {}
 		statLabels = {}
 		reserveCards = {}
+		tabIcons = {}
 		body:ClearAllChildren()
 		local view = Session.view
 		if view == nil then
@@ -562,6 +578,65 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		panel.Name = "Formation"
 		panel.Parent = body
 		local plaque = panel:FindFirstChild("TitlePlaque") :: Frame?
+		-- パーティのタブがあるときは、タブの顔が今のパーティを示すので、題の札には顔を付けない（D-524）
+		local showTabs = #view.parties >= 2 and not previewing()
+		if plaque and showTabs then
+			local tabs: Frame = new("Frame", {
+				Name = "PartyTabs",
+				AnchorPoint = Vector2.new(0, 1),
+				Size = UDim2.fromOffset(0, TAB_H),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundTransparency = 1,
+				ZIndex = 6,
+				[CHILDREN] = {
+					new("UIListLayout", {
+						FillDirection = Enum.FillDirection.Horizontal,
+						Padding = UDim.new(0, 8),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+				},
+				Parent = panel,
+			})
+			-- 題の札の右隣（札の幅は語の長さで変わる）
+			local function place()
+				local w = plaque.AbsoluteSize.X / math.max(Root.frame.scale, 0.01)
+				tabs.Position = UDim2.fromOffset(plaque.Position.X.Offset + w + 16, TAB_SINK)
+			end
+			plaque:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+			place()
+			for i = 1, #view.parties do
+				local on = i == partyIndex
+				local away = Party.isBusy(view, i)
+				local tab = Components.skin("plate", {
+					name = "Tab_Party" .. i,
+					size = UDim2.fromOffset(TAB_W, TAB_H),
+					button = true,
+					material = if on then "on" elseif away then "well" else "tab",
+				}) :: TextButton
+				tab.LayoutOrder = i
+				tab.ZIndex = 6
+				tab.Parent = tabs
+				local icon = PartyIcon.make(44)
+				icon.AnchorPoint = Vector2.new(0.5, 0.5)
+				icon.Position = UDim2.fromScale(0.5, 0.5)
+				icon.ZIndex = 7
+				icon.Parent = tab
+				PartyIcon.set(icon, view, i, if away then PartyIcon.stateOf(HubState.status(view, i)) else nil)
+				if away then
+					tabIcons[i] = icon
+				end
+				tab.Activated:Connect(function()
+					if busy or dragging() or i == partyIndex then
+						return
+					end
+					if Party.isBusy(Session.view, i) then
+						Motion.reason(tab, Words.reason.editOut)
+						return
+					end
+					switchParty(i)
+				end)
+			end
+		end
 		if plaque then
 			-- 札の中を横に並べる：顔のアイコン → タイトル（D-288）。
 			-- 札には下地の部品があるので、並べるのは中の列（D-395：並べる枠に下地を置かない）
@@ -587,11 +662,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				end
 			end
 			plaqueRow.Parent = plaque
-			local icon = PartyIcon.make(40)
-			icon.LayoutOrder = 1
-			icon.ZIndex = 9
-			icon.Parent = plaqueRow
-			PartyIcon.set(icon, view, partyIndex)
+			if not showTabs then
+				local icon = PartyIcon.make(40)
+				icon.LayoutOrder = 1
+				icon.ZIndex = 9
+				icon.Parent = plaqueRow
+				PartyIcon.set(icon, view, partyIndex)
+			end
 		end
 		-- 右上：パーティの戦力（4人の合計：D-500）。差を見せている間は、決めたあとの値と増える分
 		local snaps: { [number]: { before: any, after: any } } = {}
@@ -1376,6 +1453,20 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	end
 
 	render()
+	-- 冒険中のパーティの印（移動中 → 探索中 → 帰り道）は時刻で変わるので、開いている間は毎秒そろえる
+	local ticking = task.spawn(function()
+		while true do
+			task.wait(1)
+			local view = Session.view
+			if view then
+				for i, icon in tabIcons do
+					if Party.isBusy(view, i) then
+						PartyIcon.set(icon, view, i, PartyIcon.stateOf(HubState.status(view, i)))
+					end
+				end
+			end
+		end
+	end)
 	local conn = Session.changed:connect(function()
 		if not busy and drag == nil then
 			render()
@@ -1386,6 +1477,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		scrim = 1,
 		destroy = function()
 			conn.disconnect()
+			task.cancel(ticking)
 			local d = drag
 			if d then
 				drag = nil
