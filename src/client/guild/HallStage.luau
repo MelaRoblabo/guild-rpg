@@ -1,14 +1,17 @@
 --!strict
--- ギルドの模型（S-20）：地図の上のギルドの街が、中の見える大きな模型になって浮き上がり、屋根が開く。
+-- ギルドの模型（S-20）：地図の上のギルドの街から土台が浮き上がって広がり、その上に建物が乗って、屋根が開く。
+--   - 建物は、読み終わったのを確かめてから乗せる（粗い形や穴のあいた形を見せない）。土台は床のすぐ下に残す。
 --   - 模型は Studio に置いた ReplicatedStorage/MapModels/GuildHall（正面が +Z、足もとの中心が PrimaryPart）。
 --       Building・Lights・Scaffold＝いつも出す / Roof＝開くと持ち上がって消える / Nora・Spots・Stands
 --       Grow_<拡張の種類>/1..n＝拡張の段。買った段まで出す（1番目は初めからある物）
 --       Spots/<場所>＝押せる範囲の見えない箱。中の Attachment「Tag」が札の止まる点
 --       Stands/1..n＝待機中の冒険者の駒が立つ所
+--       メッシュの RenderFidelity は Precise にする（Automatic だと粗い形に替わり、壁や床に穴があく。コードからは変えられない）
 --   - 冒険者の人形は MapModels/GuildPawns の職業の系統ごと（warrior・scout・mage・support）
 --   - カメラは開封演出の部品（FxCamera）を使う。地図の頭上の札もその間は消える。
 --   - 画面の札とボタンは screens/guild/GuildHall。ここは 3D だけ。ここの値は見た目の調整用（ゲームの数値ではない）。
 
+local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -27,14 +30,32 @@ export type Pawn = { uid: string, line: string }
 export type Look = { levels: { [string]: number }, pawns: { Pawn } }
 
 local LIFT = 9 -- 地図から浮かせる高さ（隣のダンジョンの模型に隠れないように）
-local START_SCALE = 0.5 -- 街の大きさから育って見えるように、小さく始める
+local START_SCALE = 0.5 -- 閉じるとき、街の大きさまで縮む
 local FOV = 34
 local PITCH = math.rad(38)
 local TURN = math.rad(10) -- 真正面から少し横へ回る
 local LOOK_Y = 1.6 -- 見る高さ（模型の足もとから）
 local HALF_W, HALF_H = 9.4, 8.2 -- 画面に収める幅と高さの半分
-local T =
-	{ rise = 0.7, camera = 1.05, roofAt = 0.55, roof = 0.75, lightAt = 0.7, lightGap = 0.07, ready = 1.25, close = 0.5 }
+local T = {
+	pad = 0.5, -- 土台が浮き上がって広がる
+	drop = 0.45, -- 建物が土台へ下りる
+	camera = 1.05,
+	roof = 0.75,
+	lightAt = 0.05,
+	lightGap = 0.07,
+	ready = 0.45, -- 建物が乗ってから、札を出すまで
+	close = 0.5,
+}
+-- 土台：建物の台（階段を除く）と同じ広さ。床のすぐ下に収まる
+local PAD_SIZE, PAD_AT = Vector3.new(14.9, 0.42, 13), Vector3.new(0, 0.23, -0.5)
+local PAD_START = 0.2 -- 街の大きさから広がる
+local DROP, DROP_SCALE = 9, 0.72 -- 建物が現れる高さと大きさ
+-- 乗るまで、建物を土台の裏に隠しておく大きさ。小さすぎると、質感の画像が粗いまま届く
+local HIDE_SCALE = 0.42
+local HIDE_AT = Vector3.new(0, -3.2, -1.2) -- カメラから見て土台の陰に入る位置
+local PAD_LIGHT = 3 -- 建物が乗るまで土台を照らす明るさ（隣の模型の影で黒くならないように）
+local LAND_SHAKE = 0.25 -- 乗った瞬間の画面の揺れ（小さく）
+local LOAD_CAP = 5 -- 読み終わらなくても、この秒で乗せる
 -- 開ききったあとの見回し：放っておくとゆっくり左右に振れ、指で回す・広げて寄ることもできる
 local SWAY, SWAY_SECONDS = math.rad(8), 18 -- 振れ幅（片側）と1往復の時間
 local REST = 3 -- 触ったあと、また振れ始めるまで
@@ -52,6 +73,9 @@ local ROOF_UP = CFrame.new(0, 3.4, -3.2) * CFrame.Angles(math.rad(-10), 0, 0)
 
 type Stage = {
 	model: Model,
+	pad: Model,
+	padK: number, -- 土台の広がり（1＝建物の台と同じ）
+	landed: boolean, -- 建物が土台に乗った（乗り始めた）
 	base: CFrame,
 	scale: number,
 	roof: { { part: BasePart, at: CFrame } },
@@ -93,26 +117,130 @@ function HallStage.available(): boolean
 	return template() ~= nil and World3D.guild() ~= nil
 end
 
--- 建物の質感の画像を先に読む。SurfaceAppearance の画像は、画面に描かれるまで来ない（開いた直後に白く見える）。
--- 建物の部品はどれも同じ画像なので、1つだけごく小さくし、ほぼ透明にしてギルドの街に置いておく
+-- 同じメッシュと画像の組につき1つだけ
+local function uniqueMeshes(): { MeshPart }
+	local list: { MeshPart }, seen: { [string]: boolean } = {}, {}
+	for _, root in { template() :: Instance?, pawnModels() } do
+		for _, d in if root then (root :: Instance):GetDescendants() else {} do
+			if d:IsA("MeshPart") then
+				local key = d.MeshId .. d.TextureID
+				if not seen[key] then
+					seen[key] = true
+					table.insert(list, d)
+				end
+			end
+		end
+	end
+	return list
+end
+
+local loaded = false
+local function load()
+	if not loaded then
+		pcall(ContentProvider.PreloadAsync, ContentProvider, uniqueMeshes())
+		loaded = true
+	end
+end
+
+-- 土台：石の台と、その上の土の面。質感は建物の台に近い色
+local function makePad(): Model
+	local pad = Instance.new("Model")
+	pad.Name = "HallPad"
+	local function slab(name: string, material: Enum.Material, color: Color3)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.Material = material
+		p.Color = color
+		p.Parent = pad
+	end
+	slab("Stone", Enum.Material.Slate, Color3.fromRGB(150, 132, 110))
+	slab("Ground", Enum.Material.Ground, Color3.fromRGB(186, 146, 102))
+	local lamp = Instance.new("Part")
+	lamp.Name = "Lamp"
+	lamp.Anchored = true
+	lamp.CanCollide, lamp.CanQuery, lamp.CanTouch = false, false, false
+	lamp.Transparency = 1
+	lamp.Size = Vector3.one * 0.2
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 214, 160)
+	light.Range = 11 -- 下の地図には届かない
+	light.Brightness = PAD_LIGHT
+	light.Shadows = false
+	light.Parent = lamp
+	lamp.Parent = pad
+	return pad
+end
+
+-- 模型の部品を先に読む。読んだだけでは描く準備まで進まないので、ごく小さく、ほぼ透明にしてギルドの街に置く。
+--   準備ができたら地図の下へ移す（描かないが、場面に残すので捨てられない）。
+--   建物の1つだけは街に残す：SurfaceAppearance の画像は、画面に描かれている間しか手もとに残らない
+local WARM_SECONDS = 8
 function HallStage.warm()
-	local src = template()
-	local building = src and src:FindFirstChild("Building")
-	local look = building and building:FindFirstChildWhichIsA("SurfaceAppearance", true)
-	if look == nil then
+	if template() == nil then
 		return
 	end
 	while World3D.guild() == nil do
 		task.wait(0.2)
 	end
+	load()
 	local guild = World3D.guild() :: BasePart
-	local bit = (look.Parent :: MeshPart):Clone()
-	bit.Name = "HallWarm"
-	bit.Size = bit.Size.Unit * 0.4
-	bit.Position = guild.Position + Vector3.new(0, guild.Size.Y / 2, 0)
-	bit.Transparency = 0.98
-	bit.CastShadow = false
-	bit.Parent = Workspace
+	local at = guild.Position + Vector3.new(0, guild.Size.Y / 2, 0)
+	local bits: { MeshPart } = {}
+	local kept = false
+	for _, src in uniqueMeshes() do
+		local bit = src:Clone()
+		bit.Name = "HallWarm"
+		bit.Size = bit.Size.Unit * 0.4
+		bit.Position = at
+		bit.Transparency = 0.98
+		bit.CastShadow = false
+		bit.Parent = Workspace
+		if not kept and bit:FindFirstChildOfClass("SurfaceAppearance") and src:FindFirstAncestor("Building") then
+			kept = true
+		else
+			table.insert(bits, bit)
+		end
+	end
+	-- 土台の質感（素材の画像も、描かれるまで来ない）
+	local pad = makePad()
+	pad.Name = "HallWarm"
+	for _, p in pad:GetChildren() do
+		if p.Name == "Lamp" then
+			p:Destroy()
+		elseif p:IsA("BasePart") then
+			p.Size = Vector3.one * 0.3
+			p.Position = at - Vector3.new(0, 1, 0)
+			p.Transparency = 0.98
+			p.CastShadow = false
+		end
+	end
+	pad.Parent = Workspace
+	task.wait(WARM_SECONDS)
+	for _, bit in bits do
+		bit.Position = at - Vector3.new(0, 60, 0)
+	end
+end
+
+-- 土台の広がり（k）と、浮き上がり（up：0＝地図の上、1＝浮いた高さ）
+local function setPad(s: Stage, k: number, up: number)
+	s.padK = k
+	local at = s.base * CFrame.new(PAD_AT * Vector3.new(k, 1, k) - Vector3.new(0, LIFT * (1 - up), 0))
+	local stone, ground = s.pad:FindFirstChild("Stone") :: BasePart, s.pad:FindFirstChild("Ground") :: BasePart
+	stone.Size = Vector3.new(PAD_SIZE.X * k, PAD_SIZE.Y, PAD_SIZE.Z * k)
+	stone.CFrame = at
+	ground.Size = Vector3.new(math.max(0.1, PAD_SIZE.X * k - 0.7), 0.04, math.max(0.1, PAD_SIZE.Z * k - 0.7))
+	ground.CFrame = at * CFrame.new(0, PAD_SIZE.Y / 2, 0)
+	local lamp = s.pad:FindFirstChild("Lamp") :: BasePart?
+	if lamp then
+		lamp.CFrame = at * CFrame.new(0, 3.5, 0)
+		local light = lamp:FindFirstChildOfClass("PointLight")
+		if light and not s.landed then
+			light.Brightness = PAD_LIGHT * math.clamp(up, 0, 1) ^ 4 -- 低いうちは地図を照らしてしまう
+		end
+	end
 end
 
 local function backOut(x: number): number
@@ -218,6 +346,7 @@ end
 local function cleanup(s: Stage)
 	setTown(s, 0)
 	s.model:Destroy()
+	s.pad:Destroy()
 	MapAmbience.pinFocus(nil)
 	Lighting.ExposureCompensation = s.exposure
 end
@@ -384,6 +513,9 @@ function HallStage.open(look: Look, onReady: () -> ())
 	local base = CFrame.new(ground + Vector3.new(0, LIFT, 0)) * CFrame.Angles(0, yaw, 0)
 	local s: Stage = {
 		model = model,
+		pad = makePad(),
+		padK = 0,
+		landed = false,
 		base = base,
 		scale = model:GetScale(),
 		roof = {},
@@ -439,52 +571,94 @@ function HallStage.open(look: Look, onReady: () -> ())
 	end
 	applyLevels(s, look.levels, false)
 	placePawns(s, look.pawns)
-	model:PivotTo(base)
+	local quick = Motion.reduced()
+	setPad(s, if quick then 1 else PAD_START, if quick then 1 else 0)
+	s.pad.Parent = Workspace
+	-- 乗るまでは土台の裏に隠して、描く準備だけ進める
+	local function tuck()
+		local k = math.clamp(s.padK, 0.05, 1)
+		model:ScaleTo(s.scale * HIDE_SCALE * k)
+		model:PivotTo(s.pad:FindFirstChild("Stone").CFrame * CFrame.new(HIDE_AT * k))
+	end
+	tuck()
 	model.Parent = Workspace
+	-- 読み終わるまで待つ。先読み（warm）が済んでいればすぐ返る
+	local function waitLoaded()
+		if loaded then
+			return
+		end
+		task.spawn(load)
+		local t = 0
+		while not loaded and t < LOAD_CAP and my == seq do
+			t += task.wait()
+		end
+		task.wait(0.3) -- 届いた形と画像が画面に出るまで
+	end
 
 	local shot, at = shotOf(s, cam)
 	MapAmbience.pinFocus(at, 9)
 
-	local quick = Motion.reduced()
 	FxCamera.move(shot, if quick then 0 else T.camera, "inOut", FOV)
 	if quick then
 		setTown(s, 1)
-		setRoof(s, 1)
-		for _, l in s.lights do
-			l.light.Brightness = l.full
+		task.spawn(function()
+			waitLoaded()
+			task.wait(0.1)
+			if my ~= seq then
+				return
+			end
+			s.landed = true;
+			(s.pad:FindFirstChild("Lamp") :: Instance):Destroy()
+			model:ScaleTo(s.scale)
+			model:PivotTo(base)
+			setRoof(s, 1)
+			for _, l in s.lights do
+				l.light.Brightness = l.full
+			end
+			finish()
+		end)
+		return
+	end
+	task.spawn(function()
+		run(my, T.pad, function(k)
+			setPad(s, PAD_START + (1 - PAD_START) * backOut(k), 1 - (1 - k) ^ 3)
+			tuck()
+			setTown(s, math.min(1, k * 3))
+		end)
+		waitLoaded()
+		if my ~= seq then
+			return
 		end
-		task.delay(0.1, function()
+		s.landed = true
+		run(my, T.drop, function(k)
+			model:ScaleTo(s.scale * (DROP_SCALE + (1 - DROP_SCALE) * (1 - (1 - k) ^ 2)))
+			model:PivotTo(base + Vector3.new(0, DROP * (1 - k * k), 0))
+			setRoof(s, 0)
+		end)
+		if my ~= seq then
+			return
+		end
+		FxCamera.shake(LAND_SHAKE)
+		local lamp = s.pad:FindFirstChild("Lamp")
+		local light = lamp and lamp:FindFirstChildOfClass("PointLight")
+		if light then
+			TweenService:Create(light, TweenInfo.new(0.6), { Brightness = 0 }):Play()
+		end
+		for i, l in s.lights do
+			task.delay(T.lightAt + T.lightGap * i, function()
+				if my == seq then
+					TweenService:Create(l.light, TweenInfo.new(0.35), { Brightness = l.full }):Play()
+				end
+			end)
+		end
+		task.delay(T.ready, function()
 			if my == seq then
 				finish()
 			end
 		end)
-		return
-	end
-	task.spawn(run, my, T.rise, function(k: number)
-		local e = 1 - (1 - k) ^ 3
-		model:ScaleTo(s.scale * (START_SCALE + (1 - START_SCALE) * e))
-		model:PivotTo(base - Vector3.new(0, LIFT * (1 - e), 0))
-		setTown(s, math.min(1, k * 3))
-	end)
-	task.delay(math.max(T.roofAt, T.rise), function()
-		if my ~= seq then
-			return
-		end
 		run(my, T.roof, function(k)
 			setRoof(s, 1 - (1 - k) ^ 3)
 		end)
-	end)
-	for i, l in s.lights do
-		task.delay(T.lightAt + T.lightGap * i, function()
-			if my == seq then
-				TweenService:Create(l.light, TweenInfo.new(0.35), { Brightness = l.full }):Play()
-			end
-		end)
-	end
-	task.delay(T.ready, function()
-		if my == seq then
-			finish()
-		end
 	end)
 end
 
@@ -510,13 +684,27 @@ function HallStage.close()
 	local seconds = if Motion.reduced() then 0 else T.close
 	FxCamera.finish(seconds)
 	MapAmbience.pinFocus(nil)
-	local from = s.roofK
+	local from, wide = s.roofK, s.padK
+	-- 建物が下りている途中で閉じたら、今の高さと大きさから縮む
+	local size0, high = s.model:GetScale(), s.model:GetPivot().Y - s.base.Y
+	local lamp = s.pad:FindFirstChild("Lamp")
+	local light = lamp and lamp:FindFirstChildOfClass("PointLight")
+	if s.landed and light then
+		TweenService:Create(light, TweenInfo.new(seconds * 0.4), { Brightness = 0 }):Play()
+	end
 	task.spawn(function()
 		run(my, seconds, function(k)
 			local e = k * k
-			s.model:ScaleTo(s.scale * (1 - (1 - START_SCALE) * e))
-			s.model:PivotTo(s.base - Vector3.new(0, LIFT * e, 0))
-			setRoof(s, from * (1 - math.min(1, k * 2.2)))
+			setPad(s, wide * (1 - (1 - START_SCALE) * e), 1 - e)
+			if s.landed then
+				s.model:ScaleTo(size0 + (s.scale * START_SCALE - size0) * e)
+				s.model:PivotTo(s.base + Vector3.new(0, high * (1 - e) - LIFT * e, 0))
+				setRoof(s, from * (1 - math.min(1, k * 2.2)))
+			else
+				-- まだ乗っていない：土台だけ戻る
+				s.model:ScaleTo(s.scale * 0.02)
+				s.model:PivotTo((s.pad:FindFirstChild("Stone") :: BasePart).CFrame * CFrame.new(0, -0.1, 0))
+			end
 			setTown(s, 1 - math.max(0, k * 3 - 2))
 		end)
 		if my == seq then

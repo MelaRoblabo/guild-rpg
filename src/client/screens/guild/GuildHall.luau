@@ -481,7 +481,28 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		end
 	end
 	if staged and view then
-		HallStage.open(look(view), appear)
+		-- 模型が開く間に、札と一緒に出す顔の画像を準備する。読むだけでは間に合わないので、ごく小さく、ほぼ透明に描く
+		local hall, faces = look(view), { Art.npc("npc_receptionist") or "" }
+		for _, p in hall.pawns do
+			table.insert(faces, Portrait.image(view.adventurers[p.uid].appearanceId) or "")
+		end
+		local warm = new("Frame", {
+			Name = "FaceWarm",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(2, 2),
+			Parent = body.Parent,
+		})
+		for _, id in faces do
+			new("ImageLabel", {
+				Image = id,
+				ImageTransparency = 0.98,
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Parent = warm,
+			})
+		end
+		game:GetService("Debris"):AddItem(warm, 6)
+		HallStage.open(hall, appear)
 	else
 		appear()
 	end
