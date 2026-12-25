@@ -923,6 +923,7 @@ export type ButtonProps = {
 	glyph: string?, -- ゲームパッドの印
 	onClick: (() -> ())?,
 	reason: string?, -- 押せない色のときに押すと出す理由（1行の吹き出し2秒：D-264 ②）
+	rich: boolean?, -- 手応えの強いボタン（ui/Rich の press。D-526）
 	blocked: { reason: string, target: string }?, -- 押せない色で押したとき計測に知らせる種類（D-390 Blocked。Track）
 }
 
@@ -1142,14 +1143,20 @@ function Components.button(p: ButtonProps): Frame
 		add(pill)
 	end
 	if enabled then
-		face.MouseButton1Down:Connect(function()
-			face.Position = UDim2.fromOffset(0, lip - 1)
-		end)
-		local function up()
-			face.Position = UDim2.fromOffset(0, 0)
+		if p.rich then
+			-- Rich は Components を使うので、ここで読み込む
+			local Rich = require("./Rich") :: any
+			Rich.press(holder, face, lip)
+		else
+			face.MouseButton1Down:Connect(function()
+				face.Position = UDim2.fromOffset(0, lip - 1)
+			end)
+			local function up()
+				face.Position = UDim2.fromOffset(0, 0)
+			end
+			face.MouseButton1Up:Connect(up)
+			face.MouseLeave:Connect(up)
 		end
-		face.MouseButton1Up:Connect(up)
-		face.MouseLeave:Connect(up)
 		if p.onClick then
 			face.Activated:Connect(p.onClick)
 		end

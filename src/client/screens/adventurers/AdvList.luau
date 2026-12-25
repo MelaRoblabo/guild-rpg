@@ -14,6 +14,7 @@ local Create = require("../../ui/Create")
 local Portrait = require("../../ui/Portrait")
 local LevelUpMarks = require("../../hub/LevelUpMarks")
 local Nav = require("../../ui/Nav")
+local Rich = require("../../ui/Rich")
 local Root = require("../../ui/Root")
 local Roster = require("../../adventurers/Roster")
 local Screen = require("../Screen")
@@ -383,6 +384,11 @@ local function build(_params: any?, api: Nav.Api): Nav.Built
 		fitCells()
 		scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCells)
 		local uids = Roster.list(view, line, stateFilter, prefs, master, deps)
+		local faces = {}
+		for _, id in uids do
+			table.insert(faces, view.adventurers[id].appearanceId)
+		end
+		Rich.warmCards(faces) -- 詳細のカードの絵を先に読む
 		local stock = AutoEquip.stock(view, master) -- もっと良い装備の ▲（自動装備と同じ計算：D-501）
 		for i, uid in uids do
 			local adv = view.adventurers[uid]

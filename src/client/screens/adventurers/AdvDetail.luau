@@ -29,6 +29,7 @@ local Motion = require("../../ui/Motion")
 local PowerUp = require("../../ui/PowerUp")
 local Nav = require("../../ui/Nav")
 local RebirthCommon = require("../rebirth/RebirthCommon")
+local Rich = require("../../ui/Rich")
 local Root = require("../../ui/Root")
 local Roster = require("../../adventurers/Roster")
 local Screen = require("../Screen")
@@ -120,7 +121,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		end
 	end
 	local shownPower: number? = nil -- 前に描いた戦力（D-500）
+	local shownGear: { [string]: string }? = nil -- 前に描いた装備（付け替わった枠だけ、はまる動きを見せる）
+	local stale = false -- 上に別の画面が開いた（戻ったら描き直す）
+	local entered = false -- 開く動きは1回だけ（操作のたびに作り直すため）
 	local trainedLive = false -- 長押しで上げた（数字は上げ終わっているので、数え直さず「+4」だけを浮かべる）
+	local actor: Rich.Actor? = nil -- 人物のカード
 	local render: () -> ()
 	-- 長押し中の書き換え（render が作り、作り直すたびに替わる）：部品を作り直さず、今の状態の数字だけを入れる
 	local live: (() -> ())? = nil
@@ -133,6 +138,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	end
 
 	render = function()
+		if actor then
+			actor.detach() -- 人物のカードは作り直さず、新しい窓へ付け替える
+		end
 		body:ClearAllChildren()
 		live = nil
 		local trainButtons: { { button: GuiObject, ticket: boolean } } = {}
@@ -151,6 +159,16 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 		-- 左：肖像（仮）と保護のピン、下の段の道具
 		local portrait = HireCommon.portrait(body, adv)
+		local lineColor = JobChangeCommon.LINE_COLORS[if job then job.line else "warrior"]
+		-- カードの格：転生の回数。ユニークはいつも虹の箔が付く
+		actor = Rich.card(
+			portrait,
+			adv.appearanceId,
+			if lineColor then lineColor.tint else C.bronzeHi,
+			adv.rebirthCount or 0,
+			adv.uniqueId ~= nil,
+			actor
+		)
 		-- 保護のピン（D-217）。語を添える（D-245）
 		-- 押せる丸札の部品（保護中は金：D-395）。語は子の文字（ボタン自身の文字は下地に隠れるため）
 		local pin: TextButton = new("TextButton", {
@@ -267,6 +285,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		})
 		panel.Name = "Stats"
 		panel.Parent = body
+		Rich.rim(panel)
 		-- 札は1枚：職業・転生・Lv・戦力（D-500）。戦力が変わった分は札の上に浮かべる
 		local tags: Frame
 		local function putTags(level: number, now: any, float: boolean)
@@ -314,10 +333,21 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				task.defer(function()
 					if at.Parent then
 						PowerUp.float(at, value - from)
+						if value > from then
+							-- 札の戦力の数字が駆け上がる
+							local goal = HubState.formatNumber(value)
+							for _, d in at:GetDescendants() do
+								if d:IsA("TextLabel") and d.Text == goal then
+									Motion.countUp(d, from, value, { float = false, format = HubState.formatNumber })
+									break
+								end
+							end
+						end
 					end
 				end)
 			end
 		end
+		local powerBefore = shownPower
 		putTags(adv.level, snap, true)
 		local leftCol: Frame = new("Frame", {
 			Name = "Left",
@@ -501,6 +531,8 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		vlist(rightCol, 12) -- 装備の行どうしがくっついて見えないよう 8 → 12
 		-- もっと良い装備（自動装備と同じ計算：D-501）
 		local better = AutoEquip.choose(view, adv, AutoEquip.stock(view, master), {}, master)
+		local wellsOf: { GuiObject } = {}
+		local gearNow: { [string]: string } = {}
 		for i, slot in { "weapon", "armor", "sub" } do
 			local itemUid = adv.equipment and adv.equipment[slot]
 			local item = if itemUid then view.equipment[itemUid] else nil
@@ -524,6 +556,11 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			})
 			well.ZIndex = 3
 			well.Parent = b
+			table.insert(wellsOf, well)
+			gearNow[slot] = itemUid or ""
+			if entered and itemUid and shownGear and shownGear[slot] ~= itemUid then
+				Rich.seat(well, 0.05 * i, true) -- 付け替わった装備がはまる
+			end
 			local ic = Components.text({
 				text = I[slot],
 				size = 34,
@@ -673,6 +710,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = Words.autoEquip,
 				name = "AutoEquip",
 				glyph = "X",
+				rich = true,
 				reason = Words.reason.noBetterGear,
 				onClick = function()
 					if can and not busy then
@@ -708,6 +746,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				label = Words.addToParty,
 				name = "AddToParty",
 				glyph = "X",
+				rich = true,
 				reason = Words.reason.partyOut,
 				onClick = function()
 					if target == nil then
@@ -757,6 +796,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 				cost = HubState.formatNumber(cost),
 				name = "Rebirth",
 				glyph = "A",
+				rich = true,
 				onClick = function()
 					local id, prm = RebirthCommon.entry(view, uid)
 					api.open(id, prm)
@@ -813,6 +853,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					costIcon = if useTicket then Art.item(Training.TICKET) else nil,
 					name = if useTicket then "TrainTicket" else "Train",
 					glyph = if useTicket then "Y" else "A",
+					rich = true,
 					reason = why,
 					onClick = function()
 						if held then
@@ -859,8 +900,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 									break
 								end
 								trainedLive = true
+								local levelWas = shownLevel
 								if live then
 									live()
+								end
+								Rich.embers(btn, 3)
+								if shownLevel > levelWas then
+									Rich.surge(panel, portrait, 0.4) -- Lv が上がった
 								end
 								Sfx.play("gold_spend") -- D-393（続けて鳴るときは Sounds の gap で間引く）
 								task.wait(HOLD_STEP)
@@ -891,6 +937,36 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					offer.Parent = actions
 				end
 			end
+		end
+
+		-- 開く動き（最初の1回）と、強くなった瞬間（戦力が前より上がったとき）
+		shownGear = gearNow
+		if not entered then
+			entered = true
+			local bars: { GuiObject } = { xpFill }
+			for _, s in HireCommon.STATS do
+				local row = leftCol:FindFirstChild("Stat_" .. s.key)
+				local fill = row and row:FindFirstChild("Bar") and (row :: any).Bar:FindFirstChild("Fill")
+				if fill then
+					table.insert(bars, fill)
+				end
+			end
+			local main: GuiObject? = nil
+			for _, b in actions:GetChildren() do
+				if (b.Name == "Train" or b.Name == "Rebirth") and b:FindFirstChild("Lip") then -- 押せるときだけ光らせる
+					main = b :: GuiObject
+				end
+			end
+			Rich.enter({
+				left = portrait,
+				right = panel,
+				rows = { tools, actions },
+				bars = bars,
+				wells = wellsOf,
+				main = main,
+			})
+		elseif powerBefore and shownPower and shownPower > powerBefore then
+			Rich.surge(panel, portrait, 1)
 		end
 
 		-- 重ねる面
@@ -1125,8 +1201,17 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 
 	render()
 	local conn = Session.changed:connect(function()
-		if not busy and not holding then
+		-- 装備を選ぶ画面が上にある間は描かず、戻ったときに描く（強くなった瞬間を、見えないうちに終わらせない）
+		if not busy and not holding and Nav.topId() == "AdvDetail" then
 			render()
+		end
+	end)
+	local back = Nav.changed:connect(function(id)
+		if id == "AdvDetail" and stale and not busy then
+			stale = false
+			render()
+		elseif id ~= "AdvDetail" then
+			stale = true
 		end
 	end)
 	return {
@@ -1135,6 +1220,10 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		destroy = function()
 			holding = false
 			conn.disconnect()
+			back.disconnect()
+			if actor then
+				actor.destroy()
+			end
 			showBelow()
 		end,
 	}
