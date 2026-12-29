@@ -162,6 +162,10 @@ local function sendOne(self: any, r: Reservation): boolean
 		return false
 	end
 	if not response.Success then
+		-- 通知を許可していない人には届かない。失敗ではないので知らせない（本当のエラーが埋もれるため）
+		if string.find(response.Body, "not opted in", 1, true) then
+			return false
+		end
 		warn(
 			`[Notifications] 通知を送れなかった（{r.userId}、{r.kind}、{response.StatusCode}）：{response.Body}`
 		)
