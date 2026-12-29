@@ -862,6 +862,28 @@ return function(t)
 			end
 		)
 		it(
+			"D-155 D-356 端末の状態（受け取り箱は要約）でも、受け取り箱に件があるときにカレンダーを引ける",
+			function()
+				local s = newState()
+				Inbox.push(s, "quest", T0, { goldMult = 1 }, function()
+					return Rng.new(1)
+				end, master)
+				local v = Protocol.view(s, master)
+				expect(v.inbox[1].rewards).toBe(nil) -- 要約の形
+				local cal = Game.query.loginCalendar(v, T0, master)
+				expect(cal.day).toBe(1)
+				expect(cal.uniqueId).toBe("uni_sylwen")
+				-- 7日目のユニークが受け取り箱に届いていれば、要約の形でも見つける（二重に配らない）
+				Inbox.push(s, "login", T0, nil, function()
+					return Rng.new(1)
+				end, master, "uni_sylwen")
+				local w = Protocol.view(s, master)
+				expect(Inbox.hasUnique(w, "uni_sylwen")).toBe(true)
+				expect(Inbox.hasUnique(s, "uni_sylwen")).toBe(true)
+				expect(Inbox.hasUnique(w, "uni_other")).toBe(false)
+			end
+		)
+		it(
 			"D-356 受け取らなかった日は次の日に繰り越す（1日に進むのは1日分だけ）",
 			function()
 				local s = newState()

@@ -33,7 +33,8 @@ function Inbox.hasUnique(state: any, uniqueId: string): boolean
 		end
 	end
 	for _, entry in state.inbox or {} do
-		if entry.rewards.uniqueId == uniqueId then
+		-- サーバーの状態は rewards の中、端末の状態（Game.query.inbox の要約）は件の直下にある
+		if (if entry.rewards then entry.rewards.uniqueId else entry.uniqueId) == uniqueId then
 			return true
 		end
 	end

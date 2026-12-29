@@ -228,6 +228,20 @@ local function makeLayer(id: string, params: any?): { holder: Frame, built: Buil
 	return { holder = holder, built = built }
 end
 
+-- 画面を組み立てて重ねる。組み立てに失敗したら、段数の数え（stack）も元に戻してからエラーにする。
+-- 戻さないと「開いていない画面」が残り、3回失敗したあとはどの画面も開けなくなる（2026-12-29 の本番のエラー）
+local function pushLayer(id: string, params: any?)
+	local ok, result = xpcall(makeLayer, function(err)
+		return `{err}\n{debug.traceback()}`
+	end, id, params)
+	if not ok then
+		stack:pop()
+		Nav.changed:fire(Nav.topId())
+		error(result, 0)
+	end
+	table.insert(layers, result :: any)
+end
+
 function Nav.register(id: string, build: Builder)
 	builders[id] = build
 end
@@ -260,7 +274,7 @@ function Nav.open(id: string, params: any?)
 	if pushedOut then
 		destroyLayer(table.remove(layers, 1) :: any)
 	end
-	table.insert(layers, makeLayer(id, params))
+	pushLayer(id, params)
 	enter(id)
 	sfx("ui_open_panel")
 	Nav.changed:fire(Nav.topId())
@@ -273,7 +287,7 @@ function Nav.replace(id: string, params: any?)
 	if top then
 		destroyLayer(top)
 	end
-	table.insert(layers, makeLayer(id, params))
+	pushLayer(id, params)
 	if was ~= id then -- 同じ画面の作り直しでは動かさない
 		enter(id)
 	end
@@ -289,7 +303,7 @@ function Nav.refreshOnPurchase()
 	end
 	table.remove(layers)
 	destroyLayer(top)
-	table.insert(layers, makeLayer(entry.id, entry.params))
+	pushLayer(entry.id, entry.params)
 end
 
 function Nav.close()

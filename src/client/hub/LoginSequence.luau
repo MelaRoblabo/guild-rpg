@@ -83,11 +83,14 @@ local function step()
 		return
 	end
 	s.params.onNext = step
-	if opened then
-		Nav.replace(s.id, s.params)
-	else
-		opened = true
-		Nav.open(s.id, s.params)
+	local show = if opened then Nav.replace else Nav.open
+	opened = true
+	local ok, err = pcall(show, s.id, s.params)
+	if not ok then
+		-- 画面を出せなくても、ログインの流れを止めない（次へ進む）
+		warn("[LoginSequence] 画面を出せない: " .. tostring(err))
+		opened = false
+		step()
 	end
 end
 
