@@ -310,17 +310,13 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 			local plaque = panel:FindFirstChild("TitlePlaque", true) :: GuiObject?
 			local scale = new("UIScale", { Parent = tags }) :: UIScale
 			local chip = tags
-			local function fit()
-				if plaque == nil or chip.Parent == nil or chip.AbsoluteSize.X <= 0 then
-					return
-				end
-				local natural = chip.AbsoluteSize.X / scale.Scale
-				local right = chip.AbsolutePosition.X + chip.AbsoluteSize.X
-				local room = right - (plaque.AbsolutePosition.X + plaque.AbsoluteSize.X) - 10
-				local want = math.clamp(room / natural, 0.7, 1)
-				if math.abs(want - scale.Scale) > 0.005 then
-					scale.Scale = want
-				end
+			if plaque then
+				local name = plaque
+				Components.shrinkToFit(chip, scale, 0.7, function(): number
+					local right = chip.AbsolutePosition.X + chip.AbsoluteSize.X
+					-- 名前の札がとても長いときも、いちばん小さい縮尺までは縮める
+					return math.max(right - (name.AbsolutePosition.X + name.AbsoluteSize.X) - 10, 1)
+				end)
 			end
 			chip:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 			task.defer(fit)

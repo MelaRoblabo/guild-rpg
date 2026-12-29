@@ -701,6 +701,31 @@ function Components.fitWidth(parent: GuiObject, ignore: GuiObject?)
 	task.defer(update)
 end
 
+-- 決まった幅に入るまで target を縮める（scale は target の UIScale、room は使える幅＝画面の px）。
+-- 縮める向きにしか動かさない。文字の幅は縮尺にきれいに比例しないので、戻す向きにも動かすと
+-- 「縮める → 幅が変わる → 戻す」が終わらず、端末が固まった（本番の Script timeout。2026-12-29）
+local SHRINK_STEP = 0.005 -- これより小さい差では動かさない
+local SHRINK_MARGIN = 0.01 -- 少し余分に縮めて、縮め直しの回数を減らす
+function Components.shrinkToFit(target: GuiObject, scale: UIScale, min: number, room: () -> number)
+	local function fit()
+		local width = target.AbsoluteSize.X
+		if target.Parent == nil or width <= 0 then
+			return
+		end
+		local space = room()
+		if space <= 0 then
+			return
+		end
+		local want = math.max(space * scale.Scale / width, min)
+		if want < scale.Scale - SHRINK_STEP then
+			scale.Scale = math.max(want - SHRINK_MARGIN, min)
+		end
+	end
+	target:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	task.defer(fit)
+	return fit
+end
+
 -- 落とし影（窓の下に敷く。target と同じ親に、target のすぐ下の ZIndex で置く）
 function Components.dropShadow(target: GuiObject, offsetY: number?): ImageLabel?
 	local s = skinOf("shadow")

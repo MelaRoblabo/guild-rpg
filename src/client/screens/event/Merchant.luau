@@ -67,19 +67,10 @@ local PANEL_BASE = 484 -- 基準の画面（1280×720）での面の高さ。こ
 -- 横に並べた中身を、枠の幅に入るまで縮める（品が5〜6個でカードが細いとき）
 local function fitWidth(inner: Frame, outer: Frame)
 	local scale: UIScale = new("UIScale", { Parent = inner })
-	local function fit()
-		local natural = inner.AbsoluteSize.X / scale.Scale
-		if natural <= 0 or outer.AbsoluteSize.X <= 0 then
-			return
-		end
-		local want = math.min(1, outer.AbsoluteSize.X / natural)
-		if math.abs(want - scale.Scale) > 0.01 then
-			scale.Scale = want
-		end
-	end
-	inner:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	local fit = Components.shrinkToFit(inner, scale, 0.1, function(): number
+		return outer.AbsoluteSize.X
+	end)
 	outer:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	task.defer(fit)
 end
 
 local function build(params: any?, api: Nav.Api): Nav.Built
