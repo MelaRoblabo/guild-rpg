@@ -10,7 +10,7 @@
 --
 -- 記録の形（kind ごと）：
 --   onboarding  { step, name, fields }
---   funnel      { funnel, step, name, key }              key＝回の ID のもと（サーバーが人の ID を前に付ける）
+--   funnel      { funnel, step, name, key, fields? }     key＝回の ID のもと（サーバーが人の ID を前に付ける）
 --   journey     { journey, node, session? }               session＝その回の ID（session の journey だけ）
 --   progression { status = "start"|"complete"|"fail", path, level, levelName }
 --   economy     { flow = "source"|"sink", currency, amount, balance, transaction, sku }
@@ -100,11 +100,25 @@ local function builder(state: any, master: any, opts: Options)
 		table.insert(out, { kind = "custom", name = name, fields = fields or {} })
 	end
 
-	function b.funnel(funnel: string, name: string, key: string)
+	function b.funnel(funnel: string, name: string, key: string, fields: { [string]: string }?)
 		local step = stepOf(A.funnels[funnel], name)
 		if step > 0 then
-			table.insert(out, { kind = "funnel", funnel = funnel, step = step, name = name, key = key })
+			table.insert(
+				out,
+				{ kind = "funnel", funnel = funnel, step = step, name = name, key = key, fields = fields }
+			)
 		end
+	end
+
+	-- チュートリアルのあとのファネル（1人1回）。前の段が済んでいるときだけ次の段を送る
+	function b.after(name: string, fields: { [string]: string }?)
+		local steps = A.funnels.AfterTutorial
+		local step = stepOf(steps, name)
+		if once["after:" .. name] or (step > 1 and not once["after:" .. steps[step - 1]]) then
+			return
+		end
+		once["after:" .. name] = true
+		b.funnel("AfterTutorial", name, "after", fields)
 	end
 
 	-- 始めてからの日の帯
@@ -269,13 +283,19 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 				level = Analytics.band(A.bands.forgeLevel, ev.from or 0),
 			})
 		elseif ty == "TutorialDone" then
-			b.onboarding("TutorialDone")
+			-- Skip した人は段を送らない（送ると、通っていない途中の段まで済んだと数えられる）
+			local how = if ev.skipped then "skip" else "done"
+			if not ev.skipped then
+				b.onboarding("TutorialDone")
+			end
+			b.after("Ended", { how = how })
+			b.funnel("Stay", "Ended", "stay", { how = how })
 			b.custom("TutorialEnded", {
 				seconds = Analytics.band(
 					A.bands.onboardingSeconds,
 					math.max(0, opts.now - (state.createdAt or opts.now))
 				),
-				how = if ev.skipped then "skip" else "done",
+				how = how,
 			})
 			if ev.skipped then
 				b.custom("TutorialSkipped", { chapter = tostring(before.chapter) })
@@ -296,9 +316,13 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 				end
 				if not isCave and (t == nil or t.done) then
 					b.firstDay("OwnDispatch")
+					b.after("SentAgain")
+					b.after("OwnDispatch")
 					if b.once["FirstDay:start"] and not b.once["onb:FirstOwnDispatch"] then
 						b.once["onb:FirstOwnDispatch"] = true
-						b.onboarding("FirstOwnDispatch")
+						if not (t and t.skipped) then
+							b.onboarding("FirstOwnDispatch")
+						end
 					end
 				end
 			end
@@ -314,6 +338,7 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 					end
 					results[rk] += 1
 					b.firstDay(if clear then "Cleared" else "Retreated")
+					b.after("Returned")
 					if not clear then
 						b.custom("Retreated", {
 							dungeon = ev.dungeonId,
@@ -352,6 +377,7 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 		elseif ty == "ChestsOpened" then
 			b.funnel("ChestOpen", "Opened", `chest-{stats.chestsOpened or 0}`)
 			b.firstDay("OpenedChests")
+			b.after("ChestOpened")
 			b.session("OpenedChests")
 			if ev.stoppedBy == "WAREHOUSE_FULL" then
 				b.custom("WarehouseFull", { where = "chests" })
@@ -497,6 +523,7 @@ function Analytics.onJoin(state: any, master: any, now: number, session: Session
 	local t = state.tutorial
 	if t and not t.done and (t.chapter or 0) == 0 then
 		b.onboarding("Arrived")
+		b.funnel("Entry", "Arrived", "entry")
 	end
 	b.session("Joined")
 	return b.out
@@ -556,6 +583,17 @@ function Analytics.entryStage(current: string, stage: any, master: any): string?
 	local list = master.analytics.entryStages
 	local i = if type(stage) == "string" then table.find(list, stage) else nil
 	return if i and i > (table.find(list, current) or 0) then stage else nil
+end
+
+-- 新しい人が、読み込み画面を終えて地図に着いた（Entry の最後の段）
+function Analytics.mapReached(master: any): any
+	local steps = master.analytics.funnels.Entry
+	return { kind = "funnel", funnel = "Entry", step = #steps, name = steps[#steps], key = "entry" }
+end
+
+-- チュートリアルが終わった回で、入ってから stayMinutes[i] 分たった（Stay の i+1 段目）
+function Analytics.stayed(i: number, master: any): any
+	return { kind = "funnel", funnel = "Stay", step = i + 1, name = master.analytics.funnels.Stay[i + 1], key = "stay" }
 end
 
 -- 抜けたとき、入ってからの秒と場面（EntryEnded）。セーブの状態は使わない（読み終える前に抜けた人も数えるため）

@@ -2900,6 +2900,19 @@ local function validateAnalytics(c: Checker, d: any)
 			end
 		end
 	end
+	-- 残った時間のファネル：1段目は終わった、2段目からは stayMinutes の分
+	if c:array("Analytics.stayMinutes", A.stayMinutes) then
+		local stay = (A.funnels or {}).Stay or {}
+		if #stay ~= #A.stayMinutes + 1 then
+			c:error("Analytics.stayMinutes", "分の数は、ファネル Stay の段の数より1つ少なくする")
+		end
+		for i, m in A.stayMinutes do
+			c:number(`Analytics.stayMinutes[{i}]`, m, 1)
+			if i > 1 and m <= A.stayMinutes[i - 1] then
+				c:error(`Analytics.stayMinutes[{i}]`, "昇順が必要")
+			end
+		end
+	end
 	if nFunnels > L.funnels then
 		c:error(
 			"Analytics.funnels",

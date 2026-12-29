@@ -119,31 +119,38 @@ return function(t)
 			expect(o[3].name).toBe("FirstChestOpened")
 			expect(o[3].fields.seconds).toBe("120-300")
 		end)
-		it("D-387 Skip すると TutorialDone の段・TutorialSkipped（章）・FirstDay の段1", function()
-			local s = newPlayer()
-			local before = Analytics.snapshot(s)
-			local res = run(s, { type = "TutorialSkip" })
-			expect(res.ok).toBe(true)
-			local r =
-				Analytics.collect(before, s, res.events, master, { now = T0, command = { type = "TutorialSkip" } })
-			expect(find(r, function(x)
-				return x.kind == "onboarding" and x.name == "TutorialDone"
-			end) ~= nil).toBe(true)
-			local skip = find(r, function(x)
-				return x.kind == "custom" and x.name == "TutorialSkipped"
-			end)
-			expect(skip and skip.fields.chapter).toBe("0")
-			expect(find(r, function(x)
-				return x.kind == "journey" and x.journey == "FirstDay" and x.node == "TutorialSkipped"
-			end) ~= nil).toBe(true)
-		end)
+		it(
+			"D-387 Skip すると TutorialSkipped（章）・FirstDay の段1。TutorialDone の段は送らない（D-534）",
+			function()
+				local s = newPlayer()
+				local before = Analytics.snapshot(s)
+				local res = run(s, { type = "TutorialSkip" })
+				expect(res.ok).toBe(true)
+				local r =
+					Analytics.collect(before, s, res.events, master, { now = T0, command = { type = "TutorialSkip" } })
+				expect(find(r, function(x)
+					return x.kind == "onboarding" -- 送ると、通っていない途中の段まで済んだと数えられる
+				end)).toBe(nil)
+				local skip = find(r, function(x)
+					return x.kind == "custom" and x.name == "TutorialSkipped"
+				end)
+				expect(skip and skip.fields.chapter).toBe("0")
+				expect(find(r, function(x)
+					return x.kind == "journey" and x.journey == "FirstDay" and x.node == "TutorialSkipped"
+				end) ~= nil).toBe(true)
+			end
+		)
 		it(
 			"D-387 チュートリアルのあと、初めて自分で送り出したときだけ FirstOwnDispatch",
 			function()
 				local s = newPlayer()
 				local b0 = Analytics.snapshot(s)
-				local res = run(s, { type = "TutorialSkip" })
-				Analytics.collect(b0, s, res.events, master, { now = T0 })
+				s.tutorial.done = true -- 最後までやった
+				local done = { { type = "TutorialDone", at = T0, skipped = false } }
+				local r0 = Analytics.collect(b0, s, done, master, { now = T0 })
+				expect(find(r0, function(x)
+					return x.kind == "onboarding" and x.name == "TutorialDone"
+				end) ~= nil).toBe(true)
 				local ev = { { type = "Dispatched", at = T0, partyIndex = 1, dungeonId = FIRST } }
 				local r1 = Analytics.collect(Analytics.snapshot(s), s, ev, master, { now = T0 + 5 })
 				local r2 = Analytics.collect(Analytics.snapshot(s), s, ev, master, { now = T0 + 9 })
@@ -158,6 +165,105 @@ return function(t)
 				end
 				expect(count(r1)).toBe(1)
 				expect(count(r2)).toBe(0)
+			end
+		)
+	end)
+
+	describe("D-534 最後までやった人と Skip した人を分ける", function()
+		-- 終わり方 → 送った AfterTutorial の段の名前の並び。onb＝オンボーディングの段の数
+		local function play(skip: boolean, steps: { any }): (any, { string }, number)
+			local s = newPlayer()
+			local before = Analytics.snapshot(s)
+			local evs
+			if skip then
+				evs = run(s, { type = "TutorialSkip" }).events
+			else
+				s.tutorial.done = true
+				evs = { { type = "TutorialDone", at = T0, skipped = false } }
+			end
+			local first = Analytics.collect(before, s, evs, master, { now = T0 })
+			local names, onb = {}, 0
+			local function add(r: { any })
+				for _, x in r do
+					if x.kind == "funnel" and x.funnel == "AfterTutorial" then
+						table.insert(names, x.name)
+					elseif x.kind == "onboarding" then
+						onb += 1
+					end
+				end
+			end
+			add(first)
+			for _, ev in steps do
+				add(Analytics.collect(Analytics.snapshot(s), s, { ev }, master, { now = T0 }))
+			end
+			return first, names, onb
+		end
+		local send = { type = "Dispatched", at = T0, partyIndex = 1, dungeonId = FIRST }
+		local back = {
+			type = "ExpeditionReturned",
+			at = T0,
+			partyIndex = 1,
+			dungeonId = FIRST,
+			result = "clear",
+			reachedFloor = 10,
+		}
+		local open = { type = "ChestsOpened", at = T0, pileKey = FIRST, opened = 1 }
+		it(
+			"D-534 終わり方（done か skip）を、2つのファネルの最初の段の項目に入れる",
+			function()
+				for _, how in { "done", "skip" } do
+					local first = play(how == "skip", {})
+					for _, name in { "AfterTutorial", "Stay" } do
+						local r = find(first, function(x)
+							return x.kind == "funnel" and x.funnel == name
+						end)
+						expect(r.step).toBe(1)
+						expect(r.fields.how).toBe(how)
+					end
+				end
+			end
+		)
+		it(
+			"D-534 前の段が済むまで次の段を送らず、同じ段は二度送らない。Skip した人はオンボーディングの段を送らない",
+			function()
+				-- 送り出す前の開封・帰る前の2回目の出発は数えない
+				local events = { open, send, send, open, back, send, open, send, send }
+				for _, skip in { false, true } do
+					local _, names, onb = play(skip, events)
+					expect(table.concat(names, ",")).toBe("Ended,OwnDispatch,Returned,ChestOpened,SentAgain")
+					expect(onb).toBe(if skip then 0 else 2) -- TutorialDone と FirstOwnDispatch
+				end
+			end
+		)
+		it(
+			"D-534 この計測より前にチュートリアルを終えた人は、途中の段から数えない",
+			function()
+				local s = oldPlayer()
+				expect(find(Analytics.collect(Analytics.snapshot(s), s, { send }, master, { now = T0 }), function(x)
+					return x.funnel == "AfterTutorial"
+				end)).toBe(nil)
+			end
+		)
+		it(
+			"D-534 入った・地図に着いた（Entry）は新しい人だけ。残った時間（Stay）の段は表の分の順",
+			function()
+				local function entry(s: any): any
+					return find(Analytics.onJoin(s, master, T0, nil), function(x)
+						return x.funnel == "Entry"
+					end)
+				end
+				expect(entry(newPlayer()).name).toBe("Arrived")
+				expect(entry(oldPlayer())).toBe(nil)
+				expect(Analytics.mapReached(master).name).toBe("MapReached")
+				expect(Analytics.mapReached(master).step).toBe(2)
+				for i, minutes in master.analytics.stayMinutes do
+					local r = Analytics.stayed(i, master)
+					expect(r.step).toBe(i + 1)
+					expect(r.name).toBe(`Min{minutes}`)
+				end
+				local raw = Fixtures.clone(master.raw)
+				raw.Analytics.stayMinutes = { 5 }
+				expect(hasError(raw, "Analytics.stayMinutes")).toBe(true)
 			end
 		)
 	end)

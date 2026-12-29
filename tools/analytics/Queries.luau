@@ -159,11 +159,26 @@ function Queries.list(startTime: string, endTime: string, master: any): { Query 
 	-- ファネル（オンボーディングと、流れごと）
 	local names = { R.onboardingFunnelName }
 	for name in A.funnels do
-		table.insert(names, name)
+		if name ~= "AfterTutorial" and name ~= "Stay" then
+			table.insert(names, name)
+		end
 	end
 	table.sort(names)
 	for _, name in names do
 		q(`funnelUsers:FunnelName={name}`, "FunnelUserTotalCount", "None", { "FunnelStep" }, { FunnelName = name })
+	end
+
+	-- 最後までやった人（done）と Skip した人（skip）を分けて見るファネル。項目は最初の段の値で絞られる
+	for group, name in { afterTutorial = "AfterTutorial", stay = "Stay" } do
+		for _, how in { "done", "skip" } do
+			q(
+				`{group}:CustomField1={how}`,
+				"FunnelUserTotalCount",
+				"None",
+				{ "FunnelStep" },
+				{ FunnelName = name, CustomField1 = how }
+			)
+		end
 	end
 
 	-- 独自のイベント

@@ -57,12 +57,12 @@ AI（毎週の予定の仕事） ← tools/analytics（Analytics Query API で�
 | 6 | FirstHire | 章5：1人目を雇った |
 | 7 | SecondDispatch | 章6：4人で再挑戦に送った |
 | 8 | CaveCleared | 章8：踏破して古い墓地が現れた |
-| 9 | TutorialDone | 章9：Quests で終えた |
-| 10 | FirstOwnDispatch | チュートリアルのあと、初めて自分で送り出した |
+| 9 | TutorialDone | 章9：Quests で終えた（最後までやった人だけ） |
+| 10 | FirstOwnDispatch | 最後までやった人が、初めて自分で送り出した |
 
-- Skip した人は、独自のイベント `TutorialSkipped`（どの章で）を送り、段 9 に飛ばす（Skip が多いかを別に見る）。
+- Skip した人は、独自のイベント `TutorialSkipped`（どの章で）を送り、段 9・10 は送らない。Roblox は後の段が来ると前の段も済んだと数えるため、送ると途中の段の人数が水増しされる（2026-12-29 に直した。それより前の数とは比べない）。
 
-### 3.2 流れのファネル（上限10本のうち、今は4本）
+### 3.2 流れのファネル（上限10本のうち、オンボーディングを入れて9本）
 
 `LogFunnelStepEvent`。同じ人が何度も通るので、回ごとに `funnelSessionId` を付ける。
 
@@ -72,7 +72,14 @@ AI（毎週の予定の仕事） ← tools/analytics（Analytics Query API で�
 | Rebirth | 1 RebirthStart → 2 AppearanceChosen → 3 Reborn |
 | Merchant | 1 MerchantVisited（商人へ送った）→ 2 MerchantBought |
 | ChestOpen | 1 ChestsOpened → 2 Equipped（その開封の品を誰かに着せた） |
-| （空き6本） | 課金（M9）・レイドなど、あとで足す |
+| Purchase | 1 Viewed → 2 Prompted → 3 Bought（Robux の入口） |
+| Entry | 1 Arrived（新しい人が入った）→ 2 MapReached（読み込み画面が終わった）。1人1回 |
+| AfterTutorial | 1 Ended → 2 OwnDispatch → 3 Returned → 4 ChestOpened → 5 SentAgain。1人1回 |
+| Stay | 1 Ended → 2 Min5 → 3 Min10（入ってからの分。チュートリアルが終わった回だけ）。1人1回 |
+
+- AfterTutorial と Stay は、最初の段の項目 CustomField01（how＝done か skip）で、最後までやった人と Skip した人を分ける（ファネルの絞り込みは最初の段の値で効く）。
+- 前の段が済むまで次の段は送らない（AfterTutorial）。どちらもせずに抜けた人＝Arrived − Ended の合計。
+- Stay は、最後までやった人のほうが終えるまでの分だけ高く出る。公平な比べは、終わったあとから数える AfterTutorial で見る。
 
 ### 3.3 Journeys（分かれ道のある流れ。A/B テストの成果にはまだ使えない）
 

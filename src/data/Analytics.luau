@@ -43,8 +43,8 @@ return {
 		{ name = "FirstHire", chapter = 6 },
 		{ name = "SecondDispatch", chapter = 7 },
 		{ name = "CaveCleared", chapter = 8 },
-		{ name = "TutorialDone", on = "tutorialDone" }, -- 締め（Skip もここへ）
-		{ name = "FirstOwnDispatch", on = "firstOwnDispatch" }, -- チュートリアルのあと、初めて自分で送り出した
+		{ name = "TutorialDone", on = "tutorialDone" }, -- 締め（最後までやった人だけ。Skip した人はここから先を送らない）
+		{ name = "FirstOwnDispatch", on = "firstOwnDispatch" }, -- 最後までやった人が、初めて自分で送り出した
 	},
 
 	-- 流れのファネル（LogFunnelStepEvent。回ごとの ID。D-387 ②）
@@ -55,7 +55,15 @@ return {
 		ChestOpen = { "Opened", "Equipped" },
 		-- Robux の入口（ショップ・勧めの窓）を見た → Roblox の購入画面を開いた → 買った
 		Purchase = { "Viewed", "Prompted", "Bought" },
+		-- 新しい人だけ・1人1回。入った → 読み込み画面が終わって地図に着いた
+		Entry = { "Arrived", "MapReached" },
+		-- チュートリアルのあと（1人1回。D-534）。最初の段の項目 how（done か skip）で、最後までやった人と Skip した人を分けて見る
+		-- Roblox は後の段が来ると前の段も済んだと数えるので、前の段が済むまで次の段は送らない
+		AfterTutorial = { "Ended", "OwnDispatch", "Returned", "ChestOpened", "SentAgain" },
+		-- 残った時間（1人1回。項目 how も同じ）。終わった → 入ってから stayMinutes 分のあとも遊んでいる（終わった回だけ）
+		Stay = { "Ended", "Min5", "Min10" },
 	},
+	stayMinutes = { 5, 10 }, -- Stay の2段目からの分（入ってから数える）
 
 	-- Journeys（LogJourneyEvent。D-387 ③）。段の順に、どれかの分かれ道に届いたら次の段。
 	-- once＝1人1回（セーブの analytics.journeys に記録して二度送らない）。session＝遊ぶたびに回の ID（サーバーがその回だけ覚える）

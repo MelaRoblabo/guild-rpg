@@ -181,6 +181,30 @@ function Analytics.entryStage(self: any, player: Player, payload: any)
 	if stage then
 		e.stage = stage
 		e.book = e.book or stage == "book"
+		self:mapReached(player)
+	end
+end
+
+-- 新しい人が地図に着いていれば Entry の最後の段を送る（着いた知らせと join のどちらが先でもよい。1回だけ）
+function Analytics.mapReached(self: any, player: Player)
+	local e = self.entries[player]
+	local stages = self.master.analytics.entryStages
+	if e and e.new and not e.mapSent and e.stage == stages[#stages] then
+		e.mapSent = true
+		self:send(player, { Core.mapReached(self.master) })
+	end
+end
+
+-- チュートリアルが終わった：入ってから stayMinutes 分のあとも遊んでいたら Stay の段を送る
+function Analytics.watchStay(self: any, session: any, a: any)
+	local e = self.entries[session.player]
+	local elapsed = if e then os.clock() - e.at else 0
+	for i, minutes in self.master.analytics.stayMinutes do
+		task.delay(math.max(0, minutes * 60 - elapsed), function()
+			if session.analytics == a then -- 抜けたら送らない
+				self:send(session.player, { Core.stayed(i, self.master) })
+			end
+		end)
 	end
 end
 
@@ -204,6 +228,13 @@ function Analytics.join(self: any, session: any)
 	local ok, records = pcall(Core.onJoin, session.state, self.master, os.time(), session.analytics.journey)
 	if ok then
 		self:send(session.player, records)
+		local e = self.entries[session.player]
+		for _, r in records do
+			if e and r.kind == "funnel" and r.funnel == "Entry" then
+				e.new = true
+				self:mapReached(session.player)
+			end
+		end
 	else
 		warn(`[Analytics] 入ったときの記録を作れなかった（{session.userId}）：{records}`)
 	end
@@ -228,6 +259,11 @@ function Analytics.dispatch(self: any, session: any, a: any, records: { any })
 		end
 	end
 	self:send(session.player, now)
+	for _, r in now do
+		if r.kind == "funnel" and r.funnel == "Stay" then
+			self:watchStay(session, a)
+		end
+	end
 	if #a.economy > 0 and not a.flushing then
 		a.flushing = true
 		task.delay(self.master.analytics.send.economyFlushSeconds, function()

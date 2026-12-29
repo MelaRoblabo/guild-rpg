@@ -24,6 +24,7 @@ Indicators.NAMES = {
 	"tutorialSecondsMedian",
 	"tutorialSecondsRatio",
 	"skipRate",
+	"loadingLeaveRate",
 	"firstRunRetreatRate",
 	"firstDayNodes",
 	"dailyQuestRate",
@@ -240,14 +241,32 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 			doneStep = i
 		end
 	end
+	-- 最後までやった人（done）と Skip した人（skip）のファネル
+	local function split(list: any, n: number): any?
+		if list == nil then
+			return nil
+		end
+		local r = {
+			done = steps(only(list, { CustomField1 = "done" }), n),
+			skip = steps(only(list, { CustomField1 = "skip" }), n),
+		}
+		return if r.done[1] + r.skip[1] > 0 then r else nil
+	end
+	local after = split(series.afterTutorial, #A.funnels.AfterTutorial)
+	I.afterTutorial = after
+	I.stay = split(series.stay, #A.funnels.Stay)
 	if series.funnelUsers then
+		local entry = steps(only(series.funnelUsers, { FunnelName = "Entry" }), #A.funnels.Entry)
+		I.loadingLeaveRate = ratio(entry[1] - entry[#entry], entry[1])
 		local st = steps(only(series.funnelUsers, { FunnelName = R.onboardingFunnelName }), #onb)
 		if st[1] > 0 then
 			I.onboardingSteps = st
 			-- P1：チュートリアルの中の段（締めまで）で、いちばん大きい離脱
 			local worst, at = -1, nil
 			for i = 1, doneStep - 1 do
-				local c = ratio(st[i] - st[i + 1], st[i])
+				-- Skip できるのは着任の章だけ。Skip した人は「離れた」に数えない
+				local from = st[i] - (if i == 1 and after then after.skip[1] else 0)
+				local c = if from > 0 then ratio(from - st[i + 1], from) else nil
 				if c and c > worst then
 					worst, at = c, i
 				end
@@ -256,14 +275,20 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 				I.onboardingStepChurnMax = worst
 				I.onboardingStepChurnMaxAt = `{at}→{at + 1} {onb[at].name}→{onb[at + 1].name}`
 			end
-			-- P4：締め → 初めて自分で送り出す
-			if doneStep > 0 and onb[doneStep + 1] then
+			-- P4：終わった（Skip を含む）→ 初めて自分で送り出す
+			if after then
+				local ended = after.done[1] + after.skip[1]
+				I.firstOwnDispatchChurn = ratio(ended - after.done[2] - after.skip[2], ended)
+			elseif doneStep > 0 and onb[doneStep + 1] then
 				I.firstOwnDispatchChurn = ratio(st[doneStep] - st[doneStep + 1], st[doneStep])
 			end
-			I.tutorialDoneRate = ratio(st[doneStep], st[1])
+			-- K3：終わりまで来た率（Skip を含む）
+			I.tutorialDoneRate = ratio(if after then after.done[1] + after.skip[1] else st[doneStep], st[1])
 			I.firstOwnDispatchRate = if I.firstOwnDispatchChurn then 1 - I.firstOwnDispatchChurn else nil
 			-- P3：Skip 率（締めに届いた人のうち Skip した人）
-			if series.customUsers and doneStep > 0 then
+			if after then
+				I.skipRate = ratio(after.skip[1], after.done[1] + after.skip[1])
+			elseif series.customUsers and doneStep > 0 then
 				I.skipRate =
 					ratio(total(only(series.customUsers, { CustomEventName = "TutorialSkipped" })), st[doneStep])
 			end

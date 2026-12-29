@@ -34,7 +34,7 @@ function Sample.answers(master: any, opts: { [string]: any }?): { [string]: any 
 	local o = opts or {}
 	local R = master.analyticsReport
 	local onbName = R.onboardingFunnelName
-	local onbUsers = o.onboarding or { 1000, 950, 900, 880, 860, 840, 800, 780, 760, 560 }
+	local onbUsers = o.onboarding or { 1000, 800, 750, 740, 720, 700, 670, 650, 610, 470 }
 	local funnel = {}
 	for i, n in onbUsers do
 		table.insert(funnel, series({ FunnelName = onbName, FunnelStep = tostring(i) }, { n }))
@@ -132,7 +132,22 @@ function Sample.answers(master: any, opts: { [string]: any }?): { [string]: any 
 			table.insert(out[id].response.values, { breakdowns = kept, dataPoints = s.dataPoints })
 		end
 	end
+	for i, n in o.entry or { 1000, 900 } do
+		table.insert(funnel, series({ FunnelName = "Entry", FunnelStep = tostring(i) }, { n }))
+	end
 	split("funnelUsers", "FunnelName", funnel)
+	-- 最後までやった人と Skip した人
+	local function byHow(group: string, counts: { [string]: { number } })
+		local list = {}
+		for how, ns in counts do
+			for i, n in ns do
+				table.insert(list, series({ CustomField1 = how, FunnelStep = tostring(i) }, { n }))
+			end
+		end
+		split(group, "CustomField1", list)
+	end
+	byHow("afterTutorial", o.after or { done = { 610, 470, 440, 420, 380 }, skip = { 150, 90, 70, 50, 30 } })
+	byHow("stay", o.stay or { done = { 610, 500, 300 }, skip = { 150, 45, 20 } })
 	split("customUsers", "CustomEventName", customUsers)
 	split("customCount", "CustomEventName", custom)
 	split("itemFlow", "CurrencyType", {

@@ -16,6 +16,7 @@ local RATE = {
 	onboardingStepChurnMax = true,
 	firstOwnDispatchChurn = true,
 	skipRate = true,
+	loadingLeaveRate = true,
 	firstRunRetreatRate = true,
 	retreatRateMax = true,
 	dailyQuestRate = true,
@@ -356,6 +357,44 @@ function Report.build(
 		local med = Report.format("", indicators.tutorialSecondsMedian)
 		line(
 			`いちばん大きい離脱（チュートリアルの中）：{at}（{worst}）。締めに届いた人の秒の中央の帯：{med}`
+		)
+	else
+		line("取れなかった。")
+	end
+	line()
+
+	-- 最後までやった人と Skip した人の比べ
+	line(
+		`読み込み中（地図に着く前）に抜けた率（新しい人）：{Report.format(
+			"loadingLeaveRate",
+			indicators.loadingLeaveRate
+		)}`
+	)
+	line()
+	line("**最後までやった人と Skip した人**（% は、チュートリアルが終わった人のうち）")
+	line()
+	if indicators.afterTutorial or indicators.stay then
+		line("| 段 | 最後までやった | Skip した |")
+		line("| --- | --- | --- |")
+		local function rows(name: string, r: any?)
+			if r == nil then
+				return
+			end
+			for i, s in A.funnels[name] do
+				local cells = {}
+				for _, how in { "done", "skip" } do
+					local n, first = r[how][i] or 0, r[how][1] or 0
+					local pct = if first > 0 then string.format("%.1f%%", n / first * 100) else "—"
+					table.insert(cells, `{math.floor(n + 0.5)}（{pct}）`)
+				end
+				line(`| {name} {i} {s} | {cells[1]} | {cells[2]} |`)
+			end
+		end
+		rows("AfterTutorial", indicators.afterTutorial)
+		rows("Stay", indicators.stay)
+		line()
+		line(
+			"Stay は入ってからの分なので、最後までやった人は終えるまでの分だけ高く出る。もともと興味の薄い人が Skip していることもあり、差は Skip のせいとは限らない。"
 		)
 	else
 		line("取れなかった。")

@@ -129,6 +129,31 @@ return function(t)
 			expect(#res.matched).toBe(1)
 			expect(#res.missing).toBe(0)
 		end)
+		it(
+			"D-534 最後までやった人と Skip した人を分けて取り、報告に並べる。Skip は離脱に数えない",
+			function()
+				local n = 0
+				for _, q in Queries.list("2027-01-01T00:00:00Z", "2027-01-08T00:00:00Z", master) do
+					if string.find(q.id, "^afterTutorial:") or string.find(q.id, "^stay:") then
+						n += 1
+						expect(#q.body.filter).toBe(2)
+					end
+				end
+				expect(n).toBe(4)
+				local I = indicatorsOf()
+				expect(I.afterTutorial.done[2]).toBe(470)
+				expect(I.afterTutorial.skip[2]).toBe(90)
+				expect(I.stay.skip[2]).toBe(45)
+				expect(near(I.loadingLeaveRate, 0.1)).toBe(true)
+				expect(near(I.tutorialDoneRate, 0.76)).toBe(true) -- 終わりまで来た人（Skip を含む）
+				expect(I.onboardingStepChurnMax < 0.15).toBe(true) -- 着任の 1000→800 のうち 150 は Skip
+				local md = Report.build(I, nil, master, { startTime = "s", endTime = "e" }, "{}")
+				expect(
+					string.find(md, "| AfterTutorial 2 OwnDispatch | 470（77.0%） | 90（60.0%） |", 1, true) ~= nil
+				).toBe(true)
+				expect(string.find(md, "| Stay 2 Min5 | 500（82.0%） | 45（30.0%） |", 1, true) ~= nil).toBe(true)
+			end
+		)
 		it("D-390 P1：チュートリアルの中の1つの段で 15% を超えたら当てはまる", function()
 			local I = indicatorsOf({ onboarding = { 1000, 950, 900, 700, 690, 680, 670, 660, 650, 600 } })
 			expect(ids(Rules.evaluate(I, R).matched).P1).toBe(true)
