@@ -109,6 +109,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	})
 	local overlay: "job" | "dismiss" | nil = nil
 	local busy = false
+	local closed = false -- この画面を閉じた（destroy のあと）
 	local holding = false
 	local held = false
 	-- トレーニングの前の能力（次に描くとき、上がった数字をカウントアップして「+4」を浮かべる：D-269 ③）
@@ -138,6 +139,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	end
 
 	render = function()
+		if closed then
+			return -- 返事を待つ間に閉じられた。描くと、捨てたカードを付け直したり、ほかの画面を閉じたりする
+		end
 		if actor then
 			actor.detach() -- 人物のカードは作り直さず、新しい窓へ付け替える
 		end
@@ -318,8 +322,6 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 					return math.max(right - (name.AbsolutePosition.X + name.AbsoluteSize.X) - 10, 1)
 				end)
 			end
-			chip:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-			task.defer(fit)
 			local from = shownPower
 			shownPower = value
 			if float and from and from ~= value then
@@ -1208,6 +1210,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		frame = frame,
 		scrim = 1,
 		destroy = function()
+			closed = true
 			holding = false
 			conn.disconnect()
 			back.disconnect()

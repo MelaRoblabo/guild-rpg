@@ -164,6 +164,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	local statLabels: { [number]: { [string]: TextLabel } } = {}
 	local reserveCards: { [string]: GuiObject } = {}
 	local faces: { [number]: Frame } = {} -- 隊列の肖像のカード（置き場の中の、動く方）
+	local closed = false -- この画面を閉じた（destroy のあと）
 	local actors: { [string]: Rich.Actor } = {} -- 人ごとのカード（画面を作り直しても使い続ける）
 	local shownUid: { [number]: string } = {} -- 前に描いた並び（人が替わった隊列だけ、めくって見せる）
 	local shownMember: { [string]: number } = {} -- 前に描いた人ごとの戦力（上がったら光らせる）
@@ -612,6 +613,9 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 	)
 
 	render = function()
+		if closed then
+			return -- 返事を待つ間に閉じられた（捨てたカードを付け直さない）
+		end
 		for _, stop in stops do
 			stop()
 		end
@@ -1706,6 +1710,7 @@ local function build(params: any?, api: Nav.Api): Nav.Built
 		frame = frame,
 		scrim = 1,
 		destroy = function()
+			closed = true
 			conn.disconnect()
 			back.disconnect()
 			task.cancel(ticking)
