@@ -641,7 +641,9 @@ function Analytics.storeStep(store: Store, name: string, sessionKey: string, mas
 		store.visit += 1
 	end
 	store.step = step
-	return { kind = "funnel", funnel = "Purchase", step = step, name = name, key = `buy-{sessionKey}-{store.visit}` }
+	-- 送る ID は「人の ID-この鍵」で50文字まで（Roblox の上限。超えると記録されない）。回の ID（GUID 36文字）は先だけ使う
+	local short = string.sub((string.gsub(sessionKey, "-", "")), 1, 16)
+	return { kind = "funnel", funnel = "Purchase", step = step, name = name, key = `buy-{short}-{store.visit}` }
 end
 
 -- 購入画面が閉じた（サーバーの PromptProductPurchaseFinished・PromptGamePassPurchaseFinished）

@@ -579,6 +579,23 @@ return function(t)
 			expect(Analytics.storeStep(store, "Prompted", "k", master).key ~= v.key).toBe(true)
 			expect(#Analytics.storeClosed(store, "pass_vip", false, "k", master)).toBe(1)
 		end)
+		it(
+			"D-387 D-458 購入のファネルの ID は、人の ID を付けても50文字に収まる（Roblox の上限）",
+			function()
+				local guid = "43dda160-a836-4852-b159-559aaf8ef0da"
+				local store = { visit = 99999, step = 0, place = "shop" }
+				local key = Analytics.storeStep(store, "Viewed", guid, master).key
+				expect(#`12268339211-{key}` <= 50).toBe(true)
+				-- 回が違えば別の ID
+				local other = Analytics.storeStep(
+					{ visit = 99999, step = 0, place = "shop" },
+					"Viewed",
+					"53dda160-a836-4852-b159-559aaf8ef0da",
+					master
+				).key
+				expect(other ~= key).toBe(true)
+			end
+		)
 		it("D-390 チュートリアルの終わりに、秒の帯と終わり方を送る", function()
 			local s = newPlayer()
 			local before = Analytics.snapshot(s)
