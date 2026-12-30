@@ -402,6 +402,26 @@ return function(t)
 		end)
 	end)
 
+	describe("D-387 ⑥ プレイ時間の報酬", function()
+		it("D-387 D-356 まとめて受け取った段は、段の分ごとに1件ずつ送る", function()
+			local s = oldPlayer()
+			local r = Analytics.collect(
+				Analytics.snapshot(s),
+				s,
+				{ { type = "PlaytimeClaimed", at = T0, minutes = { 5, 15 } } },
+				master,
+				{ now = T0 }
+			)
+			local got = {}
+			for _, x in r do
+				if x.kind == "custom" and x.name == "PlaytimeClaimed" then
+					table.insert(got, x.fields.minutes)
+				end
+			end
+			expect(table.concat(got, ",")).toBe("5,15")
+		end)
+	end)
+
 	describe("D-387 ⑤ 経済", function()
 		it("D-387 コマンドで所持金が増えたら入り（取引の種類とコマンド名）", function()
 			local s = oldPlayer()

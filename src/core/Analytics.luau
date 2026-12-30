@@ -417,7 +417,10 @@ function Analytics.collect(before: Snapshot, state: any, events: { any }, master
 			})
 		elseif ty == "PlaytimeClaimed" then
 			b.session("ClaimedPlaytime")
-			b.custom("PlaytimeClaimed", { minutes = tostring(ev.minutes or 0) })
+			-- まとめて受け取る（D-356）ので、minutes は受け取った段の分の一覧。段ごとに1件送る
+			for _, minutes in ev.minutes or {} do
+				b.custom("PlaytimeClaimed", { minutes = tostring(minutes) })
+			end
 		elseif ty == "LoginClaimed" then
 			b.session("ClaimedLogin")
 			b.custom("LoginClaimed", { day = tostring(ev.day or 0) })
