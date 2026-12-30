@@ -16,7 +16,6 @@
 --       見本の答え（tools/analytics/Sample）で報告を作る。報告の形を確かめる用（out/analytics/sample.md）
 
 local fs = require("@lune/fs")
-local net = require("@lune/net")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 
@@ -24,6 +23,7 @@ local Data = require("../src/data")
 local MasterData = require("../src/core/MasterData")
 local ApiSpec = require("@self/ApiSpec")
 local Client = require("@self/Client")
+local Http = require("@self/Http")
 local Indicators = require("@self/Indicators")
 local Journeys = require("@self/Journeys")
 local Queries = require("@self/Queries")
@@ -52,14 +52,14 @@ end
 local BASE = "https://apis.roblox.com/creator-configs-public-api/v1/configs/universes"
 
 local function request(method: string, url: string, key: string, body: any?): any
-	local res = net.request({
-		url = url,
-		method = method :: any,
-		headers = { ["x-api-key"] = key, ["Content-Type"] = "application/json" },
-		body = if body then serde.encode("json", body) else nil,
-	})
-	if not res.ok then
-		error(`{method} {url} → {res.statusCode} {res.body}`)
+	local res = Http.request(
+		method,
+		url,
+		{ ["x-api-key"] = key, ["Content-Type"] = "application/json" },
+		if body then serde.encode("json", body) else nil
+	)
+	if res.status < 200 or res.status >= 300 then
+		error(`{method} {url} → {res.status} {res.body}`)
 	end
 	return if res.body ~= "" then serde.decode("json", res.body) else {}
 end

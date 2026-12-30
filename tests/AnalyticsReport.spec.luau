@@ -4,6 +4,7 @@
 
 local ApiSpec = require("../tools/analytics/ApiSpec")
 local Goal = require("../tools/analytics/Goal")
+local Http = require("../tools/analytics/Http")
 local Indicators = require("../tools/analytics/Indicators")
 local Kpi = require("../tools/analytics/Kpi")
 local MasterData = require("../src/core/MasterData")
@@ -362,6 +363,150 @@ return function(t)
 			local md = Report.build(I, nil, master, { startTime = "s", endTime = "e" }, "{}")
 			expect(string.find(md, "payerCvr が 1 を超えた", 1, true) ~= nil).toBe(true)
 		end)
+	end)
+
+	-- 日付つきの系列（{ { 日, 値 } }）
+	local function daily(dims: { [string]: string }, days: { { number } }): any
+		local points = {}
+		for _, d in days do
+			table.insert(points, { time = string.format("2026-12-%02dT00:00:00Z", d[1]), value = d[2] })
+		end
+		return { dims = dims, points = points }
+	end
+
+	describe("D-388 API が返す値の形", function()
+		it(
+			"D-388 新しい人は IsNewUser=New（Returning は数えない）。問い合わせも New で絞る",
+			function()
+				local I = Indicators.compute(
+					{
+						dauByNew = {
+							daily({ IsNewUser = "New" }, { { 21, 3 }, { 22, 4 } }),
+							daily({ IsNewUser = "Returning" }, { { 21, 100 } }),
+						},
+					} :: any,
+					master
+				)
+				expect(I.newUsers).toBe(7)
+				expect(indicatorsOf().newUsers).toBe(1000)
+				local n = 0
+				for _, q in Queries.list("2027-01-01T00:00:00Z", "2027-01-08T00:00:00Z", master) do
+					for _, f in q.body.filter or {} do
+						if f.dimension == "IsNewUser" then
+							expect(f.values[1]).toBe("New")
+							n += 1
+						end
+					end
+				end
+				expect(n).toBe(3) -- newByDay・newSessions・newEntries
+			end
+		)
+		it("D-387 経済の出は負の数で返っても、大きさで数える", function()
+			local function flow(dims: { [string]: string }, v: number): any
+				return daily(dims, { { 21, v } })
+			end
+			local I = Indicators.compute(
+				{
+					economy = {
+						flow({ FlowType = "Source", TransactionType = "Gameplay" }, 1000),
+						flow({ FlowType = "Sink", TransactionType = "Shop" }, -800),
+					},
+					economyBySku = { flow({ FlowType = "Sink", ItemSku = "x" }, -702) },
+					itemFlow = { flow({ CurrencyType = "itm", FlowType = "Sink" }, -702) },
+				} :: any,
+				master
+			)
+			expect(near(I.economySinkPerSource, 0.8)).toBe(true)
+			expect(I.economyByTransaction["Sink:Shop"]).toBe(800)
+			expect(I.economyBySku["Sink:x"]).toBe(702)
+			expect(I.itemFlow.itm.sink).toBe(702)
+			local md = Report.build(I, nil, master, { startTime = "s", endTime = "e" }, "{}")
+			expect(string.find(md, "| itm | 0 | 0 | 702 |", 1, true) ~= nil).toBe(true)
+		end)
+		it("D-388 大きい数の表示は、負の数でも崩れない", function()
+			local I = indicatorsOf()
+			I.itemFlow = { itm = { source = -1234567, iap = 0, sink = -702 } }
+			local md = Report.build(I, nil, master, { startTime = "s", endTime = "e" }, "{}")
+			expect(string.find(md, "| itm | -1,234,567 | 0 | -702 |", 1, true) ~= nil).toBe(true)
+		end)
+	end)
+
+	describe("D-388 日ごとの率は人数で重み付けする", function()
+		it("D-388 継続率は、その日に始めた人の数で重み付けする", function()
+			local rate = { daily({}, { { 21, 1 }, { 22, 0 }, { 23, 0.5 }, { 26, 0.02 } }) }
+			-- 23日は始めた人がいない（人数の点がない）。並びが違っても日付で合わせる
+			local new = { daily({}, { { 26, 200 }, { 22, 99 }, { 21, 1 }, { 25, 50 } }) }
+			local I = Indicators.compute({ d1 = rate, d7 = rate, d30 = rate, newByDay = new } :: any, master)
+			for _, v in { I.d1, I.d7, I.d30 } do
+				expect(near(v, (1 * 1 + 0.02 * 200) / 300)).toBe(true)
+			end
+		end)
+		it(
+			"D-388 始めた人がいない期間・人数が取れないときは、継続率は数字がない",
+			function()
+				local rate = { daily({}, { { 21, 0 }, { 22, 0 } }) }
+				local empty = Indicators.compute({ d7 = rate, newByDay = { daily({}, { { 21, 0 } }) } } :: any, master)
+				expect(empty.d7).toBe(nil)
+				expect(Indicators.compute({ d7 = rate } :: any, master).d7).toBe(nil)
+			end
+		)
+		it("D-388 ARPDAU と課金率は、1日の人数で重み付けする", function()
+			local I = Indicators.compute(
+				{
+					dau = { daily({}, { { 21, 1 }, { 22, 99 } }) },
+					arpdau = { daily({}, { { 21, 100 }, { 22, 0 } }) },
+					payerCvr = { daily({}, { { 21, 1 }, { 22, 0 } }) },
+				} :: any,
+				master
+			)
+			expect(near(I.arpdau, 1)).toBe(true)
+			expect(near(I.payerCvr, 0.01)).toBe(true)
+		end)
+		it("D-388 人数の問い合わせは、D30 の窓の始まりから D1 の窓の終わりまで", function()
+			local found = false
+			for _, q in Queries.list("2027-01-01T00:00:00Z", "2027-01-08T00:00:00Z", master) do
+				if q.id == "newByDay" then
+					found = true
+					expect(q.body.startTime).toBe("2026-12-02T00:00:00Z")
+					expect(q.body.endTime).toBe("2027-01-07T00:00:00Z")
+				end
+			end
+			expect(found).toBe(true)
+		end)
+	end)
+
+	describe("D-388 通信は curl（プロキシの証明書を読む）", function()
+		it("D-388 検証を切る指定がなく、キーは引数に出さず標準入力で渡す", function()
+			for _, a in Http.ARGS do
+				expect(a == "-k" or a == "--insecure").toBe(false)
+			end
+			expect(Http.ARGS[1]).toBe("-q")
+			local c = Http.config("POST", "https://example.com/a", { ["x-api-key"] = "secret" }, '{"a":"b\\c"}')
+			expect(string.find(c, "insecure", 1, true)).toBe(nil)
+			expect(string.find(c, 'header = "x-api-key: secret"', 1, true) ~= nil).toBe(true)
+			expect(string.find(c, 'data-raw = "{\\"a\\":\\"b\\\\c\\"}"', 1, true) ~= nil).toBe(true)
+		end)
+		it("D-388 答えを状態の番号と本文に分ける。つながらないときは 0", function()
+			local r = Http.parse(true, '{"a":1}\n\n202', "")
+			expect(r.status).toBe(202)
+			expect(r.body).toBe('{"a":1}\n')
+			local bad = Http.parse(false, "\n000", "curl: (60) SSL")
+			expect(bad.status).toBe(0)
+			expect(bad.body).toBe("curl: (60) SSL")
+		end)
+	end)
+
+	describe("D-516 最初の取り込みの帯の形", function()
+		it(
+			"D-516 0・30・60…の帯（秒とみられる）は、照らすまで分として率を出さない",
+			function()
+				local list = {}
+				for _, b in { "0", "30", "60", "300", "600", "1800" } do
+					table.insert(list, daily({ SessionTimeBucket = b }, { { 21, 10 } }))
+				end
+				expect(Indicators.compute({ firstSessions = list } :: any, master).firstSession5m).toBe(nil)
+			end
+		)
 	end)
 
 	describe("D-388 報告", function()

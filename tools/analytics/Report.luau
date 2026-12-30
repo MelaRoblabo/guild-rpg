@@ -134,9 +134,10 @@ local function big(n: number?): string
 	if n == nil then
 		return "—"
 	end
-	local s = string.format("%d", math.floor(n + 0.5))
+	local v = math.floor(n + 0.5)
+	local s = string.format("%d", math.abs(v))
 	local out = string.reverse((string.gsub(string.reverse(s), "(%d%d%d)", "%1,")))
-	return (string.gsub(out, "^,", ""))
+	return (if v < 0 then "-" else "") .. (string.gsub(out, "^,", ""))
 end
 
 local STATUS =

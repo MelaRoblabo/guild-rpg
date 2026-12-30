@@ -4,11 +4,11 @@
 --   202 なら答えの path を GET https://apis.roblox.com/analytics-query-api/{path} で done になるまで待つ
 -- 上限は POST が1分に30回（キーの持ち主ごと）なので、問い合わせの間を空ける。待ちの間隔と最大の待ちは資料にないので、ここで決める。
 --   POST https://apis.roblox.com/analytics-benchmark/v1/universes/{universe}/benchmarks（ほかのゲームとの比べ。すぐ答えが返る）
--- まだ本物の場所では試していない（最初の取り込みで確かめる）。
+-- 通信は Http（curl）。
 
-local net = require("@lune/net")
 local serde = require("@lune/serde")
 local task = require("@lune/task")
+local Http = require("./Http")
 
 local Client = {}
 
@@ -19,14 +19,14 @@ local POLL_SECONDS = 2
 local POLL_TRIES = 90
 
 local function call(method: string, url: string, key: string, body: any?): (number, any)
-	local res = net.request({
-		url = url,
-		method = method :: any,
-		headers = { ["x-api-key"] = key, ["Content-Type"] = "application/json" },
-		body = if body then serde.encode("json", body) else nil,
-	})
+	local res = Http.request(
+		method,
+		url,
+		{ ["x-api-key"] = key, ["Content-Type"] = "application/json" },
+		if body then serde.encode("json", body) else nil
+	)
 	local ok, decoded = pcall(serde.decode, "json" :: any, res.body)
-	return res.statusCode, if ok then decoded else { error = { code = res.statusCode, message = res.body } }
+	return res.status, if ok then decoded else { error = { code = res.status, message = res.body } }
 end
 
 -- 1つの問い合わせ → 答え（done の形。失敗も { done = true, error } の形にそろえる）

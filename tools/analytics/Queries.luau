@@ -108,6 +108,15 @@ function Queries.list(startTime: string, endTime: string, master: any): { Query 
 	q("d1", "ForwardD1Retention", "OneDay", nil, nil, cohort(1))
 	q("d7", "ForwardD7Retention", "OneDay", nil, nil, cohort(7))
 	q("d30", "ForwardD30Retention", "OneDay", nil, nil, cohort(30))
+	-- 継続率の重み：その日に始めた人の数（いちばん前へずらした D30 の窓から、D1 の窓の終わりまで）
+	q(
+		"newByDay",
+		"DailyActiveUsers",
+		"OneDay",
+		nil,
+		{ IsNewUser = "New" },
+		{ from = cohort(30).from, to = cohort(1).to }
+	)
 	q("d1BySource", "ForwardD1Retention", "OneDay", { "FirstPlayAcquisitionSource" }, nil, cohort(1))
 	q("d1ByPlatform", "ForwardD1Retention", "OneDay", { "Platform" }, nil, cohort(1))
 	q("sessionMinutes", "AverageSessionLengthMinutes", "None")
@@ -210,7 +219,7 @@ function Queries.list(startTime: string, endTime: string, master: any): { Query 
 		"CustomEventCount",
 		"None",
 		{ "CustomField1" },
-		{ CustomEventName = "SessionEnded", IsNewUser = "true" }
+		{ CustomEventName = "SessionEnded", IsNewUser = "New" }
 	)
 
 	-- 新しい人の最初のセッションの長さ（K17）
@@ -221,7 +230,7 @@ function Queries.list(startTime: string, endTime: string, master: any): { Query 
 		"CustomEventCount",
 		"None",
 		{ "CustomField1", "CustomField2", "CustomField3" },
-		{ CustomEventName = "EntryEnded", IsNewUser = "true" }
+		{ CustomEventName = "EntryEnded", IsNewUser = "New" }
 	)
 
 	-- Journeys（FromNode＝その分かれ道に来た人）

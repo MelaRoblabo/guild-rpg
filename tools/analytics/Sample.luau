@@ -4,8 +4,9 @@
 
 local Sample = {}
 
-local function point(v: number): any
-	return { time = "2027-01-01T00:00:00Z", value = v }
+-- day：見本の何日目か（1から）
+local function point(v: number, day: number?): any
+	return { time = string.format("2027-01-%02dT00:00:00Z", day or 1), value = v }
 end
 
 local function series(dims: { [string]: string }, values: { number }): any
@@ -19,8 +20,8 @@ local function series(dims: { [string]: string }, values: { number }): any
 		table.insert(b, { dimension = k, value = dims[k] })
 	end
 	local pts = {}
-	for _, v in values do
-		table.insert(pts, point(v))
+	for day, v in values do
+		table.insert(pts, point(v, day))
 	end
 	return { breakdowns = b, dataPoints = pts }
 end
@@ -181,7 +182,11 @@ function Sample.answers(master: any, opts: { [string]: any }?): { [string]: any 
 	for id, a in
 		{
 			dau = answer({ series({}, dau) }),
-			dauByNew = answer({ series({ IsNewUser = "true" }, { 140, 150, 150, 160, 150, 140, 110 }) }),
+			dauByNew = answer({
+				series({ IsNewUser = "New" }, { 140, 150, 150, 160, 150, 140, 110 }),
+				series({ IsNewUser = "Returning" }, { 160, 170, 160, 170, 190, 210, 250 }),
+			}),
+			newByDay = answer({ series({}, o.newByDay or { 140, 150, 150, 160, 150, 140, 110 }) }),
 			d1 = answer({ series({}, { o.d1 or 0.28, 0.27, 0.3 }) }),
 			d7 = answer({ series({}, { o.d7 or 0.08 }) }),
 			sessionMinutes = answer({ series({}, { 14.5 }) }),

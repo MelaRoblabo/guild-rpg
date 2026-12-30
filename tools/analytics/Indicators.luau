@@ -153,6 +153,31 @@ local function first(list: { Snapshot.Series }?, f: (Snapshot.Series) -> number?
 	return if list and list[1] then f(list[1]) else nil
 end
 
+-- 日ごとの率を、その日の人数で重み付けして平均する（人数は時刻の日付で合わせる）。
+-- 人のいない日は入らない。重みがどの日にもなければ「数字がない」（nil）
+local function weighted(rates: { Snapshot.Series }?, weights: { Snapshot.Series }?): number?
+	local rate, weight = rates and rates[1], weights and weights[1]
+	if rate == nil or weight == nil then
+		return nil
+	end
+	local byDay: { [string]: number } = {}
+	for _, p in weight.points do
+		byDay[string.sub(p.time, 1, 10)] = p.value
+	end
+	local sum, n = 0, 0
+	for _, p in rate.points do
+		local w = byDay[string.sub(p.time, 1, 10)] or 0
+		sum += p.value * w
+		n += w
+	end
+	return if n > 0 then sum / n else nil
+end
+
+-- 経済の量。出（Sink）は API から負の数で返るので、大きさにそろえる
+local function amount(s: Snapshot.Series): number
+	return math.abs(Snapshot.sum(s))
+end
+
 -- 次元 dim の値ごとの平均（率は足せない）
 local function meanByDim(list: { Snapshot.Series }?, dim: string): { [string]: number }?
 	if list == nil then
@@ -226,10 +251,11 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 		I.days = #dau.points
 	end
 	if series.dauByNew then
-		I.newUsers = total(only(series.dauByNew, { IsNewUser = "true" }))
+		I.newUsers = total(only(series.dauByNew, { IsNewUser = "New" }))
 	end
-	I.d1 = series.d1 and series.d1[1] and Snapshot.mean(series.d1[1])
-	I.d7 = series.d7 and series.d7[1] and Snapshot.mean(series.d7[1])
+	-- 継続率は「その日に始めた人」の数で重み付け（始めた人がいない日は数えない）
+	I.d1 = weighted(series.d1, series.newByDay)
+	I.d7 = weighted(series.d7, series.newByDay)
 	I.sessionMinutes = series.sessionMinutes and series.sessionMinutes[1] and Snapshot.mean(series.sessionMinutes[1])
 	I.playtimePerDau = series.playtimePerDau and series.playtimePerDau[1] and Snapshot.mean(series.playtimePerDau[1])
 
@@ -379,13 +405,18 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 
 	-- 経済（D-387 ⑤）
 	if series.economy then
-		local src = total(only(series.economy, { FlowType = "Source" }))
-		local snk = total(only(series.economy, { FlowType = "Sink" }))
+		local src, snk = 0, 0
+		for _, s in only(series.economy, { FlowType = "Source" }) do
+			src += amount(s)
+		end
+		for _, s in only(series.economy, { FlowType = "Sink" }) do
+			snk += amount(s)
+		end
 		I.economySinkPerSource = ratio(snk, src)
 		local byTx = {}
 		for _, s in series.economy do
 			local k = `{s.dims.FlowType or "?"}:{s.dims.TransactionType or "?"}`
-			byTx[k] = (byTx[k] or 0) + Snapshot.sum(s)
+			byTx[k] = (byTx[k] or 0) + amount(s)
 		end
 		I.economyByTransaction = byTx
 	end
@@ -399,7 +430,7 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 		return Snapshot.lastMean(s, 1)
 	end)
 	I.stickiness = first(series.stickiness, Snapshot.mean)
-	I.d30 = first(series.d30, Snapshot.mean)
+	I.d30 = weighted(series.d30, series.newByDay)
 	I.d1BySource = meanByDim(series.d1BySource, "FirstPlayAcquisitionSource")
 	I.d1ByPlatform = meanByDim(series.d1ByPlatform, "Platform")
 	I.dauByPlatform = meanByDim(series.dauByPlatform, "Platform")
@@ -449,6 +480,8 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 
 	-- K17：新しい人の最初のセッションで、5分後も遊んでいる率。
 	-- 帯の名前の形は資料にない。先頭の数字を分として読み、5分の境目がない・読めない帯があるときは率を出さない
+	-- 最初の取り込みでは 0・30・60…1800 が返った（秒の累計とみられる）。この形では率は出ない。
+	-- Creator Hub の値と照らすまで読み方は変えない
 	if series.firstSessions then
 		local buckets = byDim(series.firstSessions, "SessionTimeBucket")
 		local all, long, edge, readable = 0, 0, false, true
@@ -505,9 +538,10 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 		I.revenuePerMonth = (Snapshot.mean(rev) :: number) * R.goal.daysPerMonth
 	end
 	I.revenueBySource = series.revenueBySource and byDim(series.revenueBySource, "RevenueSource")
-	I.payerCvr = first(series.payerCvr, Snapshot.mean)
+	-- 課金率と ARPDAU は1日の人数で重み付け（期間の 課金した人・売上 ÷ 延べ人日 になる）
+	I.payerCvr = weighted(series.payerCvr, series.dau)
 	I.arppu = first(series.arppu, Snapshot.mean)
-	I.arpdau = first(series.arpdau, Snapshot.mean)
+	I.arpdau = weighted(series.arpdau, series.dau)
 	I.arpdauByPlatform = meanByDim(series.arpdauByPlatform, "Platform")
 	I.arpdauByCountry = meanByDim(series.arpdauByCountry, "Country")
 	I.itemRevenue = series.itemRevenue and byDim(series.itemRevenue, "ProductKey")
@@ -550,7 +584,7 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 		local by = {}
 		for _, s in series.economyBySku do
 			local k = `{s.dims.FlowType or "?"}:{s.dims.ItemSku or "?"}`
-			by[k] = (by[k] or 0) + Snapshot.sum(s)
+			by[k] = (by[k] or 0) + amount(s)
 		end
 		I.economyBySku = by
 	end
@@ -560,7 +594,7 @@ function Indicators.compute(series: { [string]: { Snapshot.Series } }, master: a
 			local id = s.dims.CurrencyType or "?"
 			local e = flow[id] or { source = 0, sink = 0, iap = 0 }
 			flow[id] = e
-			local n = Snapshot.sum(s)
+			local n = amount(s)
 			if lower(s.dims.FlowType) == "sink" then
 				e.sink += n
 			else
